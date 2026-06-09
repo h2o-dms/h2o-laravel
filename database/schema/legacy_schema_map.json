@@ -1,0 +1,1503 @@
+{
+    "generated_at": "2026-06-09T10:45:15.727002Z",
+    "source_database": "cinch_local",
+    "target_database": "cinch_laravel_import_test",
+    "tables": [
+        {
+            "source_table": "sys_admin",
+            "target_table": "admins",
+            "rows": 2,
+            "primary_key": "adminId",
+            "columns": {
+                "adminId": "id",
+                "adminName": "name",
+                "adminEmail": "email",
+                "adminPassword": "password",
+                "adminStatus": "status",
+                "adminAuthCode": "auth_code",
+                "adminPermissions": "permissions",
+                "adminDate": "date",
+                "adminIPAddress": "ip_address",
+                "adminLoginHash": "login_hash"
+            },
+            "auto_increment_column": "adminId"
+        },
+        {
+            "source_table": "sys_content",
+            "target_table": "contents",
+            "rows": 0,
+            "primary_key": "contentId",
+            "columns": {
+                "contentId": "id",
+                "contentType": "type",
+                "contentPlugin": "plugin",
+                "contentPage": "page",
+                "contentDetails": "details",
+                "contentStatus": "status",
+                "contentOrder": "order",
+                "contentPosition": "position",
+                "contentSite": "site_id"
+            },
+            "auto_increment_column": "contentId"
+        },
+        {
+            "source_table": "sys_dashboard",
+            "target_table": "dashboards",
+            "rows": 0,
+            "primary_key": "dashId",
+            "columns": {
+                "dashId": "id",
+                "dashOrder": "order",
+                "dashPlugin": "plugin",
+                "dashWidget": "widget",
+                "dashSettings": "settings"
+            },
+            "auto_increment_column": "dashId"
+        },
+        {
+            "source_table": "sys_dealer",
+            "target_table": "dealers",
+            "rows": 4,
+            "primary_key": "dealerId",
+            "columns": {
+                "dealerId": "id",
+                "dealerName": "name",
+                "dealerAddress": "address",
+                "dealerEmail": "email",
+                "dealerContactNumber": "contact_number",
+                "dealerStatus": "status",
+                "dealerStripeId": "stripe_id",
+                "dealerCreatedDate": "created_date",
+                "dealerDefaultPayment": "default_payment",
+                "dealerInvoice": "invoice",
+                "dealerSubscription": "subscription_id",
+                "dealerSIMI": "simi",
+                "dealerPriceCheck": "price_check",
+                "dealerClosedPipeline": "closed_pipeline_id",
+                "dealerLifts": "lifts",
+                "dealerReadyForSale": "ready_for_sale",
+                "dealerStockBalance": "stock_balance",
+                "dealerCurrency": "currency",
+                "dealerMultiAddress": "multi_address",
+                "warrantyDocPath": "warranty_doc_path",
+                "dealerActivePeriodStart": "active_period_start",
+                "dealerActivePeriodEnd": "active_period_end",
+                "dealerPartSaleTolerance": "part_sale_tolerance",
+                "dealerPartsDepreciation": "parts_depreciation"
+            },
+            "auto_increment_column": "dealerId"
+        },
+        {
+            "source_table": "sys_dealer_absences",
+            "target_table": "absences",
+            "rows": 0,
+            "primary_key": "id",
+            "columns": {
+                "id": "id",
+                "dealer_id": "dealer_id",
+                "user_id": "user_id",
+                "type": "type",
+                "start_date": "start_date",
+                "end_date": "end_date",
+                "description": "description",
+                "start_time": "start_time",
+                "end_time": "end_time"
+            },
+            "auto_increment_column": "id"
+        },
+        {
+            "source_table": "sys_dealer_apilog",
+            "target_table": "api_logs",
+            "rows": 219,
+            "primary_key": "logId",
+            "columns": {
+                "logId": "id",
+                "logDate": "date",
+                "logDealer": "dealer_id",
+                "logIP": "ip",
+                "logRequest": "request",
+                "logResponse": "response",
+                "logStatus": "status"
+            },
+            "auto_increment_column": "logId"
+        },
+        {
+            "source_table": "sys_dealer_applied_costs",
+            "target_table": "applied_costs",
+            "rows": 26,
+            "primary_key": "appId",
+            "columns": {
+                "appId": "id",
+                "appDealer": "dealer_id",
+                "appCost": "cost_id",
+                "appVehicle": "vehicle_id",
+                "appStatus": "status",
+                "appAmount": "amount",
+                "appVAT": "vat",
+                "appDateApplied": "date_applied",
+                "appAppliedBy": "applied_by",
+                "appVATRate": "vat_rate",
+                "appDescriptionLine": "description_line"
+            },
+            "auto_increment_column": "appId"
+        },
+        {
+            "source_table": "sys_dealer_automations",
+            "target_table": "automations",
+            "rows": 6,
+            "primary_key": "autoId",
+            "columns": {
+                "autoId": "id",
+                "autoDealer": "dealer_id",
+                "autoSection": "section",
+                "autoTitle": "title",
+                "autoRules": "rules",
+                "autoStatus": "status",
+                "autoActions": "actions"
+            },
+            "auto_increment_column": "autoId"
+        },
+        {
+            "source_table": "sys_dealer_breaks",
+            "target_table": "breaks",
+            "rows": 0,
+            "primary_key": "breakId",
+            "columns": {
+                "breakId": "id",
+                "breakDealer": "dealer_id",
+                "breakDay": "day",
+                "breakStartTime": "start_time",
+                "breakEndTime": "end_time"
+            },
+            "auto_increment_column": "breakId"
+        },
+        {
+            "source_table": "sys_dealer_categories",
+            "target_table": "categories",
+            "rows": 9,
+            "primary_key": "catId",
+            "columns": {
+                "catId": "id",
+                "catDealer": "dealer_id",
+                "catName": "name",
+                "catOrder": "order"
+            },
+            "auto_increment_column": "catId"
+        },
+        {
+            "source_table": "sys_dealer_contacts",
+            "target_table": "contacts",
+            "rows": 9038,
+            "primary_key": "contactId",
+            "columns": {
+                "contactId": "id",
+                "contactFirstName": "first_name",
+                "contactLastName": "last_name",
+                "contactEmail": "email",
+                "contactPhoneNumber": "phone_number",
+                "contactStatus": "status",
+                "contactDealer": "dealer_id",
+                "contactAddress": "address",
+                "contactCreatedDate": "created_date",
+                "contactGDPR": "gdpr",
+                "contactComms": "comms",
+                "contactType": "type",
+                "contactCustom": "custom",
+                "contactXeroId": "xero_id",
+                "contactMobile": "mobile",
+                "contactName": "name"
+            },
+            "auto_increment_column": "contactId"
+        },
+        {
+            "source_table": "sys_dealer_contact_deposits",
+            "target_table": "contact_deposits",
+            "rows": 0,
+            "primary_key": "depositId",
+            "columns": {
+                "depositId": "id",
+                "depositDealer": "dealer_id",
+                "depositContact": "contact_id",
+                "depositUser": "user_id",
+                "depositUserName": "user_name",
+                "depositAmount": "amount",
+                "depositNote": "note",
+                "depositCostCode": "cost_code",
+                "depositBankCode": "bank_code",
+                "depositBankName": "bank_name",
+                "depositXeroId": "xero_id",
+                "depositXeroInvoiceNumber": "xero_invoice_number",
+                "depositXeroStatus": "xero_status",
+                "depositStatus": "status",
+                "depositCreated": "created",
+                "depositSent": "sent"
+            },
+            "auto_increment_column": "depositId"
+        },
+        {
+            "source_table": "sys_dealer_costs",
+            "target_table": "costs",
+            "rows": 212,
+            "primary_key": "costId",
+            "columns": {
+                "costId": "id",
+                "costCategory": "category",
+                "costStatus": "status",
+                "costDealer": "dealer_id",
+                "costName": "name",
+                "costDescription": "description",
+                "costDefaultAmount": "default_amount",
+                "costVATRate": "vat_rate",
+                "costXeroCode": "xero_code"
+            },
+            "auto_increment_column": "costId"
+        },
+        {
+            "source_table": "sys_dealer_custom_categories",
+            "target_table": "custom_categories",
+            "rows": 3,
+            "primary_key": "id",
+            "columns": {
+                "id": "id",
+                "category": "category",
+                "status": "status",
+                "dealerId": "dealer_id"
+            },
+            "auto_increment_column": "id"
+        },
+        {
+            "source_table": "sys_dealer_custom_fields",
+            "target_table": "custom_fields",
+            "rows": 4,
+            "primary_key": "customId",
+            "columns": {
+                "customId": "id",
+                "customDealer": "dealer_id",
+                "customStatus": "status",
+                "customName": "name",
+                "customSection": "section",
+                "customType": "type",
+                "customCategory": "category",
+                "customOptions": "options",
+                "customRequired": "required"
+            },
+            "auto_increment_column": "customId"
+        },
+        {
+            "source_table": "sys_dealer_email_templates",
+            "target_table": "email_templates",
+            "rows": 16,
+            "primary_key": "tempId",
+            "columns": {
+                "tempId": "id",
+                "tempName": "name",
+                "tempDealer": "dealer_id",
+                "tempSubject": "subject",
+                "tempContent": "content",
+                "tempReplyAddress": "reply_address",
+                "tempAlias": "alias"
+            },
+            "auto_increment_column": "tempId"
+        },
+        {
+            "source_table": "sys_dealer_finance_companies",
+            "target_table": "finance_companies",
+            "rows": 10,
+            "primary_key": "financeId",
+            "columns": {
+                "financeId": "id",
+                "financeName": "name",
+                "financeDealer": "dealer_id",
+                "financeStatus": "status",
+                "financeAddress": "address",
+                "financeEmail": "email",
+                "financePhoneNumber": "phone_number",
+                "financeSendInvoice": "send_invoice",
+                "financeWarranty": "warranty",
+                "financeXeroId": "xero_id"
+            },
+            "auto_increment_column": "financeId"
+        },
+        {
+            "source_table": "sys_dealer_integrations",
+            "target_table": "integrations",
+            "rows": 27,
+            "primary_key": "intId",
+            "columns": {
+                "intId": "id",
+                "intDealer": "dealer_id",
+                "intName": "name",
+                "intValue": "value"
+            },
+            "auto_increment_column": "intId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards",
+            "target_table": "job_cards",
+            "rows": 21283,
+            "primary_key": "jobId",
+            "columns": {
+                "jobId": "id",
+                "jobDealer": "dealer_id",
+                "jobDate": "date",
+                "jobCreatedDate": "created_date",
+                "jobCreatedBy": "created_by",
+                "jobContact": "contact_id",
+                "jobRegistration": "registration",
+                "jobContactName": "contact_name",
+                "jobContactEmail": "contact_email",
+                "jobContactPhone": "contact_phone",
+                "jobStatus": "status",
+                "jobNumber": "number",
+                "jobTotal": "total",
+                "jobPriority": "priority",
+                "jobType": "type_id",
+                "jobVehicle": "vehicle_id",
+                "jobVehicleMake": "vehicle_make",
+                "jobVehicleTrim": "vehicle_trim",
+                "jobAddress": "address",
+                "jobVehicleVin": "vehicle_vin",
+                "jobXeroId": "xero_id",
+                "jobVehicleModel": "vehicle_model",
+                "jobArchived": "archived",
+                "jobVehicleEngine": "vehicle_engine",
+                "jobVehicleFuel": "vehicle_fuel",
+                "jobDateFirstReg": "date_first_reg",
+                "jobPipeline": "pipeline_id",
+                "jobClosedPipeline": "closed_pipeline_id",
+                "jobPreviousRegistration": "previous_registration",
+                "jobWarrantyPartner": "warranty_partner_id"
+            },
+            "auto_increment_column": "jobId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_extras",
+            "target_table": "job_cards_extras",
+            "rows": 21285,
+            "primary_key": "extraId",
+            "columns": {
+                "extraId": "id",
+                "extraCollection": "collection",
+                "extraTechnician": "technician_id",
+                "extraOdometer": "odometer",
+                "extraOdometerType": "odometer_type",
+                "extraInstructions": "instructions",
+                "extraNextService": "next_service",
+                "extraNextServiceOdometer": "next_service_odometer",
+                "extraNextServiceOdometerType": "next_service_odometer_type",
+                "extraFinalCheck": "final_check",
+                "extraFinalCheckDate": "final_check_date",
+                "extraClaimNumber": "claim_number",
+                "extraPromotionUsed": "promotion_used",
+                "extraAnnualMileage": "annual_mileage",
+                "extraReference": "reference",
+                "extraXeroTracking": "xero_tracking",
+                "extraTechnicianName": "technician_name",
+                "extraFiles": "files",
+                "extraSendToTechinician": "send_to_technician_id",
+                "extraApprovedBy": "approved_by_id",
+                "extraSendToApprovalBy": "send_to_approval_by_id",
+                "extraJobDescription": "job_description",
+                "extraTyresInfo": "tyres_info",
+                "extraAdvisorNotes": "advisor_notes",
+                "extraSendToTechnicianDate": "send_to_technician_date"
+            },
+            "auto_increment_column": "extraId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_faults",
+            "target_table": "job_cards_faults",
+            "rows": 19363,
+            "primary_key": "faultId",
+            "columns": {
+                "faultId": "id",
+                "faultJobcard": "job_card_id",
+                "faultDescription": "description"
+            },
+            "auto_increment_column": "faultId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_lines",
+            "target_table": "job_cards_lines",
+            "rows": 98186,
+            "primary_key": "lineId",
+            "columns": {
+                "lineId": "id",
+                "lineLink": "link_id",
+                "lineType": "type",
+                "lineDescription": "description",
+                "lineQTY": "qty",
+                "linePrice": "price",
+                "lineVAT": "vat",
+                "lineDiscount": "discount",
+                "lineTotal": "total",
+                "lineJobcard": "job_card_id",
+                "lineCode": "code",
+                "lineProcessed": "processed",
+                "lineXeroTracking": "xero_tracking",
+                "lineOrder": "order",
+                "lineAdditionalDescription": "additional_description"
+            },
+            "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_logs",
+            "target_table": "job_cards_logs",
+            "rows": 221,
+            "primary_key": "logId",
+            "columns": {
+                "logId": "id",
+                "logDealer": "dealer_id",
+                "logUser": "user",
+                "logEvent": "event",
+                "logDate": "date",
+                "logJobcard": "job_card_id",
+                "logNewData": "new_data",
+                "logUpdatedData": "updated_data"
+            },
+            "auto_increment_column": "logId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_notes_carried_out",
+            "target_table": "job_cards_notes_carried_out",
+            "rows": 5,
+            "primary_key": "noteId",
+            "columns": {
+                "noteId": "id",
+                "noteJob": "job_id",
+                "noteDescription": "description"
+            },
+            "auto_increment_column": "noteId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_notes_outstanding",
+            "target_table": "job_cards_notes_outstanding",
+            "rows": 4,
+            "primary_key": "noteId",
+            "columns": {
+                "noteId": "id",
+                "noteJob": "job_id",
+                "noteDescription": "description"
+            },
+            "auto_increment_column": "noteId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_notifications",
+            "target_table": "job_cards_notifications",
+            "rows": 3,
+            "primary_key": "notifId",
+            "columns": {
+                "notifId": "id",
+                "dealer": "dealer_id",
+                "message": "message",
+                "is_active": "is_active",
+                "closed_by": "closed_by_id",
+                "closed_at": "closed_at",
+                "created_at": "created_at"
+            },
+            "auto_increment_column": "notifId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_pipelines",
+            "target_table": "job_cards_pipelines",
+            "rows": 1,
+            "primary_key": "pipelineId",
+            "columns": {
+                "pipelineId": "id",
+                "pipelineName": "name",
+                "pipelineDealer": "dealer_id",
+                "pipelineStatus": "status",
+                "pipelineUser": "user_id",
+                "pipelineDefault": "default",
+                "pipelineCategory": "category"
+            },
+            "auto_increment_column": "pipelineId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_templates",
+            "target_table": "job_cards_templates",
+            "rows": 11,
+            "primary_key": "tempId",
+            "columns": {
+                "tempId": "id",
+                "tempTitle": "title",
+                "tempDealer": "dealer_id",
+                "tempStatus": "status",
+                "tempLines": "lines",
+                "tempFaults": "faults"
+            },
+            "auto_increment_column": "tempId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_vehicle_details",
+            "target_table": "job_cards_vehicle_details",
+            "rows": 8,
+            "primary_key": "detailId",
+            "columns": {
+                "detailId": "id",
+                "detailMileage": "mileage",
+                "rf": "rf",
+                "lf": "lf",
+                "rr": "rr",
+                "lr": "lr",
+                "spare": "spare",
+                "nutLocation": "nut_location",
+                "fb": "fb",
+                "rb": "rb",
+                "oilType": "oil_type",
+                "oilAmount": "oil_amount",
+                "adBlueAmount": "ad_blue_amount",
+                "detailJobcard": "job_card_id",
+                "tyreSize": "tyre_size",
+                "gearOil": "gear_oil",
+                "coolantAmount": "coolant_amount",
+                "odometerType": "odometer_type"
+            },
+            "auto_increment_column": "detailId"
+        },
+        {
+            "source_table": "sys_dealer_keyboards",
+            "target_table": "keyboards",
+            "rows": 3,
+            "primary_key": "keyId",
+            "columns": {
+                "keyId": "id",
+                "keyName": "name",
+                "keyDealer": "dealer_id",
+                "keyPositions": "positions",
+                "keyStatus": "status"
+            },
+            "auto_increment_column": "keyId"
+        },
+        {
+            "source_table": "sys_dealer_leads",
+            "target_table": "leads",
+            "rows": 1,
+            "primary_key": "leadId",
+            "columns": {
+                "leadId": "id",
+                "leadCustomer": "customer_id",
+                "leadDealer": "dealer_id",
+                "leadEmail": "email",
+                "leadFirstName": "first_name",
+                "leadLastName": "last_name",
+                "leadPhoneNumber": "phone_number",
+                "leadSalesperson": "salesperson_id",
+                "leadType": "type",
+                "leadAddress": "address",
+                "leadCreatedDate": "created_date",
+                "leadCustom": "custom",
+                "leadMobileNumber": "mobile_number"
+            },
+            "auto_increment_column": "leadId"
+        },
+        {
+            "source_table": "sys_dealer_lead_vehicles",
+            "target_table": "lead_vehicles",
+            "rows": 1,
+            "primary_key": "leadVehicleId",
+            "columns": {
+                "leadVehicleId": "id",
+                "leadVehicleLead": "lead_id",
+                "leadVehicleDealer": "dealer_id",
+                "leadVehicleVehicle": "vehicle_id",
+                "leadVehicleRegistration": "registration",
+                "leadVehicleMake": "make",
+                "leadVehicleModel": "model",
+                "leadVehicleTrim": "trim",
+                "leadVehicleSaved": "saved",
+                "leadVehicleCustom": "custom",
+                "leadVehicleImage": "image",
+                "leadVehicleStatus": "status"
+            },
+            "auto_increment_column": "leadVehicleId"
+        },
+        {
+            "source_table": "sys_dealer_links",
+            "target_table": "links",
+            "rows": 55,
+            "primary_key": "linkId",
+            "columns": {
+                "linkId": "id",
+                "linkRegistration": "registration",
+                "linkContact": "contact_id",
+                "linkDealer": "dealer_id",
+                "linkMake": "make",
+                "linkModel": "model",
+                "linkTrim": "trim",
+                "linkSaved": "saved",
+                "linkVin": "vin",
+                "linkVehicle": "vehicle_id",
+                "linkPreviousRegistration": "previous_registration"
+            },
+            "auto_increment_column": "linkId"
+        },
+        {
+            "source_table": "sys_dealer_models",
+            "target_table": "models",
+            "rows": 1324,
+            "primary_key": "modelId",
+            "columns": {
+                "modelId": "id",
+                "modelName": "name",
+                "modelMake": "make"
+            },
+            "auto_increment_column": "modelId"
+        },
+        {
+            "source_table": "sys_dealer_notes",
+            "target_table": "notes",
+            "rows": 89,
+            "primary_key": "noteId",
+            "columns": {
+                "noteId": "id",
+                "noteDealer": "dealer_id",
+                "noteDate": "date",
+                "noteVehicle": "vehicle_id",
+                "noteStatus": "status",
+                "noteContent": "content",
+                "noteBy": "by",
+                "noteType": "type",
+                "noteContact": "contact"
+            },
+            "auto_increment_column": "noteId"
+        },
+        {
+            "source_table": "sys_dealer_opening_times",
+            "target_table": "opening_times",
+            "rows": 108,
+            "primary_key": "opId",
+            "columns": {
+                "opId": "id",
+                "opDealer": "dealer_id",
+                "opTitle": "title",
+                "opStart": "start",
+                "opEnd": "end",
+                "opNotes": "notes",
+                "opColor": "color",
+                "opGroupId": "group_id",
+                "opType": "type",
+                "opStatus": "status",
+                "opDuration": "duration",
+                "opDate": "date",
+                "opRepeat": "repeat"
+            },
+            "auto_increment_column": "opId"
+        },
+        {
+            "source_table": "sys_dealer_overheads_transactions",
+            "target_table": "overheads_transactions",
+            "rows": 1,
+            "primary_key": "transactId",
+            "columns": {
+                "transactId": "id",
+                "transactDate": "date",
+                "transactAddedBy": "added_by",
+                "transactContact": "contact_id",
+                "transactContactName": "contact_name",
+                "transactDealer": "dealer_id",
+                "transactXeroId": "xero_id",
+                "transactReference": "reference",
+                "transactXeroTracking": "xero_tracking",
+                "transactUpdateDate": "update_date"
+            },
+            "auto_increment_column": "transactId"
+        },
+        {
+            "source_table": "sys_dealer_overheads_transactions_documents",
+            "target_table": "overheads_transactions_documents",
+            "rows": 0,
+            "primary_key": "docId",
+            "columns": {
+                "docId": "id",
+                "docTransaction": "transaction_id",
+                "docName": "name",
+                "docFile": "file",
+                "docMime": "mime",
+                "docSize": "size",
+                "docCreated": "created",
+                "docCreatedBy": "created_by_id",
+                "docDealer": "dealer_id"
+            },
+            "auto_increment_column": "docId"
+        },
+        {
+            "source_table": "sys_dealer_overheads_transactions_lines",
+            "target_table": "overheads_transactions_lines",
+            "rows": 1,
+            "primary_key": "lineId",
+            "columns": {
+                "lineId": "id",
+                "lineTransaction": "transaction_id",
+                "lineOverheadName": "overhead_name",
+                "lineDescription": "description",
+                "lineQTY": "qty",
+                "lineOverhead": "overhead_id",
+                "lineAmount": "amount",
+                "lineVATRate": "vat_rate",
+                "lineTotal": "total",
+                "lineXeroCode": "xero_code"
+            },
+            "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_pagecheck",
+            "target_table": "page_checks",
+            "rows": 1,
+            "primary_key": "id",
+            "columns": {
+                "id": "id",
+                "user_id": "user_id",
+                "page": "page",
+                "dealer": "dealer_id",
+                "timestamp": "timestamp"
+            },
+            "auto_increment_column": "id"
+        },
+        {
+            "source_table": "sys_dealer_parts",
+            "target_table": "parts",
+            "rows": 9324,
+            "primary_key": "partId",
+            "columns": {
+                "partId": "id",
+                "partDealer": "dealer_id",
+                "partStatus": "status",
+                "partCode": "code",
+                "partName": "name",
+                "partStock": "stock",
+                "partLastSold": "last_sold",
+                "partLastBought": "last_bought",
+                "partLastSupplier": "last_supplier_id"
+            },
+            "auto_increment_column": "partId"
+        },
+        {
+            "source_table": "sys_dealer_parts_extras",
+            "target_table": "parts_extras",
+            "rows": 9324,
+            "primary_key": "extraId",
+            "columns": {
+                "extraId": "id",
+                "extraStock": "stock",
+                "extraReplacementCode": "replacement_code",
+                "extraBinNumber": "bin_number",
+                "extraCostPrice": "cost_price",
+                "extraPrice": "price",
+                "extraRetailVAT": "retail_vat",
+                "extraServiceVAT": "service_vat",
+                "extraCustom": "custom",
+                "extraXeroPCode": "xero_p_code",
+                "extraXeroSCode": "xero_s_code",
+                "extraRetailPrice": "retail_price",
+                "extraXeroCCode": "xero_c_code"
+            },
+            "auto_increment_column": "extraId"
+        },
+        {
+            "source_table": "sys_dealer_parts_purchases",
+            "target_table": "parts_purchases",
+            "rows": 34,
+            "primary_key": "purchId",
+            "columns": {
+                "purchId": "id",
+                "purchDate": "date",
+                "purchAddedBy": "added_by",
+                "purchContact": "contact_id",
+                "purchContactName": "contact_name",
+                "purchDealer": "dealer_id",
+                "purchXeroId": "xero_id",
+                "purchReference": "reference",
+                "purchType": "type",
+                "purchXeroTracking": "xero_tracking",
+                "purchUpdatedDate": "updated_date",
+                "purchTotal": "total",
+                "purchVAT": "vat"
+            },
+            "auto_increment_column": "purchId"
+        },
+        {
+            "source_table": "sys_dealer_parts_purchases_lines",
+            "target_table": "parts_purchases_lines",
+            "rows": 204,
+            "primary_key": "lineId",
+            "columns": {
+                "lineId": "id",
+                "linePurchase": "purchase_id",
+                "linePartCode": "part_code",
+                "lineDescription": "description",
+                "lineQTY": "qty",
+                "linePart": "part_id",
+                "lineCost": "cost",
+                "lineTotal": "total",
+                "lineAdditionalDescription": "additional_description",
+                "lineXeroCode": "xero_code",
+                "lineVAT": "vat"
+            },
+            "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_parts_sales",
+            "target_table": "parts_sales",
+            "rows": 38,
+            "primary_key": "saleId",
+            "columns": {
+                "saleId": "id",
+                "saleDealer": "dealer_id",
+                "saleDate": "date",
+                "saleTotal": "total",
+                "saleVAT": "vat",
+                "saleAddedBy": "added_by",
+                "saleContact": "contact_id",
+                "saleContactName": "contact_name",
+                "saleXeroId": "xero_id",
+                "saleReference": "reference",
+                "saleXeroTracking": "xero_tracking",
+                "saleQuote": "quote",
+                "saleXeroCode": "xero_code"
+            },
+            "auto_increment_column": "saleId"
+        },
+        {
+            "source_table": "sys_dealer_parts_sales_lines",
+            "target_table": "parts_sales_lines",
+            "rows": 35,
+            "primary_key": "lineId",
+            "columns": {
+                "lineId": "id",
+                "lineSale": "sale_id",
+                "linePart": "part_id",
+                "lineQTY": "qty",
+                "linePrice": "price",
+                "lineVAT": "vat",
+                "lineTotal": "total",
+                "lineDescription": "description",
+                "linePartCode": "part_code",
+                "lineDiscount": "discount",
+                "lineAdditionalDescription": "additional_description",
+                "lineXeroCCode": "xero_c_code"
+            },
+            "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_pipelines_categories",
+            "target_table": "pipelines_categories",
+            "rows": 6,
+            "primary_key": "catId",
+            "columns": {
+                "catId": "id",
+                "catName": "name",
+                "catDealer": "dealer_id",
+                "catStatus": "status",
+                "catJobStatus": "job_status",
+                "catMandatory": "mandatory"
+            },
+            "auto_increment_column": "catId"
+        },
+        {
+            "source_table": "sys_dealer_plans",
+            "target_table": "plans",
+            "rows": 11,
+            "primary_key": "planId",
+            "columns": {
+                "planId": "id",
+                "planProduct": "product",
+                "planNickname": "nickname",
+                "planInterval": "interval",
+                "planAmount": "amount",
+                "planCurrency": "currency"
+            },
+            "auto_increment_column": "planId"
+        },
+        {
+            "source_table": "sys_dealer_reports",
+            "target_table": "reports",
+            "rows": 45,
+            "primary_key": "reportId",
+            "columns": {
+                "reportId": "id",
+                "reportDealer": "dealer_id",
+                "reportTitle": "title",
+                "reportSection": "section",
+                "reportCreatedDate": "created_date",
+                "reportCreatedBy": "created_by",
+                "reportStatus": "status",
+                "reportFields": "fields",
+                "reportRules": "rules",
+                "reportShare": "share"
+            },
+            "auto_increment_column": "reportId"
+        },
+        {
+            "source_table": "sys_dealer_sales",
+            "target_table": "sales",
+            "rows": 1862,
+            "primary_key": "saleId",
+            "columns": {
+                "saleId": "id",
+                "saleVehicle": "vehicle_id",
+                "saleDate": "date",
+                "saleExpectedDate": "expected_date",
+                "saleStatus": "status",
+                "saleRetailPrice": "retail_price",
+                "saleDiscount": "discount",
+                "saleSalesperson": "salesperson_id",
+                "saleVAT": "vat",
+                "saleCosts": "costs",
+                "saleNetProfit": "net_profit",
+                "saleGrossProfit": "gross_profit",
+                "saleCostsVAT": "costs_vat",
+                "saleCustomer": "customer_id",
+                "saleCustomerName": "customer_name",
+                "saleParts": "parts",
+                "salePartsVAT": "parts_vat",
+                "saleSalespersonName": "salesperson_name",
+                "saleNetInvoice": "net_invoice",
+                "saleDealer": "dealer_id",
+                "saleDays": "days",
+                "saleKeyTerms": "key_terms",
+                "saleXeroId": "xero_id",
+                "saleGrossNetProfit": "gross_net_profit",
+                "saleFinanceSubsidy": "finance_subsidy"
+            },
+            "auto_increment_column": "saleId"
+        },
+        {
+            "source_table": "sys_dealer_sales_extras",
+            "target_table": "sales_extras",
+            "rows": 1891,
+            "primary_key": "extraId",
+            "columns": {
+                "extraId": "id",
+                "extraDateRecorded": "date_recorded",
+                "extraRecordedBy": "recorded_by",
+                "extraVATType": "vat_type_id",
+                "extraVATScheme": "vat_scheme",
+                "extraOdometer": "odometer",
+                "extraWarrantyExpiry": "warranty_expiry",
+                "extraPaymentMethod": "payment_method",
+                "extraOdometerType": "odometer_type",
+                "extraTradeIn": "trade_in",
+                "extraTradeVehicle": "trade_vehicle_id",
+                "extraCustomFields": "custom_fields",
+                "extraInvoicedMethod": "invoiced_method",
+                "extraXeroTracking": "xero_tracking",
+                "extraDepositPayments": "deposit_payments",
+                "extraCompany": "company"
+            },
+            "auto_increment_column": null
+        },
+        {
+            "source_table": "sys_dealer_schedule",
+            "target_table": "schedules",
+            "rows": 22012,
+            "primary_key": "eventId",
+            "columns": {
+                "eventId": "id",
+                "eventDealer": "dealer_id",
+                "eventJob": "job_id",
+                "eventUser": "user_id",
+                "eventCreatedDate": "created_date",
+                "eventStart": "start",
+                "eventLength": "length",
+                "eventStatus": "status",
+                "eventDetails": "details",
+                "eventCompletedBy": "completed_by_id"
+            },
+            "auto_increment_column": "eventId"
+        },
+        {
+            "source_table": "sys_dealer_schedule_timelog",
+            "target_table": "schedule_time_logs",
+            "rows": 56,
+            "primary_key": "timeId",
+            "columns": {
+                "timeId": "id",
+                "timeUser": "user_id",
+                "timeEvent": "event_id",
+                "timeStart": "start",
+                "timeEnd": "end",
+                "timeUpdatedBy": "updated_by_id",
+                "timeStatus": "status"
+            },
+            "auto_increment_column": "timeId"
+        },
+        {
+            "source_table": "sys_dealer_subscription",
+            "target_table": "subscriptions",
+            "rows": 2,
+            "primary_key": "subsId",
+            "columns": {
+                "subsId": "id",
+                "subsStatus": "status",
+                "subPlan": "plan_id",
+                "subTrial_end": "trial_end",
+                "subPeriodStart": "period_start",
+                "subPeriodEnd": "period_end",
+                "subDealer": "dealer_id"
+            },
+            "auto_increment_column": "subsId"
+        },
+        {
+            "source_table": "sys_dealer_target_hours",
+            "target_table": "target_hours",
+            "rows": 169,
+            "primary_key": "targetId",
+            "columns": {
+                "targetId": "id",
+                "targetUser": "user_id",
+                "targetDealer": "dealer_id",
+                "targetDescription": "description",
+                "targetStart": "start",
+                "targetEnd": "end",
+                "targetColor": "color",
+                "targetGroupId": "group_id",
+                "targetType": "type",
+                "targetNotes": "notes"
+            },
+            "auto_increment_column": "targetId"
+        },
+        {
+            "source_table": "sys_dealer_vat_types",
+            "target_table": "vat_types",
+            "rows": 28,
+            "primary_key": "vatId",
+            "columns": {
+                "vatId": "id",
+                "vatDealer": "dealer_id",
+                "vatName": "name",
+                "vatRate": "rate",
+                "vatStatus": "status",
+                "vatScheme": "scheme",
+                "vatType": "type",
+                "vatParts": "parts",
+                "vatPartsType": "parts_type"
+            },
+            "auto_increment_column": "vatId"
+        },
+        {
+            "source_table": "sys_dealer_vehicles",
+            "target_table": "vehicles",
+            "rows": 1794,
+            "primary_key": "vehicleId",
+            "columns": {
+                "vehicleId": "id",
+                "vehicleModel": "model_id",
+                "vehicleTrim": "trim",
+                "vehicleRegistration": "registration",
+                "vehicleChassis": "chassis",
+                "vehicleRegBook": "reg_book",
+                "vehicleStatus": "status",
+                "vehiclePurchasePrice": "purchase_price",
+                "vehicleVATType": "vat_type_id",
+                "vehicleDealer": "dealer_id",
+                "vehicleDateBought": "date_bought",
+                "vehicleCreatedDate": "created_date",
+                "vehicleAddedBy": "added_by",
+                "vehicleStockNumber": "stock_number",
+                "vehicleSupplier": "supplier_id",
+                "vehicleStickerPrice": "sticker_price",
+                "vehicleCategory": "category_id",
+                "vehicleMakeName": "make_name",
+                "vehicleModelName": "model_name",
+                "vehicleSupplierName": "supplier_name",
+                "vehicleType": "type",
+                "vehicleReadyForSale": "ready_for_sale",
+                "vehicleVAT": "vat",
+                "vehicleXeroId": "xero_id",
+                "vehicleTotalCost": "total_cost",
+                "vehicleTotalCostIncVAT": "total_cost_inc_vat",
+                "vehicleArchive": "archive",
+                "vehicleArchiveReason": "archive_reason",
+                "vehicleArchiveBy": "archive_by",
+                "vehicleTypeId": "type_id"
+            },
+            "auto_increment_column": "vehicleId"
+        },
+        {
+            "source_table": "sys_dealer_vehicle_documents",
+            "target_table": "vehicle_documents",
+            "rows": 4,
+            "primary_key": "docId",
+            "columns": {
+                "docId": "id",
+                "docVehicle": "vehicle_id",
+                "docName": "name",
+                "docFile": "file",
+                "docMime": "mime",
+                "docSize": "size",
+                "docCreated": "created",
+                "docCreatedBy": "created_by_id",
+                "docDealer": "dealer_id"
+            },
+            "auto_increment_column": "docId"
+        },
+        {
+            "source_table": "sys_dealer_vehicle_extras",
+            "target_table": "vehicle_extras",
+            "rows": 1769,
+            "primary_key": "extraId",
+            "columns": {
+                "extraId": "id",
+                "extraColour": "colour",
+                "extraEngine": "engine",
+                "extraImage": "image",
+                "extraBody": "body",
+                "extraFirstReg": "first_reg",
+                "extraNCTExpiry": "nct_expiry",
+                "extraStockingBalance": "stocking_balance",
+                "extraStockProvision": "stock_provision",
+                "extraYear": "year",
+                "extraFuel": "fuel",
+                "extraOdometer": "odometer",
+                "extraOdometerType": "odometer_type",
+                "extraKeyLocation": "key_location",
+                "extraKeyPosition": "key_position",
+                "extraAdvertise": "advertise",
+                "extraImported": "imported",
+                "extraImportData": "import_data",
+                "extraCustom": "custom",
+                "extraTradeIn": "trade_in",
+                "extraKeyLocationText": "key_location_text",
+                "extraTradeInContact": "trade_in_contact_id",
+                "extraPriceCheck": "price_check",
+                "extraLastCheck": "last_check",
+                "extraVehicleDescription": "vehicle_description",
+                "extraFeatures": "features",
+                "extraIncVATPriceAPI": "inc_vat_price_api",
+                "extraFinanceOptionAPI": "finance_option_api",
+                "extraEmissions": "emissions",
+                "extraOwners": "owners",
+                "extraDoors": "doors",
+                "extraBHP": "bhp",
+                "extraMPG": "mpg",
+                "extraSeats": "seats",
+                "extraRoadTax": "road_tax",
+                "extraTaxClass": "tax_class",
+                "extraTransmission": "transmission",
+                "extraVehicleAPI": "vehicle_api",
+                "extraXeroTracking": "xero_tracking"
+            },
+            "auto_increment_column": "extraId"
+        },
+        {
+            "source_table": "sys_dealer_vehicle_logs",
+            "target_table": "vehicle_logs",
+            "rows": 0,
+            "primary_key": "logId",
+            "columns": {
+                "logId": "id",
+                "logDealer": "dealer_id",
+                "logVehicle": "vehicle_id",
+                "logVehicleStockNumber": "vehicle_stock_number",
+                "logVehicleRegistration": "vehicle_registration",
+                "logVehicleName": "vehicle_name",
+                "logField": "field",
+                "logFieldLabel": "field_label",
+                "logValueType": "value_type",
+                "logEvent": "event",
+                "logOldData": "old_data",
+                "logNewData": "new_data",
+                "logOldValue": "old_value",
+                "logNewValue": "new_value",
+                "logUserId": "user_id",
+                "logUser": "user",
+                "logDate": "date"
+            },
+            "auto_increment_column": "logId"
+        },
+        {
+            "source_table": "sys_dealer_vehicle_type",
+            "target_table": "vehicle_types",
+            "rows": 13,
+            "primary_key": "typeId",
+            "columns": {
+                "typeId": "id",
+                "type": "type",
+                "typeDealer": "dealer_id",
+                "typeStatus": "status",
+                "typeName": "name",
+                "typeXeroPCode": "xero_p_code",
+                "typeXeroSCode": "xero_s_code",
+                "typeIncludeCurrentStockCalc": "include_current_stock_calc",
+                "typeIncludeDaysInStockCalc": "include_days_in_stock_calc",
+                "typeIncludeVehicleStockCalc": "include_vehicle_stock_calc",
+                "typeIncludeRetailAverageCalc": "include_retail_average_calc",
+                "typeIncludeSoldDaysInStockCalc": "include_sold_days_in_stock_calc"
+            },
+            "auto_increment_column": "typeId"
+        },
+        {
+            "source_table": "sys_dealer_vehicle_type_logs",
+            "target_table": "vehicle_type_logs",
+            "rows": 17,
+            "primary_key": "logId",
+            "columns": {
+                "logId": "id",
+                "logUser": "user_id",
+                "logAction": "action",
+                "logDate": "date",
+                "logData": "data",
+                "logVehicleType": "vehicle_type_id"
+            },
+            "auto_increment_column": "logId"
+        },
+        {
+            "source_table": "sys_dealer_views",
+            "target_table": "views",
+            "rows": 48,
+            "primary_key": "viewId",
+            "columns": {
+                "viewId": "id",
+                "viewDealer": "dealer_id",
+                "viewTitle": "title",
+                "viewStatus": "status",
+                "viewCreatedBy": "created_by",
+                "viewCreatedDate": "created_date",
+                "viewSection": "section",
+                "viewFields": "fields",
+                "viewShare": "share"
+            },
+            "auto_increment_column": "viewId"
+        },
+        {
+            "source_table": "sys_email_templates",
+            "target_table": "system_email_templates",
+            "rows": 0,
+            "primary_key": "tempId",
+            "columns": {
+                "tempId": "id",
+                "tempTitle": "title",
+                "tempSubject": "subject",
+                "tempContent": "content",
+                "tempStatus": "status",
+                "tempSite": "site_id",
+                "tempFrom": "from",
+                "tempReply": "reply"
+            },
+            "auto_increment_column": "tempId"
+        },
+        {
+            "source_table": "sys_error_logs",
+            "target_table": "error_logs",
+            "rows": 52,
+            "primary_key": "errId",
+            "columns": {
+                "errId": "id",
+                "errPublicId": "public_id",
+                "errCode": "code",
+                "errDate": "date",
+                "errDealer": "dealer_id",
+                "errUserId": "user_id",
+                "errUserName": "user_name",
+                "errSection": "section",
+                "errSubsection": "subsection",
+                "errObjectType": "object_type",
+                "errObjectId": "object_id",
+                "errObjectKey": "object_key",
+                "errMethod": "method",
+                "errHost": "host",
+                "errUri": "uri",
+                "errReferrer": "referrer",
+                "errMessage": "message",
+                "errPublicMessage": "public_message",
+                "errFile": "file",
+                "errLine": "line_id",
+                "errRequestData": "request_data",
+                "errTrace": "trace"
+            },
+            "auto_increment_column": "errId"
+        },
+        {
+            "source_table": "sys_layouts",
+            "target_table": "layouts",
+            "rows": 5,
+            "primary_key": "layoutId",
+            "columns": {
+                "layoutId": "id",
+                "layoutTitle": "title",
+                "layoutStructure": "structure"
+            },
+            "auto_increment_column": "layoutId"
+        },
+        {
+            "source_table": "sys_menus",
+            "target_table": "menus",
+            "rows": 3,
+            "primary_key": "menuId",
+            "columns": {
+                "menuId": "id",
+                "menuName": "name",
+                "menuItems": "items",
+                "menuPosition": "position",
+                "menuStatus": "status",
+                "menuSite": "site_id"
+            },
+            "auto_increment_column": "menuId"
+        },
+        {
+            "source_table": "sys_meta_data",
+            "target_table": "meta_data",
+            "rows": 0,
+            "primary_key": "dataId",
+            "columns": {
+                "dataId": "id",
+                "dataContent": "content",
+                "dataSite": "site_id",
+                "dataTitle": "title",
+                "dataStatus": "status",
+                "dataUrls": "urls",
+                "dataLocation": "location",
+                "dataCookieType": "cookie_type"
+            },
+            "auto_increment_column": "dataId"
+        },
+        {
+            "source_table": "sys_new_dealers_request",
+            "target_table": "new_dealer_requests",
+            "rows": 0,
+            "primary_key": "dealerId",
+            "columns": {
+                "dealerId": "id",
+                "dealerRequirer": "requirer",
+                "dealerName": "name",
+                "dealerEmail": "email",
+                "dealerPhone": "phone",
+                "dealerCreated": "created"
+            },
+            "auto_increment_column": "dealerId"
+        },
+        {
+            "source_table": "sys_notifications",
+            "target_table": "notifications",
+            "rows": 0,
+            "primary_key": "noteId",
+            "columns": {
+                "noteId": "id",
+                "noteTitle": "title",
+                "noteStatus": "status",
+                "noteLink": "link",
+                "noteDate": "date",
+                "noteIcon": "icon",
+                "noteType": "type"
+            },
+            "auto_increment_column": "noteId"
+        },
+        {
+            "source_table": "sys_options",
+            "target_table": "options",
+            "rows": 30,
+            "primary_key": "optionId",
+            "columns": {
+                "optionId": "id",
+                "optionTitle": "title",
+                "optionValue": "value"
+            },
+            "auto_increment_column": "optionId"
+        },
+        {
+            "source_table": "sys_pages",
+            "target_table": "pages",
+            "rows": 6,
+            "primary_key": "pageId",
+            "columns": {
+                "pageId": "id",
+                "pageTitle": "title",
+                "pagePermalink": "permalink",
+                "pageDescription": "description",
+                "pageStatus": "status",
+                "pageMenuDisplay": "menu_display",
+                "pageLayout": "layout_id",
+                "pageSEO": "seo",
+                "pageParent": "parent_id",
+                "pageOrder": "order",
+                "pageProtected": "protected",
+                "pageSite": "site_id",
+                "pageDatePublished": "date_published",
+                "pageDateModified": "date_modified",
+                "pageBodyClass": "body_class"
+            },
+            "auto_increment_column": "pageId"
+        },
+        {
+            "source_table": "sys_push_subscriptions",
+            "target_table": "push_subscriptions",
+            "rows": 0,
+            "primary_key": "pushId",
+            "columns": {
+                "pushId": "id",
+                "pushSubscription": "subscription",
+                "pushTypes": "types"
+            },
+            "auto_increment_column": "pushId"
+        },
+        {
+            "source_table": "sys_redirects",
+            "target_table": "redirects",
+            "rows": 0,
+            "primary_key": "redirectId",
+            "columns": {
+                "redirectId": "id",
+                "redirectSource": "source",
+                "redirectTarget": "target",
+                "redirectType": "type_id",
+                "redirectStatus": "status"
+            },
+            "auto_increment_column": "redirectId"
+        },
+        {
+            "source_table": "sys_sites",
+            "target_table": "sites",
+            "rows": 1,
+            "primary_key": "siteId",
+            "columns": {
+                "siteId": "id",
+                "siteTitle": "title",
+                "siteDomain": "domain",
+                "siteStatus": "status",
+                "siteTheme": "theme",
+                "siteForceSSL": "force_ssl",
+                "siteForceRedirect": "force_redirect",
+                "siteForceWWW": "force_www",
+                "siteUsername": "username",
+                "sitePassword": "password",
+                "siteSEO": "seo",
+                "siteMaintenanceMode": "maintenance_mode"
+            },
+            "auto_increment_column": "siteId"
+        },
+        {
+            "source_table": "sys_site_aliases",
+            "target_table": "site_aliases",
+            "rows": 3,
+            "primary_key": "aliasId",
+            "columns": {
+                "aliasId": "id",
+                "aliasDomain": "domain",
+                "aliasSite": "site_id",
+                "aliasStatus": "status"
+            },
+            "auto_increment_column": "aliasId"
+        },
+        {
+            "source_table": "sys_users",
+            "target_table": "users",
+            "rows": 48,
+            "primary_key": "userId",
+            "columns": {
+                "userId": "id",
+                "userName": "name",
+                "userEmail": "email",
+                "userPassword": "password",
+                "userStatus": "status",
+                "userAuthCode": "auth_code",
+                "userDetails": "details",
+                "userDate": "date",
+                "userIPAddress": "ip_address",
+                "userHolidays": "holidays",
+                "userAbsences": "absences"
+            },
+            "auto_increment_column": "userId"
+        }
+    ]
+}

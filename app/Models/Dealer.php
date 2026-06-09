@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Dealer extends LegacyModel
+{
+    protected $table = 'dealers';
+
+    public function absences(): HasMany
+    {
+        return $this->hasMany(Absence::class, 'dealer_id', 'id');
+    }
+
+    public function apiLogs(): HasMany
+    {
+        return $this->hasMany(ApiLog::class, 'dealer_id', 'id');
+    }
+
+    public function appliedCosts(): HasMany
+    {
+        return $this->hasMany(AppliedCost::class, 'dealer_id', 'id');
+    }
+
+    public function automations(): HasMany
+    {
+        return $this->hasMany(Automation::class, 'dealer_id', 'id');
+    }
+
+    public function breakPeriods(): HasMany
+    {
+        return $this->hasMany(BreakPeriod::class, 'dealer_id', 'id');
+    }
+
+    public function categories(): HasMany
+    {
+        return $this->hasMany(Category::class, 'dealer_id', 'id');
+    }
+
+    public function closedPipeline(): BelongsTo
+    {
+        return $this->belongsTo(PipelineCategory::class, 'closed_pipeline_id', 'id');
+    }
+
+    public function contactDeposits(): HasMany
+    {
+        return $this->hasMany(ContactDeposit::class, 'dealer_id', 'id');
+    }
+
+    public function contacts(): HasMany
+    {
+        return $this->hasMany(Contact::class, 'dealer_id', 'id');
+    }
+
+    public function costs(): HasMany
+    {
+        return $this->hasMany(Cost::class, 'dealer_id', 'id');
+    }
+
+    public function customCategories(): HasMany
+    {
+        return $this->hasMany(CustomCategory::class, 'dealer_id', 'id');
+    }
+
+    public function customFields(): HasMany
+    {
+        return $this->hasMany(CustomField::class, 'dealer_id', 'id');
+    }
+
+    public function emailTemplates(): HasMany
+    {
+        return $this->hasMany(EmailTemplate::class, 'dealer_id', 'id');
+    }
+
+    public function errorLogs(): HasMany
+    {
+        return $this->hasMany(ErrorLog::class, 'dealer_id', 'id');
+    }
+
+    public function financeCompanies(): HasMany
+    {
+        return $this->hasMany(FinanceCompany::class, 'dealer_id', 'id');
+    }
+
+    public function integrations(): HasMany
+    {
+        return $this->hasMany(Integration::class, 'dealer_id', 'id');
+    }
+
+    public function jobCardLogs(): HasMany
+    {
+        return $this->hasMany(JobCardLog::class, 'dealer_id', 'id');
+    }
+
+    public function jobCardNotifications(): HasMany
+    {
+        return $this->hasMany(JobCardNotification::class, 'dealer_id', 'id');
+    }
+
+    public function jobCardPipelines(): HasMany
+    {
+        return $this->hasMany(JobCardPipeline::class, 'dealer_id', 'id');
+    }
+
+    public function jobCardTemplates(): HasMany
+    {
+        return $this->hasMany(JobCardTemplate::class, 'dealer_id', 'id');
+    }
+
+    public function jobCards(): HasMany
+    {
+        return $this->hasMany(JobCard::class, 'dealer_id', 'id');
+    }
+
+    public function keyboards(): HasMany
+    {
+        return $this->hasMany(Keyboard::class, 'dealer_id', 'id');
+    }
+
+    public function leadVehicles(): HasMany
+    {
+        return $this->hasMany(LeadVehicle::class, 'dealer_id', 'id');
+    }
+
+    public function leads(): HasMany
+    {
+        return $this->hasMany(Lead::class, 'dealer_id', 'id');
+    }
+
+    public function links(): HasMany
+    {
+        return $this->hasMany(Link::class, 'dealer_id', 'id');
+    }
+
+    public function notes(): HasMany
+    {
+        return $this->hasMany(Note::class, 'dealer_id', 'id');
+    }
+
+    public function openingTimes(): HasMany
+    {
+        return $this->hasMany(OpeningTime::class, 'dealer_id', 'id');
+    }
+
+    public function overheadTransactionDocuments(): HasMany
+    {
+        return $this->hasMany(OverheadTransactionDocument::class, 'dealer_id', 'id');
+    }
+
+    public function overheadTransactions(): HasMany
+    {
+        return $this->hasMany(OverheadTransaction::class, 'dealer_id', 'id');
+    }
+
+    public function pageChecks(): HasMany
+    {
+        return $this->hasMany(PageCheck::class, 'dealer_id', 'id');
+    }
+
+    public function partPurchases(): HasMany
+    {
+        return $this->hasMany(PartPurchase::class, 'dealer_id', 'id');
+    }
+
+    public function partSales(): HasMany
+    {
+        return $this->hasMany(PartSale::class, 'dealer_id', 'id');
+    }
+
+    public function parts(): HasMany
+    {
+        return $this->hasMany(Part::class, 'dealer_id', 'id');
+    }
+
+    public function pipelineCategories(): HasMany
+    {
+        return $this->hasMany(PipelineCategory::class, 'dealer_id', 'id');
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(Report::class, 'dealer_id', 'id');
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'dealer_id', 'id');
+    }
+
+    public function savedViews(): HasMany
+    {
+        return $this->hasMany(SavedView::class, 'dealer_id', 'id');
+    }
+
+    public function scheduleEntries(): HasMany
+    {
+        return $this->hasMany(ScheduleEntry::class, 'dealer_id', 'id');
+    }
+
+    public function subscription(): BelongsTo
+    {
+        return $this->belongsTo(Subscription::class, 'subscription_id', 'id');
+    }
+
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class, 'dealer_id', 'id');
+    }
+
+    public function targetHours(): HasMany
+    {
+        return $this->hasMany(TargetHour::class, 'dealer_id', 'id');
+    }
+
+    public function vatTypes(): HasMany
+    {
+        return $this->hasMany(VatType::class, 'dealer_id', 'id');
+    }
+
+    public function vehicleDocuments(): HasMany
+    {
+        return $this->hasMany(VehicleDocument::class, 'dealer_id', 'id');
+    }
+
+    public function vehicleLogs(): HasMany
+    {
+        return $this->hasMany(VehicleLog::class, 'dealer_id', 'id');
+    }
+
+    public function vehicleTypes(): HasMany
+    {
+        return $this->hasMany(VehicleType::class, 'dealer_id', 'id');
+    }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class, 'dealer_id', 'id');
+    }
+}

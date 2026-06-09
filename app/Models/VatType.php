@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class VatType extends LegacyModel
+{
+    protected $table = 'vat_types';
+
+    public function dealer(): BelongsTo
+    {
+        return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
+    }
+
+    public function saleExtras(): HasMany
+    {
+        return $this->hasMany(SaleExtra::class, 'vat_type_id', 'id');
+    }
+
+    public function vehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class, 'vat_type_id', 'id');
+    }
+}

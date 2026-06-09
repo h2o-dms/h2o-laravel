@@ -1,0 +1,1043 @@
+{
+    "generated_at": "2026-06-09T10:44:34.110474Z",
+    "connection": "mysql",
+    "applied_foreign_keys": [
+        {
+            "table": "absences",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "absences_dealer_id_foreign"
+        },
+        {
+            "table": "absences",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "absences_user_id_foreign"
+        },
+        {
+            "table": "api_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "api_logs_dealer_id_foreign",
+            "zero_value_rows": "12"
+        },
+        {
+            "table": "applied_costs",
+            "column": "cost_id",
+            "references": "costs",
+            "references_column": "id",
+            "name": "applied_costs_cost_id_foreign"
+        },
+        {
+            "table": "applied_costs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "applied_costs_dealer_id_foreign"
+        },
+        {
+            "table": "applied_costs",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "applied_costs_vehicle_id_foreign"
+        },
+        {
+            "table": "automations",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "automations_dealer_id_foreign",
+            "orphan_rows": "4",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "breaks",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "breaks_dealer_id_foreign"
+        },
+        {
+            "table": "categories",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "categories_dealer_id_foreign"
+        },
+        {
+            "table": "contact_deposits",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "contact_deposits_contact_id_foreign"
+        },
+        {
+            "table": "contact_deposits",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "contact_deposits_dealer_id_foreign"
+        },
+        {
+            "table": "contact_deposits",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "contact_deposits_user_id_foreign"
+        },
+        {
+            "table": "contacts",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "contacts_dealer_id_foreign"
+        },
+        {
+            "table": "contents",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "contents_site_id_foreign"
+        },
+        {
+            "table": "costs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "costs_dealer_id_foreign"
+        },
+        {
+            "table": "custom_categories",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "custom_categories_dealer_id_foreign"
+        },
+        {
+            "table": "custom_fields",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "custom_fields_dealer_id_foreign"
+        },
+        {
+            "table": "dealers",
+            "column": "closed_pipeline_id",
+            "references": "pipelines_categories",
+            "references_column": "id",
+            "name": "dealers_closed_pipeline_id_foreign",
+            "zero_value_rows": "2"
+        },
+        {
+            "table": "dealers",
+            "column": "subscription_id",
+            "references": "subscriptions",
+            "references_column": "id",
+            "name": "dealers_subscription_id_foreign",
+            "zero_value_rows": "2",
+            "orphan_rows": "2",
+            "cleanup_action": "nullify_invalid_references"
+        },
+        {
+            "table": "email_templates",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "email_templates_dealer_id_foreign",
+            "zero_value_rows": "1",
+            "orphan_rows": "2",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "error_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "error_logs_dealer_id_foreign",
+            "zero_value_rows": "11"
+        },
+        {
+            "table": "error_logs",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "error_logs_user_id_foreign",
+            "zero_value_rows": "11"
+        },
+        {
+            "table": "finance_companies",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "finance_companies_dealer_id_foreign"
+        },
+        {
+            "table": "integrations",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "integrations_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards",
+            "column": "closed_pipeline_id",
+            "references": "pipelines_categories",
+            "references_column": "id",
+            "name": "job_cards_closed_pipeline_id_foreign",
+            "zero_value_rows": "8"
+        },
+        {
+            "table": "job_cards",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "job_cards_contact_id_foreign",
+            "zero_value_rows": "4099"
+        },
+        {
+            "table": "job_cards",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards",
+            "column": "pipeline_id",
+            "references": "job_cards_pipelines",
+            "references_column": "id",
+            "name": "job_cards_pipeline_id_foreign",
+            "zero_value_rows": "8"
+        },
+        {
+            "table": "job_cards",
+            "column": "type_id",
+            "references": "pipelines_categories",
+            "references_column": "id",
+            "name": "job_cards_type_id_foreign",
+            "zero_value_rows": "21231"
+        },
+        {
+            "table": "job_cards",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "job_cards_vehicle_id_foreign",
+            "zero_value_rows": "19080"
+        },
+        {
+            "table": "job_cards",
+            "column": "warranty_partner_id",
+            "references": "finance_companies",
+            "references_column": "id",
+            "name": "job_cards_warranty_partner_id_foreign",
+            "zero_value_rows": "2"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "approved_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_approved_by_id_foreign"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_extras_id_foreign",
+            "orphan_rows": "2",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "send_to_approval_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_send_to_approval_by_id_foreign"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "send_to_technician_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_send_to_technician_id_foreign",
+            "zero_value_rows": "21272"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "technician_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_technician_id_foreign",
+            "zero_value_rows": "17034"
+        },
+        {
+            "table": "job_cards_faults",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_faults_job_card_id_foreign",
+            "orphan_rows": "1",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "job_cards_lines",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_lines_job_card_id_foreign",
+            "orphan_rows": "36",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "job_cards_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_logs_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards_logs",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_logs_job_card_id_foreign",
+            "orphan_rows": "1",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "job_cards_notes_carried_out",
+            "column": "job_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_notes_carried_out_job_id_foreign"
+        },
+        {
+            "table": "job_cards_notes_outstanding",
+            "column": "job_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_notes_outstanding_job_id_foreign"
+        },
+        {
+            "table": "job_cards_notifications",
+            "column": "closed_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_notifications_closed_by_id_foreign"
+        },
+        {
+            "table": "job_cards_notifications",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_notifications_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards_pipelines",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_pipelines_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards_pipelines",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_pipelines_user_id_foreign"
+        },
+        {
+            "table": "job_cards_templates",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_templates_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards_vehicle_details",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_vehicle_details_job_card_id_foreign"
+        },
+        {
+            "table": "keyboards",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "keyboards_dealer_id_foreign"
+        },
+        {
+            "table": "lead_vehicles",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "lead_vehicles_dealer_id_foreign"
+        },
+        {
+            "table": "lead_vehicles",
+            "column": "lead_id",
+            "references": "leads",
+            "references_column": "id",
+            "name": "lead_vehicles_lead_id_foreign"
+        },
+        {
+            "table": "lead_vehicles",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "lead_vehicles_vehicle_id_foreign"
+        },
+        {
+            "table": "leads",
+            "column": "customer_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "leads_customer_id_foreign"
+        },
+        {
+            "table": "leads",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "leads_dealer_id_foreign"
+        },
+        {
+            "table": "leads",
+            "column": "salesperson_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "leads_salesperson_id_foreign"
+        },
+        {
+            "table": "links",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "links_contact_id_foreign"
+        },
+        {
+            "table": "links",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "links_dealer_id_foreign"
+        },
+        {
+            "table": "links",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "links_vehicle_id_foreign"
+        },
+        {
+            "table": "menus",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "menus_site_id_foreign"
+        },
+        {
+            "table": "meta_data",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "meta_data_site_id_foreign"
+        },
+        {
+            "table": "notes",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "notes_dealer_id_foreign"
+        },
+        {
+            "table": "notes",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "notes_vehicle_id_foreign",
+            "zero_value_rows": "25"
+        },
+        {
+            "table": "opening_times",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "opening_times_dealer_id_foreign"
+        },
+        {
+            "table": "overheads_transactions",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "overheads_transactions_contact_id_foreign"
+        },
+        {
+            "table": "overheads_transactions",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "overheads_transactions_dealer_id_foreign"
+        },
+        {
+            "table": "overheads_transactions_documents",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "overheads_transactions_documents_dealer_id_foreign"
+        },
+        {
+            "table": "overheads_transactions_documents",
+            "column": "transaction_id",
+            "references": "overheads_transactions",
+            "references_column": "id",
+            "name": "overheads_transactions_documents_transaction_id_foreign"
+        },
+        {
+            "table": "overheads_transactions_lines",
+            "column": "overhead_id",
+            "references": "costs",
+            "references_column": "id",
+            "name": "overheads_transactions_lines_overhead_id_foreign"
+        },
+        {
+            "table": "overheads_transactions_lines",
+            "column": "transaction_id",
+            "references": "overheads_transactions",
+            "references_column": "id",
+            "name": "overheads_transactions_lines_transaction_id_foreign"
+        },
+        {
+            "table": "page_checks",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "page_checks_dealer_id_foreign"
+        },
+        {
+            "table": "page_checks",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "page_checks_user_id_foreign"
+        },
+        {
+            "table": "pages",
+            "column": "layout_id",
+            "references": "layouts",
+            "references_column": "id",
+            "name": "pages_layout_id_foreign"
+        },
+        {
+            "table": "pages",
+            "column": "parent_id",
+            "references": "pages",
+            "references_column": "id",
+            "name": "pages_parent_id_foreign",
+            "zero_value_rows": "4"
+        },
+        {
+            "table": "pages",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "pages_site_id_foreign"
+        },
+        {
+            "table": "parts",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "parts_dealer_id_foreign"
+        },
+        {
+            "table": "parts",
+            "column": "last_supplier_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "parts_last_supplier_id_foreign"
+        },
+        {
+            "table": "parts_extras",
+            "column": "id",
+            "references": "parts",
+            "references_column": "id",
+            "name": "parts_extras_id_foreign"
+        },
+        {
+            "table": "parts_purchases",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "parts_purchases_contact_id_foreign"
+        },
+        {
+            "table": "parts_purchases",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "parts_purchases_dealer_id_foreign"
+        },
+        {
+            "table": "parts_purchases_lines",
+            "column": "part_id",
+            "references": "parts",
+            "references_column": "id",
+            "name": "parts_purchases_lines_part_id_foreign",
+            "orphan_rows": "32",
+            "cleanup_action": "nullify_invalid_references"
+        },
+        {
+            "table": "parts_purchases_lines",
+            "column": "purchase_id",
+            "references": "parts_purchases",
+            "references_column": "id",
+            "name": "parts_purchases_lines_purchase_id_foreign"
+        },
+        {
+            "table": "parts_sales",
+            "column": "contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "parts_sales_contact_id_foreign"
+        },
+        {
+            "table": "parts_sales",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "parts_sales_dealer_id_foreign"
+        },
+        {
+            "table": "parts_sales_lines",
+            "column": "part_id",
+            "references": "parts",
+            "references_column": "id",
+            "name": "parts_sales_lines_part_id_foreign"
+        },
+        {
+            "table": "parts_sales_lines",
+            "column": "sale_id",
+            "references": "parts_sales",
+            "references_column": "id",
+            "name": "parts_sales_lines_sale_id_foreign"
+        },
+        {
+            "table": "pipelines_categories",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "pipelines_categories_dealer_id_foreign",
+            "zero_value_rows": "6"
+        },
+        {
+            "table": "reports",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "reports_dealer_id_foreign",
+            "orphan_rows": "20",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "sales",
+            "column": "customer_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "sales_customer_id_foreign"
+        },
+        {
+            "table": "sales",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "sales_dealer_id_foreign"
+        },
+        {
+            "table": "sales",
+            "column": "salesperson_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "sales_salesperson_id_foreign"
+        },
+        {
+            "table": "sales",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "sales_vehicle_id_foreign"
+        },
+        {
+            "table": "sales_extras",
+            "column": "id",
+            "references": "sales",
+            "references_column": "id",
+            "name": "sales_extras_id_foreign",
+            "orphan_rows": "29",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "sales_extras",
+            "column": "trade_vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "sales_extras_trade_vehicle_id_foreign",
+            "zero_value_rows": "1880"
+        },
+        {
+            "table": "sales_extras",
+            "column": "vat_type_id",
+            "references": "vat_types",
+            "references_column": "id",
+            "name": "sales_extras_vat_type_id_foreign"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "event_id",
+            "references": "schedules",
+            "references_column": "id",
+            "name": "schedule_time_logs_event_id_foreign"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "updated_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedule_time_logs_updated_by_id_foreign",
+            "zero_value_rows": "5"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedule_time_logs_user_id_foreign"
+        },
+        {
+            "table": "schedules",
+            "column": "completed_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedules_completed_by_id_foreign"
+        },
+        {
+            "table": "schedules",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "schedules_dealer_id_foreign"
+        },
+        {
+            "table": "schedules",
+            "column": "job_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "schedules_job_id_foreign",
+            "orphan_rows": "2",
+            "cleanup_action": "nullify_invalid_references"
+        },
+        {
+            "table": "schedules",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedules_user_id_foreign",
+            "zero_value_rows": "26"
+        },
+        {
+            "table": "site_aliases",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "site_aliases_site_id_foreign"
+        },
+        {
+            "table": "subscriptions",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "subscriptions_dealer_id_foreign"
+        },
+        {
+            "table": "subscriptions",
+            "column": "plan_id",
+            "references": "plans",
+            "references_column": "id",
+            "name": "subscriptions_plan_id_foreign"
+        },
+        {
+            "table": "system_email_templates",
+            "column": "site_id",
+            "references": "sites",
+            "references_column": "id",
+            "name": "system_email_templates_site_id_foreign"
+        },
+        {
+            "table": "target_hours",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "target_hours_dealer_id_foreign"
+        },
+        {
+            "table": "target_hours",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "target_hours_user_id_foreign"
+        },
+        {
+            "table": "vat_types",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vat_types_dealer_id_foreign"
+        },
+        {
+            "table": "vehicle_documents",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vehicle_documents_dealer_id_foreign"
+        },
+        {
+            "table": "vehicle_documents",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "vehicle_documents_vehicle_id_foreign"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "vehicle_extras_id_foreign"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "trade_in_contact_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "vehicle_extras_trade_in_contact_id_foreign"
+        },
+        {
+            "table": "vehicle_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vehicle_logs_dealer_id_foreign"
+        },
+        {
+            "table": "vehicle_logs",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "vehicle_logs_user_id_foreign"
+        },
+        {
+            "table": "vehicle_logs",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "vehicle_logs_vehicle_id_foreign"
+        },
+        {
+            "table": "vehicle_type_logs",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "vehicle_type_logs_user_id_foreign"
+        },
+        {
+            "table": "vehicle_type_logs",
+            "column": "vehicle_type_id",
+            "references": "vehicle_types",
+            "references_column": "id",
+            "name": "vehicle_type_logs_vehicle_type_id_foreign"
+        },
+        {
+            "table": "vehicle_types",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vehicle_types_dealer_id_foreign"
+        },
+        {
+            "table": "vehicles",
+            "column": "category_id",
+            "references": "categories",
+            "references_column": "id",
+            "name": "vehicles_category_id_foreign",
+            "zero_value_rows": "33"
+        },
+        {
+            "table": "vehicles",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vehicles_dealer_id_foreign",
+            "zero_value_rows": "25"
+        },
+        {
+            "table": "vehicles",
+            "column": "model_id",
+            "references": "models",
+            "references_column": "id",
+            "name": "vehicles_model_id_foreign",
+            "zero_value_rows": "187"
+        },
+        {
+            "table": "vehicles",
+            "column": "supplier_id",
+            "references": "contacts",
+            "references_column": "id",
+            "name": "vehicles_supplier_id_foreign",
+            "zero_value_rows": "691"
+        },
+        {
+            "table": "vehicles",
+            "column": "type_id",
+            "references": "vehicle_types",
+            "references_column": "id",
+            "name": "vehicles_type_id_foreign"
+        },
+        {
+            "table": "vehicles",
+            "column": "vat_type_id",
+            "references": "vat_types",
+            "references_column": "id",
+            "name": "vehicles_vat_type_id_foreign",
+            "zero_value_rows": "27"
+        },
+        {
+            "table": "views",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "views_dealer_id_foreign",
+            "orphan_rows": "5",
+            "cleanup_action": "delete_orphan_rows"
+        }
+    ],
+    "skipped_foreign_keys": [
+        {
+            "table": "opening_times",
+            "column": "group_id",
+            "references": "pipelines_categories",
+            "references_column": "id",
+            "name": "opening_times_group_id_foreign",
+            "reason": "column type mismatch [varchar(20)] vs [int(11)]"
+        },
+        {
+            "table": "target_hours",
+            "column": "group_id",
+            "references": "pipelines_categories",
+            "references_column": "id",
+            "name": "target_hours_group_id_foreign",
+            "reason": "column type mismatch [varchar(100)] vs [int(11)]"
+        }
+    ],
+    "temporal_zero_date_columns": [
+        {
+            "table": "job_cards",
+            "column": "date",
+            "data_type": "datetime",
+            "bad_value_rows": "4"
+        },
+        {
+            "table": "job_cards",
+            "column": "date_first_reg",
+            "data_type": "date",
+            "bad_value_rows": "9"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "final_check_date",
+            "data_type": "timestamp",
+            "bad_value_rows": "21225"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "next_service",
+            "data_type": "timestamp",
+            "bad_value_rows": "21224"
+        },
+        {
+            "table": "opening_times",
+            "column": "date",
+            "data_type": "datetime",
+            "bad_value_rows": "108"
+        },
+        {
+            "table": "pages",
+            "column": "date_published",
+            "data_type": "datetime",
+            "bad_value_rows": "2",
+            "requires_nullable_normalization": "yes"
+        },
+        {
+            "table": "parts",
+            "column": "last_bought",
+            "data_type": "timestamp",
+            "bad_value_rows": "9202"
+        },
+        {
+            "table": "parts",
+            "column": "last_sold",
+            "data_type": "timestamp",
+            "bad_value_rows": "9237"
+        },
+        {
+            "table": "sales",
+            "column": "expected_date",
+            "data_type": "datetime",
+            "bad_value_rows": "568"
+        },
+        {
+            "table": "sales_extras",
+            "column": "warranty_expiry",
+            "data_type": "datetime",
+            "bad_value_rows": "1826"
+        },
+        {
+            "table": "subscriptions",
+            "column": "trial_end",
+            "data_type": "datetime",
+            "bad_value_rows": "1",
+            "requires_nullable_normalization": "yes"
+        },
+        {
+            "table": "users",
+            "column": "date",
+            "data_type": "datetime",
+            "bad_value_rows": "39",
+            "requires_nullable_normalization": "yes"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "first_reg",
+            "data_type": "datetime",
+            "bad_value_rows": "1655"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "last_check",
+            "data_type": "date",
+            "bad_value_rows": "1"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "nct_expiry",
+            "data_type": "datetime",
+            "bad_value_rows": "1658"
+        }
+    ]
+}

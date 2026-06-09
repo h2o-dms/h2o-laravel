@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Contact extends LegacyModel
+{
+    protected $table = 'contacts';
+
+    public function contactDeposits(): HasMany
+    {
+        return $this->hasMany(ContactDeposit::class, 'contact_id', 'id');
+    }
+
+    public function dealer(): BelongsTo
+    {
+        return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
+    }
+
+    public function jobCards(): HasMany
+    {
+        return $this->hasMany(JobCard::class, 'contact_id', 'id');
+    }
+
+    public function lastSuppliedParts(): HasMany
+    {
+        return $this->hasMany(Part::class, 'last_supplier_id', 'id');
+    }
+
+    public function leads(): HasMany
+    {
+        return $this->hasMany(Lead::class, 'customer_id', 'id');
+    }
+
+    public function links(): HasMany
+    {
+        return $this->hasMany(Link::class, 'contact_id', 'id');
+    }
+
+    public function overheadTransactions(): HasMany
+    {
+        return $this->hasMany(OverheadTransaction::class, 'contact_id', 'id');
+    }
+
+    public function partPurchases(): HasMany
+    {
+        return $this->hasMany(PartPurchase::class, 'contact_id', 'id');
+    }
+
+    public function partSales(): HasMany
+    {
+        return $this->hasMany(PartSale::class, 'contact_id', 'id');
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'customer_id', 'id');
+    }
+
+    public function suppliedVehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class, 'supplier_id', 'id');
+    }
+
+    public function tradeInVehicleExtras(): HasMany
+    {
+        return $this->hasMany(VehicleExtra::class, 'trade_in_contact_id', 'id');
+    }
+}

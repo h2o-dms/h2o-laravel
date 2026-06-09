@@ -1,0 +1,299 @@
+{
+    "generated_at": "2026-06-09T10:45:21.149078Z",
+    "target_database": "cinch_laravel_import_test",
+    "zero_to_null_updates": [
+        {
+            "table": "api_logs",
+            "column": "dealer_id",
+            "affected_rows": 12
+        },
+        {
+            "table": "dealers",
+            "column": "closed_pipeline_id",
+            "affected_rows": 2
+        },
+        {
+            "table": "dealers",
+            "column": "subscription_id",
+            "affected_rows": 2
+        },
+        {
+            "table": "email_templates",
+            "column": "dealer_id",
+            "affected_rows": 1
+        },
+        {
+            "table": "error_logs",
+            "column": "dealer_id",
+            "affected_rows": 11
+        },
+        {
+            "table": "error_logs",
+            "column": "user_id",
+            "affected_rows": 11
+        },
+        {
+            "table": "job_cards",
+            "column": "closed_pipeline_id",
+            "affected_rows": 8
+        },
+        {
+            "table": "job_cards",
+            "column": "contact_id",
+            "affected_rows": 4099
+        },
+        {
+            "table": "job_cards",
+            "column": "pipeline_id",
+            "affected_rows": 8
+        },
+        {
+            "table": "job_cards",
+            "column": "type_id",
+            "affected_rows": 21231
+        },
+        {
+            "table": "job_cards",
+            "column": "vehicle_id",
+            "affected_rows": 19080
+        },
+        {
+            "table": "job_cards",
+            "column": "warranty_partner_id",
+            "affected_rows": 2
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "send_to_technician_id",
+            "affected_rows": 21270
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "technician_id",
+            "affected_rows": 17032
+        },
+        {
+            "table": "notes",
+            "column": "vehicle_id",
+            "affected_rows": 25
+        },
+        {
+            "table": "pages",
+            "column": "parent_id",
+            "affected_rows": 4
+        },
+        {
+            "table": "pipelines_categories",
+            "column": "dealer_id",
+            "affected_rows": 6
+        },
+        {
+            "table": "sales_extras",
+            "column": "trade_vehicle_id",
+            "affected_rows": 1854
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "updated_by_id",
+            "affected_rows": 5
+        },
+        {
+            "table": "schedules",
+            "column": "user_id",
+            "affected_rows": 26
+        },
+        {
+            "table": "vehicles",
+            "column": "category_id",
+            "affected_rows": 33
+        },
+        {
+            "table": "vehicles",
+            "column": "dealer_id",
+            "affected_rows": 25
+        },
+        {
+            "table": "vehicles",
+            "column": "model_id",
+            "affected_rows": 187
+        },
+        {
+            "table": "vehicles",
+            "column": "supplier_id",
+            "affected_rows": 691
+        },
+        {
+            "table": "vehicles",
+            "column": "vat_type_id",
+            "affected_rows": 27
+        }
+    ],
+    "zero_date_to_null_updates": [
+        {
+            "table": "job_cards",
+            "column": "date",
+            "data_type": "datetime",
+            "affected_rows": 4
+        },
+        {
+            "table": "job_cards",
+            "column": "date_first_reg",
+            "data_type": "date",
+            "affected_rows": 9
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "next_service",
+            "data_type": "timestamp",
+            "affected_rows": 21224
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "final_check_date",
+            "data_type": "timestamp",
+            "affected_rows": 21225
+        },
+        {
+            "table": "opening_times",
+            "column": "date",
+            "data_type": "datetime",
+            "affected_rows": 108
+        },
+        {
+            "table": "pages",
+            "column": "date_published",
+            "data_type": "datetime",
+            "affected_rows": 2
+        },
+        {
+            "table": "parts",
+            "column": "last_sold",
+            "data_type": "timestamp",
+            "affected_rows": 9237
+        },
+        {
+            "table": "parts",
+            "column": "last_bought",
+            "data_type": "timestamp",
+            "affected_rows": 9202
+        },
+        {
+            "table": "sales",
+            "column": "expected_date",
+            "data_type": "datetime",
+            "affected_rows": 568
+        },
+        {
+            "table": "sales_extras",
+            "column": "warranty_expiry",
+            "data_type": "datetime",
+            "affected_rows": 1826
+        },
+        {
+            "table": "subscriptions",
+            "column": "trial_end",
+            "data_type": "datetime",
+            "affected_rows": 1
+        },
+        {
+            "table": "users",
+            "column": "date",
+            "data_type": "datetime",
+            "affected_rows": 39
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "first_reg",
+            "data_type": "datetime",
+            "affected_rows": 1655
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "nct_expiry",
+            "data_type": "datetime",
+            "affected_rows": 1658
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "last_check",
+            "data_type": "date",
+            "affected_rows": 1
+        }
+    ],
+    "nullified_invalid_references": [
+        {
+            "table": "dealers",
+            "column": "subscription_id",
+            "references": "subscriptions",
+            "affected_rows": 2
+        },
+        {
+            "table": "parts_purchases_lines",
+            "column": "part_id",
+            "references": "parts",
+            "affected_rows": 32
+        },
+        {
+            "table": "schedules",
+            "column": "job_id",
+            "references": "job_cards",
+            "affected_rows": 2
+        }
+    ],
+    "deleted_orphan_rows": [
+        {
+            "table": "automations",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 4
+        },
+        {
+            "table": "email_templates",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 2
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "id",
+            "references": "job_cards",
+            "affected_rows": 2
+        },
+        {
+            "table": "job_cards_faults",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "affected_rows": 1
+        },
+        {
+            "table": "job_cards_lines",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "affected_rows": 36
+        },
+        {
+            "table": "job_cards_logs",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "affected_rows": 1
+        },
+        {
+            "table": "reports",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 20
+        },
+        {
+            "table": "sales_extras",
+            "column": "id",
+            "references": "sales",
+            "affected_rows": 29
+        },
+        {
+            "table": "views",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 5
+        }
+    ]
+}
