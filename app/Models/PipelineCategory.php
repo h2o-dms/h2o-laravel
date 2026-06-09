@@ -4,7 +4,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-
 class PipelineCategory extends LegacyModel
 {
     protected $table = 'pipelines_categories';
@@ -22,16 +21,6 @@ class PipelineCategory extends LegacyModel
     public function dealers(): HasMany
     {
         return $this->hasMany(Dealer::class, 'closed_pipeline_id', 'id');
-    }
-
-    public function openingTimes(): HasMany
-    {
-        return $this->hasMany(OpeningTime::class, 'group_id', 'id');
-    }
-
-    public function targetHours(): HasMany
-    {
-        return $this->hasMany(TargetHour::class, 'group_id', 'id');
     }
 
     public function typedJobCards(): HasMany

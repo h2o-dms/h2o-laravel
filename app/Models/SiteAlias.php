@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class SiteAlias extends LegacyModel
 {
     protected $table = 'site_aliases';

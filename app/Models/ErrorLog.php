@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class ErrorLog extends LegacyModel
 {
     protected $table = 'error_logs';

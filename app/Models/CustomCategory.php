@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class CustomCategory extends LegacyModel
 {
     protected $table = 'custom_categories';

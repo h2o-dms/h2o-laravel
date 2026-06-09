@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class SaleExtra extends LegacyModel
 {
     protected $table = 'sales_extras';

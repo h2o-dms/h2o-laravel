@@ -3,7 +3,13 @@
 This project includes a repeatable importer that reads the legacy MySQL database `cinch_local`
 and rebuilds it into the Laravel-facing database `cinch_laravel_local`.
 
-Command:
+One-shot rebuild command:
+
+```powershell
+php artisan legacy:rebuild --generate-models
+```
+
+Low-level import command:
 
 ```powershell
 php artisan legacy:import --fresh --map=database/schema/legacy_schema_map.json
@@ -47,6 +53,7 @@ Notes:
 
 - Source connection comes from `LEGACY_DB_*` in `.env`.
 - Target connection comes from the default `DB_*` MySQL settings in `.env`.
+- You can override the databases per run with `php artisan legacy:rebuild --source=legacy_db_name --target=new_db_name`.
 - The generated mapping report is written to `database/schema/legacy_schema_map.json`.
 - The generated foreign-key report is written to `database/schema/legacy_foreign_keys_report.json`.
 - The import cleanup report is written to `database/schema/legacy_import_cleanup_report.json`.
@@ -55,4 +62,5 @@ Notes:
 - The generated normalization migration also makes specific FK and date columns nullable where the legacy snapshot uses `0` or zero-dates as "no value".
 - Orphans are handled case by case: rows are deleted when the child record is meaningless without its parent, and FK columns are nulled when the child row should still be preserved.
 - The foreign-key report includes `zero_value_rows`, orphan counts, cleanup actions, and temporal zero-date columns that required normalization.
+- `opening_times.group_id` and `target_hours.group_id` are treated as logical event-group tokens from the legacy scheduler, not relational foreign keys.
 - Only relationships that are structurally incompatible with strict constraints are skipped from the FK migration and listed in the report.

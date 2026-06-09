@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class ContactDeposit extends LegacyModel
 {
     protected $table = 'contact_deposits';

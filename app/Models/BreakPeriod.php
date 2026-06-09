@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class BreakPeriod extends LegacyModel
 {
     protected $table = 'breaks';

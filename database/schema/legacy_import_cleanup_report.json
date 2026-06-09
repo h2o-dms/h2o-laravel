@@ -1,6 +1,6 @@
 {
-    "generated_at": "2026-06-09T10:45:21.149078Z",
-    "target_database": "cinch_laravel_import_test",
+    "generated_at": "2026-06-09T13:36:52.697444Z",
+    "target_database": "cinch_laravel_local",
     "zero_to_null_updates": [
         {
             "table": "api_logs",

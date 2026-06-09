@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class MetaData extends LegacyModel
 {
     protected $table = 'meta_data';

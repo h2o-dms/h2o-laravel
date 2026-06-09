@@ -1,7 +1,7 @@
 {
-    "generated_at": "2026-06-09T10:45:15.727002Z",
+    "generated_at": "2026-06-09T13:36:45.188313Z",
     "source_database": "cinch_local",
-    "target_database": "cinch_laravel_import_test",
+    "target_database": "cinch_laravel_local",
     "tables": [
         {
             "source_table": "sys_admin",

@@ -1,6 +1,7 @@
 {
-    "generated_at": "2026-06-09T10:44:34.110474Z",
+    "generated_at": "2026-06-09T13:36:44.332358Z",
     "connection": "mysql",
+    "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
         {
             "table": "absences",
@@ -927,24 +928,7 @@
             "cleanup_action": "delete_orphan_rows"
         }
     ],
-    "skipped_foreign_keys": [
-        {
-            "table": "opening_times",
-            "column": "group_id",
-            "references": "pipelines_categories",
-            "references_column": "id",
-            "name": "opening_times_group_id_foreign",
-            "reason": "column type mismatch [varchar(20)] vs [int(11)]"
-        },
-        {
-            "table": "target_hours",
-            "column": "group_id",
-            "references": "pipelines_categories",
-            "references_column": "id",
-            "name": "target_hours_group_id_foreign",
-            "reason": "column type mismatch [varchar(100)] vs [int(11)]"
-        }
-    ],
+    "skipped_foreign_keys": [],
     "temporal_zero_date_columns": [
         {
             "table": "job_cards",
@@ -980,8 +964,7 @@
             "table": "pages",
             "column": "date_published",
             "data_type": "datetime",
-            "bad_value_rows": "2",
-            "requires_nullable_normalization": "yes"
+            "bad_value_rows": "2"
         },
         {
             "table": "parts",
@@ -1011,15 +994,13 @@
             "table": "subscriptions",
             "column": "trial_end",
             "data_type": "datetime",
-            "bad_value_rows": "1",
-            "requires_nullable_normalization": "yes"
+            "bad_value_rows": "1"
         },
         {
             "table": "users",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "39",
-            "requires_nullable_normalization": "yes"
+            "bad_value_rows": "39"
         },
         {
             "table": "vehicle_extras",

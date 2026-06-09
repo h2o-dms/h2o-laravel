@@ -46,8 +46,6 @@ final class LegacyForeignKeyRules
             'overheads_transactions_lines.overhead_id' => 'costs',
             'overheads_transactions_lines.transaction_id' => 'overheads_transactions',
             'overheads_transactions_documents.transaction_id' => 'overheads_transactions',
-            'opening_times.group_id' => 'pipelines_categories',
-            'target_hours.group_id' => 'pipelines_categories',
         ];
     }
 
@@ -67,11 +65,13 @@ final class LegacyForeignKeyRules
             'job_cards.xero_id',
             'job_cards_lines.link_id',
             'job_cards_vehicle_details.job_card_id',
+            'opening_times.group_id',
             'overheads_transactions.xero_id',
             'parts_purchases.xero_id',
             'parts_sales.xero_id',
             'redirects.type_id',
             'sales.xero_id',
+            'target_hours.group_id',
             'vehicles.xero_id',
         ];
     }

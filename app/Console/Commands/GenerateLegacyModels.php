@@ -99,8 +99,6 @@ class GenerateLegacyModels extends Command
         'overheads_transactions_lines.overhead_id' => ['table' => 'costs', 'relation' => 'overhead'],
         'overheads_transactions_lines.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
         'overheads_transactions_documents.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
-        'opening_times.group_id' => ['table' => 'pipelines_categories', 'relation' => 'group', 'reverse' => 'openingTimes'],
-        'target_hours.group_id' => ['table' => 'pipelines_categories', 'relation' => 'group', 'reverse' => 'targetHours'],
     ];
 
     /** @var array<int, string> */
@@ -115,11 +113,13 @@ class GenerateLegacyModels extends Command
         'job_cards.xero_id',
         'job_cards_lines.link_id',
         'job_cards_vehicle_details.job_card_id',
+        'opening_times.group_id',
         'overheads_transactions.xero_id',
         'parts_purchases.xero_id',
         'parts_sales.xero_id',
         'redirects.type_id',
         'sales.xero_id',
+        'target_hours.group_id',
         'vehicles.xero_id',
     ];
 

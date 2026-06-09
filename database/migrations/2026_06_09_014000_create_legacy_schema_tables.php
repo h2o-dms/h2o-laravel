@@ -38,7 +38,8 @@ CREATE TABLE `contents` (
   `order` int(11) NOT NULL DEFAULT 0,
   `position` varchar(255) NOT NULL DEFAULT '[0]',
   `site_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `contents_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -65,10 +66,10 @@ CREATE TABLE `dealers` (
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `default_payment` varchar(255) DEFAULT NULL,
   `invoice` varchar(2000) NOT NULL DEFAULT '{}',
-  `subscription_id` int(11) NOT NULL DEFAULT 0,
+  `subscription_id` int(11) DEFAULT NULL,
   `simi` int(11) DEFAULT 0,
   `price_check` int(11) NOT NULL DEFAULT 15,
-  `closed_pipeline_id` int(11) NOT NULL DEFAULT 0,
+  `closed_pipeline_id` int(11) DEFAULT NULL,
   `lifts` int(11) DEFAULT 0,
   `ready_for_sale` varchar(4) NOT NULL DEFAULT 'no',
   `stock_balance` varchar(4) NOT NULL DEFAULT 'no',
@@ -80,7 +81,9 @@ CREATE TABLE `dealers` (
   `part_sale_tolerance` int(11) NOT NULL DEFAULT 0,
   `parts_depreciation` varchar(2000) NOT NULL DEFAULT '{}',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `dealerEmail` (`email`)
+  UNIQUE KEY `dealerEmail` (`email`),
+  KEY `dealers_closed_pipeline_id_foreign` (`closed_pipeline_id`),
+  KEY `dealers_subscription_id_foreign` (`subscription_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -95,7 +98,9 @@ CREATE TABLE `absences` (
   `description` varchar(100) DEFAULT NULL,
   `start_time` time DEFAULT NULL,
   `end_time` time DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `absences_dealer_id_foreign` (`dealer_id`),
+  KEY `absences_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -108,7 +113,8 @@ CREATE TABLE `api_logs` (
   `request` text DEFAULT NULL,
   `response` longtext DEFAULT NULL,
   `status` int(11) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `api_logs_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -125,7 +131,10 @@ CREATE TABLE `applied_costs` (
   `applied_by` varchar(255) NOT NULL,
   `vat_rate` decimal(4,2) NOT NULL,
   `description_line` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `applied_costs_cost_id_foreign` (`cost_id`),
+  KEY `applied_costs_dealer_id_foreign` (`dealer_id`),
+  KEY `applied_costs_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -138,7 +147,8 @@ CREATE TABLE `automations` (
   `rules` varchar(3000) NOT NULL DEFAULT '[]',
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `actions` varchar(3000) NOT NULL DEFAULT '[]',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `automations_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -149,7 +159,8 @@ CREATE TABLE `breaks` (
   `day` int(1) NOT NULL,
   `start_time` time NOT NULL,
   `end_time` time NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `breaks_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 SQL);
 
@@ -159,7 +170,8 @@ CREATE TABLE `categories` (
   `dealer_id` int(11) NOT NULL,
   `name` varchar(255) NOT NULL,
   `order` int(11) DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `categories_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -181,7 +193,8 @@ CREATE TABLE `contacts` (
   `xero_id` varchar(255) DEFAULT NULL,
   `mobile` varchar(100) DEFAULT NULL,
   `name` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `contacts_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -223,7 +236,8 @@ CREATE TABLE `costs` (
   `default_amount` decimal(10,2) NOT NULL,
   `vat_rate` decimal(4,2) NOT NULL,
   `xero_code` varchar(255) DEFAULT '200',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `costs_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -233,7 +247,8 @@ CREATE TABLE `custom_categories` (
   `category` varchar(100) NOT NULL,
   `status` varchar(100) DEFAULT 'active',
   `dealer_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `custom_categories_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -248,7 +263,8 @@ CREATE TABLE `custom_fields` (
   `category` varchar(255) NOT NULL,
   `options` varchar(2000) NOT NULL DEFAULT '[]',
   `required` varchar(5) NOT NULL DEFAULT 'no',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `custom_fields_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -256,12 +272,13 @@ SQL);
 CREATE TABLE `email_templates` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
-  `dealer_id` int(11) NOT NULL,
+  `dealer_id` int(11) DEFAULT NULL,
   `subject` varchar(255) NOT NULL,
   `content` text NOT NULL,
   `reply_address` varchar(255) DEFAULT NULL,
   `alias` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `email_templates_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -277,7 +294,8 @@ CREATE TABLE `finance_companies` (
   `send_invoice` varchar(3) DEFAULT '',
   `warranty` tinyint(1) NOT NULL DEFAULT 0,
   `xero_id` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `finance_companies_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -287,7 +305,8 @@ CREATE TABLE `integrations` (
   `dealer_id` int(11) NOT NULL,
   `name` varchar(255) NOT NULL,
   `value` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `integrations_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -298,7 +317,7 @@ CREATE TABLE `job_cards` (
   `date` datetime DEFAULT NULL,
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `created_by` varchar(255) NOT NULL,
-  `contact_id` int(11) NOT NULL DEFAULT 0,
+  `contact_id` int(11) DEFAULT NULL,
   `registration` varchar(255) DEFAULT NULL,
   `contact_name` varchar(255) DEFAULT NULL,
   `contact_email` varchar(255) DEFAULT NULL,
@@ -323,7 +342,14 @@ CREATE TABLE `job_cards` (
   `closed_pipeline_id` int(11) DEFAULT NULL,
   `previous_registration` varchar(100) DEFAULT NULL,
   `warranty_partner_id` int(11) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_closed_pipeline_id_foreign` (`closed_pipeline_id`),
+  KEY `job_cards_contact_id_foreign` (`contact_id`),
+  KEY `job_cards_dealer_id_foreign` (`dealer_id`),
+  KEY `job_cards_pipeline_id_foreign` (`pipeline_id`),
+  KEY `job_cards_type_id_foreign` (`type_id`),
+  KEY `job_cards_vehicle_id_foreign` (`vehicle_id`),
+  KEY `job_cards_warranty_partner_id_foreign` (`warranty_partner_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -331,7 +357,7 @@ SQL);
 CREATE TABLE `job_cards_extras` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `collection` datetime DEFAULT NULL,
-  `technician_id` int(11) NOT NULL DEFAULT 0,
+  `technician_id` int(11) DEFAULT NULL,
   `odometer` int(11) DEFAULT NULL,
   `odometer_type` varchar(255) DEFAULT NULL,
   `instructions` text DEFAULT NULL,
@@ -347,14 +373,18 @@ CREATE TABLE `job_cards_extras` (
   `xero_tracking` longtext DEFAULT NULL,
   `technician_name` varchar(255) DEFAULT NULL,
   `files` varchar(1000) NOT NULL DEFAULT '[]',
-  `send_to_technician_id` int(11) NOT NULL DEFAULT 0,
+  `send_to_technician_id` int(11) DEFAULT NULL,
   `approved_by_id` int(11) DEFAULT NULL,
   `send_to_approval_by_id` int(11) DEFAULT NULL,
   `job_description` varchar(2000) DEFAULT NULL,
   `tyres_info` varchar(200) DEFAULT NULL,
   `advisor_notes` varchar(2000) DEFAULT NULL,
   `send_to_technician_date` datetime DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_extras_approved_by_id_foreign` (`approved_by_id`),
+  KEY `job_cards_extras_send_to_approval_by_id_foreign` (`send_to_approval_by_id`),
+  KEY `job_cards_extras_send_to_technician_id_foreign` (`send_to_technician_id`),
+  KEY `job_cards_extras_technician_id_foreign` (`technician_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -363,7 +393,8 @@ CREATE TABLE `job_cards_faults` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_card_id` int(11) NOT NULL,
   `description` varchar(2000) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_faults_job_card_id_foreign` (`job_card_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -384,7 +415,8 @@ CREATE TABLE `job_cards_lines` (
   `xero_tracking` longtext DEFAULT NULL,
   `order` int(11) NOT NULL DEFAULT 0,
   `additional_description` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_lines_job_card_id_foreign` (`job_card_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -398,7 +430,9 @@ CREATE TABLE `job_cards_logs` (
   `job_card_id` int(11) DEFAULT NULL,
   `new_data` text DEFAULT NULL,
   `updated_data` text DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_logs_dealer_id_foreign` (`dealer_id`),
+  KEY `job_cards_logs_job_card_id_foreign` (`job_card_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -407,7 +441,8 @@ CREATE TABLE `job_cards_notes_carried_out` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_id` int(11) NOT NULL,
   `description` varchar(5000) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_notes_carried_out_job_id_foreign` (`job_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -416,7 +451,8 @@ CREATE TABLE `job_cards_notes_outstanding` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_id` int(11) NOT NULL,
   `description` varchar(1000) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_notes_outstanding_job_id_foreign` (`job_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -429,7 +465,9 @@ CREATE TABLE `job_cards_notifications` (
   `closed_by_id` int(11) DEFAULT NULL,
   `closed_at` datetime DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_notifications_closed_by_id_foreign` (`closed_by_id`),
+  KEY `job_cards_notifications_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -442,7 +480,9 @@ CREATE TABLE `job_cards_pipelines` (
   `user_id` int(11) DEFAULT NULL,
   `default` int(11) DEFAULT 0,
   `category` varchar(10) DEFAULT 'active',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_pipelines_dealer_id_foreign` (`dealer_id`),
+  KEY `job_cards_pipelines_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -454,7 +494,8 @@ CREATE TABLE `job_cards_templates` (
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `lines` text NOT NULL,
   `faults` text DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_templates_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -478,7 +519,8 @@ CREATE TABLE `job_cards_vehicle_details` (
   `gear_oil` varchar(100) DEFAULT NULL,
   `coolant_amount` varchar(100) DEFAULT NULL,
   `odometer_type` varchar(10) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `job_cards_vehicle_details_job_card_id_foreign` (`job_card_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -489,7 +531,8 @@ CREATE TABLE `keyboards` (
   `dealer_id` int(11) NOT NULL,
   `positions` int(11) NOT NULL DEFAULT 10,
   `status` varchar(35) NOT NULL DEFAULT 'active',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `keyboards_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -511,7 +554,8 @@ CREATE TABLE `leads` (
   PRIMARY KEY (`id`),
   KEY `sys_dealer_leads_leadDealer_IDX` (`dealer_id`) USING BTREE,
   KEY `sys_dealer_leads_leadSalesperson_IDX` (`salesperson_id`) USING BTREE,
-  KEY `sys_dealer_leads_leadType_IDX` (`type`) USING BTREE
+  KEY `sys_dealer_leads_leadType_IDX` (`type`) USING BTREE,
+  KEY `leads_customer_id_foreign` (`customer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -531,7 +575,9 @@ CREATE TABLE `lead_vehicles` (
   `status` varchar(15) DEFAULT 'active',
   PRIMARY KEY (`id`),
   KEY `sys_dealer_lead_vehicles_leadVehicleDealer_Lead_IDX` (`dealer_id`,`lead_id`,`saved`) USING BTREE,
-  KEY `sys_dealer_lead_vehicles_leadVehicleDealer_Vehicle_IDX` (`dealer_id`,`vehicle_id`,`saved`) USING BTREE
+  KEY `sys_dealer_lead_vehicles_leadVehicleDealer_Vehicle_IDX` (`dealer_id`,`vehicle_id`,`saved`) USING BTREE,
+  KEY `lead_vehicles_lead_id_foreign` (`lead_id`),
+  KEY `lead_vehicles_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -549,7 +595,10 @@ CREATE TABLE `links` (
   `vehicle_id` int(11) DEFAULT NULL,
   `previous_registration` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `linkRegistration` (`registration`)
+  UNIQUE KEY `linkRegistration` (`registration`),
+  KEY `links_contact_id_foreign` (`contact_id`),
+  KEY `links_dealer_id_foreign` (`dealer_id`),
+  KEY `links_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -567,13 +616,15 @@ CREATE TABLE `notes` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `dealer_id` int(11) NOT NULL,
   `date` timestamp NOT NULL DEFAULT current_timestamp(),
-  `vehicle_id` int(11) NOT NULL,
+  `vehicle_id` int(11) DEFAULT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `content` varchar(2000) NOT NULL,
   `by` varchar(255) NOT NULL,
   `type` varchar(35) NOT NULL DEFAULT 'general',
   `contact` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `notes_dealer_id_foreign` (`dealer_id`),
+  KEY `notes_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -592,7 +643,8 @@ CREATE TABLE `opening_times` (
   `duration` decimal(5,2) DEFAULT 0.00,
   `date` datetime DEFAULT NULL,
   `repeat` enum('none','daily','weekdays','weekends','saturday','sunday') DEFAULT 'none',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `opening_times_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -609,7 +661,9 @@ CREATE TABLE `overheads_transactions` (
   `xero_tracking` longtext DEFAULT NULL,
   `update_date` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
-  UNIQUE KEY `sys_dealer_overheads_transactions_transactId_IDX` (`id`) USING BTREE
+  UNIQUE KEY `sys_dealer_overheads_transactions_transactId_IDX` (`id`) USING BTREE,
+  KEY `overheads_transactions_contact_id_foreign` (`contact_id`),
+  KEY `overheads_transactions_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -624,7 +678,9 @@ CREATE TABLE `overheads_transactions_documents` (
   `created` datetime DEFAULT current_timestamp(),
   `created_by_id` int(11) DEFAULT NULL,
   `dealer_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `overheads_transactions_documents_dealer_id_foreign` (`dealer_id`),
+  KEY `overheads_transactions_documents_transaction_id_foreign` (`transaction_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -640,7 +696,9 @@ CREATE TABLE `overheads_transactions_lines` (
   `vat_rate` decimal(4,2) NOT NULL,
   `total` decimal(10,2) NOT NULL,
   `xero_code` varchar(255) DEFAULT '200',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `overheads_transactions_lines_overhead_id_foreign` (`overhead_id`),
+  KEY `overheads_transactions_lines_transaction_id_foreign` (`transaction_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -651,7 +709,9 @@ CREATE TABLE `page_checks` (
   `page` varchar(100) DEFAULT NULL,
   `dealer_id` int(11) DEFAULT NULL,
   `timestamp` timestamp NULL DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `page_checks_dealer_id_foreign` (`dealer_id`),
+  KEY `page_checks_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -666,7 +726,9 @@ CREATE TABLE `parts` (
   `last_sold` timestamp NULL DEFAULT NULL,
   `last_bought` timestamp NULL DEFAULT NULL,
   `last_supplier_id` int(11) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `parts_dealer_id_foreign` (`dealer_id`),
+  KEY `parts_last_supplier_id_foreign` (`last_supplier_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -704,7 +766,9 @@ CREATE TABLE `parts_purchases` (
   `updated_date` datetime DEFAULT current_timestamp(),
   `total` decimal(10,2) NOT NULL,
   `vat` decimal(10,2) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `parts_purchases_contact_id_foreign` (`contact_id`),
+  KEY `parts_purchases_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -715,13 +779,15 @@ CREATE TABLE `parts_purchases_lines` (
   `part_code` varchar(255) NOT NULL,
   `description` varchar(255) NOT NULL,
   `qty` int(11) NOT NULL,
-  `part_id` int(11) NOT NULL,
+  `part_id` int(11) DEFAULT NULL,
   `cost` decimal(10,2) NOT NULL,
   `total` decimal(10,2) NOT NULL,
   `additional_description` varchar(100) DEFAULT NULL,
   `xero_code` varchar(100) DEFAULT NULL,
   `vat` decimal(10,2) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `parts_purchases_lines_part_id_foreign` (`part_id`),
+  KEY `parts_purchases_lines_purchase_id_foreign` (`purchase_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -740,7 +806,9 @@ CREATE TABLE `parts_sales` (
   `xero_tracking` longtext DEFAULT NULL,
   `quote` int(11) DEFAULT 0,
   `xero_code` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `parts_sales_contact_id_foreign` (`contact_id`),
+  KEY `parts_sales_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -758,7 +826,9 @@ CREATE TABLE `parts_sales_lines` (
   `discount` decimal(10,2) NOT NULL DEFAULT 0.00,
   `additional_description` varchar(100) DEFAULT NULL,
   `xero_c_code` varchar(100) DEFAULT '205',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `parts_sales_lines_part_id_foreign` (`part_id`),
+  KEY `parts_sales_lines_sale_id_foreign` (`sale_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -770,7 +840,8 @@ CREATE TABLE `pipelines_categories` (
   `status` varchar(100) NOT NULL DEFAULT 'active',
   `job_status` varchar(100) NOT NULL DEFAULT 'active',
   `mandatory` int(11) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `pipelines_categories_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -798,7 +869,8 @@ CREATE TABLE `reports` (
   `fields` varchar(3000) NOT NULL DEFAULT '[]',
   `rules` text NOT NULL,
   `share` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `reports_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -829,7 +901,11 @@ CREATE TABLE `sales` (
   `xero_id` varchar(255) DEFAULT NULL,
   `gross_net_profit` decimal(10,2) NOT NULL DEFAULT 0.00,
   `finance_subsidy` decimal(10,2) NOT NULL DEFAULT 0.00,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `sales_customer_id_foreign` (`customer_id`),
+  KEY `sales_dealer_id_foreign` (`dealer_id`),
+  KEY `sales_salesperson_id_foreign` (`salesperson_id`),
+  KEY `sales_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -845,13 +921,15 @@ CREATE TABLE `sales_extras` (
   `payment_method` varchar(255) DEFAULT NULL,
   `odometer_type` varchar(35) NOT NULL DEFAULT 'km',
   `trade_in` varchar(3) NOT NULL DEFAULT 'no',
-  `trade_vehicle_id` int(11) NOT NULL DEFAULT 0,
+  `trade_vehicle_id` int(11) DEFAULT NULL,
   `custom_fields` varchar(3000) NOT NULL DEFAULT '{}',
   `invoiced_method` varchar(2000) NOT NULL DEFAULT '{}',
   `xero_tracking` longtext DEFAULT NULL,
   `deposit_payments` varchar(1000) NOT NULL DEFAULT '{}',
   `company` varchar(100) DEFAULT '',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `sales_extras_trade_vehicle_id_foreign` (`trade_vehicle_id`),
+  KEY `sales_extras_vat_type_id_foreign` (`vat_type_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -859,15 +937,19 @@ SQL);
 CREATE TABLE `schedules` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `dealer_id` int(11) NOT NULL,
-  `job_id` int(11) NOT NULL,
-  `user_id` int(11) NOT NULL,
+  `job_id` int(11) DEFAULT NULL,
+  `user_id` int(11) DEFAULT NULL,
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `start` datetime NOT NULL,
   `length` int(11) NOT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `details` varchar(200) DEFAULT NULL,
   `completed_by_id` int(11) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `schedules_completed_by_id_foreign` (`completed_by_id`),
+  KEY `schedules_dealer_id_foreign` (`dealer_id`),
+  KEY `schedules_job_id_foreign` (`job_id`),
+  KEY `schedules_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -878,9 +960,12 @@ CREATE TABLE `schedule_time_logs` (
   `event_id` int(11) NOT NULL,
   `start` timestamp NOT NULL DEFAULT current_timestamp(),
   `end` datetime DEFAULT NULL,
-  `updated_by_id` int(11) NOT NULL,
+  `updated_by_id` int(11) DEFAULT NULL,
   `status` varchar(100) DEFAULT 'pending',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `schedule_time_logs_event_id_foreign` (`event_id`),
+  KEY `schedule_time_logs_updated_by_id_foreign` (`updated_by_id`),
+  KEY `schedule_time_logs_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -889,11 +974,13 @@ CREATE TABLE `subscriptions` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `status` varchar(100) NOT NULL DEFAULT 'active',
   `plan_id` int(11) NOT NULL,
-  `trial_end` datetime NOT NULL,
+  `trial_end` datetime DEFAULT NULL,
   `period_start` datetime NOT NULL,
   `period_end` datetime NOT NULL,
   `dealer_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `subscriptions_dealer_id_foreign` (`dealer_id`),
+  KEY `subscriptions_plan_id_foreign` (`plan_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -909,7 +996,9 @@ CREATE TABLE `target_hours` (
   `group_id` varchar(100) DEFAULT NULL,
   `type` varchar(100) DEFAULT NULL,
   `notes` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `target_hours_dealer_id_foreign` (`dealer_id`),
+  KEY `target_hours_user_id_foreign` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -924,29 +1013,30 @@ CREATE TABLE `vat_types` (
   `type` varchar(35) NOT NULL DEFAULT 'purchases',
   `parts` tinyint(1) DEFAULT 0,
   `parts_type` varchar(20) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `vat_types_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE TABLE `vehicles` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `model_id` int(11) NOT NULL,
+  `model_id` int(11) DEFAULT NULL,
   `trim` varchar(255) NOT NULL,
   `registration` varchar(255) NOT NULL,
   `chassis` varchar(255) NOT NULL,
   `reg_book` varchar(255) NOT NULL,
   `status` varchar(35) NOT NULL,
   `purchase_price` decimal(10,2) NOT NULL,
-  `vat_type_id` int(11) NOT NULL,
-  `dealer_id` int(11) NOT NULL,
+  `vat_type_id` int(11) DEFAULT NULL,
+  `dealer_id` int(11) DEFAULT NULL,
   `date_bought` datetime NOT NULL DEFAULT current_timestamp(),
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `added_by` varchar(255) NOT NULL,
   `stock_number` int(11) NOT NULL,
-  `supplier_id` int(11) NOT NULL,
+  `supplier_id` int(11) DEFAULT NULL,
   `sticker_price` decimal(10,2) NOT NULL,
-  `category_id` int(11) NOT NULL,
+  `category_id` int(11) DEFAULT NULL,
   `make_name` varchar(255) NOT NULL,
   `model_name` varchar(255) NOT NULL,
   `supplier_name` varchar(255) NOT NULL,
@@ -960,7 +1050,13 @@ CREATE TABLE `vehicles` (
   `archive_reason` varchar(100) DEFAULT NULL,
   `archive_by` varchar(100) DEFAULT NULL,
   `type_id` int(11) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `vehicles_category_id_foreign` (`category_id`),
+  KEY `vehicles_dealer_id_foreign` (`dealer_id`),
+  KEY `vehicles_model_id_foreign` (`model_id`),
+  KEY `vehicles_supplier_id_foreign` (`supplier_id`),
+  KEY `vehicles_type_id_foreign` (`type_id`),
+  KEY `vehicles_vat_type_id_foreign` (`vat_type_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -976,7 +1072,8 @@ CREATE TABLE `vehicle_documents` (
   `created_by_id` int(11) DEFAULT NULL,
   `dealer_id` int(11) NOT NULL,
   PRIMARY KEY (`id`),
-  KEY `docVehicle` (`vehicle_id`)
+  KEY `docVehicle` (`vehicle_id`),
+  KEY `vehicle_documents_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -1021,7 +1118,8 @@ CREATE TABLE `vehicle_extras` (
   `transmission` varchar(11) DEFAULT NULL,
   `vehicle_api` varchar(400) DEFAULT NULL,
   `xero_tracking` longtext DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `vehicle_extras_trade_in_contact_id_foreign` (`trade_in_contact_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1052,7 +1150,8 @@ CREATE TABLE `vehicle_logs` (
   KEY `field_label_lookup` (`field_label`),
   KEY `value_type_lookup` (`value_type`),
   KEY `user_lookup` (`user_id`),
-  KEY `report_lookup` (`dealer_id`,`field`,`date`)
+  KEY `report_lookup` (`dealer_id`,`field`,`date`),
+  KEY `vehicle_logs_vehicle_id_foreign` (`vehicle_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -1070,7 +1169,8 @@ CREATE TABLE `vehicle_types` (
   `include_vehicle_stock_calc` tinyint(1) NOT NULL DEFAULT 1,
   `include_retail_average_calc` tinyint(1) NOT NULL DEFAULT 1,
   `include_sold_days_in_stock_calc` tinyint(1) NOT NULL DEFAULT 1,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `vehicle_types_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
@@ -1082,7 +1182,9 @@ CREATE TABLE `vehicle_type_logs` (
   `date` datetime NOT NULL DEFAULT current_timestamp(),
   `data` varchar(1000) DEFAULT NULL,
   `vehicle_type_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `vehicle_type_logs_user_id_foreign` (`user_id`),
+  KEY `vehicle_type_logs_vehicle_type_id_foreign` (`vehicle_type_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -1097,7 +1199,8 @@ CREATE TABLE `views` (
   `section` varchar(255) NOT NULL,
   `fields` varchar(2000) NOT NULL DEFAULT '{}',
   `share` varchar(300) DEFAULT '[]',
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `views_dealer_id_foreign` (`dealer_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1111,7 +1214,8 @@ CREATE TABLE `system_email_templates` (
   `site_id` int(11) NOT NULL,
   `from` varchar(255) NOT NULL,
   `reply` varchar(255) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `system_email_templates_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1121,8 +1225,8 @@ CREATE TABLE `error_logs` (
   `public_id` varchar(40) NOT NULL,
   `code` int(11) NOT NULL DEFAULT 500,
   `date` datetime NOT NULL DEFAULT current_timestamp(),
-  `dealer_id` int(11) NOT NULL DEFAULT 0,
-  `user_id` int(11) NOT NULL DEFAULT 0,
+  `dealer_id` int(11) DEFAULT NULL,
+  `user_id` int(11) DEFAULT NULL,
   `user_name` varchar(255) NOT NULL DEFAULT '',
   `section` varchar(120) NOT NULL DEFAULT '',
   `subsection` varchar(120) NOT NULL DEFAULT '',
@@ -1166,7 +1270,8 @@ CREATE TABLE `menus` (
   `position` varchar(1000) DEFAULT '[]',
   `status` varchar(3) NOT NULL DEFAULT 'on',
   `site_id` int(11) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `menus_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1180,7 +1285,8 @@ CREATE TABLE `meta_data` (
   `urls` text DEFAULT NULL,
   `location` varchar(35) NOT NULL DEFAULT 'header',
   `cookie_type` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `meta_data_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1229,14 +1335,17 @@ CREATE TABLE `pages` (
   `menu_display` varchar(3) NOT NULL DEFAULT 'yes',
   `layout_id` int(11) NOT NULL,
   `seo` varchar(1000) NOT NULL DEFAULT '{}',
-  `parent_id` int(11) NOT NULL DEFAULT 0,
+  `parent_id` int(11) DEFAULT NULL,
   `order` int(11) NOT NULL DEFAULT 0,
   `protected` int(11) NOT NULL DEFAULT 0,
   `site_id` int(11) NOT NULL,
-  `date_published` datetime NOT NULL,
+  `date_published` datetime DEFAULT NULL,
   `date_modified` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),
   `body_class` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  KEY `pages_layout_id_foreign` (`layout_id`),
+  KEY `pages_parent_id_foreign` (`parent_id`),
+  KEY `pages_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1287,7 +1396,8 @@ CREATE TABLE `site_aliases` (
   `site_id` int(11) NOT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
   PRIMARY KEY (`id`),
-  UNIQUE KEY `aliasDomain` (`domain`)
+  UNIQUE KEY `aliasDomain` (`domain`),
+  KEY `site_aliases_site_id_foreign` (`site_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1300,7 +1410,7 @@ CREATE TABLE `users` (
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `auth_code` varchar(255) DEFAULT NULL,
   `details` varchar(1000) NOT NULL DEFAULT '{}',
-  `date` datetime NOT NULL,
+  `date` datetime DEFAULT NULL,
   `ip_address` varchar(40) DEFAULT NULL,
   `holidays` varchar(100) DEFAULT NULL,
   `absences` varchar(100) DEFAULT NULL,

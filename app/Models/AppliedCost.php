@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class AppliedCost extends LegacyModel
 {
     protected $table = 'applied_costs';

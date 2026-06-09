@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class ApiLog extends LegacyModel
 {
     protected $table = 'api_logs';

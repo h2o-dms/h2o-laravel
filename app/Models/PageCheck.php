@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
 class PageCheck extends LegacyModel
 {
     protected $table = 'page_checks';
