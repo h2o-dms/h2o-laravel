@@ -37,6 +37,7 @@ class ImportLegacyDatabase extends Command
 
     /** @var array<string, string> */
     private array $columnNameOverrides = [
+        'TAN' => 'Tan',
         'VAT' => 'Vat',
         'GDPR' => 'Gdpr',
         'SIMI' => 'Simi',

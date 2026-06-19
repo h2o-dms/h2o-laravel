@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-09T13:36:44.332358Z",
+    "generated_at": "2026-06-15T09:31:58.083235Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -958,7 +958,7 @@
             "table": "opening_times",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "108"
+            "bad_value_rows": "257"
         },
         {
             "table": "pages",

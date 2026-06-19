@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-09T13:36:52.697444Z",
+    "generated_at": "2026-06-15T09:32:07.835706Z",
     "target_database": "cinch_laravel_local",
     "zero_to_null_updates": [
         {
@@ -157,7 +157,7 @@
             "table": "opening_times",
             "column": "date",
             "data_type": "datetime",
-            "affected_rows": 108
+            "affected_rows": 257
         },
         {
             "table": "pages",

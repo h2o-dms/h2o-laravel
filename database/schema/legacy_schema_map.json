@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-09T13:36:45.188313Z",
+    "generated_at": "2026-06-15T09:31:58.788978Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -83,7 +83,10 @@
                 "dealerActivePeriodStart": "active_period_start",
                 "dealerActivePeriodEnd": "active_period_end",
                 "dealerPartSaleTolerance": "part_sale_tolerance",
-                "dealerPartsDepreciation": "parts_depreciation"
+                "dealerPartsDepreciation": "parts_depreciation",
+                "dealerSalesSheet": "sales_sheet",
+                "dealerTAN": "tan",
+                "dealerTechProfileData": "tech_profile_data"
             },
             "auto_increment_column": "dealerId"
         },
@@ -665,7 +668,7 @@
         {
             "source_table": "sys_dealer_opening_times",
             "target_table": "opening_times",
-            "rows": 108,
+            "rows": 257,
             "primary_key": "opId",
             "columns": {
                 "opId": "id",
@@ -912,7 +915,7 @@
         {
             "source_table": "sys_dealer_reports",
             "target_table": "reports",
-            "rows": 45,
+            "rows": 46,
             "primary_key": "reportId",
             "columns": {
                 "reportId": "id",
@@ -1280,7 +1283,7 @@
         {
             "source_table": "sys_error_logs",
             "target_table": "error_logs",
-            "rows": 52,
+            "rows": 55,
             "primary_key": "errId",
             "columns": {
                 "errId": "id",
