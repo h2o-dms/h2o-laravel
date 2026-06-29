@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-15T09:32:07.835706Z",
+    "generated_at": "2026-06-29T11:48:31.570986Z",
     "target_database": "cinch_laravel_local",
     "zero_to_null_updates": [
         {
@@ -205,13 +205,13 @@
             "table": "vehicle_extras",
             "column": "first_reg",
             "data_type": "datetime",
-            "affected_rows": 1655
+            "affected_rows": 1654
         },
         {
             "table": "vehicle_extras",
             "column": "nct_expiry",
             "data_type": "datetime",
-            "affected_rows": 1658
+            "affected_rows": 1657
         },
         {
             "table": "vehicle_extras",

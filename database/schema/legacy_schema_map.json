@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-15T09:31:58.788978Z",
+    "generated_at": "2026-06-29T11:48:24.413282Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -145,6 +145,18 @@
             "auto_increment_column": "appId"
         },
         {
+            "source_table": "sys_dealer_aprs",
+            "target_table": "aprs",
+            "rows": 0,
+            "primary_key": "aprId",
+            "columns": {
+                "aprId": "id",
+                "aprName": "name",
+                "aprPeriods": "periods"
+            },
+            "auto_increment_column": "aprId"
+        },
+        {
             "source_table": "sys_dealer_automations",
             "target_table": "automations",
             "rows": 6,
@@ -215,7 +227,7 @@
         {
             "source_table": "sys_dealer_contact_deposits",
             "target_table": "contact_deposits",
-            "rows": 0,
+            "rows": 3,
             "primary_key": "depositId",
             "columns": {
                 "depositId": "id",
@@ -1283,7 +1295,7 @@
         {
             "source_table": "sys_error_logs",
             "target_table": "error_logs",
-            "rows": 55,
+            "rows": 72,
             "primary_key": "errId",
             "columns": {
                 "errId": "id",

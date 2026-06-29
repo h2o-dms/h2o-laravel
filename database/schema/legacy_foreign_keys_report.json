@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-15T09:31:58.083235Z",
+    "generated_at": "2026-06-29T11:48:23.748796Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -964,7 +964,8 @@
             "table": "pages",
             "column": "date_published",
             "data_type": "datetime",
-            "bad_value_rows": "2"
+            "bad_value_rows": "2",
+            "requires_nullable_normalization": "yes"
         },
         {
             "table": "parts",
@@ -994,19 +995,21 @@
             "table": "subscriptions",
             "column": "trial_end",
             "data_type": "datetime",
-            "bad_value_rows": "1"
+            "bad_value_rows": "1",
+            "requires_nullable_normalization": "yes"
         },
         {
             "table": "users",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "39"
+            "bad_value_rows": "39",
+            "requires_nullable_normalization": "yes"
         },
         {
             "table": "vehicle_extras",
             "column": "first_reg",
             "data_type": "datetime",
-            "bad_value_rows": "1655"
+            "bad_value_rows": "1654"
         },
         {
             "table": "vehicle_extras",
@@ -1018,7 +1021,7 @@
             "table": "vehicle_extras",
             "column": "nct_expiry",
             "data_type": "datetime",
-            "bad_value_rows": "1658"
+            "bad_value_rows": "1657"
         }
     ]
 }

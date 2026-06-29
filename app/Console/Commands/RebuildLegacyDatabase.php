@@ -37,6 +37,23 @@ class RebuildLegacyDatabase extends Command
                 return $exitCode;
             }
 
+            $this->info('Bootstrapping the transformed schema from the refreshed legacy map.');
+
+            $exitCode = $this->call('legacy:import', $this->importOptions(
+                map: $map,
+                foreignKeysReport: $foreignKeysReport,
+                cleanupReport: $cleanupReport,
+                extra: [
+                    '--fresh' => true,
+                    '--schema-only' => true,
+                    '--schema-source' => 'legacy',
+                ],
+            ));
+
+            if ($exitCode !== self::SUCCESS) {
+                return $exitCode;
+            }
+
             $this->info('Generating migrations and strict foreign-key reports from the refreshed mapping.');
 
             $exitCode = $this->call('legacy:generate-migrations', [
