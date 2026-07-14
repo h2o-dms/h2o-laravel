@@ -17,6 +17,7 @@ final class LegacyForeignKeyRules
             'job_cards.pipeline_id' => 'job_cards_pipelines',
             'job_cards.type_id' => 'pipelines_categories',
             'job_cards.warranty_partner_id' => 'finance_companies',
+            'job_cards_documents.created_by_id' => 'users',
             'job_cards_notes_carried_out.job_id' => 'job_cards',
             'job_cards_notes_outstanding.job_id' => 'job_cards',
             'job_cards_notifications.closed_by_id' => 'users',

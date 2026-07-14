@@ -70,6 +70,7 @@ class GenerateLegacyModels extends Command
         'job_cards.type_id' => ['table' => 'pipelines_categories', 'relation' => 'typeCategory', 'reverse' => 'typedJobCards'],
         'job_cards.closed_pipeline_id' => ['table' => 'pipelines_categories', 'relation' => 'closedPipeline', 'reverse' => 'closedJobCards'],
         'job_cards.warranty_partner_id' => ['table' => 'finance_companies', 'relation' => 'warrantyPartner'],
+        'job_cards_documents.created_by_id' => ['table' => 'users', 'relation' => 'createdBy', 'reverse' => 'createdJobCardDocuments'],
         'job_cards_notes_carried_out.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard', 'reverse' => 'carriedOutNotes'],
         'job_cards_notes_outstanding.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard', 'reverse' => 'outstandingNotes'],
         'job_cards_notifications.closed_by_id' => ['table' => 'users', 'relation' => 'closedBy', 'reverse' => 'closedJobCardNotifications'],

@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-29T11:48:24.413282Z",
+    "generated_at": "2026-07-03T08:21:03.704342Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -384,6 +384,24 @@
                 "jobWarrantyPartner": "warranty_partner_id"
             },
             "auto_increment_column": "jobId"
+        },
+        {
+            "source_table": "sys_dealer_job_cards_documents",
+            "target_table": "job_cards_documents",
+            "rows": 0,
+            "primary_key": "docId",
+            "columns": {
+                "docId": "id",
+                "docJobcard": "job_card_id",
+                "docName": "name",
+                "docFile": "file",
+                "docMime": "mime",
+                "docSize": "size",
+                "docCreated": "created",
+                "docCreatedBy": "created_by_id",
+                "docDealer": "dealer_id"
+            },
+            "auto_increment_column": "docId"
         },
         {
             "source_table": "sys_dealer_job_cards_extras",

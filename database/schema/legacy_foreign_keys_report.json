@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-06-29T11:48:23.748796Z",
+    "generated_at": "2026-07-03T08:21:02.711884Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -237,6 +237,27 @@
             "references_column": "id",
             "name": "job_cards_warranty_partner_id_foreign",
             "zero_value_rows": "2"
+        },
+        {
+            "table": "job_cards_documents",
+            "column": "created_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_documents_created_by_id_foreign"
+        },
+        {
+            "table": "job_cards_documents",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_documents_dealer_id_foreign"
+        },
+        {
+            "table": "job_cards_documents",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "references_column": "id",
+            "name": "job_cards_documents_job_card_id_foreign"
         },
         {
             "table": "job_cards_extras",

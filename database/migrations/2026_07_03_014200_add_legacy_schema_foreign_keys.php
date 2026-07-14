@@ -230,6 +230,26 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
+        Schema::table('job_cards_documents', function (Blueprint $table): void {
+            $table->foreign('created_by_id', 'job_cards_documents_created_by_id_foreign')
+                ->references('id')
+                ->on('users')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+
+            $table->foreign('dealer_id', 'job_cards_documents_dealer_id_foreign')
+                ->references('id')
+                ->on('dealers')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+
+            $table->foreign('job_card_id', 'job_cards_documents_job_card_id_foreign')
+                ->references('id')
+                ->on('job_cards')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+        });
+
         Schema::table('job_cards_extras', function (Blueprint $table): void {
             $table->foreign('approved_by_id', 'job_cards_extras_approved_by_id_foreign')
                 ->references('id')
@@ -1124,6 +1144,12 @@ return new class extends Migration
             $table->dropForeign('job_cards_extras_send_to_approval_by_id_foreign');
             $table->dropForeign('job_cards_extras_send_to_technician_id_foreign');
             $table->dropForeign('job_cards_extras_technician_id_foreign');
+        });
+
+        Schema::table('job_cards_documents', function (Blueprint $table): void {
+            $table->dropForeign('job_cards_documents_created_by_id_foreign');
+            $table->dropForeign('job_cards_documents_dealer_id_foreign');
+            $table->dropForeign('job_cards_documents_job_card_id_foreign');
         });
 
         Schema::table('job_cards', function (Blueprint $table): void {

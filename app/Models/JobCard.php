@@ -34,6 +34,11 @@ class JobCard extends LegacyModel
         return $this->hasOne(JobCardExtra::class, 'id', 'id');
     }
 
+    public function jobCardDocuments(): HasMany
+    {
+        return $this->hasMany(JobCardDocument::class, 'job_card_id', 'id');
+    }
+
     public function jobCardFaults(): HasMany
     {
         return $this->hasMany(JobCardFault::class, 'job_card_id', 'id');

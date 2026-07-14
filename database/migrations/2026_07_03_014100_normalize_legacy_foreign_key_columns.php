@@ -34,6 +34,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        // This migration intentionally does not restore the legacy non-null defaults.
+
     }
 };

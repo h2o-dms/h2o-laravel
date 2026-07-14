@@ -54,6 +54,11 @@ class User extends Authenticatable
         return $this->hasMany(ContactDeposit::class, 'user_id', 'id');
     }
 
+    public function createdJobCardDocuments(): HasMany
+    {
+        return $this->hasMany(JobCardDocument::class, 'created_by_id', 'id');
+    }
+
     public function errorLogs(): HasMany
     {
         return $this->hasMany(ErrorLog::class, 'user_id', 'id');

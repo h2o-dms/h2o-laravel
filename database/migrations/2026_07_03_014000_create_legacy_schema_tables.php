@@ -340,6 +340,22 @@ CREATE TABLE `job_cards` (
 SQL);
 
         DB::unprepared(<<<'SQL'
+CREATE TABLE `job_cards_documents` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `job_card_id` int(11) NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `file` varchar(255) NOT NULL,
+  `mime` varchar(50) DEFAULT NULL,
+  `size` int(11) DEFAULT NULL,
+  `created` datetime DEFAULT current_timestamp(),
+  `created_by_id` int(11) DEFAULT NULL,
+  `dealer_id` int(11) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `docJobcard` (`job_card_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
 CREATE TABLE `job_cards_extras` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `collection` datetime DEFAULT NULL,
@@ -1386,6 +1402,7 @@ SQL);
         Schema::dropIfExists('job_cards_lines');
         Schema::dropIfExists('job_cards_faults');
         Schema::dropIfExists('job_cards_extras');
+        Schema::dropIfExists('job_cards_documents');
         Schema::dropIfExists('job_cards');
         Schema::dropIfExists('integrations');
         Schema::dropIfExists('finance_companies');
