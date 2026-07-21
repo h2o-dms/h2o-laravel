@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-21T09:48:09.109541Z",
+    "generated_at": "2026-07-21T10:10:15.148014Z",
     "target_database": "cinch_laravel_local",
     "zero_to_null_updates": [
         {
@@ -199,12 +199,6 @@
             "column": "trial_end",
             "data_type": "datetime",
             "affected_rows": 1
-        },
-        {
-            "table": "users",
-            "column": "date",
-            "data_type": "datetime",
-            "affected_rows": 39
         },
         {
             "table": "vehicle_extras",

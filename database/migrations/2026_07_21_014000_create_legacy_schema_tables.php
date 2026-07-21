@@ -11,23 +11,6 @@ return new class extends Migration
         Schema::disableForeignKeyConstraints();
 
         DB::unprepared(<<<'SQL'
-CREATE TABLE `admins` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `name` varchar(255) NOT NULL,
-  `email` varchar(255) NOT NULL,
-  `password` varchar(255) NOT NULL,
-  `status` varchar(35) NOT NULL DEFAULT 'active',
-  `auth_code` varchar(255) DEFAULT NULL,
-  `permissions` varchar(1000) NOT NULL DEFAULT '[]',
-  `date` timestamp NOT NULL DEFAULT current_timestamp(),
-  `ip_address` varchar(40) DEFAULT NULL,
-  `login_hash` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `adminEmail` (`email`)
-) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
-SQL);
-
-        DB::unprepared(<<<'SQL'
 CREATE TABLE `contents` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `type` varchar(255) NOT NULL,
@@ -1359,18 +1342,53 @@ SQL);
         DB::unprepared(<<<'SQL'
 CREATE TABLE `users` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
+  `legacy_user_id` int(11) DEFAULT NULL,
+  `legacy_admin_id` int(11) DEFAULT NULL,
   `name` varchar(255) NOT NULL,
+  `admin_name` varchar(255) DEFAULT NULL,
   `email` varchar(255) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `admin_password` varchar(255) DEFAULT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
+  `admin_status` varchar(35) DEFAULT NULL,
   `auth_code` varchar(255) DEFAULT NULL,
-  `details` varchar(1000) NOT NULL DEFAULT '{}',
-  `date` datetime NOT NULL,
+  `admin_auth_code` varchar(255) DEFAULT NULL,
+  `permissions` varchar(255) DEFAULT NULL,
+  `type` varchar(255) DEFAULT NULL,
+  `dealer_id` int(11) DEFAULT NULL,
+  `first_name` varchar(255) DEFAULT NULL,
+  `last_name` varchar(255) DEFAULT NULL,
+  `landing_page` varchar(255) DEFAULT NULL,
+  `colour` varchar(50) DEFAULT NULL,
+  `border` varchar(50) DEFAULT NULL,
+  `pin` varchar(255) DEFAULT NULL,
+  `display_order` int(11) DEFAULT NULL,
+  `favourite_1_name` varchar(255) DEFAULT NULL,
+  `favourite_1_url` varchar(500) DEFAULT NULL,
+  `favourite_2_name` varchar(255) DEFAULT NULL,
+  `favourite_2_url` varchar(500) DEFAULT NULL,
+  `favourite_3_name` varchar(255) DEFAULT NULL,
+  `favourite_3_url` varchar(500) DEFAULT NULL,
+  `favourite_4_name` varchar(255) DEFAULT NULL,
+  `favourite_4_url` varchar(500) DEFAULT NULL,
+  `favourite_5_name` varchar(255) DEFAULT NULL,
+  `favourite_5_url` varchar(500) DEFAULT NULL,
+  `legacy_details` text DEFAULT NULL,
+  `can_access_admin` tinyint(1) NOT NULL DEFAULT 0,
+  `admin_permissions` varchar(1000) NOT NULL DEFAULT '[]',
+  `admin_login_hash` varchar(255) DEFAULT NULL,
+  `date` datetime DEFAULT NULL,
+  `admin_date` datetime DEFAULT NULL,
   `ip_address` varchar(40) DEFAULT NULL,
+  `admin_ip_address` varchar(40) DEFAULT NULL,
   `holidays` varchar(100) DEFAULT NULL,
   `absences` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `userEmail` (`email`)
+  UNIQUE KEY `users_email_unique` (`email`),
+  UNIQUE KEY `users_legacy_user_id_unique` (`legacy_user_id`),
+  UNIQUE KEY `users_legacy_admin_id_unique` (`legacy_admin_id`),
+  KEY `users_dealer_id_index` (`dealer_id`),
+  KEY `users_can_access_admin_index` (`can_access_admin`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1461,7 +1479,6 @@ SQL);
         Schema::dropIfExists('dealers');
         Schema::dropIfExists('dashboards');
         Schema::dropIfExists('contents');
-        Schema::dropIfExists('admins');
 
         Schema::enableForeignKeyConstraints();
     }

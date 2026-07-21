@@ -1,0 +1,124 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class AuthenticatedSessionController extends Controller
+{
+    public function createApp(): View
+    {
+        return $this->loginView(
+            title: 'Dealer Login',
+            heading: 'Sign in to the dealer app',
+            action: route('login.store'),
+            emailHint: 'Use the same dealer-user email and password from the legacy app.',
+        );
+    }
+
+    public function storeApp(LoginRequest $request): RedirectResponse
+    {
+        return $this->authenticate($request, guard: 'web', scope: 'app', redirectTo: route('app.dashboard'));
+    }
+
+    public function destroyApp(Request $request): RedirectResponse
+    {
+        return $this->logout($request, guard: 'web', redirectTo: route('login'));
+    }
+
+    public function createAdmin(): View
+    {
+        return $this->loginView(
+            title: 'Admin Login',
+            heading: 'Sign in to the backoffice',
+            action: route('admin.login.store'),
+            emailHint: 'Use the same backoffice email and password from the legacy admin area.',
+        );
+    }
+
+    public function storeAdmin(LoginRequest $request): RedirectResponse
+    {
+        return $this->authenticate($request, guard: 'admin', scope: 'admin', redirectTo: route('admin.dashboard'));
+    }
+
+    public function destroyAdmin(Request $request): RedirectResponse
+    {
+        /** @var User|null $user */
+        $user = Auth::guard('admin')->user();
+
+        if ($user instanceof User) {
+            $user->forceFill([
+                'admin_login_hash' => null,
+                'admin_date' => null,
+            ])->save();
+        }
+
+        return $this->logout($request, guard: 'admin', redirectTo: route('admin.login'));
+    }
+
+    private function authenticate(LoginRequest $request, string $guard, string $scope, string $redirectTo): RedirectResponse
+    {
+        if (! Auth::guard($guard)->attempt($request->credentials($scope))) {
+            throw ValidationException::withMessages([
+                'email' => 'The provided credentials do not match this login area.',
+            ]);
+        }
+
+        $request->session()->regenerate();
+
+        /** @var User $user */
+        $user = Auth::guard($guard)->user();
+
+        $this->syncLegacyLoginState($user, $scope, $request);
+
+        return redirect()->intended($redirectTo);
+    }
+
+    private function logout(Request $request, string $guard, string $redirectTo): RedirectResponse
+    {
+        Auth::guard($guard)->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->to($redirectTo);
+    }
+
+    private function syncLegacyLoginState(User $user, string $scope, Request $request): void
+    {
+        if ($scope === 'admin') {
+            $user->forceFill([
+                'admin_ip_address' => $request->ip(),
+                'admin_date' => now(),
+                'admin_login_hash' => $user->generateAdminLoginHash(
+                    sessionId: $request->session()->getId(),
+                    userAgent: $request->userAgent(),
+                ),
+            ])->save();
+
+            return;
+        }
+
+        $user->forceFill([
+            'ip_address' => $request->ip(),
+            'date' => now(),
+        ])->save();
+    }
+
+    private function loginView(string $title, string $heading, string $action, string $emailHint): View
+    {
+        return view('auth.login', [
+            'title' => $title,
+            'heading' => $heading,
+            'action' => $action,
+            'emailHint' => $emailHint,
+        ]);
+    }
+}

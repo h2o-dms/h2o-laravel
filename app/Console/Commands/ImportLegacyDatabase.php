@@ -59,6 +59,30 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_quotes_lines.lineType' => 'item_type',
     ];
 
+    /** @var array<string, string> */
+    private array $legacyUserDetailColumnMap = [
+        'dealer' => 'dealer_id',
+        'type' => 'type',
+        'permissions' => 'permissions',
+        'first name' => 'first_name',
+        'last name' => 'last_name',
+        'landing page' => 'landing_page',
+        'colour' => 'colour',
+        'border' => 'border',
+        'pin' => 'pin',
+        'order' => 'display_order',
+        'favourite_1_name' => 'favourite_1_name',
+        'favourite_1_url' => 'favourite_1_url',
+        'favourite_2_name' => 'favourite_2_name',
+        'favourite_2_url' => 'favourite_2_url',
+        'favourite_3_name' => 'favourite_3_name',
+        'favourite_3_url' => 'favourite_3_url',
+        'favourite_4_name' => 'favourite_4_name',
+        'favourite_4_url' => 'favourite_4_url',
+        'favourite_5_name' => 'favourite_5_name',
+        'favourite_5_url' => 'favourite_5_url',
+    ];
+
     /** @var array<int, string> */
     private array $foreignKeyAliases = [
         'admin',
@@ -363,7 +387,121 @@ class ImportLegacyDatabase extends Command
             ];
         }
 
-        return $map;
+        return $this->applyCustomMappings($pdo, $database, $map);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $map
+     * @return array<int, array<string, mixed>>
+     */
+    private function applyCustomMappings(PDO $pdo, string $database, array $map): array
+    {
+        return $this->replaceLegacyIdentityTables($pdo, $database, $map);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $map
+     * @return array<int, array<string, mixed>>
+     */
+    private function replaceLegacyIdentityTables(PDO $pdo, string $database, array $map): array
+    {
+        $updated = [];
+
+        foreach ($map as $table) {
+            if (($table['source_table'] ?? null) === 'sys_admin') {
+                continue;
+            }
+
+            if (($table['source_table'] ?? null) === 'sys_users') {
+                $updated[] = $this->mergedUsersMapEntry($pdo, $database, $table);
+
+                continue;
+            }
+
+            $updated[] = $table;
+        }
+
+        return $updated;
+    }
+
+    /**
+     * @param  array<string, mixed>  $userTable
+     * @return array<string, mixed>
+     */
+    private function mergedUsersMapEntry(PDO $pdo, string $database, array $userTable): array
+    {
+        return [
+            'source_table' => 'sys_users',
+            'target_table' => 'users',
+            'rows' => $this->mergedUsersRowCount($pdo, $database),
+            'primary_key' => 'userId',
+            'columns' => [
+                'userId' => 'id',
+                'legacyUserId' => 'legacy_user_id',
+                'sys_admin.adminId' => 'legacy_admin_id',
+                'userName' => 'name',
+                'sys_admin.adminName' => 'admin_name',
+                'userEmail' => 'email',
+                'userPassword' => 'password',
+                'sys_admin.adminPassword' => 'admin_password',
+                'userStatus' => 'status',
+                'sys_admin.adminStatus' => 'admin_status',
+                'userAuthCode' => 'auth_code',
+                'sys_admin.adminAuthCode' => 'admin_auth_code',
+                'userDate' => 'date',
+                'sys_admin.adminDate' => 'admin_date',
+                'userIPAddress' => 'ip_address',
+                'sys_admin.adminIPAddress' => 'admin_ip_address',
+                'userHolidays' => 'holidays',
+                'userAbsences' => 'absences',
+                'userDetails' => 'legacy_details',
+                'userDetails->dealer' => 'dealer_id',
+                'userDetails->type' => 'type',
+                'userDetails->permissions' => 'permissions',
+                'userDetails->first name' => 'first_name',
+                'userDetails->last name' => 'last_name',
+                'userDetails->landing page' => 'landing_page',
+                'userDetails->colour' => 'colour',
+                'userDetails->border' => 'border',
+                'userDetails->pin' => 'pin',
+                'userDetails->order' => 'display_order',
+                'userDetails->favourite_1_name' => 'favourite_1_name',
+                'userDetails->favourite_1_url' => 'favourite_1_url',
+                'userDetails->favourite_2_name' => 'favourite_2_name',
+                'userDetails->favourite_2_url' => 'favourite_2_url',
+                'userDetails->favourite_3_name' => 'favourite_3_name',
+                'userDetails->favourite_3_url' => 'favourite_3_url',
+                'userDetails->favourite_4_name' => 'favourite_4_name',
+                'userDetails->favourite_4_url' => 'favourite_4_url',
+                'userDetails->favourite_5_name' => 'favourite_5_name',
+                'userDetails->favourite_5_url' => 'favourite_5_url',
+                'sys_admin.adminPermissions' => 'admin_permissions',
+                'canAccessAdmin' => 'can_access_admin',
+                'sys_admin.adminLoginHash' => 'admin_login_hash',
+            ],
+            'auto_increment_column' => $userTable['auto_increment_column'] ?? 'userId',
+            'custom_schema' => 'merged_users',
+            'custom_import' => 'merged_users',
+        ];
+    }
+
+    private function mergedUsersRowCount(PDO $pdo, string $database): int
+    {
+        $userCount = (int) $pdo
+            ->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($database, 'sys_users'))
+            ->fetch()['aggregate'];
+
+        $adminOnlyCount = (int) $pdo
+            ->query(
+                'SELECT COUNT(*) AS aggregate
+                 FROM '.$this->qualified($database, 'sys_admin').' a
+                 LEFT JOIN '.$this->qualified($database, 'sys_users')." u
+                   ON LOWER(TRIM(u.userEmail)) = LOWER(TRIM(a.adminEmail))
+                 WHERE u.userId IS NULL"
+            )
+            ->fetch()['aggregate'];
+
+        return $userCount + $adminOnlyCount;
     }
 
     /**
@@ -780,6 +918,12 @@ class ImportLegacyDatabase extends Command
         $this->info("Creating transformed schema in [{$targetDatabase}].");
 
         foreach ($map as $table) {
+            if (($table['custom_schema'] ?? null) === 'merged_users') {
+                $this->createMergedUsersTable($pdo, $targetDatabase);
+
+                continue;
+            }
+
             $sourceTable = $table['source_table'];
             $targetTable = $table['target_table'];
             $columnMetadata = $this->columnMetadata($pdo, $sourceDatabase, $sourceTable);
@@ -829,6 +973,14 @@ class ImportLegacyDatabase extends Command
         $bar->start();
 
         foreach ($map as $table) {
+            if (($table['custom_import'] ?? null) === 'merged_users') {
+                $this->importMergedUsers($pdo, $sourceDatabase, $targetDatabase, $table);
+                $this->resetAutoIncrement($pdo, $targetDatabase, (string) $table['target_table'], $table);
+                $bar->advance();
+
+                continue;
+            }
+
             $sourceTable = $table['source_table'];
             $targetTable = $table['target_table'];
             $oldColumns = array_keys($table['columns']);
@@ -862,9 +1014,13 @@ class ImportLegacyDatabase extends Command
         $bar->start();
 
         foreach ($map as $table) {
-            $sourceCount = (int) $pdo
-                ->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($sourceDatabase, $table['source_table']))
-                ->fetch()['aggregate'];
+            if (($table['custom_import'] ?? null) === 'merged_users') {
+                $sourceCount = (int) ($table['rows'] ?? 0);
+            } else {
+                $sourceCount = (int) $pdo
+                    ->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($sourceDatabase, $table['source_table']))
+                    ->fetch()['aggregate'];
+            }
 
             $targetCount = (int) $pdo
                 ->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($targetDatabase, $table['target_table']))
@@ -900,6 +1056,342 @@ class ImportLegacyDatabase extends Command
         }
 
         $this->info('Row counts validated successfully.');
+    }
+
+    private function createMergedUsersTable(PDO $pdo, string $targetDatabase): void
+    {
+        $pdo->exec(sprintf(
+            <<<'SQL'
+CREATE TABLE %s (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `legacy_user_id` int(11) DEFAULT NULL,
+  `legacy_admin_id` int(11) DEFAULT NULL,
+  `name` varchar(255) NOT NULL,
+  `admin_name` varchar(255) DEFAULT NULL,
+  `email` varchar(255) NOT NULL,
+  `password` varchar(255) NOT NULL,
+  `admin_password` varchar(255) DEFAULT NULL,
+  `status` varchar(35) NOT NULL DEFAULT 'active',
+  `admin_status` varchar(35) DEFAULT NULL,
+  `auth_code` varchar(255) DEFAULT NULL,
+  `admin_auth_code` varchar(255) DEFAULT NULL,
+  `permissions` varchar(255) DEFAULT NULL,
+  `type` varchar(255) DEFAULT NULL,
+  `dealer_id` int(11) DEFAULT NULL,
+  `first_name` varchar(255) DEFAULT NULL,
+  `last_name` varchar(255) DEFAULT NULL,
+  `landing_page` varchar(255) DEFAULT NULL,
+  `colour` varchar(50) DEFAULT NULL,
+  `border` varchar(50) DEFAULT NULL,
+  `pin` varchar(255) DEFAULT NULL,
+  `display_order` int(11) DEFAULT NULL,
+  `favourite_1_name` varchar(255) DEFAULT NULL,
+  `favourite_1_url` varchar(500) DEFAULT NULL,
+  `favourite_2_name` varchar(255) DEFAULT NULL,
+  `favourite_2_url` varchar(500) DEFAULT NULL,
+  `favourite_3_name` varchar(255) DEFAULT NULL,
+  `favourite_3_url` varchar(500) DEFAULT NULL,
+  `favourite_4_name` varchar(255) DEFAULT NULL,
+  `favourite_4_url` varchar(500) DEFAULT NULL,
+  `favourite_5_name` varchar(255) DEFAULT NULL,
+  `favourite_5_url` varchar(500) DEFAULT NULL,
+  `legacy_details` text DEFAULT NULL,
+  `can_access_admin` tinyint(1) NOT NULL DEFAULT 0,
+  `admin_permissions` varchar(1000) NOT NULL DEFAULT '[]',
+  `admin_login_hash` varchar(255) DEFAULT NULL,
+  `date` datetime DEFAULT NULL,
+  `admin_date` datetime DEFAULT NULL,
+  `ip_address` varchar(40) DEFAULT NULL,
+  `admin_ip_address` varchar(40) DEFAULT NULL,
+  `holidays` varchar(100) DEFAULT NULL,
+  `absences` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `users_email_unique` (`email`),
+  UNIQUE KEY `users_legacy_user_id_unique` (`legacy_user_id`),
+  UNIQUE KEY `users_legacy_admin_id_unique` (`legacy_admin_id`),
+  KEY `users_dealer_id_index` (`dealer_id`),
+  KEY `users_can_access_admin_index` (`can_access_admin`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci
+SQL,
+            $this->qualified($targetDatabase, 'users'),
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $table
+     */
+    private function importMergedUsers(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $table): void
+    {
+        $users = $pdo
+            ->query('SELECT * FROM '.$this->qualified($sourceDatabase, 'sys_users').' ORDER BY `userId`')
+            ->fetchAll(PDO::FETCH_ASSOC);
+
+        $admins = $pdo
+            ->query('SELECT * FROM '.$this->qualified($sourceDatabase, 'sys_admin').' ORDER BY `adminId`')
+            ->fetchAll(PDO::FETCH_ASSOC);
+
+        $records = [];
+        $emailIndex = [];
+        $maxId = 0;
+
+        foreach ($users as $user) {
+            $details = $this->decodeLegacyJson($user['userDetails'] ?? null);
+            $userId = (int) ($user['userId'] ?? 0);
+            $maxId = max($maxId, $userId);
+
+            $record = [
+                'id' => $userId,
+                'legacy_user_id' => $userId,
+                'legacy_admin_id' => null,
+                'name' => (string) ($user['userName'] ?? ''),
+                'admin_name' => null,
+                'email' => trim((string) ($user['userEmail'] ?? '')),
+                'password' => (string) ($user['userPassword'] ?? ''),
+                'admin_password' => null,
+                'status' => (string) ($user['userStatus'] ?? 'active'),
+                'admin_status' => null,
+                'auth_code' => $this->nullableString($user['userAuthCode'] ?? null),
+                'admin_auth_code' => null,
+                'permissions' => $this->nullableString($details['permissions'] ?? null),
+                'type' => $this->nullableString($details['type'] ?? null),
+                'dealer_id' => $this->nullableInt($details['dealer'] ?? null),
+                'first_name' => $this->nullableString($details['first name'] ?? null),
+                'last_name' => $this->nullableString($details['last name'] ?? null),
+                'landing_page' => $this->nullableString($details['landing page'] ?? null),
+                'colour' => $this->nullableString($details['colour'] ?? null),
+                'border' => $this->nullableString($details['border'] ?? null),
+                'pin' => $this->nullableString($details['pin'] ?? null),
+                'display_order' => $this->nullableInt($details['order'] ?? null),
+                'favourite_1_name' => $this->nullableString($details['favourite_1_name'] ?? null),
+                'favourite_1_url' => $this->nullableString($details['favourite_1_url'] ?? null),
+                'favourite_2_name' => $this->nullableString($details['favourite_2_name'] ?? null),
+                'favourite_2_url' => $this->nullableString($details['favourite_2_url'] ?? null),
+                'favourite_3_name' => $this->nullableString($details['favourite_3_name'] ?? null),
+                'favourite_3_url' => $this->nullableString($details['favourite_3_url'] ?? null),
+                'favourite_4_name' => $this->nullableString($details['favourite_4_name'] ?? null),
+                'favourite_4_url' => $this->nullableString($details['favourite_4_url'] ?? null),
+                'favourite_5_name' => $this->nullableString($details['favourite_5_name'] ?? null),
+                'favourite_5_url' => $this->nullableString($details['favourite_5_url'] ?? null),
+                'legacy_details' => $this->nullableString($user['userDetails'] ?? null),
+                'can_access_admin' => 0,
+                'admin_permissions' => '[]',
+                'admin_login_hash' => null,
+                'date' => $this->nullableDateTime($user['userDate'] ?? null),
+                'admin_date' => null,
+                'ip_address' => $this->nullableString($user['userIPAddress'] ?? null),
+                'admin_ip_address' => null,
+                'holidays' => $this->nullableString($user['userHolidays'] ?? null),
+                'absences' => $this->nullableString($user['userAbsences'] ?? null),
+            ];
+
+            $records[$userId] = $record;
+            $emailIndex[$this->normalizeEmailKey($record['email'])] = $userId;
+        }
+
+        foreach ($admins as $admin) {
+            $email = trim((string) ($admin['adminEmail'] ?? ''));
+            $emailKey = $this->normalizeEmailKey($email);
+            $matchingId = $emailIndex[$emailKey] ?? null;
+
+            if ($matchingId === null) {
+                $matchingId = ++$maxId;
+                $nameParts = $this->splitLegacyName((string) ($admin['adminName'] ?? ''));
+
+                $records[$matchingId] = [
+                    'id' => $matchingId,
+                    'legacy_user_id' => null,
+                    'legacy_admin_id' => (int) ($admin['adminId'] ?? 0),
+                    'name' => (string) ($admin['adminName'] ?? ''),
+                    'admin_name' => (string) ($admin['adminName'] ?? ''),
+                    'email' => $email,
+                    'password' => (string) ($admin['adminPassword'] ?? ''),
+                    'admin_password' => (string) ($admin['adminPassword'] ?? ''),
+                    'status' => (string) ($admin['adminStatus'] ?? 'active'),
+                    'admin_status' => (string) ($admin['adminStatus'] ?? 'active'),
+                    'auth_code' => null,
+                    'admin_auth_code' => $this->nullableString($admin['adminAuthCode'] ?? null),
+                    'permissions' => null,
+                    'type' => null,
+                    'dealer_id' => null,
+                    'first_name' => $nameParts['first_name'],
+                    'last_name' => $nameParts['last_name'],
+                    'landing_page' => null,
+                    'colour' => null,
+                    'border' => null,
+                    'pin' => null,
+                    'display_order' => null,
+                    'favourite_1_name' => null,
+                    'favourite_1_url' => null,
+                    'favourite_2_name' => null,
+                    'favourite_2_url' => null,
+                    'favourite_3_name' => null,
+                    'favourite_3_url' => null,
+                    'favourite_4_name' => null,
+                    'favourite_4_url' => null,
+                    'favourite_5_name' => null,
+                    'favourite_5_url' => null,
+                    'legacy_details' => null,
+                    'can_access_admin' => 1,
+                    'admin_permissions' => $this->nullableString($admin['adminPermissions'] ?? null) ?? '[]',
+                    'admin_login_hash' => $this->nullableString($admin['adminLoginHash'] ?? null),
+                    'date' => $this->nullableDateTime($admin['adminDate'] ?? null),
+                    'admin_date' => $this->nullableDateTime($admin['adminDate'] ?? null),
+                    'ip_address' => null,
+                    'admin_ip_address' => $this->nullableString($admin['adminIPAddress'] ?? null),
+                    'holidays' => null,
+                    'absences' => null,
+                ];
+                $emailIndex[$emailKey] = $matchingId;
+
+                continue;
+            }
+
+            $records[$matchingId]['legacy_admin_id'] = (int) ($admin['adminId'] ?? 0);
+            $records[$matchingId]['admin_name'] = (string) ($admin['adminName'] ?? '');
+            $records[$matchingId]['admin_password'] = (string) ($admin['adminPassword'] ?? '');
+            $records[$matchingId]['admin_status'] = (string) ($admin['adminStatus'] ?? 'active');
+            $records[$matchingId]['admin_auth_code'] = $this->nullableString($admin['adminAuthCode'] ?? null);
+            $records[$matchingId]['admin_permissions'] = $this->nullableString($admin['adminPermissions'] ?? null) ?? '[]';
+            $records[$matchingId]['admin_login_hash'] = $this->nullableString($admin['adminLoginHash'] ?? null);
+            $records[$matchingId]['admin_date'] = $this->nullableDateTime($admin['adminDate'] ?? null);
+            $records[$matchingId]['admin_ip_address'] = $this->nullableString($admin['adminIPAddress'] ?? null);
+            $records[$matchingId]['can_access_admin'] = 1;
+        }
+
+        $columns = [
+            'id',
+            'legacy_user_id',
+            'legacy_admin_id',
+            'name',
+            'admin_name',
+            'email',
+            'password',
+            'admin_password',
+            'status',
+            'admin_status',
+            'auth_code',
+            'admin_auth_code',
+            'permissions',
+            'type',
+            'dealer_id',
+            'first_name',
+            'last_name',
+            'landing_page',
+            'colour',
+            'border',
+            'pin',
+            'display_order',
+            'favourite_1_name',
+            'favourite_1_url',
+            'favourite_2_name',
+            'favourite_2_url',
+            'favourite_3_name',
+            'favourite_3_url',
+            'favourite_4_name',
+            'favourite_4_url',
+            'favourite_5_name',
+            'favourite_5_url',
+            'legacy_details',
+            'can_access_admin',
+            'admin_permissions',
+            'admin_login_hash',
+            'date',
+            'admin_date',
+            'ip_address',
+            'admin_ip_address',
+            'holidays',
+            'absences',
+        ];
+
+        $placeholders = implode(', ', array_fill(0, count($columns), '?'));
+        $statement = $pdo->prepare(sprintf(
+            'INSERT INTO %s (%s) VALUES (%s)',
+            $this->qualified($targetDatabase, 'users'),
+            implode(', ', array_map([$this, 'identifier'], $columns)),
+            $placeholders,
+        ));
+
+        ksort($records);
+
+        foreach ($records as $record) {
+            $statement->execute(array_map(
+                static fn (string $column) => $record[$column],
+                $columns,
+            ));
+        }
+    }
+
+    private function normalizeEmailKey(?string $email): string
+    {
+        return strtolower(trim((string) $email));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function decodeLegacyJson(mixed $value): array
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return [];
+        }
+
+        $decoded = json_decode($value, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = trim((string) $value);
+
+        return $value === '' ? null : $value;
+    }
+
+    private function nullableInt(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        $int = (int) $value;
+
+        return $int > 0 ? $int : null;
+    }
+
+    private function nullableDateTime(mixed $value): ?string
+    {
+        $value = $this->nullableString($value);
+
+        if ($value === null || in_array($value, ['0000-00-00', '0000-00-00 00:00:00'], true)) {
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return array{first_name: ?string, last_name: ?string}
+     */
+    private function splitLegacyName(string $name): array
+    {
+        $name = trim($name);
+
+        if ($name === '') {
+            return ['first_name' => null, 'last_name' => null];
+        }
+
+        $parts = preg_split('/\s+/', $name) ?: [];
+        $first = array_shift($parts);
+        $last = $parts !== [] ? implode(' ', $parts) : null;
+
+        return [
+            'first_name' => $this->nullableString($first),
+            'last_name' => $this->nullableString($last),
+        ];
     }
 
     /**

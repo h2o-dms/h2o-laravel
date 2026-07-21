@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -19,14 +20,156 @@ class User extends Authenticatable
 
     protected $hidden = [
         'password',
+        'admin_password',
         'auth_code',
+        'admin_auth_code',
+        'admin_login_hash',
     ];
 
     protected function casts(): array
     {
         return [
+            'admin_date' => 'datetime',
+            'admin_permissions' => 'array',
+            'can_access_admin' => 'boolean',
             'date' => 'datetime',
+            'display_order' => 'integer',
+            'legacy_details' => 'array',
         ];
+    }
+
+    public function canAccessApp(): bool
+    {
+        return $this->normalizeValue($this->status) === 'active'
+            && ! is_null($this->dealer_id);
+    }
+
+    public function canAccessAdmin(): bool
+    {
+        return (bool) $this->can_access_admin
+            && $this->normalizeValue($this->admin_status) === 'active';
+    }
+
+    public function accessLevel(): ?string
+    {
+        return $this->normalizeValue($this->permissions)
+            ?? $this->normalizeValue($this->type);
+    }
+
+    public function operationalRole(): ?string
+    {
+        return $this->normalizeValue($this->type)
+            ?? $this->normalizeValue($this->permissions);
+    }
+
+    public function isDealerAdministrator(): bool
+    {
+        return $this->accessLevel() === 'administrator';
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->accessLevel() === 'super admin';
+    }
+
+    public function hasOperationalPermission(array|string $permissions = []): bool
+    {
+        if (! $this->canAccessApp()) {
+            return false;
+        }
+
+        if ($this->isDealerAdministrator() || $this->isSuperAdmin()) {
+            return true;
+        }
+
+        $requested = $this->normalizePermissionList($permissions);
+
+        if ($requested === []) {
+            return false;
+        }
+
+        $accessLevel = $this->accessLevel();
+
+        return $accessLevel !== null && in_array($accessLevel, $requested, true);
+    }
+
+    public function hasAdminPermission(array|string $permissions = []): bool
+    {
+        if (! $this->canAccessAdmin()) {
+            return false;
+        }
+
+        $requested = $this->normalizePermissionList($permissions);
+
+        if ($requested === []) {
+            return true;
+        }
+
+        $granted = $this->normalizePermissionList($this->admin_permissions ?? []);
+
+        // Legacy sys_admin rows had granular permissions stored but not consistently enforced.
+        if ($granted === [] || in_array('*', $granted, true)) {
+            return true;
+        }
+
+        return (bool) array_intersect($granted, $requested);
+    }
+
+    public function generateAdminLoginHash(?string $sessionId = null, ?string $userAgent = null): string
+    {
+        $parts = [
+            $this->legacy_admin_id ?: $this->id,
+            $sessionId ?: session()->getId(),
+            $userAgent ?: request()?->userAgent(),
+        ];
+
+        return base64_encode(implode('.', array_filter($parts, static fn (mixed $value): bool => filled($value))));
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function normalizePermissionList(array|string|null $permissions): array
+    {
+        if (is_null($permissions)) {
+            return [];
+        }
+
+        if (is_string($permissions)) {
+            $trimmed = trim($permissions);
+
+            if ($trimmed === '') {
+                return [];
+            }
+
+            $decoded = json_decode($trimmed, true);
+
+            if (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) {
+                $permissions = $decoded;
+            } else {
+                $permissions = str_contains($trimmed, ',')
+                    ? explode(',', $trimmed)
+                    : [$trimmed];
+            }
+        }
+
+        return collect($permissions)
+            ->map(fn (mixed $permission): ?string => $this->normalizeValue($permission))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    protected function normalizeValue(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = strtolower(trim($value));
+
+        return $value === '' ? null : $value;
     }
 
     public function absences(): HasMany
@@ -57,6 +200,11 @@ class User extends Authenticatable
     public function createdJobCardDocuments(): HasMany
     {
         return $this->hasMany(JobCardDocument::class, 'created_by_id', 'id');
+    }
+
+    public function dealer(): BelongsTo
+    {
+        return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
     }
 
     public function errorLogs(): HasMany

@@ -438,13 +438,21 @@ class User extends Authenticatable
 
     protected \$hidden = [
         'password',
+        'admin_password',
         'auth_code',
+        'admin_auth_code',
+        'admin_login_hash',
     ];
 
     protected function casts(): array
     {
         return [
+            'admin_date' => 'datetime',
+            'admin_permissions' => 'array',
+            'can_access_admin' => 'boolean',
             'date' => 'datetime',
+            'display_order' => 'integer',
+            'legacy_details' => 'array',
         ];
     }{$relationsBody}
 }

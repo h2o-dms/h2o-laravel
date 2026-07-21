@@ -24,7 +24,6 @@ return new class extends Migration
         DB::statement("ALTER TABLE `schedules` MODIFY `job_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `schedules` MODIFY `user_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `subscriptions` MODIFY `trial_end` datetime NULL DEFAULT NULL");
-        DB::statement("ALTER TABLE `users` MODIFY `date` datetime NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `vehicles` MODIFY `category_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `vehicles` MODIFY `dealer_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `vehicles` MODIFY `model_id` int(11) NULL DEFAULT NULL");

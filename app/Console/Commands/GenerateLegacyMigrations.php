@@ -374,18 +374,18 @@ class GenerateLegacyMigrations extends Command
 
         $sql = sprintf(
             'SELECT SUM(CASE
-                WHEN child.%1$s IS NULL OR child.%1$s = 0 THEN 0
+                WHEN %1$s IS NULL OR %1$s = 0 THEN 0
                 WHEN EXISTS (
                     SELECT 1
                     FROM %2$s parent
-                    WHERE parent.%3$s = child.%1$s
+                    WHERE %3$s = %1$s
                 ) THEN 0
                 ELSE 1
             END) AS orphan_count
             FROM %4$s child',
-            $this->identifier($childReference['column']),
+            $this->sourceReferenceSql($childReference, 'child'),
             $this->identifier($parentReference['table']),
-            $this->identifier($parentReference['column']),
+            $this->sourceReferenceSql($parentReference, 'parent'),
             $this->identifier($childReference['table']),
         );
 
@@ -410,9 +410,9 @@ class GenerateLegacyMigrations extends Command
         $sql = sprintf(
             'SELECT COUNT(*) AS zero_value_count
             FROM %1$s child
-            WHERE child.%2$s = 0',
+            WHERE %2$s = 0',
             $this->identifier($childReference['table']),
-            $this->identifier($childReference['column']),
+            $this->sourceReferenceSql($childReference, 'child'),
         );
 
         $result = DB::connection($connectionName)->selectOne($sql);
@@ -646,7 +646,7 @@ class GenerateLegacyMigrations extends Command
      *     columns:array<string, string>,
      *     target_to_source_columns:array<string, string>
      * }>  $tablesByName
-     * @return array{table:string, column:string}|null
+     * @return array{table:string, column:string, json_key?:string}|null
      */
     private function sourceColumnReference(array $tablesByName, string $targetTable, string $targetColumn): ?array
     {
@@ -664,10 +664,45 @@ class GenerateLegacyMigrations extends Command
             return null;
         }
 
+        if (preg_match('/^(sys_[a-z0-9_]+)\.(.+)$/i', $sourceColumn, $matches)) {
+            $sourceTable = $matches[1];
+            $sourceColumn = $matches[2];
+        }
+
+        if (str_contains($sourceColumn, '->')) {
+            [$baseColumn, $jsonKey] = explode('->', $sourceColumn, 2);
+
+            return [
+                'table' => $sourceTable,
+                'column' => $baseColumn,
+                'json_key' => $jsonKey,
+            ];
+        }
+
         return [
             'table' => $sourceTable,
             'column' => $sourceColumn,
         ];
+    }
+
+    /**
+     * @param  array{table:string, column:string, json_key?:string}  $reference
+     */
+    private function sourceReferenceSql(array $reference, string $alias): string
+    {
+        $columnSql = $alias.'.'.$this->identifier($reference['column']);
+
+        if (! isset($reference['json_key'])) {
+            return $columnSql;
+        }
+
+        $jsonKey = str_replace("'", "\\'", (string) $reference['json_key']);
+
+        return sprintf(
+            "CAST(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(%s, '$.\"%s\"')), '') AS SIGNED)",
+            $columnSql,
+            $jsonKey,
+        );
     }
 
     private function invalidTemporalValueCount(string $connectionName, string $table, string $column, string $dataType): int

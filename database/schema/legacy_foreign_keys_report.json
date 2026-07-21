@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-21T09:48:00.450819Z",
+    "generated_at": "2026-07-21T10:10:06.983937Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -846,6 +846,13 @@
             "name": "target_hours_user_id_foreign"
         },
         {
+            "table": "users",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "users_dealer_id_foreign"
+        },
+        {
             "table": "vat_types",
             "column": "dealer_id",
             "references": "dealers",
@@ -1053,8 +1060,7 @@
             "table": "users",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "39",
-            "requires_nullable_normalization": "yes"
+            "bad_value_rows": "39"
         },
         {
             "table": "vehicle_extras",

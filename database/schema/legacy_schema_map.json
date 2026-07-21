@@ -1,27 +1,8 @@
 {
-    "generated_at": "2026-07-21T09:48:01.411863Z",
+    "generated_at": "2026-07-21T10:10:07.884167Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
-        {
-            "source_table": "sys_admin",
-            "target_table": "admins",
-            "rows": 2,
-            "primary_key": "adminId",
-            "columns": {
-                "adminId": "id",
-                "adminName": "name",
-                "adminEmail": "email",
-                "adminPassword": "password",
-                "adminStatus": "status",
-                "adminAuthCode": "auth_code",
-                "adminPermissions": "permissions",
-                "adminDate": "date",
-                "adminIPAddress": "ip_address",
-                "adminLoginHash": "login_hash"
-            },
-            "auto_increment_column": "adminId"
-        },
         {
             "source_table": "sys_content",
             "target_table": "contents",
@@ -1557,22 +1538,55 @@
         {
             "source_table": "sys_users",
             "target_table": "users",
-            "rows": 48,
+            "rows": 49,
             "primary_key": "userId",
             "columns": {
                 "userId": "id",
+                "legacyUserId": "legacy_user_id",
+                "sys_admin.adminId": "legacy_admin_id",
                 "userName": "name",
+                "sys_admin.adminName": "admin_name",
                 "userEmail": "email",
                 "userPassword": "password",
+                "sys_admin.adminPassword": "admin_password",
                 "userStatus": "status",
+                "sys_admin.adminStatus": "admin_status",
                 "userAuthCode": "auth_code",
-                "userDetails": "details",
+                "sys_admin.adminAuthCode": "admin_auth_code",
                 "userDate": "date",
+                "sys_admin.adminDate": "admin_date",
                 "userIPAddress": "ip_address",
+                "sys_admin.adminIPAddress": "admin_ip_address",
                 "userHolidays": "holidays",
-                "userAbsences": "absences"
+                "userAbsences": "absences",
+                "userDetails": "legacy_details",
+                "userDetails->dealer": "dealer_id",
+                "userDetails->type": "type",
+                "userDetails->permissions": "permissions",
+                "userDetails->first name": "first_name",
+                "userDetails->last name": "last_name",
+                "userDetails->landing page": "landing_page",
+                "userDetails->colour": "colour",
+                "userDetails->border": "border",
+                "userDetails->pin": "pin",
+                "userDetails->order": "display_order",
+                "userDetails->favourite_1_name": "favourite_1_name",
+                "userDetails->favourite_1_url": "favourite_1_url",
+                "userDetails->favourite_2_name": "favourite_2_name",
+                "userDetails->favourite_2_url": "favourite_2_url",
+                "userDetails->favourite_3_name": "favourite_3_name",
+                "userDetails->favourite_3_url": "favourite_3_url",
+                "userDetails->favourite_4_name": "favourite_4_name",
+                "userDetails->favourite_4_url": "favourite_4_url",
+                "userDetails->favourite_5_name": "favourite_5_name",
+                "userDetails->favourite_5_url": "favourite_5_url",
+                "sys_admin.adminPermissions": "admin_permissions",
+                "canAccessAdmin": "can_access_admin",
+                "sys_admin.adminLoginHash": "admin_login_hash"
             },
-            "auto_increment_column": "userId"
+            "auto_increment_column": "userId",
+            "custom_schema": "merged_users",
+            "custom_import": "merged_users"
         }
     ]
 }

@@ -812,6 +812,14 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
+        Schema::table('users', function (Blueprint $table): void {
+            $table->foreign('dealer_id', 'users_dealer_id_foreign')
+                ->references('id')
+                ->on('dealers')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+        });
+
         Schema::table('vat_types', function (Blueprint $table): void {
             $table->foreign('dealer_id', 'vat_types_dealer_id_foreign')
                 ->references('id')
@@ -979,6 +987,10 @@ return new class extends Migration
 
         Schema::table('vat_types', function (Blueprint $table): void {
             $table->dropForeign('vat_types_dealer_id_foreign');
+        });
+
+        Schema::table('users', function (Blueprint $table): void {
+            $table->dropForeign('users_dealer_id_foreign');
         });
 
         Schema::table('target_hours', function (Blueprint $table): void {
