@@ -51,6 +51,14 @@ class ImportLegacyDatabase extends Command
         'SEO' => 'Seo',
     ];
 
+    /** @var array<string, string> */
+    private array $legacyColumnOverrides = [
+        'sys_dealer_job_cards_lines.lineLink' => 'item_id',
+        'sys_dealer_job_cards_lines.lineType' => 'item_type',
+        'sys_dealer_quotes_lines.lineLink' => 'item_id',
+        'sys_dealer_quotes_lines.lineType' => 'item_type',
+    ];
+
     /** @var array<int, string> */
     private array $foreignKeyAliases = [
         'admin',
@@ -96,6 +104,7 @@ class ImportLegacyDatabase extends Command
         'page',
         'pipeline',
         'plan',
+        'quote',
         'salesperson',
         'push',
         'purch',
@@ -341,7 +350,7 @@ class ImportLegacyDatabase extends Command
 
             foreach ($table['columns'] as $column) {
                 $oldColumn = $column['column_name'];
-                $columnMap[$oldColumn] = $this->columnName($oldColumn, $column, $primaryColumn, $prefix);
+                $columnMap[$oldColumn] = $this->columnName($oldTable, $oldColumn, $column, $primaryColumn, $prefix);
             }
 
             $map[] = [
@@ -430,10 +439,16 @@ class ImportLegacyDatabase extends Command
     /**
      * @param  array<string, mixed>  $column
      */
-    private function columnName(string $oldName, array $column, ?string $primaryColumn, ?string $prefix): string
+    private function columnName(string $tableName, string $oldName, array $column, ?string $primaryColumn, ?string $prefix): string
     {
         if ($primaryColumn !== null && $oldName === $primaryColumn) {
             return 'id';
+        }
+
+        $override = $this->legacyColumnOverrides["{$tableName}.{$oldName}"] ?? null;
+
+        if ($override !== null) {
+            return $override;
         }
 
         $candidate = $oldName;

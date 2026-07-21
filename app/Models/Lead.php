@@ -23,6 +23,11 @@ class Lead extends LegacyModel
         return $this->hasMany(LeadVehicle::class, 'lead_id', 'id');
     }
 
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class, 'lead_id', 'id');
+    }
+
     public function salesperson(): BelongsTo
     {
         return $this->belongsTo(User::class, 'salesperson_id', 'id');

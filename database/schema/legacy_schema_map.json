@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-03T08:21:03.704342Z",
+    "generated_at": "2026-07-21T09:48:01.411863Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -456,8 +456,8 @@
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
-                "lineLink": "link_id",
-                "lineType": "type",
+                "lineLink": "item_id",
+                "lineType": "item_type",
                 "lineDescription": "description",
                 "lineQTY": "qty",
                 "linePrice": "price",
@@ -605,7 +605,7 @@
         {
             "source_table": "sys_dealer_leads",
             "target_table": "leads",
-            "rows": 1,
+            "rows": 2,
             "primary_key": "leadId",
             "columns": {
                 "leadId": "id",
@@ -886,7 +886,7 @@
                 "saleXeroId": "xero_id",
                 "saleReference": "reference",
                 "saleXeroTracking": "xero_tracking",
-                "saleQuote": "quote",
+                "saleQuote": "quote_id",
                 "saleXeroCode": "xero_code"
             },
             "auto_increment_column": "saleId"
@@ -941,6 +941,47 @@
                 "planCurrency": "currency"
             },
             "auto_increment_column": "planId"
+        },
+        {
+            "source_table": "sys_dealer_quotes",
+            "target_table": "quotes",
+            "rows": 1,
+            "primary_key": "quoteId",
+            "columns": {
+                "quoteId": "id",
+                "quoteDate": "date",
+                "quoteAddedBy": "added_by",
+                "quoteLead": "lead_id",
+                "quoteLeadName": "lead_name",
+                "quoteDealer": "dealer_id",
+                "quoteXeroId": "xero_id",
+                "quoteReference": "reference",
+                "quoteUpdateDate": "update_date",
+                "quoteNote": "note"
+            },
+            "auto_increment_column": "quoteId"
+        },
+        {
+            "source_table": "sys_dealer_quotes_lines",
+            "target_table": "quotes_lines",
+            "rows": 1,
+            "primary_key": "lineId",
+            "columns": {
+                "lineId": "id",
+                "lineLink": "item_id",
+                "lineType": "item_type",
+                "lineDescription": "description",
+                "lineQTY": "qty",
+                "linePrice": "price",
+                "lineVAT": "vat",
+                "lineDiscount": "discount",
+                "lineTotal": "total",
+                "lineQuote": "quote_id",
+                "lineCode": "code",
+                "lineOrder": "order",
+                "lineAdditionalDescription": "additional_description"
+            },
+            "auto_increment_column": "lineId"
         },
         {
             "source_table": "sys_dealer_reports",
@@ -1209,7 +1250,8 @@
                 "extraTaxClass": "tax_class",
                 "extraTransmission": "transmission",
                 "extraVehicleAPI": "vehicle_api",
-                "extraXeroTracking": "xero_tracking"
+                "extraXeroTracking": "xero_tracking",
+                "extraExcitingFeatures": "exciting_features"
             },
             "auto_increment_column": "extraId"
         },
@@ -1278,7 +1320,7 @@
         {
             "source_table": "sys_dealer_views",
             "target_table": "views",
-            "rows": 48,
+            "rows": 49,
             "primary_key": "viewId",
             "columns": {
                 "viewId": "id",
@@ -1313,7 +1355,7 @@
         {
             "source_table": "sys_error_logs",
             "target_table": "error_logs",
-            "rows": 72,
+            "rows": 75,
             "primary_key": "errId",
             "columns": {
                 "errId": "id",

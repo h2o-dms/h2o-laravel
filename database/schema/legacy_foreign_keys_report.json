@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-03T08:21:02.711884Z",
+    "generated_at": "2026-07-21T09:48:00.450819Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -159,7 +159,7 @@
             "references": "dealers",
             "references_column": "id",
             "name": "error_logs_dealer_id_foreign",
-            "zero_value_rows": "11"
+            "zero_value_rows": "14"
         },
         {
             "table": "error_logs",
@@ -167,7 +167,7 @@
             "references": "users",
             "references_column": "id",
             "name": "error_logs_user_id_foreign",
-            "zero_value_rows": "11"
+            "zero_value_rows": "14"
         },
         {
             "table": "finance_companies",
@@ -638,6 +638,15 @@
             "name": "parts_sales_dealer_id_foreign"
         },
         {
+            "table": "parts_sales",
+            "column": "quote_id",
+            "references": "quotes",
+            "references_column": "id",
+            "name": "parts_sales_quote_id_foreign",
+            "zero_value_rows": "35",
+            "cleanup_action": "nullify_invalid_references"
+        },
+        {
             "table": "parts_sales_lines",
             "column": "part_id",
             "references": "parts",
@@ -658,6 +667,27 @@
             "references_column": "id",
             "name": "pipelines_categories_dealer_id_foreign",
             "zero_value_rows": "6"
+        },
+        {
+            "table": "quotes",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "quotes_dealer_id_foreign"
+        },
+        {
+            "table": "quotes",
+            "column": "lead_id",
+            "references": "leads",
+            "references_column": "id",
+            "name": "quotes_lead_id_foreign"
+        },
+        {
+            "table": "quotes_lines",
+            "column": "quote_id",
+            "references": "quotes",
+            "references_column": "id",
+            "name": "quotes_lines_quote_id_foreign"
         },
         {
             "table": "reports",

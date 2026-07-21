@@ -22,4 +22,9 @@ class PartSale extends LegacyModel
     {
         return $this->hasMany(PartSaleLine::class, 'sale_id', 'id');
     }
+
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class, 'quote_id', 'id');
+    }
 }

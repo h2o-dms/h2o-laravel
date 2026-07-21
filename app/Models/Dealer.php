@@ -183,6 +183,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(PipelineCategory::class, 'dealer_id', 'id');
     }
 
+    public function quotes(): HasMany
+    {
+        return $this->hasMany(Quote::class, 'dealer_id', 'id');
+    }
+
     public function reports(): HasMany
     {
         return $this->hasMany(Report::class, 'dealer_id', 'id');

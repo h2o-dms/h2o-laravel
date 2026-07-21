@@ -398,8 +398,8 @@ SQL);
         DB::unprepared(<<<'SQL'
 CREATE TABLE `job_cards_lines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `link_id` int(11) NOT NULL,
-  `type` varchar(35) NOT NULL,
+  `item_id` int(11) NOT NULL,
+  `item_type` varchar(35) NOT NULL,
   `description` varchar(1000) NOT NULL,
   `qty` decimal(5,2) NOT NULL,
   `price` decimal(10,2) NOT NULL,
@@ -766,7 +766,7 @@ CREATE TABLE `parts_sales` (
   `xero_id` varchar(255) DEFAULT NULL,
   `reference` varchar(100) DEFAULT NULL,
   `xero_tracking` longtext DEFAULT NULL,
-  `quote` int(11) DEFAULT 0,
+  `quote_id` int(11) DEFAULT 0,
   `xero_code` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -812,6 +812,42 @@ CREATE TABLE `plans` (
   `currency` varchar(5) DEFAULT 'eur',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE TABLE `quotes` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `date` datetime NOT NULL DEFAULT current_timestamp(),
+  `added_by` varchar(255) NOT NULL,
+  `lead_id` int(11) NOT NULL,
+  `lead_name` varchar(255) NOT NULL,
+  `dealer_id` int(11) NOT NULL,
+  `xero_id` varchar(255) DEFAULT NULL,
+  `reference` varchar(255) DEFAULT NULL,
+  `update_date` datetime DEFAULT current_timestamp(),
+  `note` varchar(1000) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `sys_dealer_quotes_quoteId_IDX` (`id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE TABLE `quotes_lines` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `item_id` int(11) NOT NULL,
+  `item_type` varchar(35) NOT NULL,
+  `description` varchar(1000) NOT NULL,
+  `qty` decimal(5,2) NOT NULL,
+  `price` decimal(10,2) NOT NULL,
+  `vat` decimal(4,2) NOT NULL,
+  `discount` decimal(10,2) NOT NULL,
+  `total` decimal(10,2) NOT NULL,
+  `quote_id` int(11) NOT NULL,
+  `code` varchar(255) NOT NULL,
+  `order` int(11) NOT NULL DEFAULT 0,
+  `additional_description` varchar(10000) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -1049,6 +1085,7 @@ CREATE TABLE `vehicle_extras` (
   `transmission` varchar(11) DEFAULT NULL,
   `vehicle_api` varchar(400) DEFAULT NULL,
   `xero_tracking` longtext DEFAULT NULL,
+  `exciting_features` varchar(10000) NOT NULL DEFAULT '{}',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
@@ -1373,6 +1410,8 @@ SQL);
         Schema::dropIfExists('sales_extras');
         Schema::dropIfExists('sales');
         Schema::dropIfExists('reports');
+        Schema::dropIfExists('quotes_lines');
+        Schema::dropIfExists('quotes');
         Schema::dropIfExists('plans');
         Schema::dropIfExists('pipelines_categories');
         Schema::dropIfExists('parts_sales_lines');

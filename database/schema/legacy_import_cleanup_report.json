@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-03T08:21:14.583739Z",
+    "generated_at": "2026-07-21T09:48:09.109541Z",
     "target_database": "cinch_laravel_local",
     "zero_to_null_updates": [
         {
@@ -25,12 +25,12 @@
         {
             "table": "error_logs",
             "column": "dealer_id",
-            "affected_rows": 11
+            "affected_rows": 14
         },
         {
             "table": "error_logs",
             "column": "user_id",
-            "affected_rows": 11
+            "affected_rows": 14
         },
         {
             "table": "job_cards",
@@ -81,6 +81,11 @@
             "table": "pages",
             "column": "parent_id",
             "affected_rows": 4
+        },
+        {
+            "table": "parts_sales",
+            "column": "quote_id",
+            "affected_rows": 35
         },
         {
             "table": "pipelines_categories",

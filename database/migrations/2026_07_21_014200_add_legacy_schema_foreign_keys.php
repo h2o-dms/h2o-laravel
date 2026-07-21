@@ -616,6 +616,12 @@ return new class extends Migration
                 ->on('dealers')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
+
+            $table->foreign('quote_id', 'parts_sales_quote_id_foreign')
+                ->references('id')
+                ->on('quotes')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
         });
 
         Schema::table('parts_sales_lines', function (Blueprint $table): void {
@@ -636,6 +642,28 @@ return new class extends Migration
             $table->foreign('dealer_id', 'pipelines_categories_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+        });
+
+        Schema::table('quotes', function (Blueprint $table): void {
+            $table->foreign('dealer_id', 'quotes_dealer_id_foreign')
+                ->references('id')
+                ->on('dealers')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+
+            $table->foreign('lead_id', 'quotes_lead_id_foreign')
+                ->references('id')
+                ->on('leads')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+        });
+
+        Schema::table('quotes_lines', function (Blueprint $table): void {
+            $table->foreign('quote_id', 'quotes_lines_quote_id_foreign')
+                ->references('id')
+                ->on('quotes')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -1001,6 +1029,15 @@ return new class extends Migration
             $table->dropForeign('reports_dealer_id_foreign');
         });
 
+        Schema::table('quotes_lines', function (Blueprint $table): void {
+            $table->dropForeign('quotes_lines_quote_id_foreign');
+        });
+
+        Schema::table('quotes', function (Blueprint $table): void {
+            $table->dropForeign('quotes_dealer_id_foreign');
+            $table->dropForeign('quotes_lead_id_foreign');
+        });
+
         Schema::table('pipelines_categories', function (Blueprint $table): void {
             $table->dropForeign('pipelines_categories_dealer_id_foreign');
         });
@@ -1013,6 +1050,7 @@ return new class extends Migration
         Schema::table('parts_sales', function (Blueprint $table): void {
             $table->dropForeign('parts_sales_contact_id_foreign');
             $table->dropForeign('parts_sales_dealer_id_foreign');
+            $table->dropForeign('parts_sales_quote_id_foreign');
         });
 
         Schema::table('parts_purchases_lines', function (Blueprint $table): void {
