@@ -107,7 +107,6 @@ class User extends Authenticatable
 
         $granted = $this->normalizePermissionList($this->admin_permissions ?? []);
 
-        // Legacy sys_admin rows had granular permissions stored but not consistently enforced.
         if ($granted === [] || in_array('*', $granted, true)) {
             return true;
         }
