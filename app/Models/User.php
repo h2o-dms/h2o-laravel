@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -35,6 +36,7 @@ class User extends Authenticatable
             'date' => 'datetime',
             'display_order' => 'integer',
             'legacy_details' => 'array',
+            'password_reset_required' => 'boolean',
         ];
     }
 
@@ -181,6 +183,11 @@ class User extends Authenticatable
         return $this->hasMany(JobCardExtra::class, 'approved_by_id', 'id');
     }
 
+    public function authoredConversationMessages(): HasMany
+    {
+        return $this->hasMany(ConversationMessage::class, 'author_id', 'id');
+    }
+
     public function closedJobCardNotifications(): HasMany
     {
         return $this->hasMany(JobCardNotification::class, 'closed_by_id', 'id');
@@ -194,6 +201,23 @@ class User extends Authenticatable
     public function contactDeposits(): HasMany
     {
         return $this->hasMany(ContactDeposit::class, 'user_id', 'id');
+    }
+
+    public function conversationMemberships(): HasMany
+    {
+        return $this->hasMany(ConversationUser::class, 'user_id', 'id');
+    }
+
+    public function conversations(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Conversation::class,
+            'conversation_user',
+            'user_id',
+            'conversation_id',
+        )
+            ->using(ConversationUser::class)
+            ->withPivot('last_read_at');
     }
 
     public function createdJobCardDocuments(): HasMany

@@ -7,7 +7,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        DB::statement("ALTER TABLE `dealers` MODIFY `closed_pipeline_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `dealers` MODIFY `subscription_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `email_templates` MODIFY `dealer_id` int(11) NULL DEFAULT NULL");
         DB::statement("ALTER TABLE `error_logs` MODIFY `dealer_id` int(11) NULL DEFAULT NULL");

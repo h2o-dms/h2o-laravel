@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class SystemEmailTemplate extends LegacyModel
 {
     protected $table = 'system_email_templates';

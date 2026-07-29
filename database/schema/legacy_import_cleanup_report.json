@@ -1,41 +1,27 @@
 {
-    "generated_at": "2026-07-21T11:39:18.234295Z",
+    "generated_at": "2026-07-29T09:37:04.888234Z",
     "target_database": "cinch_laravel_local",
-    "zero_to_null_updates": [
+    "domain_value_normalizations": [
         {
-            "table": "api_logs",
-            "column": "dealer_id",
-            "affected_rows": 12
+            "table": "job_cards",
+            "column": "status",
+            "from": "back order",
+            "to": "active",
+            "affected_rows": 1
         },
         {
-            "table": "dealers",
-            "column": "closed_pipeline_id",
+            "table": "sales",
+            "column": "status",
+            "from": "booked",
+            "to": "awaiting invoice",
             "affected_rows": 2
-        },
+        }
+    ],
+    "zero_to_null_updates": [
         {
             "table": "dealers",
             "column": "subscription_id",
             "affected_rows": 2
-        },
-        {
-            "table": "email_templates",
-            "column": "dealer_id",
-            "affected_rows": 1
-        },
-        {
-            "table": "error_logs",
-            "column": "dealer_id",
-            "affected_rows": 14
-        },
-        {
-            "table": "error_logs",
-            "column": "user_id",
-            "affected_rows": 14
-        },
-        {
-            "table": "job_cards",
-            "column": "closed_pipeline_id",
-            "affected_rows": 8
         },
         {
             "table": "job_cards",
@@ -44,13 +30,13 @@
         },
         {
             "table": "job_cards",
-            "column": "pipeline_id",
+            "column": "job_card_pipeline_id",
             "affected_rows": 8
         },
         {
             "table": "job_cards",
-            "column": "type_id",
-            "affected_rows": 21231
+            "column": "job_card_work_category_id",
+            "affected_rows": 8
         },
         {
             "table": "job_cards",
@@ -88,11 +74,6 @@
             "affected_rows": 35
         },
         {
-            "table": "pipelines_categories",
-            "column": "dealer_id",
-            "affected_rows": 6
-        },
-        {
             "table": "sales_extras",
             "column": "trade_vehicle_id",
             "affected_rows": 1854
@@ -114,23 +95,18 @@
         },
         {
             "table": "vehicles",
-            "column": "dealer_id",
-            "affected_rows": 25
-        },
-        {
-            "table": "vehicles",
             "column": "model_id",
-            "affected_rows": 187
+            "affected_rows": 162
         },
         {
             "table": "vehicles",
             "column": "supplier_id",
-            "affected_rows": 691
+            "affected_rows": 666
         },
         {
             "table": "vehicles",
             "column": "vat_type_id",
-            "affected_rows": 27
+            "affected_rows": 2
         }
     ],
     "zero_date_to_null_updates": [
@@ -241,6 +217,12 @@
     ],
     "deleted_orphan_rows": [
         {
+            "table": "api_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 12
+        },
+        {
             "table": "automations",
             "column": "dealer_id",
             "references": "dealers",
@@ -250,7 +232,13 @@
             "table": "email_templates",
             "column": "dealer_id",
             "references": "dealers",
-            "affected_rows": 2
+            "affected_rows": 3
+        },
+        {
+            "table": "error_logs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 14
         },
         {
             "table": "job_cards_extras",
@@ -287,6 +275,12 @@
             "column": "id",
             "references": "sales",
             "affected_rows": 29
+        },
+        {
+            "table": "vehicles",
+            "column": "dealer_id",
+            "references": "dealers",
+            "affected_rows": 25
         },
         {
             "table": "views",

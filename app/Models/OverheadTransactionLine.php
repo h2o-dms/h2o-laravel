@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class OverheadTransactionLine extends LegacyModel
 {
     protected $table = 'overheads_transactions_lines';

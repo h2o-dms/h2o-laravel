@@ -4,9 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+
 class JobCardPipeline extends LegacyModel
 {
-    protected $table = 'job_cards_pipelines';
+    protected $table = 'job_card_pipelines';
 
     public function dealer(): BelongsTo
     {
@@ -15,7 +16,7 @@ class JobCardPipeline extends LegacyModel
 
     public function jobCards(): HasMany
     {
-        return $this->hasMany(JobCard::class, 'pipeline_id', 'id');
+        return $this->hasMany(JobCard::class, 'job_card_pipeline_id', 'id');
     }
 
     public function user(): BelongsTo

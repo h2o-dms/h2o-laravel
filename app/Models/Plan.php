@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\HasMany;
+
 class Plan extends LegacyModel
 {
     protected $table = 'plans';

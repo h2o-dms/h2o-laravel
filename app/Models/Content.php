@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class Content extends LegacyModel
 {
     protected $table = 'contents';

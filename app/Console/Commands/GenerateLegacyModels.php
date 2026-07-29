@@ -31,7 +31,8 @@ class GenerateLegacyModels extends Command
         'job_cards_notes_carried_out' => 'JobCardNoteCarriedOut',
         'job_cards_notes_outstanding' => 'JobCardNoteOutstanding',
         'job_cards_notifications' => 'JobCardNotification',
-        'job_cards_pipelines' => 'JobCardPipeline',
+        'job_card_pipelines' => 'JobCardPipeline',
+        'job_card_work_categories' => 'JobCardWorkCategory',
         'job_cards_templates' => 'JobCardTemplate',
         'job_cards_vehicle_details' => 'JobCardVehicleDetail',
         'lead_vehicles' => 'LeadVehicle',
@@ -48,7 +49,6 @@ class GenerateLegacyModels extends Command
         'parts_purchases_lines' => 'PartPurchaseLine',
         'parts_sales' => 'PartSale',
         'parts_sales_lines' => 'PartSaleLine',
-        'pipelines_categories' => 'PipelineCategory',
         'push_subscriptions' => 'PushSubscription',
         'schedule_time_logs' => 'ScheduleTimeLog',
         'schedules' => 'ScheduleEntry',
@@ -63,12 +63,14 @@ class GenerateLegacyModels extends Command
 
     /** @var array<string, array{table: string, relation?: string, reverse?: string}> */
     private array $belongsToOverrides = [
-        'dealers.closed_pipeline_id' => ['table' => 'pipelines_categories', 'relation' => 'closedPipeline', 'reverse' => 'dealers'],
+        'conversation_messages.author_id' => ['table' => 'users', 'relation' => 'author', 'reverse' => 'authoredConversationMessages'],
+        'conversation_messages.conversation_id' => ['table' => 'conversations', 'relation' => 'conversation', 'reverse' => 'messages'],
+        'conversation_user.conversation_id' => ['table' => 'conversations', 'relation' => 'conversation', 'reverse' => 'memberships'],
+        'conversation_user.user_id' => ['table' => 'users', 'relation' => 'user', 'reverse' => 'conversationMemberships'],
         'contents.site_id' => ['table' => 'sites'],
         'dealers.subscription_id' => ['table' => 'subscriptions'],
-        'job_cards.pipeline_id' => ['table' => 'job_cards_pipelines'],
-        'job_cards.type_id' => ['table' => 'pipelines_categories', 'relation' => 'typeCategory', 'reverse' => 'typedJobCards'],
-        'job_cards.closed_pipeline_id' => ['table' => 'pipelines_categories', 'relation' => 'closedPipeline', 'reverse' => 'closedJobCards'],
+        'job_cards.job_card_pipeline_id' => ['table' => 'job_card_pipelines', 'relation' => 'pipeline', 'reverse' => 'jobCards'],
+        'job_cards.job_card_work_category_id' => ['table' => 'job_card_work_categories', 'relation' => 'workCategory', 'reverse' => 'jobCards'],
         'job_cards.warranty_partner_id' => ['table' => 'finance_companies', 'relation' => 'warrantyPartner'],
         'job_cards_documents.created_by_id' => ['table' => 'users', 'relation' => 'createdBy', 'reverse' => 'createdJobCardDocuments'],
         'job_cards_notes_carried_out.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard', 'reverse' => 'carriedOutNotes'],
@@ -163,6 +165,33 @@ class GenerateLegacyModels extends Command
         ],
     ];
 
+    /**
+     * @var array<int, array{
+     *     source: string,
+     *     target: string,
+     *     source_method: string,
+     *     target_method: string,
+     *     pivot_table: string,
+     *     pivot_model: string,
+     *     foreign_pivot_key: string,
+     *     related_pivot_key: string,
+     *     pivot_columns: array<int, string>
+     * }>
+     */
+    private array $belongsToManyOverrides = [
+        [
+            'source' => 'conversations',
+            'target' => 'users',
+            'source_method' => 'participants',
+            'target_method' => 'conversations',
+            'pivot_table' => 'conversation_user',
+            'pivot_model' => 'ConversationUser',
+            'foreign_pivot_key' => 'conversation_id',
+            'related_pivot_key' => 'user_id',
+            'pivot_columns' => ['last_read_at'],
+        ],
+    ];
+
     public function handle(): int
     {
         $mapPath = base_path((string) $this->option('map'));
@@ -198,7 +227,13 @@ class GenerateLegacyModels extends Command
                 continue;
             }
 
-            file_put_contents($path, $this->modelStub($className, $targetTable, $relationsByTable[$targetTable] ?? []));
+            $stub = str_replace(
+                ["\r\n", "\r"],
+                "\n",
+                $this->modelStub($className, $targetTable, $relationsByTable[$targetTable] ?? []),
+            );
+
+            file_put_contents($path, rtrim($stub)."\n");
             $generated[] = $className;
         }
 
@@ -303,6 +338,34 @@ class GenerateLegacyModels extends Command
                 'related' => $this->className($relationship['source']),
                 'foreign_key' => $relationship['foreign_key'],
                 'owner_key' => $relationship['local_key'],
+            ]);
+        }
+
+        foreach ($this->belongsToManyOverrides as $relationship) {
+            if (! isset($tablesByName[$relationship['source']], $tablesByName[$relationship['target']], $tablesByName[$relationship['pivot_table']])) {
+                continue;
+            }
+
+            $this->pushRelation($relationsByTable, $relationship['source'], [
+                'type' => 'belongsToMany',
+                'method' => $relationship['source_method'],
+                'related' => $this->className($relationship['target']),
+                'table' => $relationship['pivot_table'],
+                'pivot_model' => $relationship['pivot_model'],
+                'foreign_pivot_key' => $relationship['foreign_pivot_key'],
+                'related_pivot_key' => $relationship['related_pivot_key'],
+                'pivot_columns' => $relationship['pivot_columns'],
+            ]);
+
+            $this->pushRelation($relationsByTable, $relationship['target'], [
+                'type' => 'belongsToMany',
+                'method' => $relationship['target_method'],
+                'related' => $this->className($relationship['source']),
+                'table' => $relationship['pivot_table'],
+                'pivot_model' => $relationship['pivot_model'],
+                'foreign_pivot_key' => $relationship['related_pivot_key'],
+                'related_pivot_key' => $relationship['foreign_pivot_key'],
+                'pivot_columns' => $relationship['pivot_columns'],
             ]);
         }
 
@@ -413,6 +476,7 @@ class GenerateLegacyModels extends Command
     private function modelStub(string $className, string $table, array $relations): string
     {
         $imports = $this->relationImports($relations);
+        $importBlock = $imports === '' ? '' : $imports.PHP_EOL.PHP_EOL;
         $relationsBody = $this->relationMethods($relations);
 
         if ($className === 'User') {
@@ -453,6 +517,7 @@ class User extends Authenticatable
             'date' => 'datetime',
             'display_order' => 'integer',
             'legacy_details' => 'array',
+            'password_reset_required' => 'boolean',
         ];
     }
 
@@ -594,13 +659,76 @@ PHP;
             return $body;
         }
 
+        if ($className === 'ConversationMessage') {
+            $conversationMessageImports = implode(PHP_EOL, array_filter([
+                $imports,
+                'use Illuminate\Database\Eloquent\SoftDeletes;',
+            ]));
+
+            return <<<PHP
+<?php
+
+namespace App\Models;
+
+{$conversationMessageImports}
+
+class ConversationMessage extends LegacyModel
+{
+    use SoftDeletes;
+
+    protected \$table = 'conversation_messages';
+
+    protected function casts(): array
+    {
+        return [
+            'created_at' => 'datetime',
+            'edited_at' => 'datetime',
+            'deleted_at' => 'datetime',
+        ];
+    }{$relationsBody}
+}
+PHP;
+        }
+
+        if ($className === 'ConversationUser') {
+            $conversationUserImports = implode(PHP_EOL, array_filter([
+                $imports,
+                'use Illuminate\Database\Eloquent\Relations\Pivot;',
+            ]));
+
+            return <<<PHP
+<?php
+
+namespace App\Models;
+
+{$conversationUserImports}
+
+class ConversationUser extends Pivot
+{
+    protected \$table = 'conversation_user';
+
+    protected \$guarded = [];
+
+    public \$incrementing = false;
+
+    public \$timestamps = false;
+
+    protected function casts(): array
+    {
+        return [
+            'last_read_at' => 'datetime',
+        ];
+    }{$relationsBody}
+}
+PHP;
+        }
+
         return <<<PHP
 <?php
 
 namespace App\Models;
 
-{$imports}
-class {$className} extends LegacyModel
+{$importBlock}class {$className} extends LegacyModel
 {
     protected \$table = '{$table}';{$relationsBody}
 }
@@ -627,6 +755,7 @@ PHP;
 
         $map = [
             'belongsTo' => 'use Illuminate\Database\Eloquent\Relations\BelongsTo;',
+            'belongsToMany' => 'use Illuminate\Database\Eloquent\Relations\BelongsToMany;',
             'hasMany' => 'use Illuminate\Database\Eloquent\Relations\HasMany;',
             'hasOne' => 'use Illuminate\Database\Eloquent\Relations\HasOne;',
         ];
@@ -671,6 +800,7 @@ PHP;
         return \$this->belongsTo({$related}, '{$relation['foreign_key']}', '{$relation['owner_key']}');
     }
 PHP,
+            'belongsToMany' => $this->belongsToManyRelationMethodStub($relation),
             'hasMany' => <<<PHP
     public function {$method}(): HasMany
     {
@@ -685,6 +815,37 @@ PHP,
 PHP,
             default => throw new RuntimeException("Unsupported relation type [{$relation['type']}]."),
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $relation
+     */
+    private function belongsToManyRelationMethodStub(array $relation): string
+    {
+        $related = $relation['related'].'::class';
+        $method = $relation['method'];
+        $pivotColumns = $relation['pivot_columns'] ?? [];
+        $using = isset($relation['pivot_model'])
+            ? "\n            ->using({$relation['pivot_model']}::class)"
+            : '';
+        $withPivot = $pivotColumns === []
+            ? ''
+            : "\n            ->withPivot(".implode(', ', array_map(
+                static fn (string $column): string => "'{$column}'",
+                $pivotColumns,
+            )).')';
+
+        return <<<PHP
+    public function {$method}(): BelongsToMany
+    {
+        return \$this->belongsToMany(
+            {$related},
+            '{$relation['table']}',
+            '{$relation['foreign_pivot_key']}',
+            '{$relation['related_pivot_key']}',
+        ){$using}{$withPivot};
+    }
+PHP;
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class JobCardExtra extends LegacyModel
 {
     protected $table = 'job_cards_extras';

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class VehicleTypeLog extends LegacyModel
 {
     protected $table = 'vehicle_type_logs';

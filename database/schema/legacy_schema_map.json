@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-21T11:39:11.461736Z",
+    "generated_at": "2026-07-29T09:36:43.903847Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -54,7 +54,7 @@
                 "dealerSubscription": "subscription_id",
                 "dealerSIMI": "simi",
                 "dealerPriceCheck": "price_check",
-                "dealerClosedPipeline": "closed_pipeline_id",
+                "dealerClosedPipeline": "closed_pipeline_enabled",
                 "dealerLifts": "lifts",
                 "dealerReadyForSale": "ready_for_sale",
                 "dealerStockBalance": "stock_balance",
@@ -231,6 +231,49 @@
             "auto_increment_column": "depositId"
         },
         {
+            "source_table": "sys_dealer_conversations",
+            "target_table": "conversations",
+            "rows": 0,
+            "primary_key": "conversationId",
+            "columns": {
+                "conversationId": "id",
+                "title": "title",
+                "type": "type",
+                "dealer": "dealer_id",
+                "status": "status"
+            },
+            "auto_increment_column": "conversationId"
+        },
+        {
+            "source_table": "sys_dealer_conversations_messages",
+            "target_table": "conversation_messages",
+            "rows": 0,
+            "primary_key": "messageId",
+            "columns": {
+                "messageId": "id",
+                "authorId": "author_id",
+                "conversationId": "conversation_id",
+                "content": "content",
+                "messageType": "type",
+                "createdAt": "created_at",
+                "editedAt": "edited_at",
+                "deletedAt": "deleted_at"
+            },
+            "auto_increment_column": "messageId"
+        },
+        {
+            "source_table": "sys_dealer_conversations_users",
+            "target_table": "conversation_user",
+            "rows": 0,
+            "primary_key": "userId",
+            "columns": {
+                "userId": "user_id",
+                "conversationId": "conversation_id",
+                "lastReadAt": "last_read_at"
+            },
+            "auto_increment_column": null
+        },
+        {
             "source_table": "sys_dealer_costs",
             "target_table": "costs",
             "rows": 212,
@@ -347,7 +390,7 @@
                 "jobNumber": "number",
                 "jobTotal": "total",
                 "jobPriority": "priority",
-                "jobType": "type_id",
+                "jobType": "legacy_type_id",
                 "jobVehicle": "vehicle_id",
                 "jobVehicleMake": "vehicle_make",
                 "jobVehicleTrim": "vehicle_trim",
@@ -359,8 +402,8 @@
                 "jobVehicleEngine": "vehicle_engine",
                 "jobVehicleFuel": "vehicle_fuel",
                 "jobDateFirstReg": "date_first_reg",
-                "jobPipeline": "pipeline_id",
-                "jobClosedPipeline": "closed_pipeline_id",
+                "jobPipeline": "job_card_pipeline_id",
+                "jobClosedPipeline": "job_card_work_category_id",
                 "jobPreviousRegistration": "previous_registration",
                 "jobWarrantyPartner": "warranty_partner_id"
             },
@@ -513,7 +556,7 @@
         },
         {
             "source_table": "sys_dealer_job_cards_pipelines",
-            "target_table": "job_cards_pipelines",
+            "target_table": "job_card_pipelines",
             "rows": 1,
             "primary_key": "pipelineId",
             "columns": {
@@ -522,8 +565,8 @@
                 "pipelineDealer": "dealer_id",
                 "pipelineStatus": "status",
                 "pipelineUser": "user_id",
-                "pipelineDefault": "default",
-                "pipelineCategory": "category"
+                "pipelineDefault": "is_default",
+                "pipelineCategory": "job_status"
             },
             "auto_increment_column": "pipelineId"
         },
@@ -895,13 +938,13 @@
         },
         {
             "source_table": "sys_dealer_pipelines_categories",
-            "target_table": "pipelines_categories",
+            "target_table": "job_card_work_categories",
             "rows": 6,
             "primary_key": "catId",
             "columns": {
                 "catId": "id",
                 "catName": "name",
-                "catDealer": "dealer_id",
+                "catDealer": "legacy_dealer_id",
                 "catStatus": "status",
                 "catJobStatus": "job_status",
                 "catMandatory": "mandatory"
@@ -1548,6 +1591,7 @@
                 "sys_admin.adminName": "admin_name",
                 "userEmail": "email",
                 "userPassword": "password",
+                "passwordResetRequired": "password_reset_required",
                 "sys_admin.adminPassword": "admin_password",
                 "userStatus": "status",
                 "sys_admin.adminStatus": "admin_status",

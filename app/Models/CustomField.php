@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class CustomField extends LegacyModel
 {
     protected $table = 'custom_fields';

@@ -787,8 +787,17 @@ class GenerateLegacyMigrations extends Command
 
     private function replaceGeneratedMigration(string $directory, string $pattern, string $suffix, int $minuteOffset): string
     {
-        foreach (glob($directory.DIRECTORY_SEPARATOR.$pattern) ?: [] as $existing) {
-            File::delete($existing);
+        $existingPaths = glob($directory.DIRECTORY_SEPARATOR.$pattern) ?: [];
+        sort($existingPaths);
+
+        if ($existingPaths !== []) {
+            $path = array_shift($existingPaths);
+
+            foreach ($existingPaths as $existing) {
+                File::delete($existing);
+            }
+
+            return $path;
         }
 
         $timestamp = now()->startOfDay()->addMinutes($minuteOffset)->format('Y_m_d_His');

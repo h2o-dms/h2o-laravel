@@ -2,9 +2,10 @@
 
 namespace App\Console\Commands;
 
+use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use PDO;
 use RuntimeException;
@@ -28,11 +29,15 @@ class ImportLegacyDatabase extends Command
     /** @var array<string, string> */
     private array $tableNameOverrides = [
         'api_log' => 'api_logs',
+        'conversations_messages' => 'conversation_messages',
+        'conversations_users' => 'conversation_user',
+        'job_cards_pipelines' => 'job_card_pipelines',
         'job_cards_notes_carried_out' => 'job_cards_notes_carried_out',
         'job_cards_notes_outstanding' => 'job_cards_notes_outstanding',
         'menus' => 'menus',
         'new_dealers_request' => 'new_dealer_requests',
         'page_check' => 'page_checks',
+        'pipelines_categories' => 'job_card_work_categories',
         'schedule_timelog' => 'schedule_time_logs',
     ];
 
@@ -53,8 +58,16 @@ class ImportLegacyDatabase extends Command
 
     /** @var array<string, string> */
     private array $legacyColumnOverrides = [
+        'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
+        'sys_dealer_conversations_users.userId' => 'user_id',
+        'sys_dealer_job_cards.jobClosedPipeline' => 'job_card_work_category_id',
+        'sys_dealer_job_cards.jobPipeline' => 'job_card_pipeline_id',
+        'sys_dealer_job_cards.jobType' => 'legacy_type_id',
         'sys_dealer_job_cards_lines.lineLink' => 'item_id',
         'sys_dealer_job_cards_lines.lineType' => 'item_type',
+        'sys_dealer_job_cards_pipelines.pipelineCategory' => 'job_status',
+        'sys_dealer_job_cards_pipelines.pipelineDefault' => 'is_default',
+        'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
     ];
@@ -303,12 +316,12 @@ class ImportLegacyDatabase extends Command
      */
     private function databaseMetadata(PDO $pdo, string $database): ?array
     {
-        $statement = $pdo->prepare("
+        $statement = $pdo->prepare('
             SELECT DEFAULT_CHARACTER_SET_NAME AS charset_name,
                    DEFAULT_COLLATION_NAME AS collation_name
             FROM information_schema.SCHEMATA
             WHERE SCHEMA_NAME = ?
-        ");
+        ');
         $statement->execute([$database]);
         $row = $statement->fetch();
 
@@ -334,7 +347,7 @@ class ImportLegacyDatabase extends Command
             $table = $row['table_name'];
 
             $countStatement = $pdo->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($database, $table));
-            $columnsStatement = $pdo->prepare("
+            $columnsStatement = $pdo->prepare('
                 SELECT COLUMN_NAME AS column_name,
                        DATA_TYPE AS data_type,
                        COLUMN_TYPE AS column_type,
@@ -345,7 +358,7 @@ class ImportLegacyDatabase extends Command
                 WHERE TABLE_SCHEMA = ?
                   AND TABLE_NAME = ?
                 ORDER BY ORDINAL_POSITION
-            ");
+            ');
             $columnsStatement->execute([$database, $table]);
 
             $tables[] = [
@@ -443,6 +456,7 @@ class ImportLegacyDatabase extends Command
                 'sys_admin.adminName' => 'admin_name',
                 'userEmail' => 'email',
                 'userPassword' => 'password',
+                'passwordResetRequired' => 'password_reset_required',
                 'sys_admin.adminPassword' => 'admin_password',
                 'userStatus' => 'status',
                 'sys_admin.adminStatus' => 'admin_status',
@@ -495,9 +509,9 @@ class ImportLegacyDatabase extends Command
             ->query(
                 'SELECT COUNT(*) AS aggregate
                  FROM '.$this->qualified($database, 'sys_admin').' a
-                 LEFT JOIN '.$this->qualified($database, 'sys_users')." u
+                 LEFT JOIN '.$this->qualified($database, 'sys_users').' u
                    ON LOWER(TRIM(u.userEmail)) = LOWER(TRIM(a.adminEmail))
-                 WHERE u.userId IS NULL"
+                 WHERE u.userId IS NULL'
             )
             ->fetch()['aggregate'];
 
@@ -579,14 +593,14 @@ class ImportLegacyDatabase extends Command
      */
     private function columnName(string $tableName, string $oldName, array $column, ?string $primaryColumn, ?string $prefix): string
     {
-        if ($primaryColumn !== null && $oldName === $primaryColumn) {
-            return 'id';
-        }
-
         $override = $this->legacyColumnOverrides["{$tableName}.{$oldName}"] ?? null;
 
         if ($override !== null) {
             return $override;
+        }
+
+        if ($primaryColumn !== null && $oldName === $primaryColumn) {
+            return 'id';
         }
 
         $candidate = $oldName;
@@ -770,7 +784,7 @@ class ImportLegacyDatabase extends Command
      */
     private function dropTargetTables(PDO $pdo, string $database, array $tables): void
     {
-        $this->warn("Dropping ".count($tables)." tables from target database [{$database}].");
+        $this->warn('Dropping '.count($tables)." tables from target database [{$database}].");
 
         $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
 
@@ -890,7 +904,7 @@ class ImportLegacyDatabase extends Command
         $matches = glob(database_path('migrations'.DIRECTORY_SEPARATOR.$pattern)) ?: [];
 
         if (count($matches) !== 1) {
-            throw new RuntimeException("Expected exactly one migration matching [{$pattern}] in [".database_path('migrations')."].");
+            throw new RuntimeException("Expected exactly one migration matching [{$pattern}] in [".database_path('migrations').'].');
         }
 
         return (string) $matches[0];
@@ -1070,6 +1084,7 @@ CREATE TABLE %s (
   `admin_name` varchar(255) DEFAULT NULL,
   `email` varchar(255) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `admin_password` varchar(255) DEFAULT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `admin_status` varchar(35) DEFAULT NULL,
@@ -1110,7 +1125,8 @@ CREATE TABLE %s (
   UNIQUE KEY `users_legacy_user_id_unique` (`legacy_user_id`),
   UNIQUE KEY `users_legacy_admin_id_unique` (`legacy_admin_id`),
   KEY `users_dealer_id_index` (`dealer_id`),
-  KEY `users_can_access_admin_index` (`can_access_admin`)
+  KEY `users_can_access_admin_index` (`can_access_admin`),
+  KEY `users_password_reset_required_index` (`password_reset_required`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci
 SQL,
             $this->qualified($targetDatabase, 'users'),
@@ -1137,6 +1153,7 @@ SQL,
         foreach ($users as $user) {
             $details = $this->decodeLegacyJson($user['userDetails'] ?? null);
             $userId = (int) ($user['userId'] ?? 0);
+            $password = $this->importPassword($user['userPassword'] ?? null);
             $maxId = max($maxId, $userId);
 
             $record = [
@@ -1146,7 +1163,8 @@ SQL,
                 'name' => (string) ($user['userName'] ?? ''),
                 'admin_name' => null,
                 'email' => trim((string) ($user['userEmail'] ?? '')),
-                'password' => (string) ($user['userPassword'] ?? ''),
+                'password' => $password['hash'],
+                'password_reset_required' => $password['reset_required'],
                 'admin_password' => null,
                 'status' => (string) ($user['userStatus'] ?? 'active'),
                 'admin_status' => null,
@@ -1196,6 +1214,7 @@ SQL,
             if ($matchingId === null) {
                 $matchingId = ++$maxId;
                 $nameParts = $this->splitLegacyName((string) ($admin['adminName'] ?? ''));
+                $password = $this->importPassword($admin['adminPassword'] ?? null);
 
                 $records[$matchingId] = [
                     'id' => $matchingId,
@@ -1204,7 +1223,8 @@ SQL,
                     'name' => (string) ($admin['adminName'] ?? ''),
                     'admin_name' => (string) ($admin['adminName'] ?? ''),
                     'email' => $email,
-                    'password' => (string) ($admin['adminPassword'] ?? ''),
+                    'password' => $password['hash'],
+                    'password_reset_required' => $password['reset_required'],
                     'admin_password' => (string) ($admin['adminPassword'] ?? ''),
                     'status' => (string) ($admin['adminStatus'] ?? 'active'),
                     'admin_status' => (string) ($admin['adminStatus'] ?? 'active'),
@@ -1256,6 +1276,10 @@ SQL,
             $records[$matchingId]['admin_date'] = $this->nullableDateTime($admin['adminDate'] ?? null);
             $records[$matchingId]['admin_ip_address'] = $this->nullableString($admin['adminIPAddress'] ?? null);
             $records[$matchingId]['can_access_admin'] = 1;
+
+            if ($this->nullableString($admin['adminPassword'] ?? null) !== null) {
+                $records[$matchingId]['password_reset_required'] = 0;
+            }
         }
 
         $columns = [
@@ -1266,6 +1290,7 @@ SQL,
             'admin_name',
             'email',
             'password',
+            'password_reset_required',
             'admin_password',
             'status',
             'admin_status',
@@ -1319,6 +1344,23 @@ SQL,
                 $columns,
             ));
         }
+    }
+
+    /**
+     * @return array{hash:string, reset_required:int}
+     */
+    private function importPassword(mixed $password): array
+    {
+        $password = $this->nullableString($password);
+
+        if ($password !== null) {
+            return ['hash' => $password, 'reset_required' => 0];
+        }
+
+        return [
+            'hash' => Hash::make(Str::random(64)),
+            'reset_required' => 1,
+        ];
     }
 
     private function normalizeEmailKey(?string $email): string
@@ -1405,11 +1447,16 @@ SQL,
         $summary = [
             'generated_at' => now()->toISOString(),
             'target_database' => $targetDatabase,
+            'domain_value_normalizations' => [],
             'zero_to_null_updates' => [],
             'zero_date_to_null_updates' => [],
             'nullified_invalid_references' => [],
             'deleted_orphan_rows' => [],
         ];
+
+        foreach ($this->normalizeDomainValues($pdo, $targetDatabase) as $update) {
+            $summary['domain_value_normalizations'][] = $update;
+        }
 
         foreach ($this->normalizeInvalidTemporalValues($pdo, $targetDatabase) as $update) {
             $summary['zero_date_to_null_updates'][] = $update;
@@ -1417,6 +1464,23 @@ SQL,
 
         foreach ($foreignKeyReport['applied_foreign_keys'] as $foreignKey) {
             if (! is_array($foreignKey)) {
+                continue;
+            }
+
+            $cleanupAction = $foreignKey['cleanup_action'] ?? null;
+
+            if ($cleanupAction === 'delete_orphan_rows') {
+                $affected = $this->deleteOrphanRows($pdo, $targetDatabase, $foreignKey);
+
+                if ($affected > 0) {
+                    $summary['deleted_orphan_rows'][] = [
+                        'table' => $foreignKey['table'],
+                        'column' => $foreignKey['column'],
+                        'references' => $foreignKey['references'],
+                        'affected_rows' => $affected,
+                    ];
+                }
+
                 continue;
             }
 
@@ -1432,26 +1496,11 @@ SQL,
                 }
             }
 
-            $cleanupAction = $foreignKey['cleanup_action'] ?? null;
-
             if ($cleanupAction === 'nullify_invalid_references') {
                 $affected = $this->nullifyInvalidReferences($pdo, $targetDatabase, $foreignKey);
 
                 if ($affected > 0) {
                     $summary['nullified_invalid_references'][] = [
-                        'table' => $foreignKey['table'],
-                        'column' => $foreignKey['column'],
-                        'references' => $foreignKey['references'],
-                        'affected_rows' => $affected,
-                    ];
-                }
-            }
-
-            if ($cleanupAction === 'delete_orphan_rows') {
-                $affected = $this->deleteOrphanRows($pdo, $targetDatabase, $foreignKey);
-
-                if ($affected > 0) {
-                    $summary['deleted_orphan_rows'][] = [
                         'table' => $foreignKey['table'],
                         'column' => $foreignKey['column'],
                         'references' => $foreignKey['references'],
@@ -1471,6 +1520,40 @@ SQL,
 
         file_put_contents($cleanupReportPath, json_encode($summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES).PHP_EOL);
         $this->info("Cleanup summary written to [{$cleanupReportPath}].");
+    }
+
+    /**
+     * @return array<int, array{table:string, column:string, from:string, to:string, affected_rows:int}>
+     */
+    private function normalizeDomainValues(PDO $pdo, string $targetDatabase): array
+    {
+        $rules = [
+            ['table' => 'job_cards', 'column' => 'status', 'from' => 'back order', 'to' => 'active'],
+            ['table' => 'sales', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
+            ['table' => 'vehicles', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
+        ];
+        $updates = [];
+
+        foreach ($rules as $rule) {
+            $statement = $pdo->prepare(sprintf(
+                'UPDATE %s SET %s = ? WHERE LOWER(TRIM(%s)) = ?',
+                $this->qualified($targetDatabase, $rule['table']),
+                $this->identifier($rule['column']),
+                $this->identifier($rule['column']),
+            ));
+            $statement->execute([$rule['to'], $rule['from']]);
+
+            if ($statement->rowCount() === 0) {
+                continue;
+            }
+
+            $updates[] = [
+                ...$rule,
+                'affected_rows' => $statement->rowCount(),
+            ];
+        }
+
+        return $updates;
     }
 
     /**
@@ -1636,11 +1719,13 @@ SQL,
             'DELETE child
              FROM %1$s child
              WHERE child.%2$s IS NOT NULL
-               AND child.%2$s <> 0
-               AND NOT EXISTS (
-                    SELECT 1
-                    FROM %3$s parent
-                    WHERE parent.%4$s = child.%2$s
+               AND (
+                    child.%2$s = 0
+                    OR NOT EXISTS (
+                        SELECT 1
+                        FROM %3$s parent
+                        WHERE parent.%4$s = child.%2$s
+                    )
                )',
             $this->qualified($targetDatabase, (string) $foreignKey['table']),
             $this->identifier((string) $foreignKey['column']),
@@ -1730,7 +1815,7 @@ SQL,
      */
     private function columnMetadata(PDO $pdo, string $database, string $table): array
     {
-        $statement = $pdo->prepare("
+        $statement = $pdo->prepare('
             SELECT COLUMN_NAME AS column_name,
                    COLUMN_TYPE AS column_type,
                    IS_NULLABLE AS is_nullable,
@@ -1743,7 +1828,7 @@ SQL,
             WHERE TABLE_SCHEMA = ?
               AND TABLE_NAME = ?
             ORDER BY ORDINAL_POSITION
-        ");
+        ');
         $statement->execute([$database, $table]);
 
         $metadata = [];

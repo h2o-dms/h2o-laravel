@@ -51,7 +51,7 @@ CREATE TABLE `dealers` (
   `subscription_id` int(11) NOT NULL DEFAULT 0,
   `simi` int(11) DEFAULT 0,
   `price_check` int(11) NOT NULL DEFAULT 15,
-  `closed_pipeline_id` int(11) NOT NULL DEFAULT 0,
+  `closed_pipeline_enabled` int(11) NOT NULL DEFAULT 0,
   `lifts` int(11) DEFAULT 0,
   `ready_for_sale` varchar(4) NOT NULL DEFAULT 'no',
   `stock_balance` varchar(4) NOT NULL DEFAULT 'no',
@@ -208,6 +208,44 @@ CREATE TABLE `contact_deposits` (
 SQL);
 
         DB::unprepared(<<<'SQL'
+CREATE TABLE `conversations` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `title` varchar(255) NOT NULL,
+  `type` enum('direct','group') NOT NULL DEFAULT 'direct',
+  `dealer_id` int(11) NOT NULL,
+  `status` enum('active','archived','deleted') NOT NULL DEFAULT 'active',
+  PRIMARY KEY (`id`),
+  KEY `sys_dealer_conversations_dealer_IDX` (`dealer_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE TABLE `conversation_messages` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `author_id` int(11) NOT NULL,
+  `conversation_id` int(11) NOT NULL,
+  `content` text NOT NULL,
+  `type` enum('text','file','image','tag') NOT NULL DEFAULT 'text',
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `edited_at` timestamp NULL DEFAULT NULL,
+  `deleted_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sys_dealer_conversations_messages_authorId_IDX` (`author_id`) USING BTREE,
+  KEY `sys_dealer_conversations_messages_conversationId_IDX` (`conversation_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE TABLE `conversation_user` (
+  `user_id` int(11) NOT NULL,
+  `conversation_id` int(11) NOT NULL,
+  `last_read_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`conversation_id`,`user_id`),
+  KEY `sys_dealer_conversations_users_userId_IDX` (`user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
 CREATE TABLE `costs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `category` varchar(255) NOT NULL,
@@ -302,7 +340,7 @@ CREATE TABLE `job_cards` (
   `number` int(11) NOT NULL,
   `total` decimal(10,2) NOT NULL,
   `priority` int(11) NOT NULL,
-  `type_id` int(11) DEFAULT NULL,
+  `legacy_type_id` int(11) DEFAULT NULL,
   `vehicle_id` int(11) DEFAULT NULL,
   `vehicle_make` varchar(255) NOT NULL,
   `vehicle_trim` varchar(255) NOT NULL,
@@ -314,8 +352,8 @@ CREATE TABLE `job_cards` (
   `vehicle_engine` varchar(100) DEFAULT NULL,
   `vehicle_fuel` varchar(100) DEFAULT NULL,
   `date_first_reg` date DEFAULT NULL,
-  `pipeline_id` int(11) DEFAULT NULL,
-  `closed_pipeline_id` int(11) DEFAULT NULL,
+  `job_card_pipeline_id` int(11) DEFAULT NULL,
+  `job_card_work_category_id` int(11) DEFAULT NULL,
   `previous_registration` varchar(100) DEFAULT NULL,
   `warranty_partner_id` int(11) DEFAULT NULL,
   PRIMARY KEY (`id`)
@@ -445,14 +483,14 @@ CREATE TABLE `job_cards_notifications` (
 SQL);
 
         DB::unprepared(<<<'SQL'
-CREATE TABLE `job_cards_pipelines` (
+CREATE TABLE `job_card_pipelines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) DEFAULT NULL,
   `dealer_id` int(11) NOT NULL,
   `status` varchar(100) DEFAULT 'active',
   `user_id` int(11) DEFAULT NULL,
-  `default` int(11) DEFAULT 0,
-  `category` varchar(10) DEFAULT 'active',
+  `is_default` int(11) DEFAULT 0,
+  `job_status` varchar(10) DEFAULT 'active',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
@@ -774,10 +812,10 @@ CREATE TABLE `parts_sales_lines` (
 SQL);
 
         DB::unprepared(<<<'SQL'
-CREATE TABLE `pipelines_categories` (
+CREATE TABLE `job_card_work_categories` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
-  `dealer_id` int(11) DEFAULT NULL,
+  `legacy_dealer_id` int(11) DEFAULT NULL,
   `status` varchar(100) NOT NULL DEFAULT 'active',
   `job_status` varchar(100) NOT NULL DEFAULT 'active',
   `mandatory` int(11) NOT NULL DEFAULT 0,
@@ -1348,6 +1386,7 @@ CREATE TABLE `users` (
   `admin_name` varchar(255) DEFAULT NULL,
   `email` varchar(255) NOT NULL,
   `password` varchar(255) NOT NULL,
+  `password_reset_required` tinyint(1) NOT NULL DEFAULT 0,
   `admin_password` varchar(255) DEFAULT NULL,
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `admin_status` varchar(35) DEFAULT NULL,
@@ -1388,7 +1427,8 @@ CREATE TABLE `users` (
   UNIQUE KEY `users_legacy_user_id_unique` (`legacy_user_id`),
   UNIQUE KEY `users_legacy_admin_id_unique` (`legacy_admin_id`),
   KEY `users_dealer_id_index` (`dealer_id`),
-  KEY `users_can_access_admin_index` (`can_access_admin`)
+  KEY `users_can_access_admin_index` (`can_access_admin`),
+  KEY `users_password_reset_required_index` (`password_reset_required`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -1431,7 +1471,7 @@ SQL);
         Schema::dropIfExists('quotes_lines');
         Schema::dropIfExists('quotes');
         Schema::dropIfExists('plans');
-        Schema::dropIfExists('pipelines_categories');
+        Schema::dropIfExists('job_card_work_categories');
         Schema::dropIfExists('parts_sales_lines');
         Schema::dropIfExists('parts_sales');
         Schema::dropIfExists('parts_purchases_lines');
@@ -1451,7 +1491,7 @@ SQL);
         Schema::dropIfExists('keyboards');
         Schema::dropIfExists('job_cards_vehicle_details');
         Schema::dropIfExists('job_cards_templates');
-        Schema::dropIfExists('job_cards_pipelines');
+        Schema::dropIfExists('job_card_pipelines');
         Schema::dropIfExists('job_cards_notifications');
         Schema::dropIfExists('job_cards_notes_outstanding');
         Schema::dropIfExists('job_cards_notes_carried_out');
@@ -1467,6 +1507,9 @@ SQL);
         Schema::dropIfExists('custom_fields');
         Schema::dropIfExists('custom_categories');
         Schema::dropIfExists('costs');
+        Schema::dropIfExists('conversation_user');
+        Schema::dropIfExists('conversation_messages');
+        Schema::dropIfExists('conversations');
         Schema::dropIfExists('contact_deposits');
         Schema::dropIfExists('contacts');
         Schema::dropIfExists('categories');

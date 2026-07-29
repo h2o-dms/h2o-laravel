@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class RebuildLegacyDatabase extends Command
 {
@@ -55,6 +56,7 @@ class RebuildLegacyDatabase extends Command
             }
 
             $this->info('Generating migrations and strict foreign-key reports from the refreshed mapping.');
+            $this->configureGenerationConnections();
 
             $exitCode = $this->call('legacy:generate-migrations', [
                 '--map' => $map,
@@ -121,5 +123,21 @@ class RebuildLegacyDatabase extends Command
         }
 
         return array_merge($options, $extra);
+    }
+
+    private function configureGenerationConnections(): void
+    {
+        $source = (string) $this->option('source');
+        $target = (string) $this->option('target');
+
+        if ($source !== '') {
+            config(['database.connections.legacy_mysql.database' => $source]);
+            DB::purge('legacy_mysql');
+        }
+
+        if ($target !== '') {
+            config(['database.connections.mysql.database' => $target]);
+            DB::purge('mysql');
+        }
     }
 }

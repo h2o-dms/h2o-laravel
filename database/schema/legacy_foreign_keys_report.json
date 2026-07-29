@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-21T11:39:10.693957Z",
+    "generated_at": "2026-07-29T09:33:13.430985Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -23,7 +23,8 @@
             "references": "dealers",
             "references_column": "id",
             "name": "api_logs_dealer_id_foreign",
-            "zero_value_rows": "12"
+            "zero_value_rows": "12",
+            "cleanup_action": "delete_orphan_rows"
         },
         {
             "table": "applied_costs",
@@ -105,6 +106,41 @@
             "name": "contents_site_id_foreign"
         },
         {
+            "table": "conversation_messages",
+            "column": "author_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "conversation_messages_author_id_foreign"
+        },
+        {
+            "table": "conversation_messages",
+            "column": "conversation_id",
+            "references": "conversations",
+            "references_column": "id",
+            "name": "conversation_messages_conversation_id_foreign"
+        },
+        {
+            "table": "conversation_user",
+            "column": "conversation_id",
+            "references": "conversations",
+            "references_column": "id",
+            "name": "conversation_user_conversation_id_foreign"
+        },
+        {
+            "table": "conversation_user",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "conversation_user_user_id_foreign"
+        },
+        {
+            "table": "conversations",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "conversations_dealer_id_foreign"
+        },
+        {
             "table": "costs",
             "column": "dealer_id",
             "references": "dealers",
@@ -124,14 +160,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "custom_fields_dealer_id_foreign"
-        },
-        {
-            "table": "dealers",
-            "column": "closed_pipeline_id",
-            "references": "pipelines_categories",
-            "references_column": "id",
-            "name": "dealers_closed_pipeline_id_foreign",
-            "zero_value_rows": "2"
         },
         {
             "table": "dealers",
@@ -159,7 +187,8 @@
             "references": "dealers",
             "references_column": "id",
             "name": "error_logs_dealer_id_foreign",
-            "zero_value_rows": "14"
+            "zero_value_rows": "14",
+            "cleanup_action": "delete_orphan_rows"
         },
         {
             "table": "error_logs",
@@ -184,12 +213,18 @@
             "name": "integrations_dealer_id_foreign"
         },
         {
-            "table": "job_cards",
-            "column": "closed_pipeline_id",
-            "references": "pipelines_categories",
+            "table": "job_card_pipelines",
+            "column": "dealer_id",
+            "references": "dealers",
             "references_column": "id",
-            "name": "job_cards_closed_pipeline_id_foreign",
-            "zero_value_rows": "8"
+            "name": "job_card_pipelines_dealer_id_foreign"
+        },
+        {
+            "table": "job_card_pipelines",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_card_pipelines_user_id_foreign"
         },
         {
             "table": "job_cards",
@@ -208,19 +243,19 @@
         },
         {
             "table": "job_cards",
-            "column": "pipeline_id",
-            "references": "job_cards_pipelines",
+            "column": "job_card_pipeline_id",
+            "references": "job_card_pipelines",
             "references_column": "id",
-            "name": "job_cards_pipeline_id_foreign",
+            "name": "job_cards_job_card_pipeline_id_foreign",
             "zero_value_rows": "8"
         },
         {
             "table": "job_cards",
-            "column": "type_id",
-            "references": "pipelines_categories",
+            "column": "job_card_work_category_id",
+            "references": "job_card_work_categories",
             "references_column": "id",
-            "name": "job_cards_type_id_foreign",
-            "zero_value_rows": "21231"
+            "name": "job_cards_job_card_work_category_id_foreign",
+            "zero_value_rows": "8"
         },
         {
             "table": "job_cards",
@@ -359,20 +394,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "job_cards_notifications_dealer_id_foreign"
-        },
-        {
-            "table": "job_cards_pipelines",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "job_cards_pipelines_dealer_id_foreign"
-        },
-        {
-            "table": "job_cards_pipelines",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "job_cards_pipelines_user_id_foreign"
         },
         {
             "table": "job_cards_templates",
@@ -661,14 +682,6 @@
             "name": "parts_sales_lines_sale_id_foreign"
         },
         {
-            "table": "pipelines_categories",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "pipelines_categories_dealer_id_foreign",
-            "zero_value_rows": "6"
-        },
-        {
             "table": "quotes",
             "column": "dealer_id",
             "references": "dealers",
@@ -943,7 +956,8 @@
             "references": "dealers",
             "references_column": "id",
             "name": "vehicles_dealer_id_foreign",
-            "zero_value_rows": "25"
+            "zero_value_rows": "25",
+            "cleanup_action": "delete_orphan_rows"
         },
         {
             "table": "vehicles",

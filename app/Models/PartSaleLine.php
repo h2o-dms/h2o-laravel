@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class PartSaleLine extends LegacyModel
 {
     protected $table = 'parts_sales_lines';

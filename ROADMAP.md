@@ -12,6 +12,8 @@ It should also make integrations, background jobs, imports, exports, and schedul
 
 The database foundation for the rebuild is already in place.
 
+For execution planning with two developers, see `docs/rebuild-task-board-2026-07-27.md`.
+
 So far, the project already has:
 
 * legacy database mapping;

@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+
 class JobCard extends LegacyModel
 {
     protected $table = 'job_cards';
@@ -12,11 +13,6 @@ class JobCard extends LegacyModel
     public function carriedOutNotes(): HasMany
     {
         return $this->hasMany(JobCardNoteCarriedOut::class, 'job_id', 'id');
-    }
-
-    public function closedPipeline(): BelongsTo
-    {
-        return $this->belongsTo(PipelineCategory::class, 'closed_pipeline_id', 'id');
     }
 
     public function contact(): BelongsTo
@@ -61,17 +57,12 @@ class JobCard extends LegacyModel
 
     public function pipeline(): BelongsTo
     {
-        return $this->belongsTo(JobCardPipeline::class, 'pipeline_id', 'id');
+        return $this->belongsTo(JobCardPipeline::class, 'job_card_pipeline_id', 'id');
     }
 
     public function scheduleEntries(): HasMany
     {
         return $this->hasMany(ScheduleEntry::class, 'job_id', 'id');
-    }
-
-    public function typeCategory(): BelongsTo
-    {
-        return $this->belongsTo(PipelineCategory::class, 'type_id', 'id');
     }
 
     public function vehicle(): BelongsTo
@@ -87,5 +78,10 @@ class JobCard extends LegacyModel
     public function warrantyPartner(): BelongsTo
     {
         return $this->belongsTo(FinanceCompany::class, 'warranty_partner_id', 'id');
+    }
+
+    public function workCategory(): BelongsTo
+    {
+        return $this->belongsTo(JobCardWorkCategory::class, 'job_card_work_category_id', 'id');
     }
 }

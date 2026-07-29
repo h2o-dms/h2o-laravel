@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+
 class Dealer extends LegacyModel
 {
     protected $table = 'dealers';
@@ -38,11 +39,6 @@ class Dealer extends LegacyModel
         return $this->hasMany(Category::class, 'dealer_id', 'id');
     }
 
-    public function closedPipeline(): BelongsTo
-    {
-        return $this->belongsTo(PipelineCategory::class, 'closed_pipeline_id', 'id');
-    }
-
     public function contactDeposits(): HasMany
     {
         return $this->hasMany(ContactDeposit::class, 'dealer_id', 'id');
@@ -51,6 +47,11 @@ class Dealer extends LegacyModel
     public function contacts(): HasMany
     {
         return $this->hasMany(Contact::class, 'dealer_id', 'id');
+    }
+
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(Conversation::class, 'dealer_id', 'id');
     }
 
     public function costs(): HasMany
@@ -176,11 +177,6 @@ class Dealer extends LegacyModel
     public function parts(): HasMany
     {
         return $this->hasMany(Part::class, 'dealer_id', 'id');
-    }
-
-    public function pipelineCategories(): HasMany
-    {
-        return $this->hasMany(PipelineCategory::class, 'dealer_id', 'id');
     }
 
     public function quotes(): HasMany

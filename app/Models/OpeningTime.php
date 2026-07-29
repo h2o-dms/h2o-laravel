@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
 class OpeningTime extends LegacyModel
 {
     protected $table = 'opening_times';

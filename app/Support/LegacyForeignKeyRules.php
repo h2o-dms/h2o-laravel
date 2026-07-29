@@ -10,12 +10,11 @@ final class LegacyForeignKeyRules
     public static function belongsToOverrides(): array
     {
         return [
+            'conversation_messages.author_id' => 'users',
             'contents.site_id' => 'sites',
-            'dealers.closed_pipeline_id' => 'pipelines_categories',
             'dealers.subscription_id' => 'subscriptions',
-            'job_cards.closed_pipeline_id' => 'pipelines_categories',
-            'job_cards.pipeline_id' => 'job_cards_pipelines',
-            'job_cards.type_id' => 'pipelines_categories',
+            'job_cards.job_card_pipeline_id' => 'job_card_pipelines',
+            'job_cards.job_card_work_category_id' => 'job_card_work_categories',
             'job_cards.warranty_partner_id' => 'finance_companies',
             'job_cards_documents.created_by_id' => 'users',
             'job_cards_notes_carried_out.job_id' => 'job_cards',
@@ -100,9 +99,11 @@ final class LegacyForeignKeyRules
     public static function orphanCleanupStrategies(): array
     {
         return [
+            'api_logs.dealer_id' => 'delete_orphan_rows',
             'automations.dealer_id' => 'delete_orphan_rows',
             'dealers.subscription_id' => 'nullify_invalid_references',
             'email_templates.dealer_id' => 'delete_orphan_rows',
+            'error_logs.dealer_id' => 'delete_orphan_rows',
             'job_cards_extras.id' => 'delete_orphan_rows',
             'job_cards_faults.job_card_id' => 'delete_orphan_rows',
             'job_cards_lines.job_card_id' => 'delete_orphan_rows',
@@ -112,6 +113,7 @@ final class LegacyForeignKeyRules
             'reports.dealer_id' => 'delete_orphan_rows',
             'sales_extras.id' => 'delete_orphan_rows',
             'schedules.job_id' => 'nullify_invalid_references',
+            'vehicles.dealer_id' => 'delete_orphan_rows',
             'views.dealer_id' => 'delete_orphan_rows',
         ];
     }

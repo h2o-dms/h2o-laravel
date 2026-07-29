@@ -45,7 +45,10 @@ What it does:
 - Imports all rows from the legacy database.
 - Validates row counts between source and target tables.
 - Normalizes legacy sentinel values such as relation `0 => NULL` and invalid temporal values like `0000-00-00 00:00:00 => NULL`.
+- Normalizes retired domain values such as job-card `back order => active` and sale/vehicle `booked => awaiting invoice`.
 - Applies orphan cleanup rules before strict foreign keys are added.
+- Discards operational rows whose required dealer is `0` or does not exist, and records the deletion in the cleanup report.
+- Preserves non-empty legacy password hashes; passwordless users receive an unknown random hash and are marked `password_reset_required`.
 - Generates Eloquent models from the final schema map when needed.
 - Generates Laravel migrations for the rebuilt schema and a foreign-key report for legacy exceptions.
 
@@ -61,6 +64,7 @@ Notes:
 - This importer keeps the legacy column types and defaults as a safe bridge for the rebuild.
 - The generated normalization migration also makes specific FK and date columns nullable where the legacy snapshot uses `0` or zero-dates as "no value".
 - Orphans are handled case by case: rows are deleted when the child record is meaningless without its parent, and FK columns are nulled when the child row should still be preserved.
+- `job_card_work_categories` contains the six global closed-work categories; `job_card_pipelines` contains dealer-owned workflow pipelines.
 - The foreign-key report includes `zero_value_rows`, orphan counts, cleanup actions, and temporal zero-date columns that required normalization.
 - `opening_times.group_id` and `target_hours.group_id` are treated as logical event-group tokens from the legacy scheduler, not relational foreign keys.
 - Only relationships that are structurally incompatible with strict constraints are skipped from the FK migration and listed in the report.
