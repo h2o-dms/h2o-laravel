@@ -5,6 +5,9 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
 
+const vitePort = Number(process.env.VITE_PORT ?? 5173);
+const hmrClientPort = Number(process.env.VITE_HMR_CLIENT_PORT ?? vitePort);
+
 export default defineConfig({
     plugins: [
         laravel({
@@ -21,6 +24,13 @@ export default defineConfig({
         tailwindcss(),
     ],
     server: {
+        host: process.env.VITE_HOST ?? '127.0.0.1',
+        port: vitePort,
+        strictPort: true,
+        hmr: {
+            host: process.env.VITE_HMR_HOST ?? 'localhost',
+            clientPort: hmrClientPort,
+        },
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },

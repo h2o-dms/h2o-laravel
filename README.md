@@ -1,3 +1,36 @@
+# Cinch Laravel rebuild
+
+Laravel, Inertia.js, and Vue rebuild of the Cinch dealership platform.
+
+## Docker development
+
+Start Docker Desktop and run:
+
+```bash
+docker compose up --build -d
+```
+
+Open http://localhost:8081. The environment includes PHP-FPM, Nginx, MySQL,
+Redis, the queue worker, Laravel scheduler, and the Vite development server.
+
+```bash
+docker compose ps
+docker compose logs -f app web queue vite
+composer docker:test
+docker compose down
+```
+
+See [Docker development](docs/docker-development.md) for configuration,
+database access, legacy data import, and reset instructions.
+
+## Native development
+
+```bash
+composer dev
+```
+
+---
+
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
 <p align="center">
