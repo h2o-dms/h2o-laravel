@@ -1,7 +1,7 @@
 # Two-Developer Rebuild Execution Board
 
 Date: 2026-07-27
-Last updated: 2026-07-29
+Last updated: 2026-07-30
 
 This board turns the Laravel + Inertia + Vue rebuild into a practical two-developer delivery plan.
 
@@ -18,8 +18,15 @@ It is based on the current legacy analysis, the migrated database, the normalize
 - non-essential CMS-like legacy areas do not need to be rebuilt
 - accepted business decisions are recorded in
   `docs/domain-decisions-2026-07-29.md`
+- the active external website feed is documented in
+  `docs/legacy-api-contract-2026-07-30.md`
 - all current reports, PDFs, and forms are first-release requirements
 - real-time dealer chat is a first-release requirement
+- the current Dashboard and Dashboard 2.0 remain separate in the first release
+- Profit & Loss is a first-release requirement
+- issued invoices are immutable and corrected through credit notes
+- the active legacy read-only API remains on the legacy application until the
+  Laravel rebuild is approximately 90% complete
 
 ## Recommended split
 
@@ -84,7 +91,7 @@ The list below is intentionally ordered.
 | 18 | Build login, logout, password reset, and access-denied pages using the real Laravel auth routes | Dev 2 | 5, 6, 16 | auth UI |
 | 19 | Turn the legacy page and AJAX inventory into explicit route families for app and admin sections | Dev 2 | 3, 16, 17 | route map draft |
 | 20 | Create shared Vue building blocks for tables, filters, pagination, forms, tabs, drawers, confirmation modals, and permission-aware actions | Dev 2 | 16 | UI kit for the rebuild |
-| 21 | Create the first protected dashboard/home experience for dealer users | Dev 2 | 7, 16, 18 | post-login landing page |
+| 21 | Create the protected current Dashboard shell and reserve a separate Dashboard 2.0 route/page; both consume shared projections | Dev 2 | 7, 16, 18 | post-login landing page and separate dashboard surfaces |
 | 22 | Rebuild users list and user edit flows on top of the new auth and permission contracts | Dev 2 | 9, 20, 21 | first full CRUD slice |
 | 23 | Rebuild dealer profile/settings screens, including subscription state visibility and integration placeholders | Dev 2 | 7, 17, 20 | dealer settings UI |
 | 24 | Create the first Vehicles index/detail shell with room for stock, costs, sales, and service side panels | Dev 2 | 19, 20, 21 | vehicle foundation screens |
@@ -107,9 +114,26 @@ The list below is intentionally ordered.
 | 31 | Build the conversation domain with unique two-user direct chats, dealer-scoped participants, attachments, mentions, unread state, and authorized downloads | Dev 1 | 7, 8, 15 | chat persistence and authorization |
 | 32 | Add Laravel Reverb, Echo, queued message events, channel authorization, reconnect catch-up, and notification delivery | Dev 1 | 31 | production-ready real-time backend |
 | 33 | Build the Vue conversation list, thread, composer, upload, unread, presence, edit, and delete experiences | Dev 2 | 20, 31, 32 | real-time chat UI |
-| 34 | Inventory every legacy report, PDF, and form; capture a named fixture and approved reference output for each | Shared | 3, 11 | mandatory output catalogue |
+| 34 | Inventory every legacy report, PDF, form, and Profit & Loss output; capture a named fixture and approved reference output for each | Shared | 3, 11 | mandatory output catalogue |
 | 35 | Split mandatory outputs into implementation families and add content/total assertions plus visual regression coverage | Shared | 30, 34 | output migration workstreams |
 | 36 | Implement adapters and operational monitoring for Xero, Motorcheck, email, and the existing parts server API | Dev 1 | 15, 23 | phase-one integration layer |
+
+## API transition gate
+
+Do not start the legacy website API replacement during the foundation or
+normal module sprints.
+
+When the Laravel rebuild reaches approximately 90%:
+
+1. identify the external company's technical contact and current source IPs
+2. capture fresh sanitized request/response samples
+3. confirm polling frequency, consumed fields, image source, and all filters
+4. implement and contract-test the compatibility endpoint
+5. run the legacy and Laravel feeds in an agreed overlap window
+6. coordinate credential rotation and final cutover
+
+The existing contract analysis remains a reference, but this gate is not a
+current development dependency.
 
 ## Best execution order by sprint
 
@@ -209,6 +233,9 @@ These items should be tracked separately because they can block correct implemen
 - final subscription/plan matrix
 - approved profitability examples and final VEMC meaning
 - approved samples for every mandatory report, PDF, and form
+- parts inventory valuation method
+- Dashboard and Dashboard 2.0 KPI lists
+- scheduler manual-time-edit rules
 - timezone, active-period lock, custom-field, APR ownership, and duplicate
   part-code decisions listed in the domain decision log
 

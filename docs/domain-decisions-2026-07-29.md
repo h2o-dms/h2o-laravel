@@ -316,13 +316,222 @@ Production operations must include the Reverb process, queue workers, secure
 WebSocket proxying, allowed-origin configuration, restart/deployment hooks,
 and monitoring.
 
-## 14. Decisions still pending
+## 14. Additional module decisions - 2026-07-30
+
+### 14.1 Dashboards and profit and loss
+
+The first release keeps both legacy dashboard concepts as separate pages:
+
+- the current Dashboard
+- Dashboard 2.0
+
+They must not be merged during the initial rebuild. The two Inertia pages may
+present different metrics and layouts, but they must consume the same
+canonical financial, stock, service, and technician projections. Duplicated
+legacy profitability formulas must not be copied into separate Laravel
+implementations.
+
+The hidden Profit & Loss page is required in the first release. Its calculation
+must be rebuilt from canonical internal issued documents and financial
+movements. Those internal records are the source of truth. Xero is an external
+accounting integration and reconciliation target; differences must be
+reported rather than changing internal results silently.
+
+### 14.2 Issued documents and numbering
+
+An issued invoice is immutable.
+
+Corrections are made through a credit note and, where required, a replacement
+document. An administrator must not silently edit or reopen the financial
+content of an issued invoice.
+
+Invoice, quote, and credit-note numbers use a plain numeric sequence:
+
+- no year prefix or suffix
+- no annual reset
+- no formatted business code embedded in the identifier
+- one independent sequence per dealer
+- one independent sequence per document family
+
+Sequence allocation must be transactional and concurrency-safe. A document
+number is assigned according to its lifecycle rule and is never reused.
+
+### 14.3 Lead quotes
+
+Quotes remain editable after issue. Editing does not require creating a new
+quote record or forcing a replacement version.
+
+The rebuilt system must still:
+
+- audit every edit
+- record when and to whom a quote was sent
+- preserve the exact PDF attached to a historical email where practical
+- regenerate the current quote document from the latest values
+
+Quote lifecycle statuses and expiry behavior remain to be confirmed.
+
+### 14.4 Parts availability and job-card consumption
+
+Quotes do not reserve parts inventory.
+
+An open or awaiting-approval job card also does not reserve or reduce the
+available stock quantity. Part quantities remain in stock until the job card
+is closed.
+
+Closing the job card:
+
+- creates the part inventory consumption movements
+- reduces available/on-hand quantity
+- must be transactional and idempotent
+- must not consume the same line twice on retries
+
+A later credit or approved reopen/correction must use compensating inventory
+movements rather than deleting the original movement history.
+
+The inventory valuation method remains pending.
+
+### 14.5 Scheduler multiplicity
+
+One job card may have:
+
+- multiple technicians
+- multiple schedule entries
+- simultaneous assignments when operationally required
+
+The same technician may have overlapping schedule entries. The scheduler must
+display the conflict clearly but must not block saving it. Permission for
+manual time corrections remains pending.
+
+### 14.6 Dealer VAT rates and baseline records
+
+VAT rates are dealer-owned and are administered through the functionality
+currently found at `/manage/vat-rates`.
+
+The legacy code confirms that provisioning a dealer creates eight baseline
+rates covering:
+
+- margin vehicle sales
+- margin vehicle purchases
+- qualifying vehicle sales
+- qualifying vehicle purchases
+- UK zero-rated vehicle purchases
+- purchasing parts
+- service parts sales
+- retail parts sales
+
+These are starter records, not shared runtime rows. The Laravel
+`ProvisionDealer` workflow should clone a versioned baseline VAT seed set for
+the new dealer. Each resulting row belongs to that dealer and may be managed
+according to permissions.
+
+Historical transaction lines must snapshot the applied VAT rate and values so
+later edits to a dealer VAT definition do not change issued documents.
+
+### 14.7 Stock Check
+
+The hidden Stock Check/stock reconciliation page is not required in the first
+release. It should be excluded from the initial navigation and implementation
+backlog.
+
+Its source data should not be discarded merely because the UI is deferred.
+The workflow can be reconsidered after the first release.
+
+### 14.8 Active legacy API
+
+The old `/api` endpoint has an active external consumer and therefore requires
+a cutover compatibility plan.
+
+API discovery, replacement, credential changes, and consumer coordination are
+deferred until the Laravel rebuild is approximately 90% complete. Until then,
+the legacy application remains the live provider and this API work does not
+block foundation or operational module development.
+
+The consumer is another company that retrieves vehicle data for the dealer's
+public website. The representative request is a JSON `POST` containing:
+
+- a dealer API credential
+- a `get.Vehicles` operation
+- `advertise = yes`
+- `status = stock`
+
+The real secret is intentionally omitted from documentation. Credential
+rotation will be coordinated with the external company during the late
+transition phase so the live website feed is not interrupted.
+
+The published legacy flow is read-only. It currently exposes:
+
+- contacts
+- customers
+- VAT rates
+- stock lists
+- suppliers
+- global models
+- vehicles
+
+Authentication currently combines a dealer-specific plaintext secret with an
+IP allowlist. Requests and truncated responses are written to
+`sys_dealer_apiLog`.
+
+The rebuilt API must:
+
+- preserve the active consumer's required payload contract during cutover
+- discover the consumer, source IPs, request shapes, filters, and response
+  expectations from real logs or integration documentation
+- capture fresh sanitized contract samples when the late API transition phase
+  begins, because the legacy API retains logs for only one month
+- use a dealer-scoped credential
+- store credentials securely
+- retain IP allowlisting as defense in depth
+- rate-limit and audit requests
+- scope each client credential to approved resources, filters, and response
+  fields
+- remove internal purchase, supplier, stocking, customer, and profit fields
+  from the website feed unless the consumer proves they are required
+- provide an overlap/testing window before the legacy endpoint is retired
+
+The source review found two compatibility details:
+
+- `advertise` is not currently parsed as a general filter, but the vehicle
+  response always excludes records explicitly marked not to advertise
+- `from_date` and `to_date` are defective because the legacy implementation
+  compares the supplied date to the vehicle make name
+
+The replacement should support `advertise` explicitly and define date
+filtering against a real vehicle date. It must not reproduce the date bug.
+The full observed contract is recorded in
+`docs/legacy-api-contract-2026-07-30.md`.
+
+This machine-to-machine compatibility API does not require introducing
+Sanctum to the dealer web login. Its authentication can be designed
+independently from browser sessions.
+
+### 14.9 Finance and warranty partners
+
+Payment Partners are primarily financial institutions. Some of those
+institutions can also receive a warranty-claim job-card invoice instead of
+the customer.
+
+The target should keep one partner organization directory to avoid duplicate
+institutions, with explicit capabilities such as:
+
+- `finance_provider`
+- `warranty_claim_recipient`
+
+Vehicle-finance and warranty-claim workflows remain separate and show only
+partners with the relevant capability. Contact details and Xero linkage are
+shared by the organization.
+
+## 15. Decisions still pending
 
 - final finance-subsidy accounting treatment beyond the two-metric approach
 - approved profitability examples for golden-master tests
 - the business meaning of VEMC
 - updated permission spreadsheet
 - final plan/subscription matrix
+- parts inventory valuation method
+- dashboard and Dashboard 2.0 KPI lists
+- quote lifecycle statuses and expiry behavior
+- manual time-edit rules
 - timezone policy for new and historical records
 - active-period accounting lock behavior
 - duplicate part-code resolution
