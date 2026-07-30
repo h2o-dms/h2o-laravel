@@ -1,0 +1,73 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Inertia\Middleware;
+
+class HandleInertiaRequests extends Middleware
+{
+    /**
+     * The root template that's loaded on the first page visit.
+     *
+     * @see https://inertiajs.com/server-side-setup#root-template
+     *
+     * @var string
+     */
+    protected $rootView = 'app';
+
+    /**
+     * Determines the current asset version.
+     *
+     * @see https://inertiajs.com/asset-versioning
+     */
+    public function version(Request $request): ?string
+    {
+        return parent::version($request);
+    }
+
+    /**
+     * Define the props that are shared by default.
+     *
+     * @see https://inertiajs.com/shared-data
+     *
+     * @return array<string, mixed>
+     */
+    public function share(Request $request): array
+    {
+        $area = $request->routeIs('admin.*') ? 'admin' : 'app';
+        $guard = $area === 'admin' ? 'admin' : 'web';
+        $user = Auth::guard($guard)->user();
+
+        return [
+            ...parent::share($request),
+            'auth' => [
+                'area' => $area,
+                'user' => $user ? [
+                    'id' => $user->getKey(),
+                    'name' => $area === 'admin'
+                        ? ($user->admin_name ?: $user->name)
+                        : $user->name,
+                    'email' => $user->email,
+                    'dealer_id' => $user->dealer_id,
+                    'operational_role' => $user->operationalRole(),
+                    'access_level' => $user->accessLevel(),
+                    'can_access_admin' => $user->canAccessAdmin(),
+                    'admin_permissions' => $area === 'admin'
+                        ? ($user->admin_permissions ?? [])
+                        : [],
+                ] : null,
+                'home_url' => $area === 'admin'
+                    ? route('admin.dashboard')
+                    : route('app.dashboard'),
+                'logout_url' => $area === 'admin'
+                    ? route('admin.logout')
+                    : route('logout'),
+            ],
+            'flash' => [
+                'status' => fn (): mixed => $request->session()->get('status'),
+            ],
+        ];
+    }
+}

@@ -9,17 +9,21 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function createApp(): View
+    public function createApp(): Response
     {
         return $this->loginView(
             title: 'Dealer Login',
             heading: 'Sign in to the dealer app',
             action: route('login.store'),
             emailHint: 'Use the same dealer-user email and password from the legacy app.',
+            alternateUrl: route('admin.login'),
+            alternateLabel: 'Open backoffice login',
+            area: 'app',
         );
     }
 
@@ -33,13 +37,16 @@ class AuthenticatedSessionController extends Controller
         return $this->logout($request, guard: 'web', redirectTo: route('login'));
     }
 
-    public function createAdmin(): View
+    public function createAdmin(): Response
     {
         return $this->loginView(
             title: 'Admin Login',
             heading: 'Sign in to the backoffice',
             action: route('admin.login.store'),
             emailHint: 'Use the same backoffice email and password from the legacy admin area.',
+            alternateUrl: route('login'),
+            alternateLabel: 'Open dealer login',
+            area: 'admin',
         );
     }
 
@@ -112,13 +119,23 @@ class AuthenticatedSessionController extends Controller
         ])->save();
     }
 
-    private function loginView(string $title, string $heading, string $action, string $emailHint): View
-    {
-        return view('auth.login', [
+    private function loginView(
+        string $title,
+        string $heading,
+        string $action,
+        string $emailHint,
+        string $alternateUrl,
+        string $alternateLabel,
+        string $area,
+    ): Response {
+        return Inertia::render('Auth/Login', [
             'title' => $title,
             'heading' => $heading,
             'action' => $action,
             'emailHint' => $emailHint,
+            'alternateUrl' => $alternateUrl,
+            'alternateLabel' => $alternateLabel,
+            'area' => $area,
         ]);
     }
 }

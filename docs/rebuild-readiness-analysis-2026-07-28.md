@@ -43,8 +43,9 @@ formal reference snapshot.
 - Existing local change preserved: `ROADMAP.md`
 - Laravel: 13
 - PHP requirement: 8.3+
-- Current frontend: Vite + Tailwind only
-- Inertia and Vue are not installed yet
+- Current frontend: Inertia 3 + Vue 3 + Vite 8 + Tailwind 4
+- Inertia Laravel middleware, Vue bootstrap, dealer login, backoffice login,
+  and separate provisional dashboards were connected on 2026-07-30
 
 ### Data snapshot
 

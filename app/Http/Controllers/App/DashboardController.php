@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
-use Illuminate\View\View;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(): Response
     {
-        return view('dashboard.app', [
-            'user' => auth()->user(),
-        ]);
+        return Inertia::render('App/Dashboard');
     }
 }

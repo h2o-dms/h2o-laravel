@@ -5,6 +5,15 @@ Last updated: 2026-07-30
 
 This board turns the Laravel + Inertia + Vue rebuild into a practical two-developer delivery plan.
 
+Implementation update, 2026-07-30:
+
+- Inertia Laravel 3 and Vue 3 are installed
+- Vite compiles Vue single-file components and Inertia pages
+- the existing dealer and backoffice authentication flows render through
+  Inertia without replacing legacy password compatibility
+- separate dealer and backoffice layouts and provisional dashboards exist
+- frontend build, PHP tests, Composer audit, and npm audit pass
+
 It is based on the current legacy analysis, the migrated database, the normalized Laravel schema, and the confirmed rebuild direction:
 
 - full rebuild, not a line-by-line port
