@@ -1,5 +1,6 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
+    "name": "h2o",
     "private": true,
     "type": "module",
     "scripts": {

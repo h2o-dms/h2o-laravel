@@ -1,6 +1,6 @@
 {
-    "generated_at": "2026-07-31T13:39:30.540861Z",
-    "target_database": "cinch_laravel_local",
+    "generated_at": "2026-07-31T16:22:30.059308Z",
+    "target_database": "h2o",
     "domain_value_normalizations": [
         {
             "table": "job_cards",

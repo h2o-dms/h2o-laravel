@@ -1,7 +1,7 @@
 {
-    "generated_at": "2026-07-31T13:39:08.739427Z",
+    "generated_at": "2026-07-31T16:11:02.934863Z",
     "source_database": "cinch_local",
-    "target_database": "cinch_laravel_local",
+    "target_database": "h2o",
     "tables": [
         {
             "source_table": "sys_content",

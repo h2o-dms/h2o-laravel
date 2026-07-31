@@ -1,6 +1,6 @@
-# Cinch Laravel rebuild
+# H2O
 
-Laravel, Inertia.js, and Vue rebuild of the Cinch dealership platform.
+Laravel, Inertia.js, and Vue dealership management platform.
 
 ## Docker development
 

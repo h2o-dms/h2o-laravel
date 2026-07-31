@@ -24,7 +24,7 @@ class ImportLegacyDatabase extends Command
         {--source= : Override the legacy database name}
         {--target= : Override the target database name}';
 
-    protected $description = 'Create the Laravel-style database schema from cinch_local and import all legacy data.';
+    protected $description = 'Create the H2O database schema and import all legacy data.';
 
     /** @var array<string, string> */
     private array $tableNameOverrides = [
@@ -184,7 +184,7 @@ class ImportLegacyDatabase extends Command
     public function handle(): int
     {
         $source = $this->connectionSettings('legacy_mysql', 'LEGACY_DB_', 'cinch_local');
-        $target = $this->connectionSettings('mysql', 'DB_', 'cinch_laravel_local');
+        $target = $this->connectionSettings('mysql', 'DB_', 'h2o');
         $source['database'] = (string) ($this->option('source') ?: $source['database']);
         $target['database'] = (string) ($this->option('target') ?: $target['database']);
 

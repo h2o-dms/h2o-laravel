@@ -1,7 +1,7 @@
 # Rebuild Readiness Analysis - 2026-07-28
 
-This document is the implementation-readiness audit for the full
-`app.cinch.ie` rebuild in Laravel + Inertia + Vue.
+This document is the implementation-readiness audit for the full H2O
+rebuild in Laravel + Inertia + Vue.
 
 It supplements:
 
@@ -50,8 +50,8 @@ formal reference snapshot.
 ### Data snapshot
 
 - Legacy database: `cinch_local`
-- Main transformed database: `cinch_laravel_local`
-- Disposable import validation database: `cinch_laravel_import_test`
+- Main transformed database: `h2o`
+- Disposable import validation database: `h2o_import_test`
 - Source tables: 84
 - Mapped targets: 83, because `sys_users` and `sys_admin` are merged
 - Mapped columns: 880, including promoted user detail fields
@@ -352,7 +352,7 @@ limited.
 
 The complete command was executed against the disposable test database:
 
-`php artisan legacy:rebuild --source=cinch_local --target=cinch_laravel_import_test --generate-models`
+`php artisan legacy:rebuild --source=cinch_local --target=h2o_import_test --generate-models`
 
 Result:
 
@@ -1256,7 +1256,7 @@ features:
    and navigation are implemented.
 
 2. Which plan names, prices, intervals, limits, and features are valid, and
-   is Stripe or the Cinch backoffice the subscription source of truth?
+   is Stripe or the H2O backoffice the subscription source of truth?
 
 3. Please provide 5-10 approved example vehicles/sales with expected
    accounting totals for profitability golden-master tests.

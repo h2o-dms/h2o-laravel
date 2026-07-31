@@ -1,7 +1,7 @@
 # Legacy Import
 
 This project includes a repeatable importer that reads the legacy MySQL database `cinch_local`
-and rebuilds it into the Laravel-facing database `cinch_laravel_local`.
+and rebuilds it into the H2O database `h2o`.
 
 One-shot rebuild command:
 

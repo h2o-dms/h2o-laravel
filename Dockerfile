@@ -59,10 +59,10 @@ RUN composer dump-autoload --optimize --no-interaction \
         storage/logs \
     && chown -R "${WWWUSER}:${WWWGROUP}" bootstrap/cache storage
 
-COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-cinch.ini
-COPY docker/php/entrypoint.sh /usr/local/bin/cinch-entrypoint
+COPY docker/php/php.ini /usr/local/etc/php/conf.d/99-h2o.ini
+COPY docker/php/entrypoint.sh /usr/local/bin/h2o-entrypoint
 
-RUN chmod +x /usr/local/bin/cinch-entrypoint
+RUN chmod +x /usr/local/bin/h2o-entrypoint
 
-ENTRYPOINT ["cinch-entrypoint"]
+ENTRYPOINT ["h2o-entrypoint"]
 CMD ["php-fpm"]
