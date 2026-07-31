@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class JobCard extends LegacyModel
 {
@@ -58,6 +59,17 @@ class JobCard extends LegacyModel
     public function pipeline(): BelongsTo
     {
         return $this->belongsTo(JobCardPipeline::class, 'job_card_pipeline_id', 'id');
+    }
+
+    public function reminders(): MorphMany
+    {
+        return $this->morphMany(
+            Reminder::class,
+            'linkedObject',
+            'linked_object_type',
+            'linked_object_id',
+            'id',
+        );
     }
 
     public function scheduleEntries(): HasMany

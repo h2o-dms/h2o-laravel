@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Contact extends LegacyModel
 {
@@ -52,6 +53,17 @@ class Contact extends LegacyModel
     public function partSales(): HasMany
     {
         return $this->hasMany(PartSale::class, 'contact_id', 'id');
+    }
+
+    public function reminders(): MorphMany
+    {
+        return $this->morphMany(
+            Reminder::class,
+            'linkedObject',
+            'linked_object_type',
+            'linked_object_id',
+            'id',
+        );
     }
 
     public function sales(): HasMany

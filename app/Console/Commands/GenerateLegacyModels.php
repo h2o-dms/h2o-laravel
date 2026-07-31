@@ -102,6 +102,8 @@ class GenerateLegacyModels extends Command
         'overheads_transactions_lines.overhead_id' => ['table' => 'costs', 'relation' => 'overhead'],
         'overheads_transactions_lines.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
         'overheads_transactions_documents.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
+        'reminders.created_by_user_id' => ['table' => 'users', 'relation' => 'createdByUser', 'reverse' => 'createdReminders'],
+        'reminders.for_user_id' => ['table' => 'users', 'relation' => 'forUser', 'reverse' => 'assignedReminders'],
     ];
 
     /** @var array<int, string> */
@@ -123,6 +125,7 @@ class GenerateLegacyModels extends Command
         'parts_sales.xero_id',
         'quotes_lines.link_id',
         'quotes_lines.item_id',
+        'reminders.linked_object_id',
         'redirects.type_id',
         'sales.xero_id',
         'target_hours.group_id',
@@ -189,6 +192,31 @@ class GenerateLegacyModels extends Command
             'foreign_pivot_key' => 'conversation_id',
             'related_pivot_key' => 'user_id',
             'pivot_columns' => ['last_read_at'],
+        ],
+    ];
+
+    /**
+     * @var array<int, array{
+     *     source: string,
+     *     method: string,
+     *     type_column: string,
+     *     id_column: string,
+     *     targets: array<string, string>
+     * }>
+     */
+    private array $morphToOverrides = [
+        [
+            'source' => 'reminders',
+            'method' => 'linkedObject',
+            'type_column' => 'linked_object_type',
+            'id_column' => 'linked_object_id',
+            'targets' => [
+                'vehicle' => 'vehicles',
+                'sale' => 'sales',
+                'jobcard' => 'job_cards',
+                'contact' => 'contacts',
+                'lead' => 'leads',
+            ],
         ],
     ];
 
@@ -367,6 +395,36 @@ class GenerateLegacyModels extends Command
                 'related_pivot_key' => $relationship['foreign_pivot_key'],
                 'pivot_columns' => $relationship['pivot_columns'],
             ]);
+        }
+
+        foreach ($this->morphToOverrides as $relationship) {
+            if (! isset($tablesByName[$relationship['source']])) {
+                continue;
+            }
+
+            $this->pushRelation($relationsByTable, $relationship['source'], [
+                'type' => 'morphTo',
+                'method' => $relationship['method'],
+                'related' => '*',
+                'type_column' => $relationship['type_column'],
+                'id_column' => $relationship['id_column'],
+            ]);
+
+            foreach ($relationship['targets'] as $targetTable) {
+                if (! isset($tablesByName[$targetTable])) {
+                    continue;
+                }
+
+                $this->pushRelation($relationsByTable, $targetTable, [
+                    'type' => 'morphMany',
+                    'method' => 'reminders',
+                    'related' => $this->className($relationship['source']),
+                    'morph_name' => $relationship['method'],
+                    'type_column' => $relationship['type_column'],
+                    'id_column' => $relationship['id_column'],
+                    'local_key' => 'id',
+                ]);
+            }
         }
 
         foreach ($relationsByTable as &$relations) {
@@ -723,6 +781,28 @@ class ConversationUser extends Pivot
 PHP;
         }
 
+        if ($className === 'Reminder') {
+            return <<<PHP
+<?php
+
+namespace App\Models;
+
+{$importBlock}class Reminder extends LegacyModel
+{
+    protected \$table = 'reminders';
+
+    protected function casts(): array
+    {
+        return [
+            'due_at' => 'datetime',
+            'email_notifications' => 'boolean',
+            'email_sent_at' => 'datetime',
+        ];
+    }{$relationsBody}
+}
+PHP;
+        }
+
         return <<<PHP
 <?php
 
@@ -758,6 +838,8 @@ PHP;
             'belongsToMany' => 'use Illuminate\Database\Eloquent\Relations\BelongsToMany;',
             'hasMany' => 'use Illuminate\Database\Eloquent\Relations\HasMany;',
             'hasOne' => 'use Illuminate\Database\Eloquent\Relations\HasOne;',
+            'morphMany' => 'use Illuminate\Database\Eloquent\Relations\MorphMany;',
+            'morphTo' => 'use Illuminate\Database\Eloquent\Relations\MorphTo;',
         ];
 
         $imports = [];
@@ -811,6 +893,28 @@ PHP,
     public function {$method}(): HasOne
     {
         return \$this->hasOne({$related}, '{$relation['foreign_key']}', '{$relation['local_key']}');
+    }
+PHP,
+            'morphMany' => <<<PHP
+    public function {$method}(): MorphMany
+    {
+        return \$this->morphMany(
+            {$related},
+            '{$relation['morph_name']}',
+            '{$relation['type_column']}',
+            '{$relation['id_column']}',
+            '{$relation['local_key']}',
+        );
+    }
+PHP,
+            'morphTo' => <<<PHP
+    public function {$method}(): MorphTo
+    {
+        return \$this->morphTo(
+            '{$relation['method']}',
+            '{$relation['type_column']}',
+            '{$relation['id_column']}',
+        );
     }
 PHP,
             default => throw new RuntimeException("Unsupported relation type [{$relation['type']}]."),

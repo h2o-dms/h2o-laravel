@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Lead extends LegacyModel
 {
@@ -27,6 +28,17 @@ class Lead extends LegacyModel
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class, 'lead_id', 'id');
+    }
+
+    public function reminders(): MorphMany
+    {
+        return $this->morphMany(
+            Reminder::class,
+            'linkedObject',
+            'linked_object_type',
+            'linked_object_id',
+            'id',
+        );
     }
 
     public function salesperson(): BelongsTo

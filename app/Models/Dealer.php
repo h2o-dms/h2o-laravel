@@ -184,6 +184,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(Quote::class, 'dealer_id', 'id');
     }
 
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(Reminder::class, 'dealer_id', 'id');
+    }
+
     public function reports(): HasMany
     {
         return $this->hasMany(Report::class, 'dealer_id', 'id');

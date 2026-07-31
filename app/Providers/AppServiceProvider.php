@@ -3,7 +3,13 @@
 namespace App\Providers;
 
 use App\Auth\LegacyUserProvider;
+use App\Models\Contact;
+use App\Models\JobCard;
+use App\Models\Lead;
+use App\Models\Sale;
 use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -23,6 +29,14 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Relation::enforceMorphMap([
+            'vehicle' => Vehicle::class,
+            'sale' => Sale::class,
+            'jobcard' => JobCard::class,
+            'contact' => Contact::class,
+            'lead' => Lead::class,
+        ]);
+
         Auth::provider('legacy-users', function ($app, array $config): LegacyUserProvider {
             return new LegacyUserProvider($app['hash'], $config['model']);
         });

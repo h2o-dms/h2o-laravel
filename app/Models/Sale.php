@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Sale extends LegacyModel
 {
@@ -22,6 +23,17 @@ class Sale extends LegacyModel
     public function extra(): HasOne
     {
         return $this->hasOne(SaleExtra::class, 'id', 'id');
+    }
+
+    public function reminders(): MorphMany
+    {
+        return $this->morphMany(
+            Reminder::class,
+            'linkedObject',
+            'linked_object_type',
+            'linked_object_id',
+            'id',
+        );
     }
 
     public function salesperson(): BelongsTo

@@ -872,6 +872,28 @@ CREATE TABLE `quotes_lines` (
 SQL);
 
         DB::unprepared(<<<'SQL'
+CREATE TABLE `reminders` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `dealer_id` int(11) NOT NULL,
+  `for_user_id` int(11) NOT NULL,
+  `created_by_user_id` int(11) NOT NULL,
+  `title` varchar(100) NOT NULL,
+  `notes` text DEFAULT NULL,
+  `linked_object_type` enum('vehicle','sale','jobcard','contact','lead') DEFAULT NULL,
+  `linked_object_id` int(11) DEFAULT NULL,
+  `linked_object_label` varchar(255) DEFAULT NULL,
+  `due_at` timestamp NULL DEFAULT NULL,
+  `email_notifications` tinyint(4) NOT NULL DEFAULT 0,
+  `email_sent_at` timestamp NULL DEFAULT NULL,
+  `status` enum('active','completed','archived','deleted') NOT NULL DEFAULT 'active',
+  PRIMARY KEY (`id`),
+  KEY `reminders_dealerId_forUserId_status_IDX` (`dealer_id`,`for_user_id`,`status`) USING BTREE,
+  KEY `reminders_dealerId_status_dueDate_IDX` (`dealer_id`,`status`,`due_at`) USING BTREE,
+  KEY `reminders_createdByUserId_IDX` (`created_by_user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
 CREATE TABLE `reports` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `dealer_id` int(11) NOT NULL,
@@ -1468,6 +1490,7 @@ SQL);
         Schema::dropIfExists('sales_extras');
         Schema::dropIfExists('sales');
         Schema::dropIfExists('reports');
+        Schema::dropIfExists('reminders');
         Schema::dropIfExists('quotes_lines');
         Schema::dropIfExists('quotes');
         Schema::dropIfExists('plans');

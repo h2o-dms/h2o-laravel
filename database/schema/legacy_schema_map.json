@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-29T09:36:43.903847Z",
+    "generated_at": "2026-07-31T13:39:08.739427Z",
     "source_database": "cinch_local",
     "target_database": "cinch_laravel_local",
     "tables": [
@@ -1006,6 +1006,28 @@
                 "lineAdditionalDescription": "additional_description"
             },
             "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_reminders",
+            "target_table": "reminders",
+            "rows": 0,
+            "primary_key": "reminderId",
+            "columns": {
+                "reminderId": "id",
+                "dealerId": "dealer_id",
+                "forUserId": "for_user_id",
+                "createdByUserId": "created_by_user_id",
+                "title": "title",
+                "notes": "notes",
+                "linkedObjectType": "linked_object_type",
+                "linkedObjectId": "linked_object_id",
+                "linkedObjectLabel": "linked_object_label",
+                "dueAt": "due_at",
+                "emailNotifications": "email_notifications",
+                "emailSentAt": "email_sent_at",
+                "status": "status"
+            },
+            "auto_increment_column": "reminderId"
         },
         {
             "source_table": "sys_dealer_reports",

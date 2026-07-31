@@ -183,6 +183,11 @@ class User extends Authenticatable
         return $this->hasMany(JobCardExtra::class, 'approved_by_id', 'id');
     }
 
+    public function assignedReminders(): HasMany
+    {
+        return $this->hasMany(Reminder::class, 'for_user_id', 'id');
+    }
+
     public function authoredConversationMessages(): HasMany
     {
         return $this->hasMany(ConversationMessage::class, 'author_id', 'id');
@@ -223,6 +228,11 @@ class User extends Authenticatable
     public function createdJobCardDocuments(): HasMany
     {
         return $this->hasMany(JobCardDocument::class, 'created_by_id', 'id');
+    }
+
+    public function createdReminders(): HasMany
+    {
+        return $this->hasMany(Reminder::class, 'created_by_user_id', 'id');
     }
 
     public function dealer(): BelongsTo
