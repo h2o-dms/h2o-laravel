@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Contacts\ActiveContactEmail;
 use App\Contacts\ContactData;
 use App\Contacts\Queries\ContactIndexQuery;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
+use App\Http\Requests\Contacts\StoreContactRequest;
+use App\Http\Requests\Contacts\UpdateContactRequest;
 use App\Models\Contact;
+use App\Tenancy\DealerContext;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -31,18 +37,124 @@ class ContactController extends Controller
         ]);
     }
 
+    public function create(): Response
+    {
+        Gate::authorize('create', Contact::class);
+
+        return Inertia::render('App/Contacts/Form', [
+            'mode' => 'create',
+            'contact' => null,
+            'action' => route('app.contacts.store'),
+        ]);
+    }
+
+    public function store(StoreContactRequest $request, DealerContext $dealerContext): RedirectResponse
+    {
+        $contact = Contact::query()->create([
+            ...$request->contactAttributes(),
+            'dealer_id' => $dealerContext->id(),
+            'status' => 'active',
+            'comms' => [],
+            'custom' => [],
+        ]);
+
+        return redirect()
+            ->route('app.contacts.show', $contact)
+            ->with('status', 'Contact created successfully.');
+    }
+
     public function show(int $contact): Response
     {
-        $contact = Contact::query()
-            ->forCurrentDealer()
-            ->where('status', '!=', 'deleted')
-            ->withCount(['leads', 'sales', 'jobCards', 'partPurchases', 'partSales'])
-            ->findOrFail($contact);
+        $contact = $this->findContact($contact, withCounts: true);
 
         Gate::authorize('view', $contact);
 
         return Inertia::render('App/Contacts/Show', [
             'contact' => ContactData::forShow($contact),
+            'actions' => [
+                'edit_url' => Gate::allows('update', $contact)
+                    ? route('app.contacts.edit', $contact)
+                    : null,
+                'archive_url' => Gate::allows('archive', $contact)
+                    ? route('app.contacts.archive', $contact)
+                    : null,
+                'restore_url' => Gate::allows('restore', $contact)
+                    ? route('app.contacts.restore', $contact)
+                    : null,
+            ],
         ]);
+    }
+
+    public function edit(int $contact): Response
+    {
+        $contact = $this->findContact($contact);
+
+        Gate::authorize('update', $contact);
+
+        return Inertia::render('App/Contacts/Form', [
+            'mode' => 'edit',
+            'contact' => ContactData::forForm($contact),
+            'action' => route('app.contacts.update', $contact),
+        ]);
+    }
+
+    public function update(UpdateContactRequest $request, int $contact): RedirectResponse
+    {
+        $contact = $this->findContact($contact);
+
+        Gate::authorize('update', $contact);
+
+        $contact->update($request->contactAttributes());
+
+        return redirect()
+            ->route('app.contacts.show', $contact)
+            ->with('status', 'Contact updated successfully.');
+    }
+
+    public function archive(int $contact): RedirectResponse
+    {
+        $contact = $this->findContact($contact);
+
+        Gate::authorize('archive', $contact);
+
+        $contact->update(['status' => 'archived']);
+
+        return redirect()
+            ->route('app.contacts.show', $contact)
+            ->with('status', 'Contact archived successfully.');
+    }
+
+    public function restore(int $contact): RedirectResponse
+    {
+        $contact = $this->findContact($contact);
+
+        Gate::authorize('restore', $contact);
+
+        if (ActiveContactEmail::exists($contact->email, (int) $contact->dealer_id, (int) $contact->getKey())) {
+            throw ValidationException::withMessages([
+                'email' => ActiveContactEmail::MESSAGE,
+            ]);
+        }
+
+        $contact->update(['status' => 'active']);
+
+        return redirect()
+            ->route('app.contacts.show', $contact)
+            ->with('status', 'Contact restored successfully.');
+    }
+
+    private function findContact(int $contact, bool $withCounts = false): Contact
+    {
+        return Contact::query()
+            ->forCurrentDealer()
+            ->where('status', '!=', 'deleted')
+            ->when($withCounts, fn ($query) => $query->withCount([
+                'leads',
+                'sales',
+                'jobCards',
+                'partPurchases',
+                'partSales',
+            ]))
+            ->findOrFail($contact);
     }
 }

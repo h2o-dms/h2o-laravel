@@ -39,6 +39,7 @@ trait CreatesTenantTestSchema
 
         Schema::create('contacts', function (Blueprint $table): void {
             $table->id();
+            $table->string('kind')->default('person');
             $table->string('first_name');
             $table->string('last_name');
             $table->string('email');

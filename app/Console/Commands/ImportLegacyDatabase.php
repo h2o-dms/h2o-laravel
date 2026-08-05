@@ -256,6 +256,10 @@ class ImportLegacyDatabase extends Command
                 $this->info('No foreign keys were generated for this schema snapshot.');
             }
 
+            if (! $this->option('schema-only')) {
+                $this->runApplicationMigrations($target['database']);
+            }
+
             $this->info('Legacy database import completed.');
 
             return self::SUCCESS;
@@ -863,6 +867,24 @@ class ImportLegacyDatabase extends Command
 
         $this->switchMysqlDatabase($database);
         $this->runMigrationPath($this->requiredMigrationPath('*_add_legacy_schema_foreign_keys.php'));
+    }
+
+    private function runApplicationMigrations(string $database): void
+    {
+        $this->info("Applying remaining application migrations in [{$database}].");
+
+        $this->switchMysqlDatabase($database);
+
+        $excludedPaths = [
+            ...$this->preImportMigrationPaths(),
+            $this->requiredMigrationPath('*_add_legacy_schema_foreign_keys.php'),
+        ];
+
+        foreach (glob(database_path('migrations'.DIRECTORY_SEPARATOR.'*.php')) ?: [] as $path) {
+            if (! in_array($path, $excludedPaths, true)) {
+                $this->runMigrationPath($path);
+            }
+        }
     }
 
     private function switchMysqlDatabase(string $database): void
@@ -1533,6 +1555,8 @@ SQL,
             ['table' => 'job_cards', 'column' => 'status', 'from' => 'back order', 'to' => 'active'],
             ['table' => 'sales', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
             ['table' => 'vehicles', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
+            ['table' => 'contacts', 'column' => 'status', 'from' => 'contact', 'to' => 'active'],
+            ['table' => 'contacts', 'column' => 'status', 'from' => 'supplier', 'to' => 'active'],
         ];
         $updates = [];
 

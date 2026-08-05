@@ -11,6 +11,7 @@ class ContactData
         return [
             'id' => $contact->getKey(),
             'display_name' => self::displayName($contact),
+            'kind' => self::kind($contact),
             'type' => $contact->type,
             'status' => $contact->status,
             'email' => $contact->email,
@@ -44,6 +45,33 @@ class ContactData
         ];
     }
 
+    public static function forForm(Contact $contact): array
+    {
+        $gdpr = $contact->gdpr ?? [];
+
+        return [
+            'id' => $contact->getKey(),
+            'kind' => self::kind($contact),
+            'type' => $contact->type,
+            'first_name' => $contact->first_name,
+            'last_name' => $contact->last_name,
+            'company_name' => self::companyName($contact) ?? '',
+            'email' => $contact->email,
+            'phone_number' => $contact->phone_number,
+            'mobile' => $contact->mobile,
+            'address' => self::address($contact),
+            'gdpr' => collect(['post', 'sms', 'email', 'phone'])
+                ->mapWithKeys(fn (string $channel): array => [
+                    $channel => in_array(
+                        mb_strtolower((string) ($gdpr[$channel] ?? '')),
+                        ['yes', '1', 'true', 'on'],
+                        true,
+                    ),
+                ])
+                ->all(),
+        ];
+    }
+
     private static function displayName(Contact $contact): string
     {
         $name = self::companyName($contact);
@@ -73,6 +101,15 @@ class ContactData
         }
 
         return $companyName;
+    }
+
+    private static function kind(Contact $contact): string
+    {
+        if (in_array($contact->kind, ['person', 'company'], true)) {
+            return $contact->kind;
+        }
+
+        return self::companyName($contact) === null ? 'person' : 'company';
     }
 
     private static function location(Contact $contact): ?string

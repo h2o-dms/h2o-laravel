@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ChevronRight, RotateCcw, Search, UsersRound } from '@lucide/vue';
+import { ChevronRight, Plus, RotateCcw, Search, UsersRound } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -103,8 +103,14 @@ const roleLabel = (type: string): string => ({
                 <h1 class="text-2xl font-bold text-slate-950">Contacts</h1>
                 <p class="mt-1 text-sm text-slate-500">Customers and suppliers for the current dealer.</p>
             </div>
-            <div class="rounded-md border border-h2o-100 bg-h2o-50 px-3 py-2 text-sm font-semibold text-h2o-900">
-                {{ contacts.total.toLocaleString('en-IE') }} contacts
+            <div class="flex items-center gap-3">
+                <div class="rounded-md border border-h2o-100 bg-h2o-50 px-3 py-2 text-sm font-semibold text-h2o-900">
+                    {{ contacts.total.toLocaleString('en-IE') }} contacts
+                </div>
+                <Link v-if="page.props.auth.can.create_contacts" href="/app/contacts/create" class="h2o-button-primary">
+                    <Plus :size="18" />
+                    New contact
+                </Link>
             </div>
         </div>
 

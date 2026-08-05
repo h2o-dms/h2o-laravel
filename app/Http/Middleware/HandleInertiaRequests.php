@@ -66,6 +66,9 @@ class HandleInertiaRequests extends Middleware
                     'view_contacts' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Contact::class),
+                    'create_contacts' => $area === 'app'
+                        && $user
+                        && $user->can('create', Contact::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')

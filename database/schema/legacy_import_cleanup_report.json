@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-04T15:33:24.963135Z",
+    "generated_at": "2026-08-05T14:02:03.446921Z",
     "target_database": "h2o",
     "domain_value_normalizations": [
         {
@@ -15,6 +15,20 @@
             "from": "booked",
             "to": "awaiting invoice",
             "affected_rows": 2
+        },
+        {
+            "table": "contacts",
+            "column": "status",
+            "from": "contact",
+            "to": "active",
+            "affected_rows": 8752
+        },
+        {
+            "table": "contacts",
+            "column": "status",
+            "from": "supplier",
+            "to": "active",
+            "affected_rows": 148
         }
     ],
     "zero_to_null_updates": [

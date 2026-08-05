@@ -16,6 +16,7 @@ export interface AuthProps {
     user: AuthUser | null;
     can: {
         view_contacts: boolean;
+        create_contacts: boolean;
     };
     home_url: string;
     logout_url: string;

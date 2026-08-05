@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, BriefcaseBusiness, CalendarDays, Check, Mail, MapPin, Phone, UserRound, X } from '@lucide/vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Archive, ArchiveRestore, ArrowLeft, BriefcaseBusiness, CalendarDays, Check, Mail, MapPin, Pencil, Phone, TriangleAlert, UserRound, X } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface ContactDetails {
     id: number;
     display_name: string;
+    kind: string;
     type: string;
     status: string;
     email: string;
@@ -24,8 +27,50 @@ interface ContactDetails {
     counts: Record<'leads' | 'sales' | 'job_cards' | 'part_purchases' | 'part_sales', number>;
 }
 
-const props = defineProps<{ contact: ContactDetails }>();
+interface ContactActions {
+    edit_url: string | null;
+    archive_url: string | null;
+    restore_url: string | null;
+}
+
+const props = defineProps<{
+    contact: ContactDetails;
+    actions: ContactActions;
+}>();
 const page = usePage<AppPageProps>();
+const statusForm = useForm({});
+const statusAction = ref<'archive' | 'restore' | null>(null);
+
+const statusError = computed(() => {
+    const errors = page.props.errors as Record<string, string> | undefined;
+
+    return errors?.email ?? null;
+});
+
+const dialogTitle = computed(() => statusAction.value === 'archive'
+    ? 'Archive this contact?'
+    : 'Restore this contact?');
+
+const dialogDescription = computed(() => statusAction.value === 'archive'
+    ? 'The contact will become read-only and remain available in historical records.'
+    : 'The contact will become active again. Its email must not belong to another active contact in this dealer.');
+
+const confirmStatusAction = (): void => {
+    const url = statusAction.value === 'archive'
+        ? props.actions.archive_url
+        : props.actions.restore_url;
+
+    if (!url) {
+        return;
+    }
+
+    statusForm.patch(url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            statusAction.value = null;
+        },
+    });
+};
 
 const formatDate = (value: string | null): string => value
     ? new Intl.DateTimeFormat('en-IE', {
@@ -89,6 +134,33 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                     </div>
                     <p class="mt-1 text-sm text-slate-500">Contact #{{ contact.id }} &middot; Created {{ formatDate(contact.created_at) }}</p>
                 </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-secondary">
+                    <Pencil :size="17" />
+                    Edit
+                </Link>
+                <button
+                    v-if="actions.archive_url"
+                    type="button"
+                    class="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-50"
+                    @click="statusAction = 'archive'"
+                >
+                    <Archive :size="17" />
+                    Archive
+                </button>
+                <button v-if="actions.restore_url" type="button" class="h2o-button-primary" @click="statusAction = 'restore'">
+                    <ArchiveRestore :size="17" />
+                    Restore
+                </button>
+            </div>
+        </div>
+
+        <div v-if="statusError" class="mt-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <TriangleAlert :size="19" class="mt-0.5 shrink-0" />
+            <div>
+                <div class="font-bold">This contact could not be restored.</div>
+                <div class="mt-1">{{ statusError }}</div>
             </div>
         </div>
 
@@ -199,5 +271,16 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                 </section>
             </aside>
         </div>
+
+        <ConfirmDialog
+            :open="statusAction !== null"
+            :title="dialogTitle"
+            :description="dialogDescription"
+            :confirm-label="statusAction === 'archive' ? 'Archive contact' : 'Restore contact'"
+            :processing="statusForm.processing"
+            :danger="statusAction === 'archive'"
+            @close="statusAction = null"
+            @confirm="confirmStatusAction"
+        />
     </DealerLayout>
 </template>

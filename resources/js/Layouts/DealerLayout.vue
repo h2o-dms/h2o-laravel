@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, Gauge, LogOut, Menu, UsersRound, X } from '@lucide/vue';
+import { Building2, CircleCheck, Gauge, LogOut, Menu, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -160,6 +160,14 @@ const closeMobileNavigation = (): void => {
 
             <main class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                 <div class="mx-auto w-full max-w-[1600px]">
+                    <div
+                        v-if="page.props.flash.status"
+                        class="mb-5 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"
+                        role="status"
+                    >
+                        <CircleCheck :size="18" />
+                        {{ page.props.flash.status }}
+                    </div>
                     <slot />
                 </div>
             </main>

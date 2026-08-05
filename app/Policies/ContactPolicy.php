@@ -35,11 +35,21 @@ class ContactPolicy
 
     public function update(User $user, Contact $contact): bool
     {
-        return $this->view($user, $contact);
+        return $this->view($user, $contact)
+            && $contact->status === 'active';
     }
 
     public function archive(User $user, Contact $contact): bool
     {
-        return $this->view($user, $contact);
+        return $this->view($user, $contact)
+            && $contact->status === 'active'
+            && ($user->isDealerAdministrator() || $user->isSuperAdmin());
+    }
+
+    public function restore(User $user, Contact $contact): bool
+    {
+        return $this->view($user, $contact)
+            && $contact->status === 'archived'
+            && ($user->isDealerAdministrator() || $user->isSuperAdmin());
     }
 }
