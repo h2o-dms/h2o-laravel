@@ -79,8 +79,8 @@ class ContactAccessTest extends TestCase
         $dealer = Dealer::factory()->create();
         $user = User::factory()->forDealer($dealer)->create(['permissions' => 'service manager']);
         $contact = Contact::factory()->forDealer($dealer)->create();
-        $contact->leads()->create();
-        $contact->leads()->create();
+        $contact->leads()->create(['dealer_id' => $dealer->id]);
+        $contact->leads()->create(['dealer_id' => $dealer->id]);
 
         $this->actingAs($user)
             ->get(route('app.contacts.show', $contact))

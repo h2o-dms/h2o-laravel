@@ -2,13 +2,28 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Lead extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'leads';
+
+    protected function casts(): array
+    {
+        return [
+            'address' => 'array',
+            'closed_at' => 'datetime',
+            'converted_at' => 'datetime',
+            'created_date' => 'datetime',
+            'custom' => 'array',
+            'updated_at' => 'datetime',
+        ];
+    }
 
     public function customer(): BelongsTo
     {
@@ -23,6 +38,11 @@ class Lead extends LegacyModel
     public function leadVehicles(): HasMany
     {
         return $this->hasMany(LeadVehicle::class, 'lead_id', 'id');
+    }
+
+    public function notes(): MorphMany
+    {
+        return $this->morphMany(Note::class, 'notable');
     }
 
     public function quotes(): HasMany

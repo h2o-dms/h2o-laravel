@@ -17,6 +17,8 @@ export interface AuthProps {
     can: {
         view_contacts: boolean;
         create_contacts: boolean;
+        view_leads: boolean;
+        create_leads: boolean;
     };
     home_url: string;
     logout_url: string;

@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\LeadController;
+use App\Http\Controllers\App\LeadNoteController;
+use App\Http\Controllers\App\LeadVehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
@@ -24,4 +27,39 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/contacts/{contact}', [ContactController::class, 'show'])
         ->whereNumber('contact')
         ->name('contacts.show');
+
+    Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
+    Route::get('/leads/create', [LeadController::class, 'create'])->name('leads.create');
+    Route::get('/leads/contact-matches', [LeadController::class, 'contactMatches'])
+        ->name('leads.contact-matches');
+    Route::get('/leads/vehicle-matches', [LeadController::class, 'vehicleMatches'])
+        ->name('leads.vehicle-matches');
+    Route::post('/leads', [LeadController::class, 'store'])->name('leads.store');
+    Route::get('/leads/{lead}/edit', [LeadController::class, 'edit'])
+        ->whereNumber('lead')
+        ->name('leads.edit');
+    Route::put('/leads/{lead}', [LeadController::class, 'update'])
+        ->whereNumber('lead')
+        ->name('leads.update');
+    Route::patch('/leads/{lead}/close', [LeadController::class, 'close'])
+        ->whereNumber('lead')
+        ->name('leads.close');
+    Route::patch('/leads/{lead}/convert', [LeadController::class, 'convert'])
+        ->whereNumber('lead')
+        ->name('leads.convert');
+    Route::post('/leads/{lead}/vehicles', [LeadVehicleController::class, 'store'])
+        ->whereNumber('lead')
+        ->name('leads.vehicles.store');
+    Route::delete('/leads/{lead}/vehicles/{leadVehicle}', [LeadVehicleController::class, 'destroy'])
+        ->whereNumber(['lead', 'leadVehicle'])
+        ->name('leads.vehicles.destroy');
+    Route::post('/leads/{lead}/notes', [LeadNoteController::class, 'store'])
+        ->whereNumber('lead')
+        ->name('leads.notes.store');
+    Route::delete('/leads/{lead}/notes/{note}', [LeadNoteController::class, 'destroy'])
+        ->whereNumber(['lead', 'note'])
+        ->name('leads.notes.destroy');
+    Route::get('/leads/{lead}', [LeadController::class, 'show'])
+        ->whereNumber('lead')
+        ->name('leads.show');
 });

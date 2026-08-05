@@ -54,6 +54,11 @@ class Contact extends LegacyModel
         return $this->hasMany(Link::class, 'contact_id', 'id');
     }
 
+    public function notes(): MorphMany
+    {
+        return $this->morphMany(Note::class, 'notable');
+    }
+
     public function overheadTransactions(): HasMany
     {
         return $this->hasMany(OverheadTransaction::class, 'contact_id', 'id');

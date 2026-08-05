@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Contact;
+use App\Models\Lead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -69,6 +70,12 @@ class HandleInertiaRequests extends Middleware
                     'create_contacts' => $area === 'app'
                         && $user
                         && $user->can('create', Contact::class),
+                    'view_leads' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Lead::class),
+                    'create_leads' => $area === 'app'
+                        && $user
+                        && $user->can('create', Lead::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')

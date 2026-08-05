@@ -199,6 +199,11 @@ class User extends Authenticatable
         return $this->hasMany(ConversationMessage::class, 'author_id', 'id');
     }
 
+    public function authoredNotes(): HasMany
+    {
+        return $this->hasMany(Note::class, 'author_user_id', 'id');
+    }
+
     public function closedJobCardNotifications(): HasMany
     {
         return $this->hasMany(JobCardNotification::class, 'closed_by_id', 'id');

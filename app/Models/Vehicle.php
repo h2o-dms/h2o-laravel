@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Vehicle extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'vehicles';
 
     public function appliedCosts(): HasMany
@@ -51,9 +54,9 @@ class Vehicle extends LegacyModel
         return $this->belongsTo(VehicleModel::class, 'model_id', 'id');
     }
 
-    public function notes(): HasMany
+    public function notes(): MorphMany
     {
-        return $this->hasMany(Note::class, 'vehicle_id', 'id');
+        return $this->morphMany(Note::class, 'notable');
     }
 
     public function reminders(): MorphMany

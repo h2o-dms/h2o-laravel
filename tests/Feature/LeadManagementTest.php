@@ -1,0 +1,285 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contact;
+use App\Models\Dealer;
+use App\Models\Lead;
+use App\Models\LeadVehicle;
+use App\Models\Note;
+use App\Models\User;
+use App\Models\Vehicle;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Feature\Concerns\CreatesTenantTestSchema;
+use Tests\TestCase;
+
+class LeadManagementTest extends TestCase
+{
+    use CreatesTenantTestSchema;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->createTenantTestSchema();
+    }
+
+    public function test_only_approved_sales_roles_and_administrators_can_access_lead_manager(): void
+    {
+        $dealer = Dealer::factory()->create();
+
+        foreach (['sales executive', 'sales manager', 'administrator', 'super admin'] as $accessLevel) {
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->get(route('app.leads.index'))
+                ->assertOk();
+        }
+
+        foreach (['accounts', 'service manager', 'technician'] as $accessLevel) {
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->get(route('app.leads.index'))
+                ->assertForbidden();
+        }
+    }
+
+    public function test_lead_index_is_scoped_to_the_current_dealer(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $visibleLead = Lead::factory()->forDealer($dealer)->create();
+        Lead::factory()->forDealer($otherDealer)->create();
+
+        $this->actingAs($user)
+            ->get(route('app.leads.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Leads/Index')
+                ->has('leads.data', 1)
+                ->where('leads.data.0.id', $visibleLead->id));
+    }
+
+    public function test_authorized_user_can_create_an_open_lead_with_a_valid_source(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+
+        $response = $this->actingAs($user)->post(route('app.leads.store'), $this->payload([
+            'email' => '  AOIFE@EXAMPLE.IE ',
+            'source' => 'walk-in',
+            'salesperson_id' => $user->id,
+        ]));
+
+        $lead = Lead::query()->sole();
+
+        $response->assertRedirectToRoute('app.leads.show', $lead);
+        $this->assertSame($dealer->id, $lead->dealer_id);
+        $this->assertSame('open', $lead->status);
+        $this->assertSame('walk-in', $lead->source);
+        $this->assertSame('aoife@example.ie', $lead->email);
+    }
+
+    public function test_invalid_source_and_cross_dealer_salesperson_are_rejected(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $otherSalesperson = $this->dealerUser($otherDealer, 'sales executive');
+
+        $this->actingAs($user)
+            ->post(route('app.leads.store'), $this->payload([
+                'source' => 'social-media',
+                'salesperson_id' => $otherSalesperson->id,
+            ]))
+            ->assertSessionHasErrors(['source', 'salesperson_id']);
+
+        $this->assertDatabaseCount('leads', 0);
+    }
+
+    public function test_closed_lead_is_terminal_and_cannot_be_edited_or_converted(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $lead = Lead::factory()->forDealer($dealer)->create();
+
+        $this->actingAs($user)
+            ->patch(route('app.leads.close', $lead))
+            ->assertRedirectToRoute('app.leads.show', $lead);
+
+        $this->assertSame('closed', $lead->refresh()->status);
+        $this->assertNotNull($lead->closed_at);
+
+        $this->actingAs($user)
+            ->put(route('app.leads.update', $lead), $this->payload())
+            ->assertForbidden();
+        $this->actingAs($user)
+            ->patch(route('app.leads.convert', $lead))
+            ->assertForbidden();
+    }
+
+    public function test_conversion_creates_and_links_a_customer_contact(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = Lead::factory()->forDealer($dealer)->create([
+            'first_name' => 'Niamh',
+            'last_name' => 'Kelly',
+            'email' => 'niamh@example.ie',
+            'mobile_number' => '0871112222',
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('app.leads.convert', $lead))
+            ->assertRedirectToRoute('app.leads.show', $lead);
+
+        $lead->refresh();
+        $contact = Contact::query()->sole();
+
+        $this->assertSame('converted', $lead->status);
+        $this->assertSame($contact->id, $lead->customer_id);
+        $this->assertSame('customer', $contact->type);
+        $this->assertSame($dealer->id, $contact->dealer_id);
+        $this->assertNotNull($lead->converted_at);
+    }
+
+    public function test_conversion_reuses_matching_contact_and_lead_display_follows_contact_changes(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $contact = Contact::factory()->forDealer($dealer)->create([
+            'first_name' => 'Original',
+            'last_name' => 'Name',
+            'email' => 'shared@example.ie',
+        ]);
+        $lead = Lead::factory()->forDealer($dealer)->create([
+            'first_name' => 'Lead',
+            'last_name' => 'Snapshot',
+            'email' => 'SHARED@example.ie',
+        ]);
+
+        $this->actingAs($user)->patch(route('app.leads.convert', $lead));
+        $this->assertDatabaseCount('contacts', 1);
+        $this->assertSame($contact->id, $lead->refresh()->customer_id);
+
+        $contact->update(['first_name' => 'Updated']);
+
+        $this->actingAs($user)
+            ->get(route('app.leads.show', $lead))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('lead.first_name', 'Updated')
+                ->where('lead.display_name', 'Updated Name'));
+    }
+
+    public function test_duplicate_lookup_returns_same_dealer_contacts_and_open_leads_only(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $contact = Contact::factory()->forDealer($dealer)->create(['email' => 'match@example.ie']);
+        Contact::factory()->forDealer($otherDealer)->create(['email' => 'match@example.ie']);
+        $openLead = Lead::factory()->forDealer($dealer)->create(['email' => 'match@example.ie']);
+        Lead::factory()->forDealer($dealer)->create(['email' => 'match@example.ie', 'status' => 'closed']);
+
+        $this->actingAs($user)
+            ->getJson(route('app.leads.contact-matches', ['email' => ' MATCH@example.ie ']))
+            ->assertOk()
+            ->assertJsonCount(1, 'contacts')
+            ->assertJsonPath('contacts.0.id', $contact->id)
+            ->assertJsonCount(1, 'open_leads')
+            ->assertJsonPath('open_leads.0.id', $openLead->id);
+
+        $this->actingAs($user)
+            ->getJson(route('app.leads.contact-matches', [
+                'email' => 'match@example.ie',
+                'lead' => $openLead->id,
+            ]))
+            ->assertOk()
+            ->assertJsonCount(0, 'open_leads');
+    }
+
+    public function test_vehicle_view_history_allows_repeated_entries_and_stays_dealer_scoped(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = Lead::factory()->forDealer($dealer)->create();
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'registration' => '261-D-1234',
+            'make_name' => 'Toyota',
+            'model_name' => 'Corolla',
+            'trim' => 'Luna',
+            'status' => 'stock',
+        ]);
+        $otherVehicle = Vehicle::query()->create([
+            'dealer_id' => $otherDealer->id,
+            'registration' => '261-G-9999',
+            'make_name' => 'Ford',
+            'model_name' => 'Focus',
+            'trim' => '',
+            'status' => 'stock',
+        ]);
+
+        $this->actingAs($user)->post(route('app.leads.vehicles.store', $lead), ['vehicle_id' => $vehicle->id]);
+        $this->actingAs($user)->post(route('app.leads.vehicles.store', $lead), ['vehicle_id' => $vehicle->id]);
+
+        $this->assertDatabaseCount('lead_vehicles', 2);
+        $this->assertSame(2, LeadVehicle::query()->where('vehicle_id', $vehicle->id)->count());
+
+        $this->actingAs($user)
+            ->post(route('app.leads.vehicles.store', $lead), ['vehicle_id' => $otherVehicle->id])
+            ->assertNotFound();
+    }
+
+    public function test_lead_notes_use_the_polymorphic_relation_and_terminal_leads_are_read_only(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $lead = Lead::factory()->forDealer($dealer)->create();
+
+        $this->actingAs($user)
+            ->post(route('app.leads.notes.store', $lead), ['content' => 'Customer prefers an automatic.'])
+            ->assertRedirectToRoute('app.leads.show', $lead);
+
+        $note = Note::query()->sole();
+        $this->assertSame('lead', $note->notable_type);
+        $this->assertSame($lead->id, $note->notable_id);
+        $this->assertSame($user->id, $note->author_user_id);
+
+        $lead->update(['status' => 'closed', 'closed_at' => now()]);
+
+        $this->actingAs($user)
+            ->post(route('app.leads.notes.store', $lead), ['content' => 'Late note'])
+            ->assertForbidden();
+    }
+
+    private function dealerUser(Dealer $dealer, string $accessLevel): User
+    {
+        return User::factory()->forDealer($dealer)->create([
+            'permissions' => $accessLevel,
+            'type' => $accessLevel,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(array $overrides = []): array
+    {
+        return array_replace_recursive([
+            'contact_id' => null,
+            'first_name' => 'Aoife',
+            'last_name' => 'Murphy',
+            'email' => 'aoife@example.ie',
+            'mobile_number' => '087 555 0101',
+            'phone_number' => '071 555 0101',
+            'salesperson_id' => null,
+            'source' => 'website',
+            'address' => [
+                'line_1' => '1 Main Street',
+                'line_2' => '',
+                'town' => 'Sligo',
+                'county' => 'Sligo',
+                'postcode' => 'F91 TEST',
+                'country' => 'Ireland',
+            ],
+        ], $overrides);
+    }
+}

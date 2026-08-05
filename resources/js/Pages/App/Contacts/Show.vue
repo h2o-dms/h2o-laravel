@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, ArrowLeft, BriefcaseBusiness, CalendarDays, Check, Mail, MapPin, Pencil, Phone, TriangleAlert, UserRound, X } from '@lucide/vue';
+import { Archive, ArchiveRestore, ArrowLeft, BriefcaseBusiness, CalendarDays, Check, Mail, MapPin, Pencil, Phone, Plus, TriangleAlert, UserRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -136,6 +136,14 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                <Link
+                    v-if="contact.status === 'active' && page.props.auth.can.create_leads"
+                    :href="`/app/leads/create?contact=${contact.id}`"
+                    class="h2o-button-secondary"
+                >
+                    <Plus :size="17" />
+                    New lead
+                </Link>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-secondary">
                     <Pencil :size="17" />
                     Edit
@@ -257,7 +265,16 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                     </div>
                     <dl class="divide-y divide-slate-100 px-5 text-sm">
                         <div v-for="(value, key) in contact.counts" :key="key" class="flex items-center justify-between py-3.5">
-                            <dt class="text-slate-600">{{ activityLabels[key] }}</dt>
+                            <dt class="text-slate-600">
+                                <Link
+                                    v-if="key === 'leads' && page.props.auth.can.view_leads"
+                                    :href="`/app/leads?status=all&contact_id=${contact.id}`"
+                                    class="font-semibold text-h2o-800 hover:underline"
+                                >
+                                    {{ activityLabels[key] }}
+                                </Link>
+                                <template v-else>{{ activityLabels[key] }}</template>
+                            </dt>
                             <dd class="grid min-w-8 place-items-center rounded-md bg-slate-100 px-2 py-1 text-xs font-bold text-slate-800">
                                 {{ value }}
                             </dd>
