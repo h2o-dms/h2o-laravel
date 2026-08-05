@@ -5,6 +5,7 @@ use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
+use App\Http\Controllers\App\VehicleController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
@@ -62,4 +63,19 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/leads/{lead}', [LeadController::class, 'show'])
         ->whereNumber('lead')
         ->name('leads.show');
+
+    Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
+    Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
+    Route::get('/vehicles/supplier-matches', [VehicleController::class, 'supplierMatches'])
+        ->name('vehicles.supplier-matches');
+    Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
+    Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.edit');
+    Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.update');
+    Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.show');
 });

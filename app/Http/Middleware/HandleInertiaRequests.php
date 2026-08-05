@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Contact;
 use App\Models\Lead;
+use App\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -76,6 +77,12 @@ class HandleInertiaRequests extends Middleware
                     'create_leads' => $area === 'app'
                         && $user
                         && $user->can('create', Lead::class),
+                    'view_vehicles' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Vehicle::class),
+                    'create_vehicles' => $area === 'app'
+                        && $user
+                        && $user->can('create', Vehicle::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')

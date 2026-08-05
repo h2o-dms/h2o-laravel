@@ -1,0 +1,320 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Vehicles\StoreVehicleRequest;
+use App\Http\Requests\Vehicles\UpdateVehicleRequest;
+use App\Http\Requests\Vehicles\VehicleIndexRequest;
+use App\Models\Category;
+use App\Models\Contact;
+use App\Models\Dealer;
+use App\Models\VatType;
+use App\Models\Vehicle;
+use App\Models\VehicleExtra;
+use App\Models\VehicleType;
+use App\Tenancy\DealerContext;
+use App\Vehicles\Queries\VehicleIndexQuery;
+use App\Vehicles\VehicleData;
+use App\Vehicles\VehicleOptions;
+use App\Vehicles\VehicleStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class VehicleController extends Controller
+{
+    public function index(
+        VehicleIndexRequest $request,
+        VehicleIndexQuery $query,
+        DealerContext $dealerContext,
+    ): Response {
+        $filters = $request->filters();
+        $vehicles = $query->get($filters);
+        $vehicles->through(fn (Vehicle $vehicle): array => VehicleData::forIndex($vehicle));
+
+        $currentStock = Vehicle::query()
+            ->forCurrentDealer()
+            ->whereIn('status', VehicleStatus::activeValues());
+        $statusCounts = (clone $currentStock)
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+        $dates = (clone $currentStock)
+            ->whereNotNull('date_bought')
+            ->pluck('date_bought');
+        $averageDays = $dates->isEmpty()
+            ? 0
+            : (int) round($dates->average(fn (mixed $date): int => Carbon::parse($date)->startOfDay()->diffInDays(now()->startOfDay())));
+
+        return Inertia::render('App/Vehicles/Index', [
+            'vehicles' => $vehicles,
+            'filters' => $filters,
+            'statuses' => VehicleStatus::stockFilterOptions(),
+            'vehicle_types' => $this->vehicleTypeOptions($dealerContext->id()),
+            'stock_lists' => $this->stockListOptions($dealerContext->id()),
+            'summary' => [
+                'current_stock' => (int) $statusCounts->sum(),
+                'in_stock' => (int) ($statusCounts[VehicleStatus::Stock->value] ?? 0),
+                'awaiting_invoice' => (int) ($statusCounts[VehicleStatus::AwaitingInvoice->value] ?? 0),
+                'awaiting_approval' => (int) ($statusCounts[VehicleStatus::AwaitingApproval->value] ?? 0),
+                'average_days' => $averageDays,
+            ],
+        ]);
+    }
+
+    public function create(VehicleOptions $options, DealerContext $dealerContext): Response
+    {
+        Gate::authorize('create', Vehicle::class);
+
+        $vehicle = new Vehicle([
+            'stock_number' => $this->nextStockNumber($dealerContext->id()),
+            'date_bought' => now(),
+            'ready_for_sale' => 'no',
+        ]);
+
+        return Inertia::render('App/Vehicles/Form', [
+            'mode' => 'create',
+            'vehicle' => VehicleData::forForm($vehicle),
+            'options' => $options->forDealer($dealerContext->id()),
+            'action' => route('app.vehicles.store'),
+            'supplier_matches_url' => route('app.vehicles.supplier-matches'),
+        ]);
+    }
+
+    public function store(StoreVehicleRequest $request, DealerContext $dealerContext): RedirectResponse
+    {
+        $vehicle = DB::transaction(function () use ($request, $dealerContext): Vehicle {
+            Dealer::query()->whereKey($dealerContext->id())->lockForUpdate()->firstOrFail();
+
+            $vehicleType = VehicleType::query()->findOrFail($request->integer('vehicle_type_id'));
+            $vatType = VatType::query()->findOrFail($request->integer('vat_type_id'));
+            $supplier = Contact::query()->findOrFail($request->integer('supplier_id'));
+            $purchasePrice = (float) $request->validated('purchase_price');
+            $vat = $this->inclusiveVat($purchasePrice, (float) $vatType->rate);
+
+            $vehicle = Vehicle::query()->create([
+                ...$request->vehicleAttributes(),
+                'dealer_id' => $dealerContext->id(),
+                'status' => VehicleStatus::Stock->value,
+                'created_date' => now(),
+                'added_by' => $request->user()->name,
+                'stock_number' => $this->nextStockNumber($dealerContext->id()),
+                'supplier_name' => $this->contactName($supplier),
+                'type' => strtolower((string) $vehicleType->type),
+                'vat' => $vat,
+                'sticker_price' => $request->validated('sticker_price') ?? 0,
+                'reg_book' => $request->validated('reg_book') ?? '',
+                'total_cost' => $purchasePrice,
+                'total_cost_inc_vat' => $purchasePrice,
+                'archive' => 0,
+            ]);
+
+            VehicleExtra::query()->create([
+                ...$this->extraDefaults(),
+                ...$request->extraAttributes(),
+                'id' => $vehicle->getKey(),
+            ]);
+
+            return $vehicle;
+        }, 3);
+
+        return redirect()
+            ->route('app.vehicles.show', $vehicle)
+            ->with('status', 'Vehicle added to current stock.');
+    }
+
+    public function show(int $vehicle): Response
+    {
+        $vehicle = $this->findVehicle($vehicle, withDetails: true);
+
+        Gate::authorize('view', $vehicle);
+
+        return Inertia::render('App/Vehicles/Show', [
+            'vehicle' => VehicleData::forShow($vehicle),
+            'actions' => [
+                'edit_url' => Gate::allows('update', $vehicle)
+                    ? route('app.vehicles.edit', $vehicle)
+                    : null,
+            ],
+        ]);
+    }
+
+    public function edit(int $vehicle, VehicleOptions $options, DealerContext $dealerContext): Response
+    {
+        $vehicle = $this->findVehicle($vehicle);
+
+        Gate::authorize('update', $vehicle);
+
+        return Inertia::render('App/Vehicles/Form', [
+            'mode' => 'edit',
+            'vehicle' => VehicleData::forForm($vehicle),
+            'options' => $options->forDealer($dealerContext->id()),
+            'action' => route('app.vehicles.update', $vehicle),
+            'supplier_matches_url' => route('app.vehicles.supplier-matches'),
+        ]);
+    }
+
+    public function update(UpdateVehicleRequest $request, int $vehicle): RedirectResponse
+    {
+        $vehicle = $this->findVehicle($vehicle);
+
+        Gate::authorize('update', $vehicle);
+
+        DB::transaction(function () use ($request, $vehicle): void {
+            $vehicleType = VehicleType::query()->findOrFail($request->integer('vehicle_type_id'));
+            $vatType = VatType::query()->findOrFail($request->integer('vat_type_id'));
+            $supplier = Contact::query()->findOrFail($request->integer('supplier_id'));
+            $purchasePrice = (float) $request->validated('purchase_price');
+
+            $vehicle->update([
+                ...$request->vehicleAttributes(),
+                'supplier_name' => $this->contactName($supplier),
+                'type' => strtolower((string) $vehicleType->type),
+                'vat' => $this->inclusiveVat($purchasePrice, (float) $vatType->rate),
+                'sticker_price' => $request->validated('sticker_price') ?? 0,
+                'reg_book' => $request->validated('reg_book') ?? '',
+            ]);
+            $extra = $vehicle->extra ?? new VehicleExtra([
+                ...$this->extraDefaults(),
+                'id' => $vehicle->getKey(),
+            ]);
+            $extra->fill($request->extraAttributes())->save();
+        }, 3);
+
+        return redirect()
+            ->route('app.vehicles.show', $vehicle)
+            ->with('status', 'Vehicle updated successfully.');
+    }
+
+    public function supplierMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Vehicle::class);
+
+        $term = trim((string) $request->query('search'));
+
+        if (mb_strlen($term) < 2) {
+            return response()->json(['suppliers' => []]);
+        }
+
+        $search = '%'.$term.'%';
+        $suppliers = Contact::query()
+            ->forCurrentDealer()
+            ->where('status', 'active')
+            ->whereIn('type', ['supplier', 'both'])
+            ->where(function (Builder $query) use ($search): void {
+                $query
+                    ->where('name', 'like', $search)
+                    ->orWhere('first_name', 'like', $search)
+                    ->orWhere('last_name', 'like', $search)
+                    ->orWhere('email', 'like', $search);
+            })
+            ->orderBy('name')
+            ->orderBy('first_name')
+            ->limit(12)
+            ->get()
+            ->map(fn (Contact $contact): array => [
+                'id' => (int) $contact->getKey(),
+                'name' => $this->contactName($contact),
+                'email' => $contact->email,
+            ]);
+
+        return response()->json(['suppliers' => $suppliers]);
+    }
+
+    private function findVehicle(int $vehicle, bool $withDetails = false): Vehicle
+    {
+        return Vehicle::query()
+            ->forCurrentDealer()
+            ->where('status', '!=', 'deleted')
+            ->with(['extra', 'category', 'vehicleType', 'supplier', 'vatType'])
+            ->when($withDetails, fn (Builder $query) => $query->withCount([
+                'jobCards',
+                'appliedCosts',
+                'vehicleDocuments',
+                'leadVehicles',
+                'notes',
+            ]))
+            ->findOrFail($vehicle);
+    }
+
+    private function nextStockNumber(int $dealerId): int
+    {
+        return ((int) Vehicle::query()->where('dealer_id', $dealerId)->max('stock_number')) + 1;
+    }
+
+    private function inclusiveVat(float $amount, float $rate): float
+    {
+        return $rate <= 0 ? 0 : round(($amount / (100 + $rate)) * $rate, 2);
+    }
+
+    private function contactName(Contact $contact): string
+    {
+        $companyName = trim((string) $contact->name);
+
+        if ($contact->kind === 'company' && $companyName !== '') {
+            return $companyName;
+        }
+
+        return trim(implode(' ', array_filter([$contact->first_name, $contact->last_name]))) ?: $companyName;
+    }
+
+    /** @return array<string, mixed> */
+    private function extraDefaults(): array
+    {
+        return [
+            'colour' => '',
+            'engine' => '',
+            'body' => '',
+            'year' => 0,
+            'fuel' => '',
+            'odometer' => 0,
+            'odometer_type' => 'km',
+            'key_location' => 0,
+            'key_position' => 0,
+            'advertise' => 'no',
+            'imported' => 'no',
+            'import_data' => [],
+            'custom' => [],
+            'trade_in' => 'no',
+            'price_check' => 'orange',
+            'features' => [],
+            'exciting_features' => [],
+        ];
+    }
+
+    /** @return array<int, array{id:int,name:string}> */
+    private function vehicleTypeOptions(int $dealerId): array
+    {
+        return VehicleType::query()
+            ->where('dealer_id', $dealerId)
+            ->where('status', 'active')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (VehicleType $type): array => [
+                'id' => (int) $type->getKey(),
+                'name' => $type->name ?: ucfirst($type->type),
+            ])
+            ->all();
+    }
+
+    /** @return array<int, array{id:int,name:string}> */
+    private function stockListOptions(int $dealerId): array
+    {
+        return Category::query()
+            ->where('dealer_id', $dealerId)
+            ->orderBy('order')
+            ->get()
+            ->map(fn ($category): array => [
+                'id' => (int) $category->getKey(),
+                'name' => $category->name,
+            ])
+            ->all();
+    }
+}

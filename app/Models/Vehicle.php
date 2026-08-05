@@ -14,6 +14,20 @@ class Vehicle extends LegacyModel
 
     protected $table = 'vehicles';
 
+    protected function casts(): array
+    {
+        return [
+            'archive' => 'boolean',
+            'created_date' => 'datetime',
+            'date_bought' => 'datetime',
+            'purchase_price' => 'decimal:2',
+            'sticker_price' => 'decimal:2',
+            'total_cost' => 'decimal:2',
+            'total_cost_inc_vat' => 'decimal:2',
+            'vat' => 'decimal:2',
+        ];
+    }
+
     public function appliedCosts(): HasMany
     {
         return $this->hasMany(AppliedCost::class, 'vehicle_id', 'id');

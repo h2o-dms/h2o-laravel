@@ -1555,6 +1555,7 @@ SQL,
             ['table' => 'job_cards', 'column' => 'status', 'from' => 'back order', 'to' => 'active'],
             ['table' => 'sales', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
             ['table' => 'vehicles', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
+            ['table' => 'vehicles', 'column' => 'type', 'from' => 'used', 'to' => 'used vehicle'],
             ['table' => 'contacts', 'column' => 'status', 'from' => 'contact', 'to' => 'active'],
             ['table' => 'contacts', 'column' => 'status', 'from' => 'supplier', 'to' => 'active'],
         ];

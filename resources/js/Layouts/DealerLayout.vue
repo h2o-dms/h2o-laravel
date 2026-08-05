@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CircleCheck, Gauge, LogOut, Menu, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Gauge, LogOut, Menu, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -23,6 +23,12 @@ const navigation = computed<NavigationItem[]>(() => [
         href: auth.value.home_url,
         icon: Gauge,
         visible: true,
+    },
+    {
+        label: 'Current Stock',
+        href: '/app/vehicles',
+        icon: CarFront,
+        visible: auth.value.can.view_vehicles,
     },
     {
         label: 'Contacts',

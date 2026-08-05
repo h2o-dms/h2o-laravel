@@ -80,17 +80,108 @@ trait CreatesTenantTestSchema
         Schema::create('vehicles', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');
+            $table->foreignId('model_id')->nullable();
             $table->string('registration');
+            $table->string('chassis')->default('');
             $table->string('make_name');
             $table->string('model_name');
             $table->string('trim')->default('');
             $table->string('status')->default('stock');
+            $table->string('reg_book')->default('');
+            $table->decimal('purchase_price', 10, 2)->default(0);
+            $table->foreignId('vat_type_id')->nullable();
+            $table->timestamp('date_bought')->nullable();
+            $table->timestamp('created_date')->nullable();
+            $table->string('added_by')->default('');
+            $table->integer('stock_number')->default(0);
+            $table->foreignId('supplier_id')->nullable();
+            $table->decimal('sticker_price', 10, 2)->default(0);
+            $table->foreignId('category_id')->nullable();
+            $table->string('supplier_name')->default('');
+            $table->string('type')->default('used vehicle');
+            $table->string('ready_for_sale')->default('no');
+            $table->decimal('vat', 10, 2)->default(0);
+            $table->decimal('total_cost', 10, 2)->default(0);
+            $table->decimal('total_cost_inc_vat', 10, 2)->nullable();
+            $table->boolean('archive')->default(false);
+            $table->foreignId('type_id')->nullable();
         });
 
         Schema::create('vehicle_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
             $table->string('image')->nullable();
             $table->integer('year')->nullable();
+            $table->string('colour')->default('');
+            $table->string('engine')->default('');
+            $table->string('body')->default('');
+            $table->timestamp('first_reg')->nullable();
+            $table->timestamp('nct_expiry')->nullable();
+            $table->string('fuel')->default('');
+            $table->integer('odometer')->default(0);
+            $table->string('odometer_type')->default('km');
+            $table->integer('key_location')->default(0);
+            $table->integer('key_position')->default(0);
+            $table->string('advertise')->default('no');
+            $table->string('imported')->default('no');
+            $table->json('import_data')->nullable();
+            $table->json('custom')->nullable();
+            $table->string('trade_in')->default('no');
+            $table->string('key_location_text')->nullable();
+            $table->string('price_check')->default('orange');
+            $table->json('features')->nullable();
+            $table->string('emissions')->nullable();
+            $table->string('owners')->nullable();
+            $table->string('doors')->nullable();
+            $table->string('bhp')->nullable();
+            $table->string('mpg')->nullable();
+            $table->string('seats')->nullable();
+            $table->string('transmission')->nullable();
+            $table->json('exciting_features')->nullable();
+        });
+
+        Schema::create('models', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('make');
+        });
+
+        Schema::create('vehicle_types', function (Blueprint $table): void {
+            $table->id();
+            $table->string('type');
+            $table->foreignId('dealer_id');
+            $table->string('status')->default('active');
+            $table->string('name')->nullable();
+        });
+
+        Schema::create('categories', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('name');
+            $table->integer('order')->default(0);
+        });
+
+        Schema::create('vat_types', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('name');
+            $table->decimal('rate', 4, 2)->default(0);
+            $table->string('status')->default('active');
+            $table->string('type')->default('purchases');
+            $table->boolean('parts')->default(false);
+        });
+
+        Schema::create('keyboards', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->foreignId('dealer_id');
+            $table->integer('positions')->default(10);
+            $table->string('status')->default('active');
+        });
+
+        Schema::create('options', function (Blueprint $table): void {
+            $table->id();
+            $table->string('title')->unique();
+            $table->text('value')->nullable();
         });
 
         Schema::create('lead_vehicles', function (Blueprint $table): void {
@@ -139,6 +230,17 @@ trait CreatesTenantTestSchema
         Schema::create('job_cards', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('contact_id')->nullable();
+            $table->foreignId('vehicle_id')->nullable();
+        });
+
+        Schema::create('applied_costs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('vehicle_id')->nullable();
+        });
+
+        Schema::create('vehicle_documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('vehicle_id');
         });
 
         Schema::create('parts_purchases', function (Blueprint $table): void {
