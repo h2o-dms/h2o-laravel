@@ -21,6 +21,8 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/output
+/.playwright-cli
 /vendor
 _ide_helper.php
 Homestead.json

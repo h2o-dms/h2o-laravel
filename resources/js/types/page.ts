@@ -1,0 +1,39 @@
+import type { PageProps } from '@inertiajs/core';
+
+export interface AuthUser {
+    id: number;
+    name: string;
+    email: string;
+    dealer_id: number | null;
+    operational_role: string | null;
+    access_level: string | null;
+    can_access_admin: boolean;
+    admin_permissions: string[];
+}
+
+export interface AuthProps {
+    area: 'app' | 'admin';
+    user: AuthUser | null;
+    can: {
+        view_contacts: boolean;
+    };
+    home_url: string;
+    logout_url: string;
+}
+
+export interface DealerProps {
+    id: number;
+    name: string;
+    currency: string | null;
+}
+
+export interface AppPageProps extends PageProps {
+    auth: AuthProps;
+    dealer: DealerProps | null;
+    flash: {
+        status: string | null;
+    };
+    locale: {
+        timezone: string;
+    };
+}

@@ -9,6 +9,8 @@ use App\Models\Lead;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Policies\ContactPolicy;
+use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -21,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(DealerContext::class);
     }
 
     /**
@@ -36,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
             'contact' => Contact::class,
             'lead' => Lead::class,
         ]);
+
+        Gate::policy(Contact::class, ContactPolicy::class);
 
         Auth::provider('legacy-users', function ($app, array $config): LegacyUserProvider {
             return new LegacyUserProvider($app['hash'], $config['model']);

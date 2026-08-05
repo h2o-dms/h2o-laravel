@@ -1,9 +1,8 @@
-import { defineConfig } from 'vite';
 import inertia from '@inertiajs/vite';
-import vue from '@vitejs/plugin-vue';
-import laravel from 'laravel-vite-plugin';
-import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
+import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+import laravel from 'laravel-vite-plugin';
 
 const vitePort = Number(process.env.VITE_PORT ?? 5173);
 const hmrClientPort = Number(process.env.VITE_HMR_CLIENT_PORT ?? vitePort);
@@ -11,13 +10,8 @@ const hmrClientPort = Number(process.env.VITE_HMR_CLIENT_PORT ?? vitePort);
 export default defineConfig({
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js'],
+            input: ['resources/css/app.css', 'resources/js/app.ts'],
             refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-            ],
         }),
         vue(),
         inertia(),

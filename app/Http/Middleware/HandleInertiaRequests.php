@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Contact;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -39,6 +40,9 @@ class HandleInertiaRequests extends Middleware
         $area = $request->routeIs('admin.*') ? 'admin' : 'app';
         $guard = $area === 'admin' ? 'admin' : 'web';
         $user = Auth::guard($guard)->user();
+        $dealer = $area === 'app' && $user
+            ? $user->dealer
+            : null;
 
         return [
             ...parent::share($request),
@@ -58,12 +62,25 @@ class HandleInertiaRequests extends Middleware
                         ? ($user->admin_permissions ?? [])
                         : [],
                 ] : null,
+                'can' => [
+                    'view_contacts' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Contact::class),
+                ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')
                     : route('app.dashboard'),
                 'logout_url' => $area === 'admin'
                     ? route('admin.logout')
                     : route('logout'),
+            ],
+            'dealer' => $dealer ? [
+                'id' => $dealer->getKey(),
+                'name' => $dealer->name,
+                'currency' => $dealer->currency,
+            ] : null,
+            'locale' => [
+                'timezone' => config('h2o.display_timezone'),
             ],
             'flash' => [
                 'status' => fn (): mixed => $request->session()->get('status'),

@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureUserCanAccessAdmin;
 use App\Http\Middleware\EnsureUserCanAccessApp;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ResolveDealerContext;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'admin.access' => EnsureUserCanAccessAdmin::class,
             'app.access' => EnsureUserCanAccessApp::class,
+            'dealer.context' => ResolveDealerContext::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

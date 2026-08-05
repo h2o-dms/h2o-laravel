@@ -2,13 +2,27 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Contact extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'contacts';
+
+    protected function casts(): array
+    {
+        return [
+            'address' => 'array',
+            'comms' => 'array',
+            'created_date' => 'datetime',
+            'custom' => 'array',
+            'gdpr' => 'array',
+        ];
+    }
 
     public function contactDeposits(): HasMany
     {

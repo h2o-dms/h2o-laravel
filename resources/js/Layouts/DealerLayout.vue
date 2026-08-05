@@ -1,48 +1,168 @@
-<script setup>
+<script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Building2, Gauge, LogOut, Menu, UsersRound, X } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import BrandMark from '../Components/BrandMark.vue';
+import type { AppPageProps } from '../types/page';
 
-const page = usePage();
+interface NavigationItem {
+    label: string;
+    href: string;
+    icon: typeof Gauge;
+    visible: boolean;
+}
+
+const page = usePage<AppPageProps>();
 const auth = computed(() => page.props.auth);
+const dealer = computed(() => page.props.dealer);
+const mobileNavigationOpen = ref(false);
+
+const navigation = computed<NavigationItem[]>(() => [
+    {
+        label: 'Dashboard',
+        href: auth.value.home_url,
+        icon: Gauge,
+        visible: true,
+    },
+    {
+        label: 'Contacts',
+        href: '/app/contacts',
+        icon: UsersRound,
+        visible: auth.value.can.view_contacts,
+    },
+]);
+
+const isActive = (href: string): boolean => href === '/app'
+    ? page.url === '/app' || page.url.startsWith('/app?')
+    : page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`);
+
+const currentPage = computed(() => navigation.value.find((item) => isActive(item.href))?.label ?? 'H2O');
+const initials = computed(() => auth.value.user?.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'U');
+
+const closeMobileNavigation = (): void => {
+    mobileNavigationOpen.value = false;
+};
 </script>
 
 <template>
-    <div class="min-h-screen bg-zinc-100">
-        <header class="border-b border-zinc-200 bg-white">
-            <div class="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-                <div class="flex items-center gap-8">
-                    <Link :href="auth.home_url" class="text-lg font-semibold text-zinc-950">
-                        H2O
-                    </Link>
-                    <nav aria-label="Dealer navigation" class="hidden sm:block">
-                        <Link
-                            :href="auth.home_url"
-                            class="border-b-2 border-teal-600 px-1 py-5 text-sm font-semibold text-zinc-900"
-                        >
-                            Dashboard
-                        </Link>
-                    </nav>
-                </div>
+    <div class="min-h-screen bg-[#f4f7f8]">
+        <div
+            v-if="mobileNavigationOpen"
+            class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
+            aria-hidden="true"
+            @click="closeMobileNavigation"
+        />
 
-                <div class="flex items-center gap-4">
-                    <div class="hidden text-right sm:block">
-                        <div class="text-sm font-semibold text-zinc-900">{{ auth.user?.name }}</div>
-                        <div class="text-xs text-zinc-500">{{ auth.user?.access_level ?? 'Dealer user' }}</div>
+        <aside
+            class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-h2o-800 text-white shadow-xl transition-transform duration-200 lg:translate-x-0"
+            :class="mobileNavigationOpen ? 'translate-x-0' : '-translate-x-full'"
+            aria-label="Dealer navigation"
+        >
+            <div class="flex h-20 items-center justify-between border-b border-white/10 px-5">
+                <Link :href="auth.home_url" @click="closeMobileNavigation">
+                    <BrandMark inverse />
+                </Link>
+                <button
+                    type="button"
+                    class="grid size-9 place-items-center rounded-md text-h2o-100 hover:bg-white/10 lg:hidden"
+                    aria-label="Close navigation"
+                    @click="closeMobileNavigation"
+                >
+                    <X :size="20" />
+                </button>
+            </div>
+
+            <div class="border-b border-white/10 px-5 py-4">
+                <div class="flex items-center gap-3">
+                    <div class="grid size-9 place-items-center rounded-md bg-white/10 text-h2o-100">
+                        <Building2 :size="18" />
                     </div>
-                    <Link
-                        :href="auth.logout_url"
-                        method="post"
-                        as="button"
-                        class="rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-50"
-                    >
-                        Sign out
-                    </Link>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase text-h2o-200">Current dealer</div>
+                        <div class="truncate text-sm font-semibold text-white">
+                            {{ dealer?.name ?? `Dealer #${auth.user?.dealer_id}` }}
+                        </div>
+                    </div>
                 </div>
             </div>
-        </header>
 
-        <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-            <slot />
-        </main>
+            <nav class="flex-1 overflow-y-auto px-3 py-5">
+                <div class="px-3 pb-2 text-[11px] font-bold uppercase text-h2o-200">Workspace</div>
+                <Link
+                    v-for="item in navigation.filter((navigationItem) => navigationItem.visible)"
+                    :key="item.href"
+                    :href="item.href"
+                    class="mb-1 flex h-11 items-center gap-3 rounded-md px-3 text-sm font-semibold transition"
+                    :class="isActive(item.href)
+                        ? 'bg-white text-h2o-900 shadow-sm'
+                        : 'text-h2o-50 hover:bg-white/10 hover:text-white'"
+                    @click="closeMobileNavigation"
+                >
+                    <component :is="item.icon" :size="19" :stroke-width="2" />
+                    <span>{{ item.label }}</span>
+                </Link>
+            </nav>
+
+            <div class="border-t border-white/10 p-3">
+                <div class="mb-2 flex items-center gap-3 rounded-md px-3 py-2">
+                    <div class="grid size-9 shrink-0 place-items-center rounded-full bg-h2o-500 text-xs font-bold text-white">
+                        {{ initials }}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="truncate text-sm font-semibold text-white">{{ auth.user?.name }}</div>
+                        <div class="truncate text-xs text-h2o-200">{{ auth.user?.access_level ?? 'Dealer user' }}</div>
+                    </div>
+                </div>
+                <Link
+                    :href="auth.logout_url"
+                    method="post"
+                    as="button"
+                    class="flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-h2o-100 transition hover:bg-white/10 hover:text-white"
+                >
+                    <LogOut :size="18" />
+                    Sign out
+                </Link>
+            </div>
+        </aside>
+
+        <div class="min-h-screen lg:pl-64">
+            <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+                <div class="flex min-w-0 items-center gap-3">
+                    <button
+                        type="button"
+                        class="grid size-10 shrink-0 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50 lg:hidden"
+                        aria-label="Open navigation"
+                        @click="mobileNavigationOpen = true"
+                    >
+                        <Menu :size="21" />
+                    </button>
+                    <div class="min-w-0">
+                        <div class="text-[11px] font-semibold uppercase text-h2o-700">Dealer application</div>
+                        <div class="truncate text-base font-bold text-slate-900">{{ currentPage }}</div>
+                    </div>
+                </div>
+
+                <div class="hidden items-center gap-3 sm:flex">
+                    <div class="text-right">
+                        <div class="text-sm font-semibold text-slate-800">{{ auth.user?.name }}</div>
+                        <div class="text-xs text-slate-500">{{ dealer?.name }}</div>
+                    </div>
+                    <div class="grid size-9 place-items-center rounded-full bg-h2o-100 text-xs font-bold text-h2o-900">
+                        {{ initials }}
+                    </div>
+                </div>
+            </header>
+
+            <main class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                <div class="mx-auto w-full max-w-[1600px]">
+                    <slot />
+                </div>
+            </main>
+        </div>
     </div>
 </template>

@@ -2,10 +2,10 @@
 
 namespace Database\Factories;
 
+use App\Models\Dealer;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
  * @extends Factory<User>
@@ -27,19 +27,22 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
-            'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
-            'remember_token' => Str::random(10),
+            'password_reset_required' => false,
+            'status' => 'active',
+            'admin_status' => null,
+            'can_access_admin' => false,
+            'admin_permissions' => [],
         ];
     }
 
     /**
      * Indicate that the model's email address should be unverified.
      */
-    public function unverified(): static
+    public function forDealer(Dealer|int $dealer): static
     {
         return $this->state(fn (array $attributes) => [
-            'email_verified_at' => null,
+            'dealer_id' => $dealer instanceof Dealer ? $dealer->getKey() : $dealer,
         ]);
     }
 }

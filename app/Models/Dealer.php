@@ -9,6 +9,18 @@ class Dealer extends LegacyModel
 {
     protected $table = 'dealers';
 
+    protected function casts(): array
+    {
+        return [
+            'address' => 'array',
+            'closed_pipeline_enabled' => 'boolean',
+            'created_date' => 'datetime',
+            'invoice' => 'array',
+            'multi_address' => 'array',
+            'parts_depreciation' => 'array',
+        ];
+    }
+
     public function absences(): HasMany
     {
         return $this->hasMany(Absence::class, 'dealer_id', 'id');

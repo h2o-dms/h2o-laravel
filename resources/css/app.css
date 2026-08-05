@@ -1,3 +1,6 @@
+@import '@fontsource/open-sans/latin-400.css';
+@import '@fontsource/open-sans/latin-600.css';
+@import '@fontsource/open-sans/latin-700.css';
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -5,8 +8,19 @@
 @source '../js/**/*.vue';
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Open Sans', ui-sans-serif, system-ui, sans-serif;
+
+    --color-h2o-50: #eef8fa;
+    --color-h2o-100: #d9f0f4;
+    --color-h2o-200: #a6e1ec;
+    --color-h2o-300: #6ecbdc;
+    --color-h2o-400: #35b5cb;
+    --color-h2o-500: #20a8c1;
+    --color-h2o-600: #16879d;
+    --color-h2o-700: #0f7181;
+    --color-h2o-800: #086575;
+    --color-h2o-900: #084f5b;
+    --color-h2o-950: #04343d;
 }
 
 @layer base {
@@ -15,11 +29,39 @@
     }
 
     body {
-        @apply m-0 min-h-screen bg-zinc-100 font-sans text-zinc-900 antialiased;
+        @apply m-0 min-h-screen bg-[#f4f7f8] font-sans text-slate-900 antialiased;
     }
 
     button,
-    input {
+    input,
+    select,
+    textarea {
         font: inherit;
+    }
+
+    button,
+    a,
+    input,
+    select,
+    textarea {
+        @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-h2o-400 focus-visible:ring-offset-2;
+    }
+
+    ::selection {
+        @apply bg-h2o-200 text-h2o-950;
+    }
+}
+
+@layer components {
+    .h2o-field {
+        @apply h-10 rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-h2o-500 focus:ring-2 focus:ring-h2o-100;
+    }
+
+    .h2o-button-primary {
+        @apply inline-flex h-10 items-center justify-center gap-2 rounded-md bg-h2o-800 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-h2o-900 disabled:cursor-not-allowed disabled:opacity-60;
+    }
+
+    .h2o-button-secondary {
+        @apply inline-flex h-10 items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60;
     }
 }
