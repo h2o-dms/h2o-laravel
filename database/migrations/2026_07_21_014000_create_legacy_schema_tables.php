@@ -875,7 +875,6 @@ SQL);
 CREATE TABLE `reminders` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `dealer_id` int(11) NOT NULL,
-  `for_user_id` int(11) NOT NULL,
   `created_by_user_id` int(11) NOT NULL,
   `title` varchar(100) NOT NULL,
   `notes` text DEFAULT NULL,
@@ -887,9 +886,17 @@ CREATE TABLE `reminders` (
   `email_sent_at` timestamp NULL DEFAULT NULL,
   `status` enum('active','completed','archived','deleted') NOT NULL DEFAULT 'active',
   PRIMARY KEY (`id`),
-  KEY `reminders_dealerId_forUserId_status_IDX` (`dealer_id`,`for_user_id`,`status`) USING BTREE,
+  KEY `reminders_dealerId_forUserId_status_IDX` (`dealer_id`,`status`) USING BTREE,
   KEY `reminders_dealerId_status_dueDate_IDX` (`dealer_id`,`status`,`due_at`) USING BTREE,
   KEY `reminders_createdByUserId_IDX` (`created_by_user_id`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+SQL);
+
+        DB::unprepared(<<<'SQL'
+CREATE TABLE `reminder_user` (
+  `reminder_id` int(11) NOT NULL,
+  `user_id` int(11) NOT NULL,
+  PRIMARY KEY (`reminder_id`,`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 SQL);
 
@@ -1490,6 +1497,7 @@ SQL);
         Schema::dropIfExists('sales_extras');
         Schema::dropIfExists('sales');
         Schema::dropIfExists('reports');
+        Schema::dropIfExists('reminder_user');
         Schema::dropIfExists('reminders');
         Schema::dropIfExists('quotes_lines');
         Schema::dropIfExists('quotes');

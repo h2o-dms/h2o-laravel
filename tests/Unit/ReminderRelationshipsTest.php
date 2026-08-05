@@ -7,10 +7,12 @@ use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\Lead;
 use App\Models\Reminder;
+use App\Models\ReminderUser;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -26,8 +28,10 @@ class ReminderRelationshipsTest extends TestCase
         $this->assertInstanceOf(BelongsTo::class, $reminder->dealer());
         $this->assertSame('dealer_id', $reminder->dealer()->getForeignKeyName());
 
-        $this->assertInstanceOf(BelongsTo::class, $reminder->forUser());
-        $this->assertSame('for_user_id', $reminder->forUser()->getForeignKeyName());
+        $this->assertInstanceOf(BelongsToMany::class, $reminder->assignedUsers());
+        $this->assertSame('reminder_user', $reminder->assignedUsers()->getTable());
+        $this->assertSame('reminder_id', $reminder->assignedUsers()->getForeignPivotKeyName());
+        $this->assertSame('user_id', $reminder->assignedUsers()->getRelatedPivotKeyName());
 
         $this->assertInstanceOf(BelongsTo::class, $reminder->createdByUser());
         $this->assertSame('created_by_user_id', $reminder->createdByUser()->getForeignKeyName());
@@ -58,11 +62,24 @@ class ReminderRelationshipsTest extends TestCase
         $this->assertInstanceOf(HasMany::class, (new Dealer)->reminders());
         $this->assertSame('dealer_id', (new Dealer)->reminders()->getForeignKeyName());
 
-        $this->assertInstanceOf(HasMany::class, (new User)->assignedReminders());
-        $this->assertSame('for_user_id', (new User)->assignedReminders()->getForeignKeyName());
+        $this->assertInstanceOf(BelongsToMany::class, (new User)->assignedReminders());
+        $this->assertSame('reminder_user', (new User)->assignedReminders()->getTable());
+        $this->assertSame('user_id', (new User)->assignedReminders()->getForeignPivotKeyName());
+        $this->assertSame('reminder_id', (new User)->assignedReminders()->getRelatedPivotKeyName());
 
         $this->assertInstanceOf(HasMany::class, (new User)->createdReminders());
         $this->assertSame('created_by_user_id', (new User)->createdReminders()->getForeignKeyName());
+    }
+
+    public function test_reminder_user_is_a_non_incrementing_pivot(): void
+    {
+        $assignment = new ReminderUser;
+
+        $this->assertSame('reminder_user', $assignment->getTable());
+        $this->assertFalse($assignment->getIncrementing());
+        $this->assertFalse($assignment->usesTimestamps());
+        $this->assertInstanceOf(BelongsTo::class, $assignment->reminder());
+        $this->assertInstanceOf(BelongsTo::class, $assignment->user());
     }
 
     public function test_every_supported_linked_model_exposes_reminders(): void

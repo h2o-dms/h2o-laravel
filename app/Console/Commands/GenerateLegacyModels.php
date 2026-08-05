@@ -102,8 +102,9 @@ class GenerateLegacyModels extends Command
         'overheads_transactions_lines.overhead_id' => ['table' => 'costs', 'relation' => 'overhead'],
         'overheads_transactions_lines.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
         'overheads_transactions_documents.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
+        'reminder_user.reminder_id' => ['table' => 'reminders', 'relation' => 'reminder', 'reverse' => 'assignments'],
+        'reminder_user.user_id' => ['table' => 'users', 'relation' => 'user', 'reverse' => 'reminderAssignments'],
         'reminders.created_by_user_id' => ['table' => 'users', 'relation' => 'createdByUser', 'reverse' => 'createdReminders'],
-        'reminders.for_user_id' => ['table' => 'users', 'relation' => 'forUser', 'reverse' => 'assignedReminders'],
     ];
 
     /** @var array<int, string> */
@@ -192,6 +193,17 @@ class GenerateLegacyModels extends Command
             'foreign_pivot_key' => 'conversation_id',
             'related_pivot_key' => 'user_id',
             'pivot_columns' => ['last_read_at'],
+        ],
+        [
+            'source' => 'reminders',
+            'target' => 'users',
+            'source_method' => 'assignedUsers',
+            'target_method' => 'assignedReminders',
+            'pivot_table' => 'reminder_user',
+            'pivot_model' => 'ReminderUser',
+            'foreign_pivot_key' => 'reminder_id',
+            'related_pivot_key' => 'user_id',
+            'pivot_columns' => [],
         ],
     ];
 
@@ -777,6 +789,32 @@ class ConversationUser extends Pivot
             'last_read_at' => 'datetime',
         ];
     }{$relationsBody}
+}
+PHP;
+        }
+
+        if ($className === 'ReminderUser') {
+            $reminderUserImports = implode(PHP_EOL, array_filter([
+                $imports,
+                'use Illuminate\Database\Eloquent\Relations\Pivot;',
+            ]));
+
+            return <<<PHP
+<?php
+
+namespace App\Models;
+
+{$reminderUserImports}
+
+class ReminderUser extends Pivot
+{
+    protected \$table = 'reminder_user';
+
+    protected \$guarded = [];
+
+    public \$incrementing = false;
+
+    public \$timestamps = false;{$relationsBody}
 }
 PHP;
         }

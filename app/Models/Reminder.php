@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class Reminder extends LegacyModel
@@ -18,6 +20,22 @@ class Reminder extends LegacyModel
         ];
     }
 
+    public function assignedUsers(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            User::class,
+            'reminder_user',
+            'reminder_id',
+            'user_id',
+        )
+            ->using(ReminderUser::class);
+    }
+
+    public function assignments(): HasMany
+    {
+        return $this->hasMany(ReminderUser::class, 'reminder_id', 'id');
+    }
+
     public function createdByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id', 'id');
@@ -26,11 +44,6 @@ class Reminder extends LegacyModel
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
-    }
-
-    public function forUser(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'for_user_id', 'id');
     }
 
     public function linkedObject(): MorphTo

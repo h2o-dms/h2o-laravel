@@ -38,6 +38,7 @@ class ImportLegacyDatabase extends Command
         'new_dealers_request' => 'new_dealer_requests',
         'page_check' => 'page_checks',
         'pipelines_categories' => 'job_card_work_categories',
+        'reminders_users' => 'reminder_user',
         'schedule_timelog' => 'schedule_time_logs',
     ];
 
@@ -70,6 +71,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
+        'sys_dealer_reminders_users.reminderId' => 'reminder_id',
     ];
 
     /** @var array<string, string> */

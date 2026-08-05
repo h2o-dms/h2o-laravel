@@ -684,6 +684,20 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
+        Schema::table('reminder_user', function (Blueprint $table): void {
+            $table->foreign('reminder_id', 'reminder_user_reminder_id_foreign')
+                ->references('id')
+                ->on('reminders')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+
+            $table->foreign('user_id', 'reminder_user_user_id_foreign')
+                ->references('id')
+                ->on('users')
+                ->cascadeOnUpdate()
+                ->restrictOnDelete();
+        });
+
         Schema::table('reminders', function (Blueprint $table): void {
             $table->foreign('created_by_user_id', 'reminders_created_by_user_id_foreign')
                 ->references('id')
@@ -694,12 +708,6 @@ return new class extends Migration
             $table->foreign('dealer_id', 'reminders_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('for_user_id', 'reminders_for_user_id_foreign')
-                ->references('id')
-                ->on('users')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -1080,7 +1088,11 @@ return new class extends Migration
         Schema::table('reminders', function (Blueprint $table): void {
             $table->dropForeign('reminders_created_by_user_id_foreign');
             $table->dropForeign('reminders_dealer_id_foreign');
-            $table->dropForeign('reminders_for_user_id_foreign');
+        });
+
+        Schema::table('reminder_user', function (Blueprint $table): void {
+            $table->dropForeign('reminder_user_reminder_id_foreign');
+            $table->dropForeign('reminder_user_user_id_foreign');
         });
 
         Schema::table('quotes_lines', function (Blueprint $table): void {

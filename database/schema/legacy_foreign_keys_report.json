@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-31T16:11:01.992055Z",
+    "generated_at": "2026-08-04T15:31:33.313777Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -703,6 +703,22 @@
             "name": "quotes_lines_quote_id_foreign"
         },
         {
+            "table": "reminder_user",
+            "column": "reminder_id",
+            "references": "reminders",
+            "references_column": "id",
+            "name": "reminder_user_reminder_id_foreign",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "reminder_user",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "reminder_user_user_id_foreign",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
             "table": "reminders",
             "column": "created_by_user_id",
             "references": "users",
@@ -716,14 +732,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "reminders_dealer_id_foreign",
-            "cleanup_action": "delete_orphan_rows"
-        },
-        {
-            "table": "reminders",
-            "column": "for_user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "reminders_for_user_id_foreign",
             "cleanup_action": "delete_orphan_rows"
         },
         {

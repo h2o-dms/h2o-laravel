@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-07-31T16:11:02.934863Z",
+    "generated_at": "2026-08-04T15:31:34.190748Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -1015,7 +1015,6 @@
             "columns": {
                 "reminderId": "id",
                 "dealerId": "dealer_id",
-                "forUserId": "for_user_id",
                 "createdByUserId": "created_by_user_id",
                 "title": "title",
                 "notes": "notes",
@@ -1028,6 +1027,17 @@
                 "status": "status"
             },
             "auto_increment_column": "reminderId"
+        },
+        {
+            "source_table": "sys_dealer_reminders_users",
+            "target_table": "reminder_user",
+            "rows": 0,
+            "primary_key": "reminderId",
+            "columns": {
+                "reminderId": "reminder_id",
+                "userId": "user_id"
+            },
+            "auto_increment_column": null
         },
         {
             "source_table": "sys_dealer_reports",
