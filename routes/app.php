@@ -8,6 +8,7 @@ use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\VehicleController;
+use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
@@ -71,6 +72,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
     Route::get('/vehicles/supplier-matches', [VehicleController::class, 'supplierMatches'])
         ->name('vehicles.supplier-matches');
+    Route::get('/vehicles/motorcheck-lookup', VehicleMotorcheckLookupController::class)
+        ->name('vehicles.motorcheck-lookup');
     Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
         ->whereNumber('vehicle')

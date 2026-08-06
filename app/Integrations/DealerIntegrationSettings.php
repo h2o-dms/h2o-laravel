@@ -3,6 +3,7 @@
 namespace App\Integrations;
 
 use App\Models\Integration;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -100,6 +101,48 @@ class DealerIntegrationSettings
             ->whereNotNull('value')
             ->where('value', '<>', '')
             ->exists();
+    }
+
+    public function motorcheckAvailable(int $dealerId): bool
+    {
+        $values = Integration::query()
+            ->forDealer($dealerId)
+            ->whereIn('name', array_values(self::MOTORCHECK_KEYS))
+            ->pluck('value', 'name');
+
+        return $values->get(self::MOTORCHECK_KEYS['status']) === 'active'
+            && filled($values->get(self::MOTORCHECK_KEYS['username']))
+            && filled($values->get(self::MOTORCHECK_KEYS['password']));
+    }
+
+    /** @return array{username:string,password:string}|null */
+    public function motorcheckCredentials(int $dealerId): ?array
+    {
+        $values = Integration::query()
+            ->forDealer($dealerId)
+            ->whereIn('name', array_values(self::MOTORCHECK_KEYS))
+            ->pluck('value', 'name');
+
+        if ($values->get(self::MOTORCHECK_KEYS['status']) !== 'active') {
+            return null;
+        }
+
+        $username = trim((string) $values->get(self::MOTORCHECK_KEYS['username']));
+        $password = (string) $values->get(self::MOTORCHECK_KEYS['password']);
+
+        if ($username === '' || $password === '') {
+            return null;
+        }
+
+        if (str_starts_with($password, 'encrypted:')) {
+            try {
+                $password = Crypt::decryptString(substr($password, 10));
+            } catch (DecryptException) {
+                return null;
+            }
+        }
+
+        return compact('username', 'password');
     }
 
     public function disconnectXero(int $dealerId): void

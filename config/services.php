@@ -41,4 +41,9 @@ return [
         'redirect_uri' => env('XERO_REDIRECT_URI'),
     ],
 
+    'motorcheck' => [
+        'base_url' => env('MOTORCHECK_BASE_URL', 'https://api.motorcheck.ie'),
+        'timeout' => (int) env('MOTORCHECK_TIMEOUT', 15),
+    ],
+
 ];

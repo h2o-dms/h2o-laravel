@@ -26,6 +26,8 @@ x-app-environment: &app-environment
   XERO_CLIENT_ID: ${XERO_CLIENT_ID:-}
   XERO_CLIENT_SECRET: ${XERO_CLIENT_SECRET:-}
   XERO_REDIRECT_URI: ${XERO_REDIRECT_URI:-}
+  MOTORCHECK_BASE_URL: ${MOTORCHECK_BASE_URL:-https://api.motorcheck.ie}
+  MOTORCHECK_TIMEOUT: ${MOTORCHECK_TIMEOUT:-15}
 
 x-app-service: &app-service
   build:

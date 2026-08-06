@@ -1,0 +1,34 @@
+<?php
+
+namespace App\Http\Requests\Vehicles;
+
+use App\Models\Vehicle;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+class LookupVehicleRegistrationRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()?->can('create', Vehicle::class) ?? false;
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'registration' => strtoupper(trim((string) $this->query('registration'))),
+        ]);
+    }
+
+    public function rules(): array
+    {
+        return [
+            'registration' => ['required', 'string', 'max:20', 'regex:/^[A-Z0-9 -]+$/'],
+            'vehicle_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('vehicles', 'id')->where('dealer_id', $this->user()->dealer_id),
+            ],
+        ];
+    }
+}

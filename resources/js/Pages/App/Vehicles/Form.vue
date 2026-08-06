@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Check, ChevronDown, Search, X } from '@lucide/vue';
+import { ArrowLeft, Check, ChevronDown, LoaderCircle, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
@@ -31,6 +31,41 @@ interface SupplierMatch {
     id: number;
     name: string;
     email: string;
+}
+
+interface MotorcheckVehicle {
+    chassis: string;
+    model_id: number | null;
+    make_name: string;
+    model_name: string;
+    trim: string;
+    colour: string;
+    engine: string;
+    emissions: string;
+    body: string;
+    year: number | null;
+    first_reg: string | null;
+    nct_expiry: string | null;
+    fuel: string;
+    imported: boolean;
+    original_registration: string | null;
+    owners: number | null;
+    doors: number | null;
+    bhp: number | null;
+    seats: number | null;
+    transmission: string;
+}
+
+interface ExistingVehicle {
+    id: number;
+    registration: string;
+    url: string;
+}
+
+interface MotorcheckResponse {
+    registration: string;
+    vehicle: MotorcheckVehicle;
+    existing_vehicle: ExistingVehicle | null;
 }
 
 interface ImportData {
@@ -94,6 +129,10 @@ const props = defineProps<{
     };
     action: string;
     supplier_matches_url: string;
+    motorcheck: {
+        enabled: boolean;
+        lookup_url: string;
+    };
 }>();
 
 const form = useForm<VehicleFormData>({
@@ -140,6 +179,10 @@ const supplierMatches = ref<SupplierMatch[]>([]);
 const supplierSearching = ref(false);
 const supplierOpen = ref(false);
 const selectedSupplierName = ref(form.supplier_name);
+const motorcheckLoading = ref(false);
+const motorcheckMessage = ref('');
+const motorcheckError = ref('');
+const existingVehicle = ref<ExistingVehicle | null>(null);
 let supplierTimer: ReturnType<typeof setTimeout> | null = null;
 
 const makes = computed(() => Array.from(new Set([
@@ -152,6 +195,16 @@ const modelNames = computed(() => Array.from(new Set([
         .filter((model) => model.make.toLowerCase() === form.make_name.toLowerCase())
         .map((model) => model.name),
     form.model_name,
+].filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+
+const fuelTypes = computed(() => Array.from(new Set([
+    ...props.options.fuel_types,
+    form.fuel,
+].filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+
+const bodyTypes = computed(() => Array.from(new Set([
+    ...props.options.body_types,
+    form.body,
 ].filter(Boolean))).sort((a, b) => a.localeCompare(b)));
 
 const selectedVat = computed(() => props.options.vat_types.find((vat) => vat.id === Number(form.vat_type_id)));
@@ -230,6 +283,103 @@ watch(() => form.key_location, () => {
     }
 });
 
+watch(() => form.registration, () => {
+    motorcheckMessage.value = '';
+    motorcheckError.value = '';
+    existingVehicle.value = null;
+});
+
+const setMotorcheckValue = <K extends keyof MotorcheckVehicle>(key: K, value: MotorcheckVehicle[K]): void => {
+    if (value === null || value === '') {
+        return;
+    }
+
+    const formKey = key as keyof VehicleFormData;
+    (form[formKey] as VehicleFormData[keyof VehicleFormData]) = value as VehicleFormData[keyof VehicleFormData];
+};
+
+const applyMotorcheckVehicle = (vehicle: MotorcheckVehicle): void => {
+    const keys: (keyof MotorcheckVehicle)[] = [
+        'chassis',
+        'make_name',
+        'model_name',
+        'trim',
+        'colour',
+        'engine',
+        'emissions',
+        'body',
+        'year',
+        'first_reg',
+        'nct_expiry',
+        'fuel',
+        'owners',
+        'doors',
+        'bhp',
+        'seats',
+        'transmission',
+    ];
+
+    keys.forEach((key) => setMotorcheckValue(key, vehicle[key]));
+    form.imported = vehicle.imported;
+
+    if (vehicle.original_registration) {
+        form.import_data.original_registration = vehicle.original_registration;
+    } else if (!vehicle.imported) {
+        delete form.import_data.original_registration;
+    }
+
+    syncModelId();
+};
+
+const lookupRegistration = async (): Promise<void> => {
+    const registration = form.registration.trim();
+
+    motorcheckMessage.value = '';
+    motorcheckError.value = '';
+    existingVehicle.value = null;
+
+    if (!registration) {
+        motorcheckError.value = 'Enter a registration number first.';
+        return;
+    }
+
+    if (!props.motorcheck.enabled) {
+        motorcheckError.value = 'Motorcheck is not enabled for this dealer.';
+        return;
+    }
+
+    motorcheckLoading.value = true;
+
+    try {
+        const query = new URLSearchParams({ registration });
+        if (props.vehicle.id) {
+            query.set('vehicle_id', String(props.vehicle.id));
+        }
+
+        const response = await fetch(`${props.motorcheck.lookup_url}?${query.toString()}`, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        });
+        const payload = await response.json() as MotorcheckResponse & { message?: string };
+
+        if (!response.ok) {
+            throw new Error(payload.message || 'Unable to look up this registration.');
+        }
+
+        applyMotorcheckVehicle(payload.vehicle);
+        existingVehicle.value = payload.existing_vehicle;
+        motorcheckMessage.value = 'Vehicle details loaded from Motorcheck. Review them before saving.';
+    } catch (error) {
+        motorcheckError.value = error instanceof Error
+            ? error.message
+            : 'Unable to look up this registration.';
+    } finally {
+        motorcheckLoading.value = false;
+    }
+};
+
 const submit = (): void => {
     syncModelId();
 
@@ -267,11 +417,35 @@ const submit = (): void => {
                     <ChevronDown :size="19" class="transition group-open:rotate-180" />
                 </summary>
                 <div class="grid gap-4 border-t border-slate-200 p-5 sm:grid-cols-2 xl:grid-cols-4">
-                    <label class="block sm:col-span-2">
+                    <div class="block sm:col-span-2">
                         <span class="h2o-label">Registration *</span>
-                        <input v-model="form.registration" class="h2o-field mt-1 w-full uppercase" autocomplete="off">
+                        <div class="mt-1 flex gap-2">
+                            <input
+                                v-model="form.registration"
+                                class="h2o-field min-w-0 flex-1 uppercase"
+                                autocomplete="off"
+                                @keydown.enter.prevent="lookupRegistration"
+                            >
+                            <button
+                                type="button"
+                                class="inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-md bg-h2o-800 px-3 text-sm font-bold text-white hover:bg-h2o-950 disabled:cursor-not-allowed disabled:bg-slate-300"
+                                :disabled="motorcheckLoading || !props.motorcheck.enabled"
+                                :title="props.motorcheck.enabled ? 'Look up registration with Motorcheck' : 'Motorcheck is not enabled for this dealer'"
+                                @click="lookupRegistration"
+                            >
+                                <LoaderCircle v-if="motorcheckLoading" :size="17" class="animate-spin" />
+                                <Search v-else :size="17" />
+                                <span class="hidden sm:inline">Motorcheck</span>
+                            </button>
+                        </div>
                         <span v-if="form.errors.registration" class="h2o-error">{{ form.errors.registration }}</span>
-                    </label>
+                        <p v-if="motorcheckMessage" class="mt-2 text-sm font-medium text-emerald-700">{{ motorcheckMessage }}</p>
+                        <p v-if="motorcheckError" class="mt-2 text-sm font-medium text-red-700">{{ motorcheckError }}</p>
+                        <p v-if="existingVehicle" class="mt-2 text-sm font-semibold text-amber-700">
+                            This registration is already in current stock.
+                            <Link :href="existingVehicle.url" class="underline hover:text-amber-900">Open vehicle {{ existingVehicle.registration }}</Link>
+                        </p>
+                    </div>
                     <label class="block sm:col-span-2">
                         <span class="h2o-label">Chassis / VIN *</span>
                         <input v-model="form.chassis" class="h2o-field mt-1 w-full uppercase" autocomplete="off">
@@ -325,7 +499,7 @@ const submit = (): void => {
                         <span class="h2o-label">Body type *</span>
                         <select v-model="form.body" class="h2o-field mt-1 w-full">
                             <option value="">Select body type</option>
-                            <option v-for="body in options.body_types" :key="body" :value="body">{{ body }}</option>
+                            <option v-for="body in bodyTypes" :key="body" :value="body">{{ body }}</option>
                         </select>
                         <span v-if="form.errors.body" class="h2o-error">{{ form.errors.body }}</span>
                     </label>
@@ -333,7 +507,7 @@ const submit = (): void => {
                         <span class="h2o-label">Fuel *</span>
                         <select v-model="form.fuel" class="h2o-field mt-1 w-full">
                             <option value="">Select fuel</option>
-                            <option v-for="fuel in options.fuel_types" :key="fuel" :value="fuel">{{ fuel }}</option>
+                            <option v-for="fuel in fuelTypes" :key="fuel" :value="fuel">{{ fuel }}</option>
                         </select>
                         <span v-if="form.errors.fuel" class="h2o-error">{{ form.errors.fuel }}</span>
                     </label>

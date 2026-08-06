@@ -7,6 +7,7 @@ use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
+use App\Integrations\DealerIntegrationSettings;
 use App\ListViews\ListViewManager;
 use App\Models\Category;
 use App\Models\Contact;
@@ -77,8 +78,11 @@ class VehicleController extends Controller
         ]);
     }
 
-    public function create(VehicleOptions $options, DealerContext $dealerContext): Response
-    {
+    public function create(
+        VehicleOptions $options,
+        DealerIntegrationSettings $integrationSettings,
+        DealerContext $dealerContext,
+    ): Response {
         Gate::authorize('create', Vehicle::class);
 
         $vehicle = new Vehicle([
@@ -93,6 +97,7 @@ class VehicleController extends Controller
             'options' => $options->forDealer($dealerContext->id()),
             'action' => route('app.vehicles.store'),
             'supplier_matches_url' => route('app.vehicles.supplier-matches'),
+            'motorcheck' => $this->motorcheckData($integrationSettings, $dealerContext->id()),
         ]);
     }
 
@@ -157,8 +162,12 @@ class VehicleController extends Controller
         ]);
     }
 
-    public function edit(int $vehicle, VehicleOptions $options, DealerContext $dealerContext): Response
-    {
+    public function edit(
+        int $vehicle,
+        VehicleOptions $options,
+        DealerIntegrationSettings $integrationSettings,
+        DealerContext $dealerContext,
+    ): Response {
         $vehicle = $this->findVehicle($vehicle);
 
         Gate::authorize('update', $vehicle);
@@ -169,6 +178,7 @@ class VehicleController extends Controller
             'options' => $options->forDealer($dealerContext->id()),
             'action' => route('app.vehicles.update', $vehicle),
             'supplier_matches_url' => route('app.vehicles.supplier-matches'),
+            'motorcheck' => $this->motorcheckData($integrationSettings, $dealerContext->id()),
         ]);
     }
 
@@ -373,5 +383,14 @@ class VehicleController extends Controller
                 'name' => $category->name,
             ])
             ->all();
+    }
+
+    /** @return array{enabled:bool,lookup_url:string} */
+    private function motorcheckData(DealerIntegrationSettings $settings, int $dealerId): array
+    {
+        return [
+            'enabled' => $settings->motorcheckAvailable($dealerId),
+            'lookup_url' => route('app.vehicles.motorcheck-lookup'),
+        ];
     }
 }
