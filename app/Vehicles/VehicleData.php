@@ -7,7 +7,8 @@ use App\Models\Vehicle;
 
 class VehicleData
 {
-    public static function forIndex(Vehicle $vehicle): array
+    /** @param array<string, string|null> $customFields */
+    public static function forIndex(Vehicle $vehicle, array $customFields = []): array
     {
         return [
             'id' => (int) $vehicle->getKey(),
@@ -29,6 +30,18 @@ class VehicleData
             'date_bought' => $vehicle->date_bought?->toIso8601String(),
             'vehicle_category' => $vehicle->vehicleType?->name ?: $vehicle->vehicleType?->type,
             'stock_list' => $vehicle->category?->name,
+            'chassis' => $vehicle->chassis,
+            'colour' => $vehicle->extra?->colour,
+            'fuel' => $vehicle->extra?->fuel,
+            'purchase_price' => (float) $vehicle->purchase_price,
+            'vat' => (float) $vehicle->vat,
+            'total_cost' => (float) $vehicle->total_cost,
+            'supplier' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
+            'days_in_stock' => $vehicle->date_bought
+                ? (int) $vehicle->date_bought->copy()->startOfDay()->diffInDays(now()->startOfDay())
+                : null,
+            'key_location' => $vehicle->extra?->key_location_text ?: $vehicle->extra?->key_location,
+            'custom_fields' => $customFields,
             'url' => route('app.vehicles.show', $vehicle),
         ];
     }

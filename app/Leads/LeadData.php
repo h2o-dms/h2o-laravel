@@ -9,15 +9,20 @@ use App\Models\Note;
 
 class LeadData
 {
-    public static function forIndex(Lead $lead): array
+    /** @param array<string, string|null> $customFields */
+    public static function forIndex(Lead $lead, array $customFields = []): array
     {
         $contact = $lead->customer;
 
         return [
             'id' => (int) $lead->getKey(),
             'display_name' => self::displayName($lead, $contact),
+            'first_name' => self::value($lead, $contact, 'first_name'),
+            'last_name' => self::value($lead, $contact, 'last_name'),
             'email' => self::value($lead, $contact, 'email'),
             'mobile' => $contact?->mobile ?: $lead->mobile_number,
+            'phone' => self::value($lead, $contact, 'phone_number'),
+            'address_text' => implode(', ', array_filter(self::address($lead, $contact))),
             'status' => $lead->status,
             'status_label' => LeadStatus::tryFrom((string) $lead->status)?->label() ?? ucfirst((string) $lead->status),
             'source' => $lead->source,
@@ -27,9 +32,11 @@ class LeadData
                 'name' => $lead->salesperson->name,
             ] : null,
             'contact_id' => $contact?->getKey(),
+            'contact_name' => $contact ? self::contactName($contact) : null,
             'viewed_vehicles_count' => (int) ($lead->lead_vehicles_count ?? 0),
             'notes_count' => (int) ($lead->notes_count ?? 0),
             'created_at' => $lead->created_date?->toIso8601String(),
+            'custom_fields' => $customFields,
             'url' => route('app.leads.show', $lead),
         ];
     }

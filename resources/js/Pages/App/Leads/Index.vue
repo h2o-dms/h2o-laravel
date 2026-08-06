@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CarFront, ChevronRight, MessageSquareText, Plus, RotateCcw, Search, UserSearch } from '@lucide/vue';
+import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
+import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import type { ListViewConfig } from '../../../types/listViews';
 import type { AppPageProps } from '../../../types/page';
 
 interface Option {
@@ -17,17 +20,23 @@ interface Salesperson {
 interface LeadSummary {
     id: number;
     display_name: string;
+    first_name: string;
+    last_name: string;
     email: string;
     mobile: string | null;
+    phone: string;
+    address_text: string;
     status: string;
     status_label: string;
     source: string | null;
     source_label: string | null;
     salesperson: Salesperson | null;
     contact_id: number | null;
+    contact_name: string | null;
     viewed_vehicles_count: number;
     notes_count: number;
     created_at: string | null;
+    custom_fields: Record<string, string | null>;
     url: string;
 }
 
@@ -64,6 +73,7 @@ const props = defineProps<{
     statuses: Option[];
     sources: Option[];
     salespeople: Salesperson[];
+    list_view: ListViewConfig;
 }>();
 
 const page = usePage<AppPageProps>();
@@ -104,6 +114,8 @@ const statusClasses = (status: string): string => ({
     closed: 'border-slate-200 bg-slate-100 text-slate-700',
     converted: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 }[status] ?? 'border-slate-200 bg-white text-slate-700');
+
+const leadRow = (row: object): LeadSummary => row as LeadSummary;
 </script>
 
 <template>
@@ -156,57 +168,54 @@ const statusClasses = (status: string): string => ({
         </form>
 
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div class="hidden overflow-x-auto sm:block">
-                <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-                    <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
-                        <tr>
-                            <th class="px-4 py-3">Lead</th>
-                            <th class="px-4 py-3">Status</th>
-                            <th class="hidden px-4 py-3 md:table-cell">Source</th>
-                            <th class="hidden px-4 py-3 lg:table-cell">Salesperson</th>
-                            <th class="hidden px-4 py-3 xl:table-cell">Activity</th>
-                            <th class="hidden px-4 py-3 lg:table-cell">Created</th>
-                            <th class="w-12 px-3 py-3"><span class="sr-only">Open</span></th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        <tr v-for="lead in leads.data" :key="lead.id" class="group hover:bg-h2o-50/40">
-                            <td class="px-4 py-3">
-                                <Link :href="lead.url" class="font-semibold text-slate-900 hover:text-h2o-800">{{ lead.display_name }}</Link>
-                                <div class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-500">
-                                    <span>#{{ lead.id }}</span>
-                                    <span>{{ lead.email || lead.mobile || 'No contact details' }}</span>
-                                    <span v-if="lead.contact_id" class="font-semibold text-emerald-700">Contact linked</span>
-                                </div>
-                            </td>
-                            <td class="px-4 py-3">
-                                <span class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClasses(lead.status)">{{ lead.status_label }}</span>
-                            </td>
-                            <td class="hidden px-4 py-3 text-slate-600 md:table-cell">{{ lead.source_label || '-' }}</td>
-                            <td class="hidden px-4 py-3 text-slate-600 lg:table-cell">{{ lead.salesperson?.name || '-' }}</td>
-                            <td class="hidden px-4 py-3 xl:table-cell">
-                                <div class="flex items-center gap-3 text-xs font-semibold text-slate-600">
-                                    <span class="flex items-center gap-1"><CarFront :size="15" /> {{ lead.viewed_vehicles_count }}</span>
-                                    <span class="flex items-center gap-1"><MessageSquareText :size="15" /> {{ lead.notes_count }}</span>
-                                </div>
-                            </td>
-                            <td class="hidden whitespace-nowrap px-4 py-3 text-slate-500 lg:table-cell">{{ formatDate(lead.created_at) }}</td>
-                            <td class="px-3 py-3">
-                                <Link :href="lead.url" class="grid size-8 place-items-center rounded-md text-slate-400 group-hover:bg-white group-hover:text-h2o-800" :aria-label="`Open ${lead.display_name}`">
-                                    <ChevronRight :size="18" />
-                                </Link>
-                            </td>
-                        </tr>
-                        <tr v-if="leads.data.length === 0">
-                            <td colspan="7" class="px-4 py-16 text-center">
-                                <UserSearch class="mx-auto text-slate-300" :size="36" />
-                                <div class="mt-3 font-semibold text-slate-700">No leads found</div>
-                                <div class="mt-1 text-sm text-slate-500">Try changing or clearing the current filters.</div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            <ListViewSelector :config="list_view" />
+
+            <ConfigurableListTable
+                :columns="list_view.selected_columns"
+                :rows="leads.data"
+                :row-label="(row) => leadRow(row).display_name"
+                :row-url="(row) => leadRow(row).url"
+            >
+                <template #cell-lead="{ row }">
+                    <div class="min-w-56">
+                        <Link :href="leadRow(row).url" class="font-semibold text-slate-900 hover:text-h2o-800">{{ leadRow(row).display_name }}</Link>
+                        <div class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-500">
+                            <span>#{{ leadRow(row).id }}</span>
+                            <span>{{ leadRow(row).email || leadRow(row).mobile || 'No contact details' }}</span>
+                        </div>
+                    </div>
+                </template>
+                <template #cell-first_name="{ row }">{{ leadRow(row).first_name || '-' }}</template>
+                <template #cell-last_name="{ row }">{{ leadRow(row).last_name || '-' }}</template>
+                <template #cell-email="{ row }"><span class="whitespace-nowrap">{{ leadRow(row).email || '-' }}</span></template>
+                <template #cell-mobile="{ row }"><span class="whitespace-nowrap">{{ leadRow(row).mobile || '-' }}</span></template>
+                <template #cell-phone="{ row }"><span class="whitespace-nowrap">{{ leadRow(row).phone || '-' }}</span></template>
+                <template #cell-address="{ row }"><span class="block min-w-52">{{ leadRow(row).address_text || '-' }}</span></template>
+                <template #cell-status="{ row }">
+                    <span class="whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClasses(leadRow(row).status)">
+                        {{ leadRow(row).status_label }}
+                    </span>
+                </template>
+                <template #cell-source="{ row }">{{ leadRow(row).source_label || '-' }}</template>
+                <template #cell-salesperson="{ row }">{{ leadRow(row).salesperson?.name || '-' }}</template>
+                <template #cell-existing_contact="{ row }">
+                    <span :class="leadRow(row).contact_id ? 'font-semibold text-emerald-700' : ''">
+                        {{ leadRow(row).contact_name || 'No' }}
+                    </span>
+                </template>
+                <template #cell-viewed_vehicles="{ row }">
+                    <span class="flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><CarFront :size="15" /> {{ leadRow(row).viewed_vehicles_count }}</span>
+                </template>
+                <template #cell-notes="{ row }">
+                    <span class="flex items-center gap-1 whitespace-nowrap text-xs font-semibold"><MessageSquareText :size="15" /> {{ leadRow(row).notes_count }}</span>
+                </template>
+                <template #cell-created_at="{ row }"><span class="whitespace-nowrap">{{ formatDate(leadRow(row).created_at) }}</span></template>
+                <template #empty>
+                    <UserSearch class="mx-auto text-slate-300" :size="36" />
+                    <div class="mt-3 font-semibold text-slate-700">No leads found</div>
+                    <div class="mt-1 text-sm text-slate-500">Try changing or clearing the current filters.</div>
+                </template>
+            </ConfigurableListTable>
 
             <div class="divide-y divide-slate-100 sm:hidden">
                 <Link v-for="lead in leads.data" :key="lead.id" :href="lead.url" class="flex items-center gap-3 px-4 py-4 hover:bg-h2o-50/40">

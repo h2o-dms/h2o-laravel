@@ -37,6 +37,51 @@ trait CreatesTenantTestSchema
             $table->json('admin_permissions')->nullable();
         });
 
+        Schema::create('views', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('owner_id')->nullable();
+            $table->string('title');
+            $table->string('listing_key', 50);
+            $table->json('columns')->nullable();
+            $table->string('visibility', 20)->default('private');
+            $table->boolean('is_system')->default(false);
+            $table->boolean('is_default')->default(false);
+            $table->string('status')->default('active');
+            $table->string('legacy_created_by')->default('System');
+            $table->string('legacy_section')->default('');
+            $table->json('legacy_fields')->nullable();
+            $table->json('legacy_share')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('view_user', function (Blueprint $table): void {
+            $table->foreignId('view_id');
+            $table->foreignId('user_id');
+            $table->primary(['view_id', 'user_id']);
+        });
+
+        Schema::create('user_view_preferences', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('listing_key', 50);
+            $table->foreignId('view_id')->nullable();
+            $table->timestamps();
+            $table->unique(['user_id', 'listing_key']);
+        });
+
+        Schema::create('custom_fields', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('status')->default('active');
+            $table->string('name');
+            $table->string('section');
+            $table->string('type')->default('text');
+            $table->string('category')->default('General');
+            $table->json('options')->nullable();
+            $table->string('required')->default('no');
+        });
+
         Schema::create('contacts', function (Blueprint $table): void {
             $table->id();
             $table->string('kind')->default('person');

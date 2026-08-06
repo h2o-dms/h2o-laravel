@@ -6,18 +6,26 @@ use App\Models\Contact;
 
 class ContactData
 {
-    public static function forIndex(Contact $contact): array
+    /** @param array<string, string|null> $customFields */
+    public static function forIndex(Contact $contact, array $customFields = []): array
     {
         return [
             'id' => $contact->getKey(),
             'display_name' => self::displayName($contact),
             'kind' => self::kind($contact),
+            'first_name' => $contact->first_name,
+            'last_name' => $contact->last_name,
             'type' => $contact->type,
             'status' => $contact->status,
             'email' => $contact->email,
             'phone' => $contact->mobile ?: $contact->phone_number,
+            'phone_number' => $contact->phone_number,
+            'mobile' => $contact->mobile,
+            'address_text' => implode(', ', array_filter(self::address($contact))),
             'location' => self::location($contact),
+            'county' => self::address($contact)['county'] ?: null,
             'created_at' => $contact->created_date?->toIso8601String(),
+            'custom_fields' => $customFields,
             'url' => route('app.contacts.show', $contact->getKey()),
         ];
     }

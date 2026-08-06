@@ -5,7 +5,9 @@ use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
+use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\VehicleController;
+use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
@@ -81,4 +83,14 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])
         ->whereNumber('vehicle')
         ->name('vehicles.show');
+
+    Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
+    Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');
+    Route::put('/manage/views/{savedView}', [SavedViewController::class, 'update'])
+        ->whereNumber('savedView')
+        ->name('views.update');
+    Route::delete('/manage/views/{savedView}', [SavedViewController::class, 'destroy'])
+        ->whereNumber('savedView')
+        ->name('views.destroy');
+    Route::put('/view-preference', [ViewPreferenceController::class, 'update'])->name('views.preference');
 });

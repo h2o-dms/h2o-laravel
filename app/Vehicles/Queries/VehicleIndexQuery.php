@@ -14,7 +14,7 @@ class VehicleIndexQuery
     {
         $query = Vehicle::query()
             ->forCurrentDealer()
-            ->with(['extra', 'category', 'vehicleType'])
+            ->with(['extra', 'category', 'vehicleType', 'supplier'])
             ->where(function (Builder $query) use ($filters): void {
                 $status = $filters['status'] ?? null;
 

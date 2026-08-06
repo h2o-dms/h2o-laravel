@@ -13,6 +13,7 @@ use App\Leads\LeadSource;
 use App\Leads\LeadStatus;
 use App\Leads\Queries\LeadIndexQuery;
 use App\Leads\SalespersonOptions;
+use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\Lead;
 use App\Models\Vehicle;
@@ -31,16 +32,21 @@ class LeadController extends Controller
         LeadIndexQuery $query,
         SalespersonOptions $salespersonOptions,
         DealerContext $dealerContext,
+        ListViewManager $views,
     ): Response {
         $filters = $request->filters();
         $leads = $query->get($filters);
 
         return Inertia::render('App/Leads/Index', [
             'filters' => $filters,
-            'leads' => $leads->through(fn (Lead $lead): array => LeadData::forIndex($lead)),
+            'leads' => $leads->through(fn (Lead $lead): array => LeadData::forIndex(
+                $lead,
+                $views->customValues($request->user(), 'leads', $lead->custom),
+            )),
             'statuses' => LeadStatus::options(),
             'sources' => LeadSource::options(),
             'salespeople' => $salespersonOptions->forDealer($dealerContext->id()),
+            'list_view' => $views->forListing($request->user(), 'leads'),
         ]);
     }
 

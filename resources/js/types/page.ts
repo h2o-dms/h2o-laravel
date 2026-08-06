@@ -21,6 +21,7 @@ export interface AuthProps {
         create_leads: boolean;
         view_vehicles: boolean;
         create_vehicles: boolean;
+        manage_views: boolean;
     };
     home_url: string;
     logout_url: string;

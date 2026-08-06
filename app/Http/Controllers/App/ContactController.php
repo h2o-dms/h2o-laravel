@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\StoreContactRequest;
 use App\Http\Requests\Contacts\UpdateContactRequest;
+use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
@@ -19,12 +20,18 @@ use Inertia\Response;
 
 class ContactController extends Controller
 {
-    public function index(ContactIndexRequest $request, ContactIndexQuery $query): Response
-    {
+    public function index(
+        ContactIndexRequest $request,
+        ContactIndexQuery $query,
+        ListViewManager $views,
+    ): Response {
         $filters = $request->validated();
         $contacts = $query->get($filters);
 
-        $contacts->through(fn (Contact $contact): array => ContactData::forIndex($contact));
+        $contacts->through(fn (Contact $contact): array => ContactData::forIndex(
+            $contact,
+            $views->customValues($request->user(), 'contacts', $contact->custom),
+        ));
 
         return Inertia::render('App/Contacts/Index', [
             'contacts' => $contacts,
@@ -34,6 +41,7 @@ class ContactController extends Controller
                 'sort' => $filters['sort'] ?? 'newest',
                 'per_page' => (int) ($filters['per_page'] ?? 25),
             ],
+            'list_view' => $views->forListing($request->user(), 'contacts'),
         ]);
     }
 

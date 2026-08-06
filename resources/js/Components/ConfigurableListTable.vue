@@ -1,0 +1,71 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { ChevronRight } from '@lucide/vue';
+import type { ListViewColumn } from '../types/listViews';
+
+defineProps<{
+    columns: ListViewColumn[];
+    rows: object[];
+    rowLabel: (row: object) => string;
+    rowUrl: (row: object) => string;
+}>();
+
+const displayValue = (row: object, key: string): string => {
+    const values = row as Record<string, unknown> & {
+        custom_fields?: Record<string, string | null>;
+    };
+    const value = values.custom_fields?.[key] ?? values[key];
+
+    if (value === null || value === undefined || value === '') {
+        return '-';
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'Yes' : 'No';
+    }
+
+    return String(value);
+};
+</script>
+
+<template>
+    <div class="hidden overflow-x-auto md:block">
+        <table class="min-w-full text-left text-sm">
+            <thead class="border-b border-slate-200 bg-white text-xs font-bold uppercase text-slate-500">
+                <tr>
+                    <th v-for="column in columns" :key="column.key" class="whitespace-nowrap px-4 py-3.5 first:pl-5">
+                        {{ column.label }}
+                    </th>
+                    <th class="w-12 px-3 py-3.5"><span class="sr-only">Open record</span></th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <tr v-for="row in rows" :key="rowUrl(row)" class="group transition hover:bg-h2o-50/50">
+                    <td
+                        v-for="column in columns"
+                        :key="column.key"
+                        class="px-4 py-3 text-slate-600 first:pl-5"
+                    >
+                        <slot :name="`cell-${column.key}`" :row="row" :column="column">
+                            {{ displayValue(row, column.key) }}
+                        </slot>
+                    </td>
+                    <td class="px-3 py-3">
+                        <Link
+                            :href="rowUrl(row)"
+                            class="grid size-8 place-items-center rounded-md text-slate-400 transition group-hover:bg-white group-hover:text-h2o-800"
+                            :aria-label="`Open ${rowLabel(row)}`"
+                        >
+                            <ChevronRight :size="18" />
+                        </Link>
+                    </td>
+                </tr>
+                <tr v-if="rows.length === 0">
+                    <td :colspan="columns.length + 1" class="px-4 py-16 text-center">
+                        <slot name="empty" />
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</template>

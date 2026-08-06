@@ -7,6 +7,7 @@ use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
+use App\ListViews\ListViewManager;
 use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Dealer;
@@ -36,10 +37,14 @@ class VehicleController extends Controller
         VehicleIndexRequest $request,
         VehicleIndexQuery $query,
         DealerContext $dealerContext,
+        ListViewManager $views,
     ): Response {
         $filters = $request->filters();
         $vehicles = $query->get($filters);
-        $vehicles->through(fn (Vehicle $vehicle): array => VehicleData::forIndex($vehicle));
+        $vehicles->through(fn (Vehicle $vehicle): array => VehicleData::forIndex(
+            $vehicle,
+            $views->customValues($request->user(), 'vehicles', $vehicle->extra?->custom),
+        ));
 
         $currentStock = Vehicle::query()
             ->forCurrentDealer()
@@ -61,6 +66,7 @@ class VehicleController extends Controller
             'statuses' => VehicleStatus::stockFilterOptions(),
             'vehicle_types' => $this->vehicleTypeOptions($dealerContext->id()),
             'stock_lists' => $this->stockListOptions($dealerContext->id()),
+            'list_view' => $views->forListing($request->user(), 'vehicles'),
             'summary' => [
                 'current_stock' => (int) $statusCounts->sum(),
                 'in_stock' => (int) ($statusCounts[VehicleStatus::Stock->value] ?? 0),

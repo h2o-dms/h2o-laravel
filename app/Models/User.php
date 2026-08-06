@@ -296,6 +296,16 @@ class User extends Authenticatable
         return $this->hasMany(Sale::class, 'salesperson_id', 'id');
     }
 
+    public function savedViews(): HasMany
+    {
+        return $this->hasMany(SavedView::class, 'owner_id', 'id');
+    }
+
+    public function sharedViews(): BelongsToMany
+    {
+        return $this->belongsToMany(SavedView::class, 'view_user', 'user_id', 'view_id');
+    }
+
     public function scheduleEntries(): HasMany
     {
         return $this->hasMany(ScheduleEntry::class, 'user_id', 'id');
@@ -309,6 +319,11 @@ class User extends Authenticatable
     public function targetHours(): HasMany
     {
         return $this->hasMany(TargetHour::class, 'user_id', 'id');
+    }
+
+    public function viewPreferences(): HasMany
+    {
+        return $this->hasMany(UserViewPreference::class, 'user_id', 'id');
     }
 
     public function updatedScheduleTimeLogs(): HasMany
