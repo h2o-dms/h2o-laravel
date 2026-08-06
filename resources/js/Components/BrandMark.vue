@@ -21,7 +21,7 @@ withDefaults(defineProps<{
         <div v-if="!compact" class="leading-tight">
             <div class="text-lg font-bold" :class="inverse ? 'text-white' : 'text-h2o-900'">H2O</div>
             <div class="text-[11px] font-semibold uppercase" :class="inverse ? 'text-h2o-200' : 'text-slate-500'">
-                Dealer platform
+                H2O Dealer Management
             </div>
         </div>
     </div>

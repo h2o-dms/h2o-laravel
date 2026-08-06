@@ -19,7 +19,7 @@ defineProps<{
                 </h2>
                 <div class="mt-8 h-1 w-16 rounded-full bg-h2o-500" />
             </div>
-            <div class="text-xs text-h2o-200">H2O dealer platform</div>
+            <div class="text-xs text-h2o-200">H2O dealer management</div>
         </aside>
 
         <main class="flex min-h-screen items-center justify-center bg-[#f4f7f8] px-4 py-10 sm:px-8">
