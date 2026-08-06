@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Integration extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'integrations';
 
     public function dealer(): BelongsTo

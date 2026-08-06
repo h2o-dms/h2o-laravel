@@ -35,4 +35,8 @@ return [
         ],
     ],
 
+    'parts_catalogue' => [
+        'endpoint' => env('PARTS_API_URL'),
+    ],
+
 ];

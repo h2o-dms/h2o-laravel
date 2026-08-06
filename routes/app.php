@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
@@ -93,4 +94,11 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
         ->whereNumber('savedView')
         ->name('views.destroy');
     Route::put('/view-preference', [ViewPreferenceController::class, 'update'])->name('views.preference');
+
+    Route::get('/manage/integrations', [IntegrationController::class, 'index'])
+        ->name('integrations.index');
+    Route::put('/manage/integrations/motorcheck', [IntegrationController::class, 'updateMotorcheck'])
+        ->name('integrations.motorcheck.update');
+    Route::delete('/manage/integrations/xero', [IntegrationController::class, 'disconnectXero'])
+        ->name('integrations.xero.disconnect');
 });

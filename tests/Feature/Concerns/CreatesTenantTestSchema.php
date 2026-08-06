@@ -231,6 +231,13 @@ trait CreatesTenantTestSchema
             $table->text('value')->nullable();
         });
 
+        Schema::create('integrations', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('name');
+            $table->text('value')->nullable();
+        });
+
         Schema::create('lead_vehicles', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('lead_id');

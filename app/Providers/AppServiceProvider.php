@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Auth\LegacyUserProvider;
 use App\Models\Contact;
+use App\Models\Integration;
 use App\Models\JobCard;
 use App\Models\Lead;
 use App\Models\Sale;
@@ -11,6 +12,7 @@ use App\Models\SavedView;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Policies\ContactPolicy;
+use App\Policies\IntegrationPolicy;
 use App\Policies\LeadPolicy;
 use App\Policies\SavedViewPolicy;
 use App\Tenancy\DealerContext;
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Gate::policy(Contact::class, ContactPolicy::class);
+        Gate::policy(Integration::class, IntegrationPolicy::class);
         Gate::policy(Lead::class, LeadPolicy::class);
         Gate::policy(SavedView::class, SavedViewPolicy::class);
 

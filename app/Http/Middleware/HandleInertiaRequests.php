@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Contact;
+use App\Models\Integration;
 use App\Models\Lead;
 use App\Models\SavedView;
 use App\Models\Vehicle;
@@ -87,6 +88,9 @@ class HandleInertiaRequests extends Middleware
                     'manage_views' => $area === 'app'
                         && $user
                         && $user->can('viewAny', SavedView::class),
+                    'manage_integrations' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Integration::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')
