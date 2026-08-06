@@ -75,6 +75,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])
         ->whereNumber('vehicle')
         ->name('vehicles.update');
+    Route::patch('/vehicles/{vehicle}/archive', [VehicleController::class, 'archive'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.archive');
     Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])
         ->whereNumber('vehicle')
         ->name('vehicles.show');

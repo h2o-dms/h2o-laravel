@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
@@ -25,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -142,6 +144,9 @@ class VehicleController extends Controller
                 'edit_url' => Gate::allows('update', $vehicle)
                     ? route('app.vehicles.edit', $vehicle)
                     : null,
+                'archive_url' => Gate::allows('archive', $vehicle)
+                    ? route('app.vehicles.archive', $vehicle)
+                    : null,
             ],
         ]);
     }
@@ -191,6 +196,52 @@ class VehicleController extends Controller
         return redirect()
             ->route('app.vehicles.show', $vehicle)
             ->with('status', 'Vehicle updated successfully.');
+    }
+
+    public function archive(
+        ArchiveVehicleRequest $request,
+        int $vehicle,
+        DealerContext $dealerContext,
+    ): RedirectResponse {
+        $vehicle = DB::transaction(function () use ($request, $vehicle, $dealerContext): Vehicle {
+            $vehicle = Vehicle::query()
+                ->forCurrentDealer()
+                ->with('extra')
+                ->lockForUpdate()
+                ->findOrFail($vehicle);
+
+            Gate::authorize('archive', $vehicle);
+
+            $reason = $request->validated('reason');
+            $vehicle->update([
+                'status' => VehicleStatus::Archived->value,
+                'archive' => true,
+                'archive_reason' => $reason,
+                'archive_by' => Str::limit(
+                    $request->user()->name.' - '.$request->user()->getKey(),
+                    100,
+                    '',
+                ),
+            ]);
+
+            $vehicle->extra?->update(['advertise' => 'no']);
+            $vehicle->notes()->create([
+                'dealer_id' => $dealerContext->id(),
+                'content' => $reason,
+                'author_user_id' => $request->user()->getKey(),
+                'author_name' => $request->user()->name,
+                'type' => 'general',
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $vehicle;
+        }, 3);
+
+        return redirect()
+            ->route('app.vehicles.show', $vehicle)
+            ->with('status', 'Vehicle archived successfully.');
     }
 
     public function supplierMatches(Request $request): JsonResponse

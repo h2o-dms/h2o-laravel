@@ -222,6 +222,74 @@ class VehicleManagementTest extends TestCase
         $this->assertSame(['panoramic_roof'], $extra->exciting_features);
     }
 
+    public function test_only_sales_managers_and_administrators_can_archive_stock_vehicles(): void
+    {
+        $dealer = Dealer::factory()->create();
+
+        foreach (['accounts', 'sales executive'] as $accessLevel) {
+            $vehicle = $this->vehicle($dealer);
+
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->patch(route('app.vehicles.archive', $vehicle), ['reason' => 'Not suitable for sale'])
+                ->assertForbidden();
+
+            $this->assertSame('stock', $vehicle->fresh()->status);
+        }
+
+        foreach (['sales manager', 'administrator', 'super admin'] as $accessLevel) {
+            $vehicle = $this->vehicle($dealer);
+
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->patch(route('app.vehicles.archive', $vehicle), ['reason' => 'Not suitable for sale'])
+                ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+            $this->assertSame('archived', $vehicle->fresh()->status);
+        }
+    }
+
+    public function test_archiving_requires_a_reason_disables_advertising_and_records_an_audit_note(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $vehicle = $this->vehicle($dealer);
+        VehicleExtra::query()->create([
+            'id' => $vehicle->id,
+            'year' => 261,
+            'advertise' => 'yes',
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('app.vehicles.archive', $vehicle), ['reason' => '   '])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame('stock', $vehicle->fresh()->status);
+
+        $this->actingAs($user)
+            ->patch(route('app.vehicles.archive', $vehicle), ['reason' => 'Vehicle failed commercial review'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        $vehicle->refresh();
+
+        $this->assertSame('archived', $vehicle->status);
+        $this->assertTrue($vehicle->archive);
+        $this->assertSame('Vehicle failed commercial review', $vehicle->archive_reason);
+        $this->assertSame("{$user->name} - {$user->id}", $vehicle->archive_by);
+        $this->assertSame('no', VehicleExtra::query()->findOrFail($vehicle->id)->advertise);
+        $this->assertDatabaseHas('notes', [
+            'dealer_id' => $dealer->id,
+            'notable_type' => 'vehicle',
+            'notable_id' => $vehicle->id,
+            'content' => 'Vehicle failed commercial review',
+            'author_user_id' => $user->id,
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)
+            ->patch(route('app.vehicles.archive', $vehicle), ['reason' => 'Archive again'])
+            ->assertForbidden();
+    }
+
     private function dealerUser(Dealer $dealer, string $accessLevel): User
     {
         return User::factory()->forDealer($dealer)->create([

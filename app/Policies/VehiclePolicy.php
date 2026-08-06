@@ -26,6 +26,10 @@ class VehiclePolicy
         'salesperson',
     ];
 
+    private const ARCHIVE_ACCESS_LEVELS = [
+        'sales manager',
+    ];
+
     public function viewAny(User $user): bool
     {
         return $user->hasOperationalPermission(self::VIEW_ACCESS_LEVELS);
@@ -48,5 +52,13 @@ class VehiclePolicy
         return $this->create($user)
             && $this->view($user, $vehicle)
             && in_array($vehicle->status, VehicleStatus::activeValues(), true);
+    }
+
+    public function archive(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle)
+            && $vehicle->status === VehicleStatus::Stock->value
+            && ! $vehicle->archive
+            && $user->hasOperationalPermission(self::ARCHIVE_ACCESS_LEVELS);
     }
 }

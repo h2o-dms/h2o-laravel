@@ -105,6 +105,10 @@ class VehicleData
             'key_location_text' => $extra?->key_location_text,
             'imported' => $extra?->imported === 'yes',
             'import_data' => $extra?->import_data ?? [],
+            'archive' => [
+                'reason' => $vehicle->archive_reason,
+                'by' => $vehicle->archive_by,
+            ],
             'purchase' => [
                 'price_including_vat' => (float) $vehicle->purchase_price,
                 'vat' => (float) $vehicle->vat,

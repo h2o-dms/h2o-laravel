@@ -104,6 +104,8 @@ trait CreatesTenantTestSchema
             $table->decimal('total_cost', 10, 2)->default(0);
             $table->decimal('total_cost_inc_vat', 10, 2)->nullable();
             $table->boolean('archive')->default(false);
+            $table->string('archive_reason', 100)->nullable();
+            $table->string('archive_by', 100)->nullable();
             $table->foreignId('type_id')->nullable();
         });
 

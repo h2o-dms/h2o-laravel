@@ -56,6 +56,9 @@ defineEmits<{
                         <X :size="18" />
                     </button>
                 </div>
+                <div v-if="$slots.default" class="border-t border-slate-200 px-5 py-4">
+                    <slot />
+                </div>
                 <div class="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
                     <button type="button" class="h2o-button-secondary" :disabled="processing" @click="$emit('close')">
                         Cancel

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, BriefcaseBusiness, CarFront, FileText, NotebookPen, Pencil, ReceiptText, UserSearch } from '@lucide/vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, FileText, NotebookPen, Pencil, ReceiptText, UserSearch } from '@lucide/vue';
+import { ref } from 'vue';
+import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -39,6 +41,10 @@ interface VehicleDetail {
     key_location_text: string | null;
     imported: boolean;
     import_data: Record<string, string | number | null>;
+    archive: {
+        reason: string | null;
+        by: string | null;
+    };
     purchase: {
         price_including_vat: number;
         vat: number;
@@ -56,14 +62,43 @@ interface VehicleDetail {
     };
 }
 
-defineProps<{
+const props = defineProps<{
     vehicle: VehicleDetail;
     actions: {
         edit_url: string | null;
+        archive_url: string | null;
     };
 }>();
 
 const page = usePage<AppPageProps>();
+const archiveDialogOpen = ref(false);
+const archiveForm = useForm({ reason: '' });
+
+const openArchiveDialog = (): void => {
+    archiveForm.reset();
+    archiveForm.clearErrors();
+    archiveDialogOpen.value = true;
+};
+
+const closeArchiveDialog = (): void => {
+    if (!archiveForm.processing) {
+        archiveDialogOpen.value = false;
+    }
+};
+
+const archiveVehicle = (): void => {
+    if (!props.actions.archive_url) {
+        return;
+    }
+
+    archiveForm.patch(props.actions.archive_url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            archiveDialogOpen.value = false;
+            archiveForm.reset();
+        },
+    });
+};
 
 const formatCurrency = (value: number): string => new Intl.NumberFormat('en-IE', {
     style: 'currency',
@@ -113,10 +148,22 @@ const hideBrokenImage = (event: Event): void => {
                     <span v-if="vehicle.stock_list">{{ vehicle.stock_list }}</span>
                 </div>
             </div>
-            <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
-                <Pencil :size="17" />
-                Edit vehicle
-            </Link>
+            <div class="flex flex-wrap gap-2">
+                <button v-if="actions.archive_url" type="button" class="h2o-button-secondary" @click="openArchiveDialog">
+                    <Archive :size="17" />
+                    Archive
+                </button>
+                <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
+                    <Pencil :size="17" />
+                    Edit vehicle
+                </Link>
+            </div>
+        </div>
+
+        <div v-if="vehicle.status === 'archived'" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <div class="font-bold">This vehicle is archived.</div>
+            <div v-if="vehicle.archive.reason" class="mt-1">{{ vehicle.archive.reason }}</div>
+            <div v-if="vehicle.archive.by" class="mt-1 text-xs text-amber-800">Archived by {{ vehicle.archive.by }}</div>
         </div>
 
         <div class="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -244,5 +291,26 @@ const hideBrokenImage = (event: Event): void => {
 
             </aside>
         </div>
+
+        <ConfirmDialog
+            :open="archiveDialogOpen"
+            title="Archive vehicle"
+            description="This removes the vehicle from current stock and stops it from being advertised."
+            confirm-label="Archive vehicle"
+            :processing="archiveForm.processing"
+            danger
+            @close="closeArchiveDialog"
+            @confirm="archiveVehicle"
+        >
+            <label for="vehicle-archive-reason" class="h2o-label">Reason *</label>
+            <textarea
+                id="vehicle-archive-reason"
+                v-model="archiveForm.reason"
+                rows="3"
+                maxlength="100"
+                class="h2o-field mt-1 w-full resize-y"
+            />
+            <span v-if="archiveForm.errors.reason" class="h2o-error">{{ archiveForm.errors.reason }}</span>
+        </ConfirmDialog>
     </DealerLayout>
 </template>
