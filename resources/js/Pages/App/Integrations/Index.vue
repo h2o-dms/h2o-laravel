@@ -284,9 +284,6 @@ const disconnectXero = (): void => {
                             <dd class="mt-1 font-semibold text-slate-900">{{ integrations.xero.account_mappings }} configured</dd>
                         </div>
                     </dl>
-                    <p class="mt-5 text-sm leading-6 text-slate-600">
-                        Existing Xero connection data from the transplanted database is recognised. The new OAuth connection flow will be enabled with the Xero connector implementation.
-                    </p>
                     <div class="mt-6 flex items-center gap-3 border-t border-slate-200 pt-5">
                         <button v-if="integrations.xero.enabled" type="button" class="h2o-button-secondary border-red-200 text-red-700 hover:bg-red-50" @click="disconnectDialogOpen = true">
                             Disconnect Xero
@@ -308,7 +305,6 @@ const disconnectXero = (): void => {
                             <dd class="mt-1 break-all font-semibold text-slate-900">{{ integrations.email.from_address }}</dd>
                         </div>
                     </dl>
-                    <p class="mt-5 text-sm leading-6 text-slate-600">Email delivery is managed at platform level so mail server credentials remain outside dealer data.</p>
                 </div>
             </div>
 
@@ -318,7 +314,7 @@ const disconnectXero = (): void => {
                         <div class="text-xs font-semibold uppercase text-slate-500">Parts server</div>
                         <div class="mt-1 font-semibold text-slate-900">{{ integrations.parts.endpoint_host ?? 'Endpoint not configured' }}</div>
                     </div>
-                    <p class="mt-5 text-sm leading-6 text-slate-600">The rebuild will continue using the existing remote catalogue search until the parts service is brought into H2O.</p>
+                  
                 </div>
             </div>
         </section>
