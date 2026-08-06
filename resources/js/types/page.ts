@@ -39,6 +39,7 @@ export interface AppPageProps extends PageProps {
     dealer: DealerProps | null;
     flash: {
         status: string | null;
+        error: string | null;
     };
     locale: {
         timezone: string;

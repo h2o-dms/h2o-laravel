@@ -109,6 +109,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'flash' => [
                 'status' => fn (): mixed => $request->session()->get('status'),
+                'error' => fn (): mixed => $request->session()->get('error'),
             ],
         ];
     }

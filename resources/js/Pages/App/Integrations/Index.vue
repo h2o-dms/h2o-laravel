@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Boxes, CarFront, Check, CircleAlert, CircleOff, Landmark, Mail, PlugZap, Save, ShieldCheck } from '@lucide/vue';
+import { CarFront, Check, CircleAlert, CircleOff, ExternalLink, Landmark, Save, ShieldCheck } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
-type IntegrationKey = 'xero' | 'motorcheck' | 'email' | 'parts';
-type IntegrationState = 'connected' | 'attention' | 'inactive' | 'development' | 'pending';
+type IntegrationKey = 'xero' | 'motorcheck';
+type IntegrationState = 'connected' | 'attention' | 'inactive';
 
 interface MotorcheckIntegration {
     state: IntegrationState;
@@ -17,32 +17,30 @@ interface MotorcheckIntegration {
     update_url: string;
 }
 
+interface XeroAccountCode {
+    key: string;
+    label: string;
+    value: string;
+}
+
 interface XeroIntegration {
     state: IntegrationState;
     enabled: boolean;
     connected: boolean;
     tenant_reference: string | null;
     account_mappings: number;
+    account_codes: XeroAccountCode[];
+    oauth_configured: boolean;
+    callback_url: string;
+    connect_url: string;
     disconnect_url: string;
-}
-
-interface EmailIntegration {
-    state: IntegrationState;
-    driver: string;
-    from_address: string;
-}
-
-interface PartsIntegration {
-    state: IntegrationState;
-    endpoint_host: string | null;
+    update_url: string;
 }
 
 const props = defineProps<{
     integrations: {
         motorcheck: MotorcheckIntegration;
         xero: XeroIntegration;
-        email: EmailIntegration;
-        parts: PartsIntegration;
     };
 }>();
 
@@ -72,22 +70,6 @@ const providers = computed<ProviderDefinition[]>(() => [
         icon: CarFront,
         state: props.integrations.motorcheck.state,
     },
-    {
-        key: 'email',
-        name: 'Email delivery',
-        category: 'Communication',
-        description: 'Transactional emails, invoices, estimates and reminders.',
-        icon: Mail,
-        state: props.integrations.email.state,
-    },
-    {
-        key: 'parts',
-        name: 'Parts catalogue',
-        category: 'Inventory',
-        description: 'Remote parts search while the catalogue service is migrated.',
-        icon: Boxes,
-        state: props.integrations.parts.state,
-    },
 ]);
 
 const selectedProvider = ref<IntegrationKey>('xero');
@@ -97,6 +79,11 @@ const motorcheckForm = useForm({
     status: props.integrations.motorcheck.enabled ? 'active' : 'inactive',
     username: props.integrations.motorcheck.username,
     password: '',
+});
+const xeroForm = useForm<{ account_codes: Record<string, string> }>({
+    account_codes: Object.fromEntries(
+        props.integrations.xero.account_codes.map((accountCode) => [accountCode.key, accountCode.value]),
+    ),
 });
 
 const statePresentation: Record<IntegrationState, { label: string; classes: string; icon: Component }> = {
@@ -115,20 +102,10 @@ const statePresentation: Record<IntegrationState, { label: string; classes: stri
         classes: 'bg-slate-100 text-slate-600 ring-slate-200',
         icon: CircleOff,
     },
-    development: {
-        label: 'Development mode',
-        classes: 'bg-sky-50 text-sky-700 ring-sky-200',
-        icon: PlugZap,
-    },
-    pending: {
-        label: 'Setup pending',
-        classes: 'bg-amber-50 text-amber-800 ring-amber-200',
-        icon: CircleAlert,
-    },
 };
 
 const connectedCount = computed(() => providers.value.filter((provider) => provider.state === 'connected').length);
-const attentionCount = computed(() => providers.value.filter((provider) => ['attention', 'pending'].includes(provider.state)).length);
+const attentionCount = computed(() => providers.value.filter((provider) => provider.state !== 'connected').length);
 const selectedDefinition = computed(() => providers.value.find((provider) => provider.key === selectedProvider.value) ?? providers.value[0]);
 
 const saveMotorcheck = (): void => {
@@ -136,6 +113,16 @@ const saveMotorcheck = (): void => {
         preserveScroll: true,
         onSuccess: () => motorcheckForm.reset('password'),
     });
+};
+
+const saveXero = (): void => {
+    xeroForm.put(props.integrations.xero.update_url, {
+        preserveScroll: true,
+    });
+};
+
+const xeroCodeError = (key: string): string | undefined => {
+    return (xeroForm.errors as Record<string, string>)[`account_codes.${key}`];
 };
 
 const disconnectXero = (): void => {
@@ -183,7 +170,7 @@ const disconnectXero = (): void => {
             </div>
         </section>
 
-        <section class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Available integrations">
+        <section class="mt-6 grid gap-3 md:grid-cols-2" aria-label="Available integrations">
             <button
                 v-for="provider in providers"
                 :key="provider.key"
@@ -272,51 +259,61 @@ const disconnectXero = (): void => {
                 </div>
             </form>
 
-            <div v-else-if="selectedProvider === 'xero'" class="p-5 sm:p-6">
-                <div class="max-w-3xl">
-                    <dl class="grid gap-4 sm:grid-cols-2">
-                        <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                            <dt class="text-xs font-semibold uppercase text-slate-500">Organisation</dt>
-                            <dd class="mt-1 font-semibold text-slate-900">{{ integrations.xero.tenant_reference ?? 'Not linked' }}</dd>
-                        </div>
-                        <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                            <dt class="text-xs font-semibold uppercase text-slate-500">Account mappings</dt>
-                            <dd class="mt-1 font-semibold text-slate-900">{{ integrations.xero.account_mappings }} configured</dd>
-                        </div>
-                    </dl>
-                    <div class="mt-6 flex items-center gap-3 border-t border-slate-200 pt-5">
-                        <button v-if="integrations.xero.enabled" type="button" class="h2o-button-secondary border-red-200 text-red-700 hover:bg-red-50" @click="disconnectDialogOpen = true">
-                            Disconnect Xero
-                        </button>
-                        <button v-else type="button" class="h2o-button-primary" disabled>Connect Xero</button>
-                    </div>
-                </div>
-            </div>
-
-            <div v-else-if="selectedProvider === 'email'" class="p-5 sm:p-6">
-                <div class="max-w-3xl">
-                    <dl class="grid gap-4 sm:grid-cols-2">
-                        <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                            <dt class="text-xs font-semibold uppercase text-slate-500">Delivery driver</dt>
-                            <dd class="mt-1 font-semibold capitalize text-slate-900">{{ integrations.email.driver }}</dd>
-                        </div>
-                        <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                            <dt class="text-xs font-semibold uppercase text-slate-500">From address</dt>
-                            <dd class="mt-1 break-all font-semibold text-slate-900">{{ integrations.email.from_address }}</dd>
-                        </div>
-                    </dl>
-                </div>
-            </div>
-
-            <div v-else class="p-5 sm:p-6">
-                <div class="max-w-3xl">
+            <form v-else class="p-5 sm:p-6" @submit.prevent="saveXero">
+                <div class="grid gap-4 lg:grid-cols-2">
                     <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                        <div class="text-xs font-semibold uppercase text-slate-500">Parts server</div>
-                        <div class="mt-1 font-semibold text-slate-900">{{ integrations.parts.endpoint_host ?? 'Endpoint not configured' }}</div>
+                        <div class="text-xs font-semibold uppercase text-slate-500">Organisation</div>
+                        <div class="mt-1 font-semibold text-slate-900">{{ integrations.xero.tenant_reference ?? 'Not linked' }}</div>
                     </div>
-                  
+                    <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
+                        <div class="text-xs font-semibold uppercase text-slate-500">Account mappings</div>
+                        <div class="mt-1 font-semibold text-slate-900">{{ integrations.xero.account_mappings }} of {{ integrations.xero.account_codes.length }} configured</div>
+                    </div>
                 </div>
-            </div>
+
+                <div class="mt-5 flex flex-col gap-3 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
+                    <a :href="integrations.xero.connect_url" class="h2o-button-primary self-start">
+                        <ExternalLink :size="17" />
+                        {{ integrations.xero.connected ? 'Reconnect Xero' : 'Connect Xero' }}
+                    </a>
+                    <button
+                        v-if="integrations.xero.enabled"
+                        type="button"
+                        class="h2o-button-secondary self-start border-red-200 text-red-700 hover:bg-red-50"
+                        @click="disconnectDialogOpen = true"
+                    >
+                        Disconnect Xero
+                    </button>
+                    <span v-if="!integrations.xero.oauth_configured" class="text-sm font-semibold text-amber-700">OAuth credentials need to be configured in backoffice.</span>
+                </div>
+<!-- 
+                <div class="mt-5 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
+                    <div class="text-xs font-semibold uppercase text-slate-500">Xero redirect URI</div>
+                    <code class="mt-1 block break-all text-xs font-semibold text-slate-700">{{ integrations.xero.callback_url }}</code>
+                </div> -->
+
+                <div class="mt-6">
+                    <div>
+                        <h3 class="font-bold text-slate-950">Account codes</h3>
+                        <p class="mt-1 text-sm text-slate-500">These codes are used when H2O creates transactions in Xero.</p>
+                    </div>
+
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <label v-for="accountCode in integrations.xero.account_codes" :key="accountCode.key" class="grid gap-1.5 text-sm font-semibold text-slate-800">
+                            {{ accountCode.label }}
+                            <input v-model="xeroForm.account_codes[accountCode.key]" class="h2o-field" type="text" maxlength="100" required>
+                            <span v-if="xeroCodeError(accountCode.key)" class="text-xs font-normal text-red-700">{{ xeroCodeError(accountCode.key) }}</span>
+                        </label>
+                    </div>
+
+                    <div class="mt-6 border-t border-slate-200 pt-5">
+                        <button type="submit" class="h2o-button-primary" :disabled="xeroForm.processing">
+                            <Save :size="17" />
+                            {{ xeroForm.processing ? 'Saving...' : 'Save Xero account codes' }}
+                        </button>
+                    </div>
+                </div>
+            </form>
         </section>
 
         <ConfirmDialog

@@ -35,9 +35,13 @@ class DealerIntegrationSettings
         $xeroEnabled = $values->get(self::XERO_KEYS['status']) === 'active';
         $xeroHasTenant = filled($values->get(self::XERO_KEYS['tenant']));
         $xeroHasToken = filled($values->get(self::XERO_KEYS['refresh_token']));
-        $mailDriver = (string) config('mail.default', 'log');
-        $mailFrom = (string) config('mail.from.address', '');
-        $partsEndpoint = trim((string) config('services.parts_catalogue.endpoint', ''));
+        $accountCodes = collect(XeroAccountCodes::DEFINITIONS)
+            ->map(fn (array $definition, string $key): array => [
+                'key' => $key,
+                'label' => $definition['label'],
+                'value' => (string) ($values->get($definition['legacy_name']) ?? ''),
+            ])
+            ->values();
 
         return [
             'motorcheck' => [
@@ -58,23 +62,13 @@ class DealerIntegrationSettings
                 'tenant_reference' => $xeroHasTenant
                     ? '****'.substr((string) $values->get(self::XERO_KEYS['tenant']), -6)
                     : null,
-                'account_mappings' => $values->keys()
-                    ->filter(fn (string $name): bool => str_starts_with($name, 'intXero')
-                        && str_ends_with($name, 'Code')
-                        && filled($values->get($name)))
+                'account_mappings' => $accountCodes
+                    ->filter(fn (array $accountCode): bool => filled($accountCode['value']))
                     ->count(),
+                'account_codes' => $accountCodes,
+                'connect_url' => route('app.integrations.xero.connect'),
                 'disconnect_url' => route('app.integrations.xero.disconnect'),
-            ],
-            'email' => [
-                'state' => in_array($mailDriver, ['array', 'log'], true) ? 'development' : 'connected',
-                'driver' => $mailDriver,
-                'from_address' => $mailFrom,
-            ],
-            'parts' => [
-                'state' => $partsEndpoint === '' ? 'pending' : 'connected',
-                'endpoint_host' => $partsEndpoint === ''
-                    ? null
-                    : (parse_url($partsEndpoint, PHP_URL_HOST) ?: $partsEndpoint),
+                'update_url' => route('app.integrations.xero.update'),
             ],
         ];
     }
@@ -114,6 +108,35 @@ class DealerIntegrationSettings
             $this->set($dealerId, self::XERO_KEYS['status'], 'inactive');
             $this->set($dealerId, self::XERO_KEYS['tenant'], null);
             $this->set($dealerId, self::XERO_KEYS['refresh_token'], null);
+        });
+    }
+
+    /**
+     * @param  array<string, string>  $accountCodes
+     */
+    public function updateXeroAccountCodes(int $dealerId, array $accountCodes): void
+    {
+        DB::transaction(function () use ($accountCodes, $dealerId): void {
+            foreach (XeroAccountCodes::DEFINITIONS as $key => $definition) {
+                $this->set(
+                    $dealerId,
+                    $definition['legacy_name'],
+                    trim((string) ($accountCodes[$key] ?? '')),
+                );
+            }
+        });
+    }
+
+    public function connectXero(int $dealerId, string $tenantId, string $refreshToken): void
+    {
+        DB::transaction(function () use ($dealerId, $refreshToken, $tenantId): void {
+            $this->set($dealerId, self::XERO_KEYS['tenant'], $tenantId);
+            $this->set(
+                $dealerId,
+                self::XERO_KEYS['refresh_token'],
+                'encrypted:'.Crypt::encryptString($refreshToken),
+            );
+            $this->set($dealerId, self::XERO_KEYS['status'], 'active');
         });
     }
 

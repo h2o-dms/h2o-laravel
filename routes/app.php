@@ -99,6 +99,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
         ->name('integrations.index');
     Route::put('/manage/integrations/motorcheck', [IntegrationController::class, 'updateMotorcheck'])
         ->name('integrations.motorcheck.update');
+    Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
+        ->name('integrations.xero.update');
+    Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])
+        ->name('integrations.xero.connect');
+    Route::get('/manage/integrations/xero/callback', [IntegrationController::class, 'xeroCallback'])
+        ->name('integrations.xero.callback');
     Route::delete('/manage/integrations/xero', [IntegrationController::class, 'disconnectXero'])
         ->name('integrations.xero.disconnect');
 });

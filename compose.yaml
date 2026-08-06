@@ -23,6 +23,9 @@ x-app-environment: &app-environment
   REDIS_PORT: 6379
   SESSION_DRIVER: file
   MAIL_MAILER: log
+  XERO_CLIENT_ID: ${XERO_CLIENT_ID:-}
+  XERO_CLIENT_SECRET: ${XERO_CLIENT_SECRET:-}
+  XERO_REDIRECT_URI: ${XERO_REDIRECT_URI:-}
 
 x-app-service: &app-service
   build:
