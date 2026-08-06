@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-04T15:31:34.190748Z",
+    "generated_at": "2026-08-06T10:12:38.801306Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -38,7 +38,7 @@
         {
             "source_table": "sys_dealer",
             "target_table": "dealers",
-            "rows": 4,
+            "rows": 97,
             "primary_key": "dealerId",
             "columns": {
                 "dealerId": "id",
@@ -51,8 +51,8 @@
                 "dealerCreatedDate": "created_date",
                 "dealerDefaultPayment": "default_payment",
                 "dealerInvoice": "invoice",
-                "dealerSubscription": "subscription_id",
                 "dealerSIMI": "simi",
+                "dealerSubscription": "subscription_id",
                 "dealerPriceCheck": "price_check",
                 "dealerClosedPipeline": "closed_pipeline_enabled",
                 "dealerLifts": "lifts",
@@ -74,7 +74,7 @@
         {
             "source_table": "sys_dealer_absences",
             "target_table": "absences",
-            "rows": 0,
+            "rows": 427,
             "primary_key": "id",
             "columns": {
                 "id": "id",
@@ -92,7 +92,7 @@
         {
             "source_table": "sys_dealer_apilog",
             "target_table": "api_logs",
-            "rows": 219,
+            "rows": 761,
             "primary_key": "logId",
             "columns": {
                 "logId": "id",
@@ -108,7 +108,7 @@
         {
             "source_table": "sys_dealer_applied_costs",
             "target_table": "applied_costs",
-            "rows": 26,
+            "rows": 57107,
             "primary_key": "appId",
             "columns": {
                 "appId": "id",
@@ -128,7 +128,7 @@
         {
             "source_table": "sys_dealer_aprs",
             "target_table": "aprs",
-            "rows": 0,
+            "rows": 6,
             "primary_key": "aprId",
             "columns": {
                 "aprId": "id",
@@ -140,7 +140,7 @@
         {
             "source_table": "sys_dealer_automations",
             "target_table": "automations",
-            "rows": 6,
+            "rows": 59,
             "primary_key": "autoId",
             "columns": {
                 "autoId": "id",
@@ -156,7 +156,7 @@
         {
             "source_table": "sys_dealer_breaks",
             "target_table": "breaks",
-            "rows": 0,
+            "rows": 43,
             "primary_key": "breakId",
             "columns": {
                 "breakId": "id",
@@ -170,7 +170,7 @@
         {
             "source_table": "sys_dealer_categories",
             "target_table": "categories",
-            "rows": 9,
+            "rows": 178,
             "primary_key": "catId",
             "columns": {
                 "catId": "id",
@@ -183,7 +183,7 @@
         {
             "source_table": "sys_dealer_contacts",
             "target_table": "contacts",
-            "rows": 9038,
+            "rows": 28885,
             "primary_key": "contactId",
             "columns": {
                 "contactId": "id",
@@ -208,7 +208,7 @@
         {
             "source_table": "sys_dealer_contact_deposits",
             "target_table": "contact_deposits",
-            "rows": 3,
+            "rows": 19,
             "primary_key": "depositId",
             "columns": {
                 "depositId": "id",
@@ -233,7 +233,7 @@
         {
             "source_table": "sys_dealer_conversations",
             "target_table": "conversations",
-            "rows": 0,
+            "rows": 27,
             "primary_key": "conversationId",
             "columns": {
                 "conversationId": "id",
@@ -247,7 +247,7 @@
         {
             "source_table": "sys_dealer_conversations_messages",
             "target_table": "conversation_messages",
-            "rows": 0,
+            "rows": 81,
             "primary_key": "messageId",
             "columns": {
                 "messageId": "id",
@@ -264,7 +264,7 @@
         {
             "source_table": "sys_dealer_conversations_users",
             "target_table": "conversation_user",
-            "rows": 0,
+            "rows": 89,
             "primary_key": "userId",
             "columns": {
                 "userId": "user_id",
@@ -276,7 +276,7 @@
         {
             "source_table": "sys_dealer_costs",
             "target_table": "costs",
-            "rows": 212,
+            "rows": 1051,
             "primary_key": "costId",
             "columns": {
                 "costId": "id",
@@ -294,7 +294,7 @@
         {
             "source_table": "sys_dealer_custom_categories",
             "target_table": "custom_categories",
-            "rows": 3,
+            "rows": 114,
             "primary_key": "id",
             "columns": {
                 "id": "id",
@@ -307,7 +307,7 @@
         {
             "source_table": "sys_dealer_custom_fields",
             "target_table": "custom_fields",
-            "rows": 4,
+            "rows": 271,
             "primary_key": "customId",
             "columns": {
                 "customId": "id",
@@ -325,7 +325,7 @@
         {
             "source_table": "sys_dealer_email_templates",
             "target_table": "email_templates",
-            "rows": 16,
+            "rows": 304,
             "primary_key": "tempId",
             "columns": {
                 "tempId": "id",
@@ -341,7 +341,7 @@
         {
             "source_table": "sys_dealer_finance_companies",
             "target_table": "finance_companies",
-            "rows": 10,
+            "rows": 345,
             "primary_key": "financeId",
             "columns": {
                 "financeId": "id",
@@ -352,15 +352,15 @@
                 "financeEmail": "email",
                 "financePhoneNumber": "phone_number",
                 "financeSendInvoice": "send_invoice",
-                "financeWarranty": "warranty",
-                "financeXeroId": "xero_id"
+                "financeXeroId": "xero_id",
+                "financeWarranty": "warranty"
             },
             "auto_increment_column": "financeId"
         },
         {
             "source_table": "sys_dealer_integrations",
             "target_table": "integrations",
-            "rows": 27,
+            "rows": 411,
             "primary_key": "intId",
             "columns": {
                 "intId": "id",
@@ -373,7 +373,7 @@
         {
             "source_table": "sys_dealer_job_cards",
             "target_table": "job_cards",
-            "rows": 21283,
+            "rows": 75238,
             "primary_key": "jobId",
             "columns": {
                 "jobId": "id",
@@ -412,7 +412,7 @@
         {
             "source_table": "sys_dealer_job_cards_documents",
             "target_table": "job_cards_documents",
-            "rows": 0,
+            "rows": 165,
             "primary_key": "docId",
             "columns": {
                 "docId": "id",
@@ -430,7 +430,7 @@
         {
             "source_table": "sys_dealer_job_cards_extras",
             "target_table": "job_cards_extras",
-            "rows": 21285,
+            "rows": 75256,
             "primary_key": "extraId",
             "columns": {
                 "extraId": "id",
@@ -451,7 +451,7 @@
                 "extraXeroTracking": "xero_tracking",
                 "extraTechnicianName": "technician_name",
                 "extraFiles": "files",
-                "extraSendToTechinician": "send_to_technician_id",
+                "extraSendToTechinician": "sent_to_technician",
                 "extraApprovedBy": "approved_by_id",
                 "extraSendToApprovalBy": "send_to_approval_by_id",
                 "extraJobDescription": "job_description",
@@ -464,7 +464,7 @@
         {
             "source_table": "sys_dealer_job_cards_faults",
             "target_table": "job_cards_faults",
-            "rows": 19363,
+            "rows": 54473,
             "primary_key": "faultId",
             "columns": {
                 "faultId": "id",
@@ -476,7 +476,7 @@
         {
             "source_table": "sys_dealer_job_cards_lines",
             "target_table": "job_cards_lines",
-            "rows": 98186,
+            "rows": 359875,
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
@@ -491,7 +491,6 @@
                 "lineJobcard": "job_card_id",
                 "lineCode": "code",
                 "lineProcessed": "processed",
-                "lineXeroTracking": "xero_tracking",
                 "lineOrder": "order",
                 "lineAdditionalDescription": "additional_description"
             },
@@ -500,24 +499,24 @@
         {
             "source_table": "sys_dealer_job_cards_logs",
             "target_table": "job_cards_logs",
-            "rows": 221,
+            "rows": 162423,
             "primary_key": "logId",
             "columns": {
-                "logId": "id",
-                "logDealer": "dealer_id",
                 "logUser": "user",
                 "logEvent": "event",
                 "logDate": "date",
                 "logJobcard": "job_card_id",
                 "logNewData": "new_data",
-                "logUpdatedData": "updated_data"
+                "logUpdatedData": "updated_data",
+                "logId": "id",
+                "logDealer": "dealer_id"
             },
             "auto_increment_column": "logId"
         },
         {
             "source_table": "sys_dealer_job_cards_notes_carried_out",
             "target_table": "job_cards_notes_carried_out",
-            "rows": 5,
+            "rows": 3737,
             "primary_key": "noteId",
             "columns": {
                 "noteId": "id",
@@ -529,7 +528,7 @@
         {
             "source_table": "sys_dealer_job_cards_notes_outstanding",
             "target_table": "job_cards_notes_outstanding",
-            "rows": 4,
+            "rows": 1599,
             "primary_key": "noteId",
             "columns": {
                 "noteId": "id",
@@ -541,7 +540,7 @@
         {
             "source_table": "sys_dealer_job_cards_notifications",
             "target_table": "job_cards_notifications",
-            "rows": 3,
+            "rows": 383,
             "primary_key": "notifId",
             "columns": {
                 "notifId": "id",
@@ -557,7 +556,7 @@
         {
             "source_table": "sys_dealer_job_cards_pipelines",
             "target_table": "job_card_pipelines",
-            "rows": 1,
+            "rows": 74,
             "primary_key": "pipelineId",
             "columns": {
                 "pipelineId": "id",
@@ -573,7 +572,7 @@
         {
             "source_table": "sys_dealer_job_cards_templates",
             "target_table": "job_cards_templates",
-            "rows": 11,
+            "rows": 145,
             "primary_key": "tempId",
             "columns": {
                 "tempId": "id",
@@ -588,7 +587,7 @@
         {
             "source_table": "sys_dealer_job_cards_vehicle_details",
             "target_table": "job_cards_vehicle_details",
-            "rows": 8,
+            "rows": 3130,
             "primary_key": "detailId",
             "columns": {
                 "detailId": "id",
@@ -615,7 +614,7 @@
         {
             "source_table": "sys_dealer_keyboards",
             "target_table": "keyboards",
-            "rows": 3,
+            "rows": 27,
             "primary_key": "keyId",
             "columns": {
                 "keyId": "id",
@@ -629,7 +628,7 @@
         {
             "source_table": "sys_dealer_leads",
             "target_table": "leads",
-            "rows": 2,
+            "rows": 35,
             "primary_key": "leadId",
             "columns": {
                 "leadId": "id",
@@ -651,7 +650,7 @@
         {
             "source_table": "sys_dealer_lead_vehicles",
             "target_table": "lead_vehicles",
-            "rows": 1,
+            "rows": 25,
             "primary_key": "leadVehicleId",
             "columns": {
                 "leadVehicleId": "id",
@@ -672,7 +671,7 @@
         {
             "source_table": "sys_dealer_links",
             "target_table": "links",
-            "rows": 55,
+            "rows": 20201,
             "primary_key": "linkId",
             "columns": {
                 "linkId": "id",
@@ -692,7 +691,7 @@
         {
             "source_table": "sys_dealer_models",
             "target_table": "models",
-            "rows": 1324,
+            "rows": 1393,
             "primary_key": "modelId",
             "columns": {
                 "modelId": "id",
@@ -704,7 +703,7 @@
         {
             "source_table": "sys_dealer_notes",
             "target_table": "notes",
-            "rows": 89,
+            "rows": 14944,
             "primary_key": "noteId",
             "columns": {
                 "noteId": "id",
@@ -722,7 +721,7 @@
         {
             "source_table": "sys_dealer_opening_times",
             "target_table": "opening_times",
-            "rows": 257,
+            "rows": 1248,
             "primary_key": "opId",
             "columns": {
                 "opId": "id",
@@ -744,7 +743,7 @@
         {
             "source_table": "sys_dealer_overheads_transactions",
             "target_table": "overheads_transactions",
-            "rows": 1,
+            "rows": 3,
             "primary_key": "transactId",
             "columns": {
                 "transactId": "id",
@@ -763,7 +762,7 @@
         {
             "source_table": "sys_dealer_overheads_transactions_documents",
             "target_table": "overheads_transactions_documents",
-            "rows": 0,
+            "rows": 2,
             "primary_key": "docId",
             "columns": {
                 "docId": "id",
@@ -781,7 +780,7 @@
         {
             "source_table": "sys_dealer_overheads_transactions_lines",
             "target_table": "overheads_transactions_lines",
-            "rows": 1,
+            "rows": 3,
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
@@ -800,7 +799,7 @@
         {
             "source_table": "sys_dealer_pagecheck",
             "target_table": "page_checks",
-            "rows": 1,
+            "rows": 80,
             "primary_key": "id",
             "columns": {
                 "id": "id",
@@ -814,7 +813,7 @@
         {
             "source_table": "sys_dealer_parts",
             "target_table": "parts",
-            "rows": 9324,
+            "rows": 20965,
             "primary_key": "partId",
             "columns": {
                 "partId": "id",
@@ -832,7 +831,7 @@
         {
             "source_table": "sys_dealer_parts_extras",
             "target_table": "parts_extras",
-            "rows": 9324,
+            "rows": 20965,
             "primary_key": "extraId",
             "columns": {
                 "extraId": "id",
@@ -854,7 +853,7 @@
         {
             "source_table": "sys_dealer_parts_purchases",
             "target_table": "parts_purchases",
-            "rows": 34,
+            "rows": 3978,
             "primary_key": "purchId",
             "columns": {
                 "purchId": "id",
@@ -876,7 +875,7 @@
         {
             "source_table": "sys_dealer_parts_purchases_lines",
             "target_table": "parts_purchases_lines",
-            "rows": 204,
+            "rows": 18139,
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
@@ -896,7 +895,7 @@
         {
             "source_table": "sys_dealer_parts_sales",
             "target_table": "parts_sales",
-            "rows": 38,
+            "rows": 3303,
             "primary_key": "saleId",
             "columns": {
                 "saleId": "id",
@@ -910,7 +909,7 @@
                 "saleXeroId": "xero_id",
                 "saleReference": "reference",
                 "saleXeroTracking": "xero_tracking",
-                "saleQuote": "quote_id",
+                "saleQuote": "is_quote",
                 "saleXeroCode": "xero_code"
             },
             "auto_increment_column": "saleId"
@@ -918,7 +917,7 @@
         {
             "source_table": "sys_dealer_parts_sales_lines",
             "target_table": "parts_sales_lines",
-            "rows": 35,
+            "rows": 6578,
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
@@ -939,7 +938,7 @@
         {
             "source_table": "sys_dealer_pipelines_categories",
             "target_table": "job_card_work_categories",
-            "rows": 6,
+            "rows": 16,
             "primary_key": "catId",
             "columns": {
                 "catId": "id",
@@ -954,7 +953,7 @@
         {
             "source_table": "sys_dealer_plans",
             "target_table": "plans",
-            "rows": 11,
+            "rows": 9,
             "primary_key": "planId",
             "columns": {
                 "planId": "id",
@@ -969,7 +968,7 @@
         {
             "source_table": "sys_dealer_quotes",
             "target_table": "quotes",
-            "rows": 1,
+            "rows": 11,
             "primary_key": "quoteId",
             "columns": {
                 "quoteId": "id",
@@ -988,7 +987,7 @@
         {
             "source_table": "sys_dealer_quotes_lines",
             "target_table": "quotes_lines",
-            "rows": 1,
+            "rows": 27,
             "primary_key": "lineId",
             "columns": {
                 "lineId": "id",
@@ -1010,7 +1009,7 @@
         {
             "source_table": "sys_dealer_reminders",
             "target_table": "reminders",
-            "rows": 0,
+            "rows": 11,
             "primary_key": "reminderId",
             "columns": {
                 "reminderId": "id",
@@ -1031,7 +1030,7 @@
         {
             "source_table": "sys_dealer_reminders_users",
             "target_table": "reminder_user",
-            "rows": 0,
+            "rows": 17,
             "primary_key": "reminderId",
             "columns": {
                 "reminderId": "reminder_id",
@@ -1042,7 +1041,7 @@
         {
             "source_table": "sys_dealer_reports",
             "target_table": "reports",
-            "rows": 46,
+            "rows": 607,
             "primary_key": "reportId",
             "columns": {
                 "reportId": "id",
@@ -1061,7 +1060,7 @@
         {
             "source_table": "sys_dealer_sales",
             "target_table": "sales",
-            "rows": 1862,
+            "rows": 15221,
             "primary_key": "saleId",
             "columns": {
                 "saleId": "id",
@@ -1095,7 +1094,7 @@
         {
             "source_table": "sys_dealer_sales_extras",
             "target_table": "sales_extras",
-            "rows": 1891,
+            "rows": 16103,
             "primary_key": "extraId",
             "columns": {
                 "extraId": "id",
@@ -1111,8 +1110,8 @@
                 "extraTradeVehicle": "trade_vehicle_id",
                 "extraCustomFields": "custom_fields",
                 "extraInvoicedMethod": "invoiced_method",
-                "extraXeroTracking": "xero_tracking",
                 "extraDepositPayments": "deposit_payments",
+                "extraXeroTracking": "xero_tracking",
                 "extraCompany": "company"
             },
             "auto_increment_column": null
@@ -1120,7 +1119,7 @@
         {
             "source_table": "sys_dealer_schedule",
             "target_table": "schedules",
-            "rows": 22012,
+            "rows": 51455,
             "primary_key": "eventId",
             "columns": {
                 "eventId": "id",
@@ -1139,7 +1138,7 @@
         {
             "source_table": "sys_dealer_schedule_timelog",
             "target_table": "schedule_time_logs",
-            "rows": 56,
+            "rows": 9003,
             "primary_key": "timeId",
             "columns": {
                 "timeId": "id",
@@ -1155,7 +1154,7 @@
         {
             "source_table": "sys_dealer_subscription",
             "target_table": "subscriptions",
-            "rows": 2,
+            "rows": 98,
             "primary_key": "subsId",
             "columns": {
                 "subsId": "id",
@@ -1171,7 +1170,7 @@
         {
             "source_table": "sys_dealer_target_hours",
             "target_table": "target_hours",
-            "rows": 169,
+            "rows": 3940,
             "primary_key": "targetId",
             "columns": {
                 "targetId": "id",
@@ -1190,7 +1189,7 @@
         {
             "source_table": "sys_dealer_vat_types",
             "target_table": "vat_types",
-            "rows": 28,
+            "rows": 738,
             "primary_key": "vatId",
             "columns": {
                 "vatId": "id",
@@ -1208,7 +1207,7 @@
         {
             "source_table": "sys_dealer_vehicles",
             "target_table": "vehicles",
-            "rows": 1794,
+            "rows": 18174,
             "primary_key": "vehicleId",
             "columns": {
                 "vehicleId": "id",
@@ -1247,7 +1246,7 @@
         {
             "source_table": "sys_dealer_vehicle_documents",
             "target_table": "vehicle_documents",
-            "rows": 4,
+            "rows": 693,
             "primary_key": "docId",
             "columns": {
                 "docId": "id",
@@ -1265,7 +1264,7 @@
         {
             "source_table": "sys_dealer_vehicle_extras",
             "target_table": "vehicle_extras",
-            "rows": 1769,
+            "rows": 21708,
             "primary_key": "extraId",
             "columns": {
                 "extraId": "id",
@@ -1297,10 +1296,10 @@
                 "extraIncVATPriceAPI": "inc_vat_price_api",
                 "extraFinanceOptionAPI": "finance_option_api",
                 "extraEmissions": "emissions",
+                "extraMPG": "mpg",
                 "extraOwners": "owners",
                 "extraDoors": "doors",
                 "extraBHP": "bhp",
-                "extraMPG": "mpg",
                 "extraSeats": "seats",
                 "extraRoadTax": "road_tax",
                 "extraTaxClass": "tax_class",
@@ -1314,7 +1313,7 @@
         {
             "source_table": "sys_dealer_vehicle_logs",
             "target_table": "vehicle_logs",
-            "rows": 0,
+            "rows": 3562,
             "primary_key": "logId",
             "columns": {
                 "logId": "id",
@@ -1340,16 +1339,16 @@
         {
             "source_table": "sys_dealer_vehicle_type",
             "target_table": "vehicle_types",
-            "rows": 13,
+            "rows": 298,
             "primary_key": "typeId",
             "columns": {
                 "typeId": "id",
                 "type": "type",
                 "typeDealer": "dealer_id",
                 "typeStatus": "status",
-                "typeName": "name",
                 "typeXeroPCode": "xero_p_code",
                 "typeXeroSCode": "xero_s_code",
+                "typeName": "name",
                 "typeIncludeCurrentStockCalc": "include_current_stock_calc",
                 "typeIncludeDaysInStockCalc": "include_days_in_stock_calc",
                 "typeIncludeVehicleStockCalc": "include_vehicle_stock_calc",
@@ -1361,7 +1360,7 @@
         {
             "source_table": "sys_dealer_vehicle_type_logs",
             "target_table": "vehicle_type_logs",
-            "rows": 17,
+            "rows": 32,
             "primary_key": "logId",
             "columns": {
                 "logId": "id",
@@ -1376,7 +1375,7 @@
         {
             "source_table": "sys_dealer_views",
             "target_table": "views",
-            "rows": 49,
+            "rows": 587,
             "primary_key": "viewId",
             "columns": {
                 "viewId": "id",
@@ -1411,7 +1410,7 @@
         {
             "source_table": "sys_error_logs",
             "target_table": "error_logs",
-            "rows": 75,
+            "rows": 2675,
             "primary_key": "errId",
             "columns": {
                 "errId": "id",
@@ -1486,7 +1485,7 @@
         {
             "source_table": "sys_new_dealers_request",
             "target_table": "new_dealer_requests",
-            "rows": 0,
+            "rows": 16,
             "primary_key": "dealerId",
             "columns": {
                 "dealerId": "id",
@@ -1517,7 +1516,7 @@
         {
             "source_table": "sys_options",
             "target_table": "options",
-            "rows": 30,
+            "rows": 35,
             "primary_key": "optionId",
             "columns": {
                 "optionId": "id",
@@ -1579,7 +1578,7 @@
         {
             "source_table": "sys_sites",
             "target_table": "sites",
-            "rows": 1,
+            "rows": 2,
             "primary_key": "siteId",
             "columns": {
                 "siteId": "id",
@@ -1613,7 +1612,7 @@
         {
             "source_table": "sys_users",
             "target_table": "users",
-            "rows": 49,
+            "rows": 417,
             "primary_key": "userId",
             "columns": {
                 "userId": "id",

@@ -8,6 +8,13 @@ class JobCardExtra extends LegacyModel
 {
     protected $table = 'job_cards_extras';
 
+    protected function casts(): array
+    {
+        return [
+            'sent_to_technician' => 'boolean',
+        ];
+    }
+
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'approved_by_id', 'id');
@@ -21,11 +28,6 @@ class JobCardExtra extends LegacyModel
     public function sendToApprovalBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'send_to_approval_by_id', 'id');
-    }
-
-    public function sendToTechnician(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'send_to_technician_id', 'id');
     }
 
     public function technician(): BelongsTo

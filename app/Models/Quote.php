@@ -19,11 +19,6 @@ class Quote extends LegacyModel
         return $this->belongsTo(Lead::class, 'lead_id', 'id');
     }
 
-    public function partSales(): HasMany
-    {
-        return $this->hasMany(PartSale::class, 'quote_id', 'id');
-    }
-
     public function quoteLines(): HasMany
     {
         return $this->hasMany(QuoteLine::class, 'quote_id', 'id');

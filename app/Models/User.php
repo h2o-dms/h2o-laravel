@@ -266,11 +266,6 @@ class User extends Authenticatable
         return $this->hasMany(JobCardExtra::class, 'send_to_approval_by_id', 'id');
     }
 
-    public function jobCardExtrasSentToTechnician(): HasMany
-    {
-        return $this->hasMany(JobCardExtra::class, 'send_to_technician_id', 'id');
-    }
-
     public function jobCardPipelines(): HasMany
     {
         return $this->hasMany(JobCardPipeline::class, 'user_id', 'id');

@@ -77,7 +77,6 @@ class GenerateLegacyModels extends Command
         'job_cards_notes_outstanding.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard', 'reverse' => 'outstandingNotes'],
         'job_cards_notifications.closed_by_id' => ['table' => 'users', 'relation' => 'closedBy', 'reverse' => 'closedJobCardNotifications'],
         'job_cards_extras.technician_id' => ['table' => 'users', 'relation' => 'technician', 'reverse' => 'jobCardExtrasAsTechnician'],
-        'job_cards_extras.send_to_technician_id' => ['table' => 'users', 'relation' => 'sendToTechnician', 'reverse' => 'jobCardExtrasSentToTechnician'],
         'job_cards_extras.approved_by_id' => ['table' => 'users', 'relation' => 'approvedBy', 'reverse' => 'approvedJobCardExtras'],
         'job_cards_extras.send_to_approval_by_id' => ['table' => 'users', 'relation' => 'sendToApprovalBy', 'reverse' => 'jobCardExtrasSentToApproval'],
         'schedules.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard'],

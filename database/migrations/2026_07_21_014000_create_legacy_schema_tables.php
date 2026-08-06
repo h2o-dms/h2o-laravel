@@ -48,14 +48,14 @@ CREATE TABLE `dealers` (
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `default_payment` varchar(255) DEFAULT NULL,
   `invoice` varchar(2000) NOT NULL DEFAULT '{}',
+  `simi` int(1) DEFAULT 0,
   `subscription_id` int(11) NOT NULL DEFAULT 0,
-  `simi` int(11) DEFAULT 0,
   `price_check` int(11) NOT NULL DEFAULT 15,
   `closed_pipeline_enabled` int(11) NOT NULL DEFAULT 0,
   `lifts` int(11) DEFAULT 0,
   `ready_for_sale` varchar(4) NOT NULL DEFAULT 'no',
-  `stock_balance` varchar(4) NOT NULL DEFAULT 'no',
-  `currency` varchar(3) DEFAULT 'EUR',
+  `stock_balance` varchar(5) NOT NULL DEFAULT 'no',
+  `currency` varchar(3) NOT NULL DEFAULT 'EUR',
   `multi_address` varchar(2200) NOT NULL DEFAULT '{}',
   `warranty_doc_path` varchar(300) DEFAULT NULL,
   `active_period_start` date DEFAULT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE `absences` (
   `type` varchar(100) DEFAULT NULL,
   `start_date` date DEFAULT NULL,
   `end_date` date DEFAULT NULL,
-  `description` varchar(100) DEFAULT NULL,
+  `description` varchar(255) DEFAULT NULL,
   `start_time` time DEFAULT NULL,
   `end_time` time DEFAULT NULL,
   PRIMARY KEY (`id`)
@@ -88,14 +88,14 @@ SQL);
         DB::unprepared(<<<'SQL'
 CREATE TABLE `api_logs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `date` timestamp NULL DEFAULT NULL,
-  `dealer_id` int(11) DEFAULT NULL,
-  `ip` varchar(15) DEFAULT NULL,
-  `request` text DEFAULT NULL,
-  `response` longtext DEFAULT NULL,
-  `status` int(11) DEFAULT NULL,
+  `date` timestamp NOT NULL DEFAULT current_timestamp(),
+  `dealer_id` int(11) NOT NULL,
+  `ip` varchar(15) NOT NULL,
+  `request` text NOT NULL,
+  `response` text NOT NULL,
+  `status` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -174,7 +174,7 @@ CREATE TABLE `contacts` (
   `type` varchar(35) NOT NULL DEFAULT 'supplier',
   `custom` varchar(2000) NOT NULL DEFAULT '{}',
   `xero_id` varchar(255) DEFAULT NULL,
-  `mobile` varchar(100) DEFAULT NULL,
+  `mobile` varchar(255) DEFAULT NULL,
   `name` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -188,7 +188,7 @@ CREATE TABLE `contact_deposits` (
   `user_id` int(11) NOT NULL,
   `user_name` varchar(100) DEFAULT NULL,
   `amount` decimal(10,2) NOT NULL DEFAULT 0.00,
-  `note` varchar(50) DEFAULT NULL,
+  `note` varchar(25) DEFAULT NULL,
   `cost_code` varchar(50) NOT NULL,
   `bank_code` varchar(50) DEFAULT NULL,
   `bank_name` varchar(255) DEFAULT NULL,
@@ -204,7 +204,7 @@ CREATE TABLE `contact_deposits` (
   KEY `depositUser` (`user_id`),
   KEY `depositXeroStatus` (`xero_status`),
   KEY `depositStatus` (`status`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -308,8 +308,8 @@ CREATE TABLE `finance_companies` (
   `email` varchar(100) DEFAULT NULL,
   `phone_number` varchar(100) DEFAULT NULL,
   `send_invoice` varchar(3) DEFAULT '',
-  `warranty` tinyint(1) NOT NULL DEFAULT 0,
   `xero_id` varchar(255) DEFAULT NULL,
+  `warranty` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
@@ -349,8 +349,8 @@ CREATE TABLE `job_cards` (
   `xero_id` varchar(255) DEFAULT NULL,
   `vehicle_model` varchar(255) DEFAULT NULL,
   `archived` int(11) NOT NULL DEFAULT 0,
-  `vehicle_engine` varchar(100) DEFAULT NULL,
-  `vehicle_fuel` varchar(100) DEFAULT NULL,
+  `vehicle_engine` varchar(10) DEFAULT NULL,
+  `vehicle_fuel` varchar(50) DEFAULT NULL,
   `date_first_reg` date DEFAULT NULL,
   `job_card_pipeline_id` int(11) DEFAULT NULL,
   `job_card_work_category_id` int(11) DEFAULT NULL,
@@ -396,9 +396,9 @@ CREATE TABLE `job_cards_extras` (
   `xero_tracking` longtext DEFAULT NULL,
   `technician_name` varchar(255) DEFAULT NULL,
   `files` varchar(1000) NOT NULL DEFAULT '[]',
-  `send_to_technician_id` int(11) NOT NULL DEFAULT 0,
-  `approved_by_id` int(11) DEFAULT NULL,
-  `send_to_approval_by_id` int(11) DEFAULT NULL,
+  `sent_to_technician` tinyint(1) NOT NULL DEFAULT 0,
+  `approved_by_id` int(5) DEFAULT NULL,
+  `send_to_approval_by_id` int(5) DEFAULT NULL,
   `job_description` varchar(2000) DEFAULT NULL,
   `tyres_info` varchar(200) DEFAULT NULL,
   `advisor_notes` varchar(2000) DEFAULT NULL,
@@ -411,7 +411,7 @@ SQL);
 CREATE TABLE `job_cards_faults` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_card_id` int(11) NOT NULL,
-  `description` varchar(2000) NOT NULL,
+  `description` varchar(1000) NOT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
@@ -430,23 +430,23 @@ CREATE TABLE `job_cards_lines` (
   `job_card_id` int(11) NOT NULL,
   `code` varchar(255) NOT NULL,
   `processed` int(11) NOT NULL DEFAULT 0,
-  `xero_tracking` longtext DEFAULT NULL,
   `order` int(11) NOT NULL DEFAULT 0,
-  `additional_description` varchar(100) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  `additional_description` varchar(10000) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `sys_dealer_job_cards_lines_lineJobcard_IDX` (`job_card_id`,`item_id`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE TABLE `job_cards_logs` (
-  `id` int(11) NOT NULL AUTO_INCREMENT,
-  `dealer_id` int(11) NOT NULL,
   `user` varchar(100) DEFAULT NULL,
   `event` varchar(100) DEFAULT NULL,
   `date` datetime DEFAULT NULL,
-  `job_card_id` int(11) DEFAULT NULL,
+  `job_card_id` int(11) NOT NULL,
   `new_data` text DEFAULT NULL,
   `updated_data` text DEFAULT NULL,
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `dealer_id` int(11) NOT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
@@ -455,18 +455,18 @@ SQL);
 CREATE TABLE `job_cards_notes_carried_out` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_id` int(11) NOT NULL,
-  `description` varchar(5000) NOT NULL,
+  `description` varchar(1000) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE TABLE `job_cards_notes_outstanding` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `job_id` int(11) NOT NULL,
-  `description` varchar(1000) DEFAULT NULL,
+  `description` varchar(2000) DEFAULT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -477,9 +477,9 @@ CREATE TABLE `job_cards_notifications` (
   `is_active` tinyint(4) DEFAULT 1,
   `closed_by_id` int(11) DEFAULT NULL,
   `closed_at` datetime DEFAULT NULL,
-  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `created_at` timestamp NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -487,9 +487,9 @@ CREATE TABLE `job_card_pipelines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) DEFAULT NULL,
   `dealer_id` int(11) NOT NULL,
-  `status` varchar(100) DEFAULT 'active',
+  `status` varchar(20) DEFAULT 'active',
   `user_id` int(11) DEFAULT NULL,
-  `is_default` int(11) DEFAULT 0,
+  `is_default` tinyint(1) DEFAULT 0,
   `job_status` varchar(10) DEFAULT 'active',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
@@ -561,7 +561,7 @@ CREATE TABLE `leads` (
   KEY `sys_dealer_leads_leadDealer_IDX` (`dealer_id`) USING BTREE,
   KEY `sys_dealer_leads_leadSalesperson_IDX` (`salesperson_id`) USING BTREE,
   KEY `sys_dealer_leads_leadType_IDX` (`type`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -581,7 +581,7 @@ CREATE TABLE `lead_vehicles` (
   PRIMARY KEY (`id`),
   KEY `sys_dealer_lead_vehicles_leadVehicleDealer_Lead_IDX` (`dealer_id`,`lead_id`,`saved`) USING BTREE,
   KEY `sys_dealer_lead_vehicles_leadVehicleDealer_Vehicle_IDX` (`dealer_id`,`vehicle_id`,`saved`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -598,7 +598,7 @@ CREATE TABLE `links` (
   `vehicle_id` int(11) DEFAULT NULL,
   `previous_registration` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `linkRegistration` (`registration`)
+  KEY `linkRegistration` (`registration`) USING BTREE
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
 
@@ -631,12 +631,12 @@ CREATE TABLE `opening_times` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `dealer_id` int(11) NOT NULL,
   `title` int(11) DEFAULT NULL,
-  `start` datetime NOT NULL,
-  `end` datetime NOT NULL,
+  `start` datetime DEFAULT NULL,
+  `end` datetime DEFAULT NULL,
   `notes` varchar(100) DEFAULT NULL,
   `color` varchar(100) DEFAULT NULL,
   `group_id` varchar(20) DEFAULT NULL,
-  `type` varchar(100) DEFAULT NULL,
+  `type` varchar(100) NOT NULL DEFAULT 'open',
   `status` varchar(100) NOT NULL DEFAULT 'active',
   `duration` decimal(5,2) DEFAULT 0.00,
   `date` datetime DEFAULT NULL,
@@ -659,7 +659,7 @@ CREATE TABLE `overheads_transactions` (
   `update_date` datetime DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   UNIQUE KEY `sys_dealer_overheads_transactions_transactId_IDX` (`id`) USING BTREE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -674,7 +674,7 @@ CREATE TABLE `overheads_transactions_documents` (
   `created_by_id` int(11) DEFAULT NULL,
   `dealer_id` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -690,14 +690,14 @@ CREATE TABLE `overheads_transactions_lines` (
   `total` decimal(10,2) NOT NULL,
   `xero_code` varchar(255) DEFAULT '200',
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
 CREATE TABLE `page_checks` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) DEFAULT NULL,
-  `page` varchar(100) DEFAULT NULL,
+  `page` varchar(150) DEFAULT NULL,
   `dealer_id` int(11) DEFAULT NULL,
   `timestamp` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
@@ -727,11 +727,11 @@ CREATE TABLE `parts_extras` (
   `bin_number` varchar(255) DEFAULT NULL,
   `cost_price` decimal(10,2) NOT NULL,
   `price` decimal(10,2) NOT NULL,
-  `retail_vat` decimal(10,2) NOT NULL,
-  `service_vat` decimal(10,2) NOT NULL,
+  `retail_vat` decimal(4,2) NOT NULL DEFAULT 23.00,
+  `service_vat` decimal(4,2) NOT NULL DEFAULT 13.50,
   `custom` varchar(2000) NOT NULL DEFAULT '{}',
   `xero_p_code` varchar(255) DEFAULT '200',
-  `xero_s_code` varchar(100) DEFAULT '205',
+  `xero_s_code` varchar(255) DEFAULT '205',
   `retail_price` decimal(10,2) NOT NULL,
   `xero_c_code` varchar(100) DEFAULT '205',
   PRIMARY KEY (`id`)
@@ -767,7 +767,7 @@ CREATE TABLE `parts_purchases_lines` (
   `part_id` int(11) NOT NULL,
   `cost` decimal(10,2) NOT NULL,
   `total` decimal(10,2) NOT NULL,
-  `additional_description` varchar(100) DEFAULT NULL,
+  `additional_description` varchar(255) DEFAULT NULL,
   `xero_code` varchar(100) DEFAULT NULL,
   `vat` decimal(10,2) NOT NULL,
   PRIMARY KEY (`id`)
@@ -785,9 +785,9 @@ CREATE TABLE `parts_sales` (
   `contact_id` int(11) NOT NULL,
   `contact_name` varchar(255) NOT NULL,
   `xero_id` varchar(255) DEFAULT NULL,
-  `reference` varchar(100) DEFAULT NULL,
+  `reference` varchar(255) DEFAULT NULL,
   `xero_tracking` longtext DEFAULT NULL,
-  `quote_id` int(11) DEFAULT 0,
+  `is_quote` tinyint(1) DEFAULT 0,
   `xero_code` varchar(100) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -798,7 +798,7 @@ CREATE TABLE `parts_sales_lines` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `sale_id` int(11) NOT NULL,
   `part_id` int(11) NOT NULL,
-  `qty` int(11) NOT NULL,
+  `qty` decimal(10,2) NOT NULL,
   `price` decimal(10,2) NOT NULL,
   `vat` decimal(10,2) NOT NULL,
   `total` decimal(10,2) NOT NULL,
@@ -817,8 +817,8 @@ CREATE TABLE `job_card_work_categories` (
   `name` varchar(100) NOT NULL,
   `legacy_dealer_id` int(11) DEFAULT NULL,
   `status` varchar(100) NOT NULL DEFAULT 'active',
-  `job_status` varchar(100) NOT NULL DEFAULT 'active',
-  `mandatory` int(11) NOT NULL DEFAULT 0,
+  `job_status` varchar(20) NOT NULL DEFAULT 'active',
+  `mandatory` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
@@ -911,7 +911,7 @@ CREATE TABLE `reports` (
   `status` varchar(35) NOT NULL DEFAULT 'active',
   `fields` varchar(3000) NOT NULL DEFAULT '[]',
   `rules` text NOT NULL,
-  `share` varchar(100) DEFAULT NULL,
+  `share` varchar(1000) DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
@@ -962,8 +962,8 @@ CREATE TABLE `sales_extras` (
   `trade_vehicle_id` int(11) NOT NULL DEFAULT 0,
   `custom_fields` varchar(3000) NOT NULL DEFAULT '{}',
   `invoiced_method` varchar(2000) NOT NULL DEFAULT '{}',
-  `xero_tracking` longtext DEFAULT NULL,
   `deposit_payments` varchar(1000) NOT NULL DEFAULT '{}',
+  `xero_tracking` longtext DEFAULT NULL,
   `company` varchar(100) DEFAULT '',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
@@ -1051,7 +1051,7 @@ CREATE TABLE `vehicles` (
   `chassis` varchar(255) NOT NULL,
   `reg_book` varchar(255) NOT NULL,
   `status` varchar(35) NOT NULL,
-  `purchase_price` decimal(10,2) NOT NULL,
+  `purchase_price` decimal(10,2) NOT NULL DEFAULT 0.00,
   `vat_type_id` int(11) NOT NULL,
   `dealer_id` int(11) NOT NULL,
   `date_bought` datetime NOT NULL DEFAULT current_timestamp(),
@@ -1060,7 +1060,7 @@ CREATE TABLE `vehicles` (
   `stock_number` int(11) NOT NULL,
   `supplier_id` int(11) NOT NULL,
   `sticker_price` decimal(10,2) NOT NULL,
-  `category_id` int(11) NOT NULL,
+  `category_id` int(11) NOT NULL DEFAULT 0,
   `make_name` varchar(255) NOT NULL,
   `model_name` varchar(255) NOT NULL,
   `supplier_name` varchar(255) NOT NULL,
@@ -1070,7 +1070,7 @@ CREATE TABLE `vehicles` (
   `xero_id` varchar(255) DEFAULT NULL,
   `total_cost` decimal(10,2) NOT NULL DEFAULT 0.00,
   `total_cost_inc_vat` decimal(10,2) DEFAULT NULL,
-  `archive` int(11) DEFAULT 0,
+  `archive` tinyint(1) DEFAULT 0,
   `archive_reason` varchar(100) DEFAULT NULL,
   `archive_by` varchar(100) DEFAULT NULL,
   `type_id` int(11) DEFAULT NULL,
@@ -1091,7 +1091,7 @@ CREATE TABLE `vehicle_documents` (
   `dealer_id` int(11) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `docVehicle` (`vehicle_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);
 
         DB::unprepared(<<<'SQL'
@@ -1105,13 +1105,13 @@ CREATE TABLE `vehicle_extras` (
   `nct_expiry` datetime DEFAULT NULL,
   `stocking_balance` varchar(10) DEFAULT NULL,
   `stock_provision` varchar(10) DEFAULT NULL,
-  `year` int(11) NOT NULL,
+  `year` int(11) DEFAULT NULL,
   `fuel` varchar(35) NOT NULL,
   `odometer` int(11) NOT NULL,
   `odometer_type` varchar(35) NOT NULL,
   `key_location` int(11) NOT NULL,
   `key_position` int(11) NOT NULL,
-  `advertise` varchar(10) NOT NULL,
+  `advertise` varchar(10) NOT NULL DEFAULT 'no',
   `imported` varchar(10) NOT NULL,
   `import_data` varchar(2000) NOT NULL DEFAULT '{}',
   `custom` varchar(2000) NOT NULL DEFAULT '{}',
@@ -1125,10 +1125,10 @@ CREATE TABLE `vehicle_extras` (
   `inc_vat_price_api` decimal(10,2) DEFAULT NULL,
   `finance_option_api` varchar(2000) DEFAULT '{}',
   `emissions` varchar(11) DEFAULT NULL,
+  `mpg` varchar(3) DEFAULT NULL,
   `owners` varchar(2) DEFAULT NULL,
   `doors` varchar(2) DEFAULT NULL,
-  `bhp` varchar(3) DEFAULT NULL,
-  `mpg` varchar(3) DEFAULT NULL,
+  `bhp` varchar(5) DEFAULT NULL,
   `seats` varchar(2) DEFAULT NULL,
   `road_tax` varchar(4) DEFAULT NULL,
   `tax_class` varchar(100) DEFAULT NULL,
@@ -1161,13 +1161,13 @@ CREATE TABLE `vehicle_logs` (
   `date` datetime NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `vehicle_lookup` (`dealer_id`,`vehicle_id`),
-  KEY `field_lookup` (`field`),
-  KEY `date_lookup` (`date`),
   KEY `stock_lookup` (`vehicle_stock_number`),
+  KEY `field_lookup` (`field`),
   KEY `field_label_lookup` (`field_label`),
   KEY `value_type_lookup` (`value_type`),
   KEY `user_lookup` (`user_id`),
-  KEY `report_lookup` (`dealer_id`,`field`,`date`)
+  KEY `report_lookup` (`dealer_id`,`field`,`date`),
+  KEY `date_lookup` (`date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SQL);
 
@@ -1177,9 +1177,9 @@ CREATE TABLE `vehicle_types` (
   `type` varchar(100) NOT NULL,
   `dealer_id` int(11) DEFAULT NULL,
   `status` varchar(100) NOT NULL DEFAULT 'active',
-  `name` varchar(100) DEFAULT NULL,
   `xero_p_code` varchar(100) DEFAULT NULL,
   `xero_s_code` varchar(100) DEFAULT NULL,
+  `name` varchar(100) DEFAULT NULL,
   `include_current_stock_calc` tinyint(1) NOT NULL DEFAULT 1,
   `include_days_in_stock_calc` tinyint(1) NOT NULL DEFAULT 1,
   `include_vehicle_stock_calc` tinyint(1) NOT NULL DEFAULT 1,
@@ -1211,7 +1211,7 @@ CREATE TABLE `views` (
   `created_date` timestamp NOT NULL DEFAULT current_timestamp(),
   `section` varchar(255) NOT NULL,
   `fields` varchar(2000) NOT NULL DEFAULT '{}',
-  `share` varchar(300) DEFAULT '[]',
+  `share` varchar(255) DEFAULT '[]',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
 SQL);
@@ -1306,7 +1306,7 @@ CREATE TABLE `new_dealer_requests` (
   `name` varchar(100) NOT NULL,
   `email` varchar(100) NOT NULL,
   `phone` varchar(100) NOT NULL,
-  `created` int(11) NOT NULL DEFAULT 0,
+  `created` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8 COLLATE=utf8_general_ci;
 SQL);

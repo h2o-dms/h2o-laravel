@@ -9,6 +9,13 @@ class PartSale extends LegacyModel
 {
     protected $table = 'parts_sales';
 
+    protected function casts(): array
+    {
+        return [
+            'is_quote' => 'boolean',
+        ];
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'contact_id', 'id');
@@ -22,10 +29,5 @@ class PartSale extends LegacyModel
     public function partSaleLines(): HasMany
     {
         return $this->hasMany(PartSaleLine::class, 'sale_id', 'id');
-    }
-
-    public function quote(): BelongsTo
-    {
-        return $this->belongsTo(Quote::class, 'quote_id', 'id');
     }
 }

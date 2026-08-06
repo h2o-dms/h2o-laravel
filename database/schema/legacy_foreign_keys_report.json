@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-04T15:31:33.313777Z",
+    "generated_at": "2026-08-06T10:12:36.302757Z",
     "connection": "mysql",
     "legacy_connection": "legacy_mysql",
     "applied_foreign_keys": [
@@ -11,19 +11,12 @@
             "name": "absences_dealer_id_foreign"
         },
         {
-            "table": "absences",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "absences_user_id_foreign"
-        },
-        {
             "table": "api_logs",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
             "name": "api_logs_dealer_id_foreign",
-            "zero_value_rows": "12",
+            "zero_value_rows": "35",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -31,21 +24,8 @@
             "column": "cost_id",
             "references": "costs",
             "references_column": "id",
-            "name": "applied_costs_cost_id_foreign"
-        },
-        {
-            "table": "applied_costs",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "applied_costs_dealer_id_foreign"
-        },
-        {
-            "table": "applied_costs",
-            "column": "vehicle_id",
-            "references": "vehicles",
-            "references_column": "id",
-            "name": "applied_costs_vehicle_id_foreign"
+            "name": "applied_costs_cost_id_foreign",
+            "zero_value_rows": "15"
         },
         {
             "table": "automations",
@@ -53,7 +33,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "automations_dealer_id_foreign",
-            "orphan_rows": "4",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -62,13 +41,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "breaks_dealer_id_foreign"
-        },
-        {
-            "table": "categories",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "categories_dealer_id_foreign"
         },
         {
             "table": "contact_deposits",
@@ -90,13 +62,6 @@
             "references": "users",
             "references_column": "id",
             "name": "contact_deposits_user_id_foreign"
-        },
-        {
-            "table": "contacts",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "contacts_dealer_id_foreign"
         },
         {
             "table": "contents",
@@ -141,34 +106,11 @@
             "name": "conversations_dealer_id_foreign"
         },
         {
-            "table": "costs",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "costs_dealer_id_foreign"
-        },
-        {
-            "table": "custom_categories",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "custom_categories_dealer_id_foreign"
-        },
-        {
-            "table": "custom_fields",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "custom_fields_dealer_id_foreign"
-        },
-        {
             "table": "dealers",
             "column": "subscription_id",
             "references": "subscriptions",
             "references_column": "id",
             "name": "dealers_subscription_id_foreign",
-            "zero_value_rows": "2",
-            "orphan_rows": "2",
             "cleanup_action": "nullify_invalid_references"
         },
         {
@@ -177,8 +119,7 @@
             "references": "dealers",
             "references_column": "id",
             "name": "email_templates_dealer_id_foreign",
-            "zero_value_rows": "1",
-            "orphan_rows": "2",
+            "orphan_rows": "12",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -187,7 +128,8 @@
             "references": "dealers",
             "references_column": "id",
             "name": "error_logs_dealer_id_foreign",
-            "zero_value_rows": "14",
+            "zero_value_rows": "597",
+            "orphan_rows": "34",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -196,21 +138,7 @@
             "references": "users",
             "references_column": "id",
             "name": "error_logs_user_id_foreign",
-            "zero_value_rows": "14"
-        },
-        {
-            "table": "finance_companies",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "finance_companies_dealer_id_foreign"
-        },
-        {
-            "table": "integrations",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "integrations_dealer_id_foreign"
+            "zero_value_rows": "199"
         },
         {
             "table": "job_card_pipelines",
@@ -232,22 +160,15 @@
             "references": "contacts",
             "references_column": "id",
             "name": "job_cards_contact_id_foreign",
-            "zero_value_rows": "4099"
+            "zero_value_rows": "12970"
         },
         {
             "table": "job_cards",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
-            "name": "job_cards_dealer_id_foreign"
-        },
-        {
-            "table": "job_cards",
-            "column": "job_card_pipeline_id",
-            "references": "job_card_pipelines",
-            "references_column": "id",
-            "name": "job_cards_job_card_pipeline_id_foreign",
-            "zero_value_rows": "8"
+            "name": "job_cards_dealer_id_foreign",
+            "zero_value_rows": "1"
         },
         {
             "table": "job_cards",
@@ -255,7 +176,7 @@
             "references": "job_card_work_categories",
             "references_column": "id",
             "name": "job_cards_job_card_work_category_id_foreign",
-            "zero_value_rows": "8"
+            "zero_value_rows": "534"
         },
         {
             "table": "job_cards",
@@ -263,7 +184,7 @@
             "references": "vehicles",
             "references_column": "id",
             "name": "job_cards_vehicle_id_foreign",
-            "zero_value_rows": "19080"
+            "zero_value_rows": "63483"
         },
         {
             "table": "job_cards",
@@ -271,7 +192,7 @@
             "references": "finance_companies",
             "references_column": "id",
             "name": "job_cards_warranty_partner_id_foreign",
-            "zero_value_rows": "2"
+            "zero_value_rows": "3787"
         },
         {
             "table": "job_cards_documents",
@@ -296,42 +217,12 @@
         },
         {
             "table": "job_cards_extras",
-            "column": "approved_by_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "job_cards_extras_approved_by_id_foreign"
-        },
-        {
-            "table": "job_cards_extras",
             "column": "id",
             "references": "job_cards",
             "references_column": "id",
             "name": "job_cards_extras_id_foreign",
-            "orphan_rows": "2",
+            "orphan_rows": "18",
             "cleanup_action": "delete_orphan_rows"
-        },
-        {
-            "table": "job_cards_extras",
-            "column": "send_to_approval_by_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "job_cards_extras_send_to_approval_by_id_foreign"
-        },
-        {
-            "table": "job_cards_extras",
-            "column": "send_to_technician_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "job_cards_extras_send_to_technician_id_foreign",
-            "zero_value_rows": "21272"
-        },
-        {
-            "table": "job_cards_extras",
-            "column": "technician_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "job_cards_extras_technician_id_foreign",
-            "zero_value_rows": "17034"
         },
         {
             "table": "job_cards_faults",
@@ -339,7 +230,6 @@
             "references": "job_cards",
             "references_column": "id",
             "name": "job_cards_faults_job_card_id_foreign",
-            "orphan_rows": "1",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -348,7 +238,7 @@
             "references": "job_cards",
             "references_column": "id",
             "name": "job_cards_lines_job_card_id_foreign",
-            "orphan_rows": "36",
+            "orphan_rows": "18",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -364,7 +254,7 @@
             "references": "job_cards",
             "references_column": "id",
             "name": "job_cards_logs_job_card_id_foreign",
-            "orphan_rows": "1",
+            "orphan_rows": "19",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -394,13 +284,6 @@
             "references": "dealers",
             "references_column": "id",
             "name": "job_cards_notifications_dealer_id_foreign"
-        },
-        {
-            "table": "job_cards_templates",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "job_cards_templates_dealer_id_foreign"
         },
         {
             "table": "job_cards_vehicle_details",
@@ -456,21 +339,24 @@
             "column": "salesperson_id",
             "references": "users",
             "references_column": "id",
-            "name": "leads_salesperson_id_foreign"
+            "name": "leads_salesperson_id_foreign",
+            "zero_value_rows": "10"
         },
         {
             "table": "links",
             "column": "contact_id",
             "references": "contacts",
             "references_column": "id",
-            "name": "links_contact_id_foreign"
+            "name": "links_contact_id_foreign",
+            "zero_value_rows": "23"
         },
         {
             "table": "links",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
-            "name": "links_dealer_id_foreign"
+            "name": "links_dealer_id_foreign",
+            "zero_value_rows": "1"
         },
         {
             "table": "links",
@@ -506,7 +392,7 @@
             "references": "vehicles",
             "references_column": "id",
             "name": "notes_vehicle_id_foreign",
-            "zero_value_rows": "25"
+            "zero_value_rows": "866"
         },
         {
             "table": "opening_times",
@@ -558,20 +444,6 @@
             "name": "overheads_transactions_lines_transaction_id_foreign"
         },
         {
-            "table": "page_checks",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "page_checks_dealer_id_foreign"
-        },
-        {
-            "table": "page_checks",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "page_checks_user_id_foreign"
-        },
-        {
             "table": "pages",
             "column": "layout_id",
             "references": "layouts",
@@ -595,24 +467,10 @@
         },
         {
             "table": "parts",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "parts_dealer_id_foreign"
-        },
-        {
-            "table": "parts",
             "column": "last_supplier_id",
             "references": "contacts",
             "references_column": "id",
             "name": "parts_last_supplier_id_foreign"
-        },
-        {
-            "table": "parts_extras",
-            "column": "id",
-            "references": "parts",
-            "references_column": "id",
-            "name": "parts_extras_id_foreign"
         },
         {
             "table": "parts_purchases",
@@ -634,38 +492,23 @@
             "references": "parts",
             "references_column": "id",
             "name": "parts_purchases_lines_part_id_foreign",
-            "orphan_rows": "32",
             "cleanup_action": "nullify_invalid_references"
-        },
-        {
-            "table": "parts_purchases_lines",
-            "column": "purchase_id",
-            "references": "parts_purchases",
-            "references_column": "id",
-            "name": "parts_purchases_lines_purchase_id_foreign"
         },
         {
             "table": "parts_sales",
             "column": "contact_id",
             "references": "contacts",
             "references_column": "id",
-            "name": "parts_sales_contact_id_foreign"
+            "name": "parts_sales_contact_id_foreign",
+            "zero_value_rows": "7"
         },
         {
             "table": "parts_sales",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
-            "name": "parts_sales_dealer_id_foreign"
-        },
-        {
-            "table": "parts_sales",
-            "column": "quote_id",
-            "references": "quotes",
-            "references_column": "id",
-            "name": "parts_sales_quote_id_foreign",
-            "zero_value_rows": "35",
-            "cleanup_action": "nullify_invalid_references"
+            "name": "parts_sales_dealer_id_foreign",
+            "zero_value_rows": "1"
         },
         {
             "table": "parts_sales_lines",
@@ -740,7 +583,7 @@
             "references": "dealers",
             "references_column": "id",
             "name": "reports_dealer_id_foreign",
-            "orphan_rows": "20",
+            "orphan_rows": "32",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -748,28 +591,24 @@
             "column": "customer_id",
             "references": "contacts",
             "references_column": "id",
-            "name": "sales_customer_id_foreign"
+            "name": "sales_customer_id_foreign",
+            "zero_value_rows": "4"
         },
         {
             "table": "sales",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
-            "name": "sales_dealer_id_foreign"
-        },
-        {
-            "table": "sales",
-            "column": "salesperson_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "sales_salesperson_id_foreign"
+            "name": "sales_dealer_id_foreign",
+            "zero_value_rows": "1"
         },
         {
             "table": "sales",
             "column": "vehicle_id",
             "references": "vehicles",
             "references_column": "id",
-            "name": "sales_vehicle_id_foreign"
+            "name": "sales_vehicle_id_foreign",
+            "zero_value_rows": "1"
         },
         {
             "table": "sales_extras",
@@ -777,7 +616,7 @@
             "references": "sales",
             "references_column": "id",
             "name": "sales_extras_id_foreign",
-            "orphan_rows": "29",
+            "orphan_rows": "892",
             "cleanup_action": "delete_orphan_rows"
         },
         {
@@ -786,36 +625,15 @@
             "references": "vehicles",
             "references_column": "id",
             "name": "sales_extras_trade_vehicle_id_foreign",
-            "zero_value_rows": "1880"
+            "zero_value_rows": "13649"
         },
         {
             "table": "sales_extras",
             "column": "vat_type_id",
             "references": "vat_types",
             "references_column": "id",
-            "name": "sales_extras_vat_type_id_foreign"
-        },
-        {
-            "table": "schedule_time_logs",
-            "column": "event_id",
-            "references": "schedules",
-            "references_column": "id",
-            "name": "schedule_time_logs_event_id_foreign"
-        },
-        {
-            "table": "schedule_time_logs",
-            "column": "updated_by_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "schedule_time_logs_updated_by_id_foreign",
-            "zero_value_rows": "5"
-        },
-        {
-            "table": "schedule_time_logs",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "schedule_time_logs_user_id_foreign"
+            "name": "sales_extras_vat_type_id_foreign",
+            "zero_value_rows": "122"
         },
         {
             "table": "schedules",
@@ -837,16 +655,8 @@
             "references": "job_cards",
             "references_column": "id",
             "name": "schedules_job_id_foreign",
-            "orphan_rows": "2",
+            "orphan_rows": "5",
             "cleanup_action": "nullify_invalid_references"
-        },
-        {
-            "table": "schedules",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "schedules_user_id_foreign",
-            "zero_value_rows": "26"
         },
         {
             "table": "site_aliases",
@@ -854,13 +664,6 @@
             "references": "sites",
             "references_column": "id",
             "name": "site_aliases_site_id_foreign"
-        },
-        {
-            "table": "subscriptions",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "subscriptions_dealer_id_foreign"
         },
         {
             "table": "subscriptions",
@@ -884,27 +687,6 @@
             "name": "target_hours_dealer_id_foreign"
         },
         {
-            "table": "target_hours",
-            "column": "user_id",
-            "references": "users",
-            "references_column": "id",
-            "name": "target_hours_user_id_foreign"
-        },
-        {
-            "table": "users",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "users_dealer_id_foreign"
-        },
-        {
-            "table": "vat_types",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "vat_types_dealer_id_foreign"
-        },
-        {
             "table": "vehicle_documents",
             "column": "dealer_id",
             "references": "dealers",
@@ -917,13 +699,6 @@
             "references": "vehicles",
             "references_column": "id",
             "name": "vehicle_documents_vehicle_id_foreign"
-        },
-        {
-            "table": "vehicle_extras",
-            "column": "id",
-            "references": "vehicles",
-            "references_column": "id",
-            "name": "vehicle_extras_id_foreign"
         },
         {
             "table": "vehicle_extras",
@@ -968,36 +743,14 @@
             "name": "vehicle_type_logs_vehicle_type_id_foreign"
         },
         {
-            "table": "vehicle_types",
-            "column": "dealer_id",
-            "references": "dealers",
-            "references_column": "id",
-            "name": "vehicle_types_dealer_id_foreign"
-        },
-        {
-            "table": "vehicles",
-            "column": "category_id",
-            "references": "categories",
-            "references_column": "id",
-            "name": "vehicles_category_id_foreign",
-            "zero_value_rows": "33"
-        },
-        {
             "table": "vehicles",
             "column": "dealer_id",
             "references": "dealers",
             "references_column": "id",
             "name": "vehicles_dealer_id_foreign",
-            "zero_value_rows": "25",
+            "zero_value_rows": "678",
+            "orphan_rows": "5",
             "cleanup_action": "delete_orphan_rows"
-        },
-        {
-            "table": "vehicles",
-            "column": "model_id",
-            "references": "models",
-            "references_column": "id",
-            "name": "vehicles_model_id_foreign",
-            "zero_value_rows": "187"
         },
         {
             "table": "vehicles",
@@ -1005,14 +758,15 @@
             "references": "contacts",
             "references_column": "id",
             "name": "vehicles_supplier_id_foreign",
-            "zero_value_rows": "691"
+            "zero_value_rows": "5825"
         },
         {
             "table": "vehicles",
             "column": "type_id",
             "references": "vehicle_types",
             "references_column": "id",
-            "name": "vehicles_type_id_foreign"
+            "name": "vehicles_type_id_foreign",
+            "zero_value_rows": "7"
         },
         {
             "table": "vehicles",
@@ -1020,7 +774,7 @@
             "references": "vat_types",
             "references_column": "id",
             "name": "vehicles_vat_type_id_foreign",
-            "zero_value_rows": "27"
+            "zero_value_rows": "678"
         },
         {
             "table": "views",
@@ -1028,41 +782,337 @@
             "references": "dealers",
             "references_column": "id",
             "name": "views_dealer_id_foreign",
-            "orphan_rows": "5",
+            "orphan_rows": "30",
             "cleanup_action": "delete_orphan_rows"
         }
     ],
-    "skipped_foreign_keys": [],
+    "skipped_foreign_keys": [
+        {
+            "table": "absences",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "absences_user_id_foreign",
+            "reason": "4 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "applied_costs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "applied_costs_dealer_id_foreign",
+            "reason": "3 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "applied_costs",
+            "column": "vehicle_id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "applied_costs_vehicle_id_foreign",
+            "reason": "5 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "categories",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "categories_dealer_id_foreign",
+            "reason": "8 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "contacts",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "contacts_dealer_id_foreign",
+            "reason": "22 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "costs",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "costs_dealer_id_foreign",
+            "reason": "30 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "custom_categories",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "custom_categories_dealer_id_foreign",
+            "reason": "4 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "custom_fields",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "custom_fields_dealer_id_foreign",
+            "reason": "4 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "finance_companies",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "finance_companies_dealer_id_foreign",
+            "reason": "5 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "integrations",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "integrations_dealer_id_foreign",
+            "reason": "9 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "job_cards",
+            "column": "job_card_pipeline_id",
+            "references": "job_card_pipelines",
+            "references_column": "id",
+            "name": "job_cards_job_card_pipeline_id_foreign",
+            "reason": "13 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "approved_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_approved_by_id_foreign",
+            "reason": "758 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "send_to_approval_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_send_to_approval_by_id_foreign",
+            "reason": "690 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "technician_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "job_cards_extras_technician_id_foreign",
+            "reason": "3993 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "job_cards_templates",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "job_cards_templates_dealer_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "page_checks",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "page_checks_dealer_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "page_checks",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "page_checks_user_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "parts",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "parts_dealer_id_foreign",
+            "reason": "2 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "parts_extras",
+            "column": "id",
+            "references": "parts",
+            "references_column": "id",
+            "name": "parts_extras_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "parts_purchases_lines",
+            "column": "purchase_id",
+            "references": "parts_purchases",
+            "references_column": "id",
+            "name": "parts_purchases_lines_purchase_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "sales",
+            "column": "salesperson_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "sales_salesperson_id_foreign",
+            "reason": "1413 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "event_id",
+            "references": "schedules",
+            "references_column": "id",
+            "name": "schedule_time_logs_event_id_foreign",
+            "reason": "7645 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "updated_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedule_time_logs_updated_by_id_foreign",
+            "reason": "2 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedule_time_logs_user_id_foreign",
+            "reason": "314 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "schedules",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "schedules_user_id_foreign",
+            "reason": "6031 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "subscriptions",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "subscriptions_dealer_id_foreign",
+            "reason": "3 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "target_hours",
+            "column": "user_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "target_hours_user_id_foreign",
+            "reason": "44 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "users",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "users_dealer_id_foreign",
+            "reason": "6 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "vat_types",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vat_types_dealer_id_foreign",
+            "reason": "42 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "vehicle_extras",
+            "column": "id",
+            "references": "vehicles",
+            "references_column": "id",
+            "name": "vehicle_extras_id_foreign",
+            "reason": "4218 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "vehicle_types",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "vehicle_types_dealer_id_foreign",
+            "reason": "12 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "vehicles",
+            "column": "category_id",
+            "references": "categories",
+            "references_column": "id",
+            "name": "vehicles_category_id_foreign",
+            "reason": "2509 orphan row(s) in the current legacy snapshot"
+        },
+        {
+            "table": "vehicles",
+            "column": "model_id",
+            "references": "models",
+            "references_column": "id",
+            "name": "vehicles_model_id_foreign",
+            "reason": "1 orphan row(s) in the current legacy snapshot"
+        }
+    ],
     "temporal_zero_date_columns": [
+        {
+            "table": "applied_costs",
+            "column": "date_applied",
+            "data_type": "timestamp",
+            "bad_value_rows": "34",
+            "requires_nullable_normalization": "yes"
+        },
+        {
+            "table": "dealers",
+            "column": "active_period_end",
+            "data_type": "date",
+            "bad_value_rows": "1"
+        },
+        {
+            "table": "dealers",
+            "column": "active_period_start",
+            "data_type": "date",
+            "bad_value_rows": "1"
+        },
         {
             "table": "job_cards",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "4"
+            "bad_value_rows": "10"
         },
         {
             "table": "job_cards",
             "column": "date_first_reg",
             "data_type": "date",
-            "bad_value_rows": "9"
+            "bad_value_rows": "1654"
+        },
+        {
+            "table": "job_cards_extras",
+            "column": "collection",
+            "data_type": "datetime",
+            "bad_value_rows": "8"
         },
         {
             "table": "job_cards_extras",
             "column": "final_check_date",
             "data_type": "timestamp",
-            "bad_value_rows": "21225"
+            "bad_value_rows": "46012"
         },
         {
             "table": "job_cards_extras",
             "column": "next_service",
             "data_type": "timestamp",
-            "bad_value_rows": "21224"
+            "bad_value_rows": "45653"
+        },
+        {
+            "table": "job_cards_logs",
+            "column": "date",
+            "data_type": "datetime",
+            "bad_value_rows": "1"
         },
         {
             "table": "opening_times",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "257"
+            "bad_value_rows": "1248"
         },
         {
             "table": "pages",
@@ -1075,56 +1125,69 @@
             "table": "parts",
             "column": "last_bought",
             "data_type": "timestamp",
-            "bad_value_rows": "9202"
+            "bad_value_rows": "1069"
         },
         {
             "table": "parts",
             "column": "last_sold",
             "data_type": "timestamp",
-            "bad_value_rows": "9237"
+            "bad_value_rows": "1045"
+        },
+        {
+            "table": "sales",
+            "column": "date",
+            "data_type": "datetime",
+            "bad_value_rows": "122"
         },
         {
             "table": "sales",
             "column": "expected_date",
             "data_type": "datetime",
-            "bad_value_rows": "568"
+            "bad_value_rows": "3115"
         },
         {
             "table": "sales_extras",
             "column": "warranty_expiry",
             "data_type": "datetime",
-            "bad_value_rows": "1826"
+            "bad_value_rows": "9298"
         },
         {
             "table": "subscriptions",
             "column": "trial_end",
             "data_type": "datetime",
-            "bad_value_rows": "1",
+            "bad_value_rows": "46",
             "requires_nullable_normalization": "yes"
         },
         {
             "table": "users",
             "column": "date",
             "data_type": "datetime",
-            "bad_value_rows": "39"
+            "bad_value_rows": "225"
         },
         {
             "table": "vehicle_extras",
             "column": "first_reg",
             "data_type": "datetime",
-            "bad_value_rows": "1654"
+            "bad_value_rows": "532"
         },
         {
             "table": "vehicle_extras",
             "column": "last_check",
             "data_type": "date",
-            "bad_value_rows": "1"
+            "bad_value_rows": "10"
         },
         {
             "table": "vehicle_extras",
             "column": "nct_expiry",
             "data_type": "datetime",
-            "bad_value_rows": "1657"
+            "bad_value_rows": "12634"
+        },
+        {
+            "table": "vehicles",
+            "column": "date_bought",
+            "data_type": "datetime",
+            "bad_value_rows": "122",
+            "requires_nullable_normalization": "yes"
         }
     ]
 }

@@ -26,6 +26,11 @@ class ImportLegacyDatabase extends Command
 
     protected $description = 'Create the H2O database schema and import all legacy data.';
 
+    /** @var array<int, string> */
+    private array $ignoredLegacyTables = [
+        'sys_dealer_contacts_2024-06-19',
+    ];
+
     /** @var array<string, string> */
     private array $tableNameOverrides = [
         'api_log' => 'api_logs',
@@ -66,12 +71,14 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_job_cards.jobType' => 'legacy_type_id',
         'sys_dealer_job_cards_lines.lineLink' => 'item_id',
         'sys_dealer_job_cards_lines.lineType' => 'item_type',
+        'sys_dealer_job_cards_extras.extraSendToTechinician' => 'sent_to_technician',
         'sys_dealer_job_cards_pipelines.pipelineCategory' => 'job_status',
         'sys_dealer_job_cards_pipelines.pipelineDefault' => 'is_default',
         'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',
+        'sys_dealer_parts_sales.saleQuote' => 'is_quote',
     ];
 
     /** @var array<string, string> */
@@ -351,6 +358,10 @@ class ImportLegacyDatabase extends Command
         $tables = [];
         foreach ($statement->fetchAll() as $row) {
             $table = $row['table_name'];
+
+            if (in_array($table, $this->ignoredLegacyTables, true)) {
+                continue;
+            }
 
             $countStatement = $pdo->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($database, $table));
             $columnsStatement = $pdo->prepare('

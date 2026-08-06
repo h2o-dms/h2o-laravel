@@ -14,12 +14,6 @@ return new class extends Migration
                 ->on('dealers')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
-
-            $table->foreign('user_id', 'absences_user_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
         });
 
         Schema::table('api_logs', function (Blueprint $table): void {
@@ -36,18 +30,6 @@ return new class extends Migration
                 ->on('costs')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
-
-            $table->foreign('dealer_id', 'applied_costs_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('vehicle_id', 'applied_costs_vehicle_id_foreign')
-                ->references('id')
-                ->on('vehicles')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
         });
 
         Schema::table('automations', function (Blueprint $table): void {
@@ -60,14 +42,6 @@ return new class extends Migration
 
         Schema::table('breaks', function (Blueprint $table): void {
             $table->foreign('dealer_id', 'breaks_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('categories', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'categories_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
                 ->cascadeOnUpdate()
@@ -90,14 +64,6 @@ return new class extends Migration
             $table->foreign('user_id', 'contact_deposits_user_id_foreign')
                 ->references('id')
                 ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('contacts', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'contacts_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -146,30 +112,6 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('costs', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'costs_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('custom_categories', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'custom_categories_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('custom_fields', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'custom_fields_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
         Schema::table('dealers', function (Blueprint $table): void {
             $table->foreign('subscription_id', 'dealers_subscription_id_foreign')
                 ->references('id')
@@ -200,22 +142,6 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('finance_companies', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'finance_companies_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('integrations', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'integrations_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
         Schema::table('job_card_pipelines', function (Blueprint $table): void {
             $table->foreign('dealer_id', 'job_card_pipelines_dealer_id_foreign')
                 ->references('id')
@@ -240,12 +166,6 @@ return new class extends Migration
             $table->foreign('dealer_id', 'job_cards_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('job_card_pipeline_id', 'job_cards_job_card_pipeline_id_foreign')
-                ->references('id')
-                ->on('job_card_pipelines')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
 
@@ -289,33 +209,9 @@ return new class extends Migration
         });
 
         Schema::table('job_cards_extras', function (Blueprint $table): void {
-            $table->foreign('approved_by_id', 'job_cards_extras_approved_by_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('id', 'job_cards_extras_id_foreign')
                 ->references('id')
                 ->on('job_cards')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('send_to_approval_by_id', 'job_cards_extras_send_to_approval_by_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('send_to_technician_id', 'job_cards_extras_send_to_technician_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('technician_id', 'job_cards_extras_technician_id_foreign')
-                ->references('id')
-                ->on('users')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -374,14 +270,6 @@ return new class extends Migration
                 ->restrictOnDelete();
 
             $table->foreign('dealer_id', 'job_cards_notifications_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('job_cards_templates', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'job_cards_templates_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
                 ->cascadeOnUpdate()
@@ -544,20 +432,6 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('page_checks', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'page_checks_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('user_id', 'page_checks_user_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
         Schema::table('pages', function (Blueprint $table): void {
             $table->foreign('layout_id', 'pages_layout_id_foreign')
                 ->references('id')
@@ -579,23 +453,9 @@ return new class extends Migration
         });
 
         Schema::table('parts', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'parts_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('last_supplier_id', 'parts_last_supplier_id_foreign')
                 ->references('id')
                 ->on('contacts')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('parts_extras', function (Blueprint $table): void {
-            $table->foreign('id', 'parts_extras_id_foreign')
-                ->references('id')
-                ->on('parts')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -620,12 +480,6 @@ return new class extends Migration
                 ->on('parts')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
-
-            $table->foreign('purchase_id', 'parts_purchases_lines_purchase_id_foreign')
-                ->references('id')
-                ->on('parts_purchases')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
         });
 
         Schema::table('parts_sales', function (Blueprint $table): void {
@@ -638,12 +492,6 @@ return new class extends Migration
             $table->foreign('dealer_id', 'parts_sales_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('quote_id', 'parts_sales_quote_id_foreign')
-                ->references('id')
-                ->on('quotes')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
         });
@@ -733,12 +581,6 @@ return new class extends Migration
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
 
-            $table->foreign('salesperson_id', 'sales_salesperson_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('vehicle_id', 'sales_vehicle_id_foreign')
                 ->references('id')
                 ->on('vehicles')
@@ -766,26 +608,6 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('schedule_time_logs', function (Blueprint $table): void {
-            $table->foreign('event_id', 'schedule_time_logs_event_id_foreign')
-                ->references('id')
-                ->on('schedules')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('updated_by_id', 'schedule_time_logs_updated_by_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('user_id', 'schedule_time_logs_user_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
         Schema::table('schedules', function (Blueprint $table): void {
             $table->foreign('completed_by_id', 'schedules_completed_by_id_foreign')
                 ->references('id')
@@ -804,12 +626,6 @@ return new class extends Migration
                 ->on('job_cards')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
-
-            $table->foreign('user_id', 'schedules_user_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
         });
 
         Schema::table('site_aliases', function (Blueprint $table): void {
@@ -821,12 +637,6 @@ return new class extends Migration
         });
 
         Schema::table('subscriptions', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'subscriptions_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('plan_id', 'subscriptions_plan_id_foreign')
                 ->references('id')
                 ->on('plans')
@@ -848,28 +658,6 @@ return new class extends Migration
                 ->on('dealers')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
-
-            $table->foreign('user_id', 'target_hours_user_id_foreign')
-                ->references('id')
-                ->on('users')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('users', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'users_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
-        Schema::table('vat_types', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'vat_types_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
         });
 
         Schema::table('vehicle_documents', function (Blueprint $table): void {
@@ -887,12 +675,6 @@ return new class extends Migration
         });
 
         Schema::table('vehicle_extras', function (Blueprint $table): void {
-            $table->foreign('id', 'vehicle_extras_id_foreign')
-                ->references('id')
-                ->on('vehicles')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('trade_in_contact_id', 'vehicle_extras_trade_in_contact_id_foreign')
                 ->references('id')
                 ->on('contacts')
@@ -934,30 +716,10 @@ return new class extends Migration
                 ->restrictOnDelete();
         });
 
-        Schema::table('vehicle_types', function (Blueprint $table): void {
-            $table->foreign('dealer_id', 'vehicle_types_dealer_id_foreign')
-                ->references('id')
-                ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-        });
-
         Schema::table('vehicles', function (Blueprint $table): void {
-            $table->foreign('category_id', 'vehicles_category_id_foreign')
-                ->references('id')
-                ->on('categories')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
             $table->foreign('dealer_id', 'vehicles_dealer_id_foreign')
                 ->references('id')
                 ->on('dealers')
-                ->cascadeOnUpdate()
-                ->restrictOnDelete();
-
-            $table->foreign('model_id', 'vehicles_model_id_foreign')
-                ->references('id')
-                ->on('models')
                 ->cascadeOnUpdate()
                 ->restrictOnDelete();
 
@@ -996,16 +758,10 @@ return new class extends Migration
         });
 
         Schema::table('vehicles', function (Blueprint $table): void {
-            $table->dropForeign('vehicles_category_id_foreign');
             $table->dropForeign('vehicles_dealer_id_foreign');
-            $table->dropForeign('vehicles_model_id_foreign');
             $table->dropForeign('vehicles_supplier_id_foreign');
             $table->dropForeign('vehicles_type_id_foreign');
             $table->dropForeign('vehicles_vat_type_id_foreign');
-        });
-
-        Schema::table('vehicle_types', function (Blueprint $table): void {
-            $table->dropForeign('vehicle_types_dealer_id_foreign');
         });
 
         Schema::table('vehicle_type_logs', function (Blueprint $table): void {
@@ -1020,7 +776,6 @@ return new class extends Migration
         });
 
         Schema::table('vehicle_extras', function (Blueprint $table): void {
-            $table->dropForeign('vehicle_extras_id_foreign');
             $table->dropForeign('vehicle_extras_trade_in_contact_id_foreign');
         });
 
@@ -1029,17 +784,8 @@ return new class extends Migration
             $table->dropForeign('vehicle_documents_vehicle_id_foreign');
         });
 
-        Schema::table('vat_types', function (Blueprint $table): void {
-            $table->dropForeign('vat_types_dealer_id_foreign');
-        });
-
-        Schema::table('users', function (Blueprint $table): void {
-            $table->dropForeign('users_dealer_id_foreign');
-        });
-
         Schema::table('target_hours', function (Blueprint $table): void {
             $table->dropForeign('target_hours_dealer_id_foreign');
-            $table->dropForeign('target_hours_user_id_foreign');
         });
 
         Schema::table('system_email_templates', function (Blueprint $table): void {
@@ -1047,7 +793,6 @@ return new class extends Migration
         });
 
         Schema::table('subscriptions', function (Blueprint $table): void {
-            $table->dropForeign('subscriptions_dealer_id_foreign');
             $table->dropForeign('subscriptions_plan_id_foreign');
         });
 
@@ -1059,13 +804,6 @@ return new class extends Migration
             $table->dropForeign('schedules_completed_by_id_foreign');
             $table->dropForeign('schedules_dealer_id_foreign');
             $table->dropForeign('schedules_job_id_foreign');
-            $table->dropForeign('schedules_user_id_foreign');
-        });
-
-        Schema::table('schedule_time_logs', function (Blueprint $table): void {
-            $table->dropForeign('schedule_time_logs_event_id_foreign');
-            $table->dropForeign('schedule_time_logs_updated_by_id_foreign');
-            $table->dropForeign('schedule_time_logs_user_id_foreign');
         });
 
         Schema::table('sales_extras', function (Blueprint $table): void {
@@ -1077,7 +815,6 @@ return new class extends Migration
         Schema::table('sales', function (Blueprint $table): void {
             $table->dropForeign('sales_customer_id_foreign');
             $table->dropForeign('sales_dealer_id_foreign');
-            $table->dropForeign('sales_salesperson_id_foreign');
             $table->dropForeign('sales_vehicle_id_foreign');
         });
 
@@ -1112,12 +849,10 @@ return new class extends Migration
         Schema::table('parts_sales', function (Blueprint $table): void {
             $table->dropForeign('parts_sales_contact_id_foreign');
             $table->dropForeign('parts_sales_dealer_id_foreign');
-            $table->dropForeign('parts_sales_quote_id_foreign');
         });
 
         Schema::table('parts_purchases_lines', function (Blueprint $table): void {
             $table->dropForeign('parts_purchases_lines_part_id_foreign');
-            $table->dropForeign('parts_purchases_lines_purchase_id_foreign');
         });
 
         Schema::table('parts_purchases', function (Blueprint $table): void {
@@ -1125,12 +860,7 @@ return new class extends Migration
             $table->dropForeign('parts_purchases_dealer_id_foreign');
         });
 
-        Schema::table('parts_extras', function (Blueprint $table): void {
-            $table->dropForeign('parts_extras_id_foreign');
-        });
-
         Schema::table('parts', function (Blueprint $table): void {
-            $table->dropForeign('parts_dealer_id_foreign');
             $table->dropForeign('parts_last_supplier_id_foreign');
         });
 
@@ -1138,11 +868,6 @@ return new class extends Migration
             $table->dropForeign('pages_layout_id_foreign');
             $table->dropForeign('pages_parent_id_foreign');
             $table->dropForeign('pages_site_id_foreign');
-        });
-
-        Schema::table('page_checks', function (Blueprint $table): void {
-            $table->dropForeign('page_checks_dealer_id_foreign');
-            $table->dropForeign('page_checks_user_id_foreign');
         });
 
         Schema::table('overheads_transactions_lines', function (Blueprint $table): void {
@@ -1203,10 +928,6 @@ return new class extends Migration
             $table->dropForeign('job_cards_vehicle_details_job_card_id_foreign');
         });
 
-        Schema::table('job_cards_templates', function (Blueprint $table): void {
-            $table->dropForeign('job_cards_templates_dealer_id_foreign');
-        });
-
         Schema::table('job_cards_notifications', function (Blueprint $table): void {
             $table->dropForeign('job_cards_notifications_closed_by_id_foreign');
             $table->dropForeign('job_cards_notifications_dealer_id_foreign');
@@ -1234,11 +955,7 @@ return new class extends Migration
         });
 
         Schema::table('job_cards_extras', function (Blueprint $table): void {
-            $table->dropForeign('job_cards_extras_approved_by_id_foreign');
             $table->dropForeign('job_cards_extras_id_foreign');
-            $table->dropForeign('job_cards_extras_send_to_approval_by_id_foreign');
-            $table->dropForeign('job_cards_extras_send_to_technician_id_foreign');
-            $table->dropForeign('job_cards_extras_technician_id_foreign');
         });
 
         Schema::table('job_cards_documents', function (Blueprint $table): void {
@@ -1250,7 +967,6 @@ return new class extends Migration
         Schema::table('job_cards', function (Blueprint $table): void {
             $table->dropForeign('job_cards_contact_id_foreign');
             $table->dropForeign('job_cards_dealer_id_foreign');
-            $table->dropForeign('job_cards_job_card_pipeline_id_foreign');
             $table->dropForeign('job_cards_job_card_work_category_id_foreign');
             $table->dropForeign('job_cards_vehicle_id_foreign');
             $table->dropForeign('job_cards_warranty_partner_id_foreign');
@@ -1259,14 +975,6 @@ return new class extends Migration
         Schema::table('job_card_pipelines', function (Blueprint $table): void {
             $table->dropForeign('job_card_pipelines_dealer_id_foreign');
             $table->dropForeign('job_card_pipelines_user_id_foreign');
-        });
-
-        Schema::table('integrations', function (Blueprint $table): void {
-            $table->dropForeign('integrations_dealer_id_foreign');
-        });
-
-        Schema::table('finance_companies', function (Blueprint $table): void {
-            $table->dropForeign('finance_companies_dealer_id_foreign');
         });
 
         Schema::table('error_logs', function (Blueprint $table): void {
@@ -1280,18 +988,6 @@ return new class extends Migration
 
         Schema::table('dealers', function (Blueprint $table): void {
             $table->dropForeign('dealers_subscription_id_foreign');
-        });
-
-        Schema::table('custom_fields', function (Blueprint $table): void {
-            $table->dropForeign('custom_fields_dealer_id_foreign');
-        });
-
-        Schema::table('custom_categories', function (Blueprint $table): void {
-            $table->dropForeign('custom_categories_dealer_id_foreign');
-        });
-
-        Schema::table('costs', function (Blueprint $table): void {
-            $table->dropForeign('costs_dealer_id_foreign');
         });
 
         Schema::table('conversations', function (Blueprint $table): void {
@@ -1312,18 +1008,10 @@ return new class extends Migration
             $table->dropForeign('contents_site_id_foreign');
         });
 
-        Schema::table('contacts', function (Blueprint $table): void {
-            $table->dropForeign('contacts_dealer_id_foreign');
-        });
-
         Schema::table('contact_deposits', function (Blueprint $table): void {
             $table->dropForeign('contact_deposits_contact_id_foreign');
             $table->dropForeign('contact_deposits_dealer_id_foreign');
             $table->dropForeign('contact_deposits_user_id_foreign');
-        });
-
-        Schema::table('categories', function (Blueprint $table): void {
-            $table->dropForeign('categories_dealer_id_foreign');
         });
 
         Schema::table('breaks', function (Blueprint $table): void {
@@ -1336,8 +1024,6 @@ return new class extends Migration
 
         Schema::table('applied_costs', function (Blueprint $table): void {
             $table->dropForeign('applied_costs_cost_id_foreign');
-            $table->dropForeign('applied_costs_dealer_id_foreign');
-            $table->dropForeign('applied_costs_vehicle_id_foreign');
         });
 
         Schema::table('api_logs', function (Blueprint $table): void {
@@ -1346,7 +1032,6 @@ return new class extends Migration
 
         Schema::table('absences', function (Blueprint $table): void {
             $table->dropForeign('absences_dealer_id_foreign');
-            $table->dropForeign('absences_user_id_foreign');
         });
     }
 };
