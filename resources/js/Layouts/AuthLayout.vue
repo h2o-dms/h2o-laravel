@@ -12,10 +12,10 @@ defineProps<{
             <BrandMark inverse />
             <div class="my-auto max-w-md">
                 <div class="text-xs font-bold uppercase text-h2o-200">
-                    {{ area === 'admin' ? 'H2O backoffice' : 'Dealer operations' }}
+                    {{ area === 'admin' ? 'H2O backoffice' : 'Dealer management' }}
                 </div>
                 <h2 class="mt-4 text-3xl font-bold leading-tight text-white">
-                    One workspace for every part of the dealership.
+                    H2O Car Dealership Management Software
                 </h2>
                 <div class="mt-8 h-1 w-16 rounded-full bg-h2o-500" />
             </div>
