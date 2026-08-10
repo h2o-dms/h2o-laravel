@@ -300,6 +300,30 @@
             "name": "keyboards_dealer_id_foreign"
         },
         {
+            "table": "lead_documents",
+            "column": "created_by_id",
+            "references": "users",
+            "references_column": "id",
+            "name": "lead_documents_created_by_id_foreign",
+            "cleanup_action": "nullify_invalid_references"
+        },
+        {
+            "table": "lead_documents",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "lead_documents_dealer_id_foreign",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "lead_documents",
+            "column": "lead_id",
+            "references": "leads",
+            "references_column": "id",
+            "name": "lead_documents_lead_id_foreign",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
             "table": "lead_vehicles",
             "column": "dealer_id",
             "references": "dealers",
@@ -523,6 +547,22 @@
             "references": "parts_sales",
             "references_column": "id",
             "name": "parts_sales_lines_sale_id_foreign"
+        },
+        {
+            "table": "quote_templates",
+            "column": "dealer_id",
+            "references": "dealers",
+            "references_column": "id",
+            "name": "quote_templates_dealer_id_foreign",
+            "cleanup_action": "delete_orphan_rows"
+        },
+        {
+            "table": "quotes",
+            "column": "apr_id",
+            "references": "aprs",
+            "references_column": "id",
+            "name": "quotes_apr_id_foreign",
+            "cleanup_action": "nullify_invalid_references"
         },
         {
             "table": "quotes",

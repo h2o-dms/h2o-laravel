@@ -9,9 +9,25 @@ class Quote extends LegacyModel
 {
     protected $table = 'quotes';
 
+    protected function casts(): array
+    {
+        return [
+            'apr_id' => 'integer',
+            'date' => 'datetime',
+            'number' => 'integer',
+            'update_date' => 'datetime',
+            'version' => 'integer',
+        ];
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
+    }
+
+    public function apr(): BelongsTo
+    {
+        return $this->belongsTo(Apr::class, 'apr_id', 'id');
     }
 
     public function lead(): BelongsTo

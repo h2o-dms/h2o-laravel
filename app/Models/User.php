@@ -241,6 +241,11 @@ class User extends Authenticatable
         return $this->hasMany(JobCardDocument::class, 'created_by_id', 'id');
     }
 
+    public function createdLeadDocuments(): HasMany
+    {
+        return $this->hasMany(LeadDocument::class, 'created_by_id', 'id');
+    }
+
     public function createdReminders(): HasMany
     {
         return $this->hasMany(Reminder::class, 'created_by_user_id', 'id');

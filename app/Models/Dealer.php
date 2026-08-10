@@ -18,6 +18,7 @@ class Dealer extends LegacyModel
             'invoice' => 'array',
             'multi_address' => 'array',
             'parts_depreciation' => 'array',
+            'quote' => 'array',
         ];
     }
 
@@ -141,6 +142,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(LeadVehicle::class, 'dealer_id', 'id');
     }
 
+    public function leadDocuments(): HasMany
+    {
+        return $this->hasMany(LeadDocument::class, 'dealer_id', 'id');
+    }
+
     public function leads(): HasMany
     {
         return $this->hasMany(Lead::class, 'dealer_id', 'id');
@@ -194,6 +200,11 @@ class Dealer extends LegacyModel
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class, 'dealer_id', 'id');
+    }
+
+    public function quoteTemplates(): HasMany
+    {
+        return $this->hasMany(QuoteTemplate::class, 'dealer_id', 'id');
     }
 
     public function reminders(): HasMany

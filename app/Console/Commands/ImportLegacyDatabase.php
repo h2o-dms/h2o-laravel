@@ -43,6 +43,7 @@ class ImportLegacyDatabase extends Command
         'new_dealers_request' => 'new_dealer_requests',
         'page_check' => 'page_checks',
         'pipelines_categories' => 'job_card_work_categories',
+        'quotes_templates' => 'quote_templates',
         'reminders_users' => 'reminder_user',
         'schedule_timelog' => 'schedule_time_logs',
     ];
@@ -57,6 +58,7 @@ class ImportLegacyDatabase extends Command
         'API' => 'Api',
         'NCT' => 'Nct',
         'BHP' => 'Bhp',
+        'APR' => 'Apr',
         'MPG' => 'Mpg',
         'VIN' => 'Vin',
         'SEO' => 'Seo',
@@ -75,6 +77,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_job_cards_pipelines.pipelineCategory' => 'job_status',
         'sys_dealer_job_cards_pipelines.pipelineDefault' => 'is_default',
         'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
+        'sys_dealer_quotes.quoteAPR' => 'apr_id',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',
@@ -930,6 +933,7 @@ class ImportLegacyDatabase extends Command
 
         $paths[] = $this->requiredMigrationPath('*_create_legacy_schema_tables.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_foreign_key_columns.php');
+        $paths[] = $this->requiredMigrationPath('*_add_lead_documents_and_quote_configuration.php');
 
         return $paths;
     }

@@ -40,6 +40,11 @@ class Lead extends LegacyModel
         return $this->hasMany(LeadVehicle::class, 'lead_id', 'id');
     }
 
+    public function leadDocuments(): HasMany
+    {
+        return $this->hasMany(LeadDocument::class, 'lead_id', 'id');
+    }
+
     public function notes(): MorphMany
     {
         return $this->morphMany(Note::class, 'notable');

@@ -51,6 +51,7 @@
                 "dealerCreatedDate": "created_date",
                 "dealerDefaultPayment": "default_payment",
                 "dealerInvoice": "invoice",
+                "dealerQuote": "quote",
                 "dealerSIMI": "simi",
                 "dealerSubscription": "subscription_id",
                 "dealerPriceCheck": "price_check",
@@ -648,6 +649,24 @@
             "auto_increment_column": "leadId"
         },
         {
+            "source_table": "sys_dealer_lead_documents",
+            "target_table": "lead_documents",
+            "rows": 0,
+            "primary_key": "docId",
+            "columns": {
+                "docId": "id",
+                "docLead": "lead_id",
+                "docName": "name",
+                "docFile": "file",
+                "docMime": "mime",
+                "docSize": "size",
+                "docCreated": "created",
+                "docCreatedBy": "created_by_id",
+                "docDealer": "dealer_id"
+            },
+            "auto_increment_column": "docId"
+        },
+        {
             "source_table": "sys_dealer_lead_vehicles",
             "target_table": "lead_vehicles",
             "rows": 25,
@@ -972,6 +991,8 @@
             "primary_key": "quoteId",
             "columns": {
                 "quoteId": "id",
+                "quoteNumber": "number",
+                "quoteVersion": "version",
                 "quoteDate": "date",
                 "quoteAddedBy": "added_by",
                 "quoteLead": "lead_id",
@@ -980,7 +1001,8 @@
                 "quoteXeroId": "xero_id",
                 "quoteReference": "reference",
                 "quoteUpdateDate": "update_date",
-                "quoteNote": "note"
+                "quoteNote": "note",
+                "quoteAPR": "apr_id"
             },
             "auto_increment_column": "quoteId"
         },
@@ -1005,6 +1027,20 @@
                 "lineAdditionalDescription": "additional_description"
             },
             "auto_increment_column": "lineId"
+        },
+        {
+            "source_table": "sys_dealer_quotes_templates",
+            "target_table": "quote_templates",
+            "rows": 0,
+            "primary_key": "tempId",
+            "columns": {
+                "tempId": "id",
+                "tempTitle": "title",
+                "tempDealer": "dealer_id",
+                "tempStatus": "status",
+                "tempLines": "lines"
+            },
+            "auto_increment_column": "tempId"
         },
         {
             "source_table": "sys_dealer_reminders",
