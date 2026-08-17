@@ -215,6 +215,7 @@ trait CreatesTenantTestSchema
             $table->string('status')->default('active');
             $table->string('type')->default('purchases');
             $table->boolean('parts')->default(false);
+            $table->boolean('include_in_tax_report')->default(true);
         });
 
         Schema::create('keyboards', function (Blueprint $table): void {

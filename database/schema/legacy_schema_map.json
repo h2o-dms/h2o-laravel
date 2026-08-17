@@ -1236,7 +1236,8 @@
                 "vatScheme": "scheme",
                 "vatType": "type",
                 "vatParts": "parts",
-                "vatPartsType": "parts_type"
+                "vatPartsType": "parts_type",
+                "vatIncludeInTaxReport": "include_in_tax_report"
             },
             "auto_increment_column": "vatId"
         },

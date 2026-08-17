@@ -9,6 +9,13 @@ class VatType extends LegacyModel
 {
     protected $table = 'vat_types';
 
+    protected function casts(): array
+    {
+        return [
+            'include_in_tax_report' => 'boolean',
+        ];
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
