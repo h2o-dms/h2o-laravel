@@ -321,6 +321,11 @@ class User extends Authenticatable
         return $this->hasMany(TargetHour::class, 'user_id', 'id');
     }
 
+    public function targets(): HasMany
+    {
+        return $this->hasMany(Target::class, 'user_id', 'id');
+    }
+
     public function viewPreferences(): HasMany
     {
         return $this->hasMany(UserViewPreference::class, 'user_id', 'id');

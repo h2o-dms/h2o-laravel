@@ -247,6 +247,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(TargetHour::class, 'dealer_id', 'id');
     }
 
+    public function targets(): HasMany
+    {
+        return $this->hasMany(Target::class, 'dealer_id', 'id');
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class, 'dealer_id', 'id');

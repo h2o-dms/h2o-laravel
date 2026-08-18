@@ -2,7 +2,6 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -53,28 +52,6 @@ return new class extends Migration
                 }
             });
 
-            DB::table('quotes')
-                ->select(['id', 'xero_id'])
-                ->where('number', 0)
-                ->whereNotNull('xero_id')
-                ->where('xero_id', '<>', '')
-                ->orderBy('id')
-                ->chunkById(500, function ($quotes): void {
-                    foreach ($quotes as $quote) {
-                        DB::table('quotes')
-                            ->where('id', $quote->id)
-                            ->update(['number' => (int) substr((string) $quote->xero_id, -1)]);
-                    }
-                });
-
-            if (! Schema::hasIndex('quotes', 'quotes_dealer_number_version_unique')) {
-                Schema::table('quotes', function (Blueprint $table): void {
-                    $table->unique(
-                        ['dealer_id', 'number', 'version'],
-                        'quotes_dealer_number_version_unique',
-                    );
-                });
-            }
         }
 
         if (Schema::hasTable('dealers') && ! Schema::hasColumn('dealers', 'quote')) {

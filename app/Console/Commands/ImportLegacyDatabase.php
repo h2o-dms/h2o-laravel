@@ -46,6 +46,7 @@ class ImportLegacyDatabase extends Command
         'quotes_templates' => 'quote_templates',
         'reminders_users' => 'reminder_user',
         'schedule_timelog' => 'schedule_time_logs',
+        'targets_fields' => 'target_fields',
     ];
 
     /** @var array<string, string> */
@@ -838,10 +839,60 @@ class ImportLegacyDatabase extends Command
             throw new RuntimeException("Foreign-key report [{$path}] is missing the expected keys.");
         }
 
-        return [
+        return $this->withApplicationForeignKeys([
             'applied_foreign_keys' => $applied,
             'skipped_foreign_keys' => $skipped,
+        ]);
+    }
+
+    /**
+     * @param  array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}  $report
+     * @return array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}
+     */
+    private function withApplicationForeignKeys(array $report): array
+    {
+        $required = [
+            [
+                'table' => 'targets',
+                'column' => 'dealer_id',
+                'references' => 'dealers',
+                'references_column' => 'id',
+                'cleanup_action' => 'delete_orphan_rows',
+                'zero_value_rows' => 0,
+            ],
+            [
+                'table' => 'targets',
+                'column' => 'field_id',
+                'references' => 'target_fields',
+                'references_column' => 'id',
+                'cleanup_action' => 'delete_orphan_rows',
+                'zero_value_rows' => 0,
+            ],
+            [
+                'table' => 'targets',
+                'column' => 'user_id',
+                'references' => 'users',
+                'references_column' => 'id',
+                'cleanup_action' => 'nullify_invalid_references',
+                // Aggregate targets use 0 in the legacy database and NULL here.
+                'zero_value_rows' => 1,
+            ],
         ];
+
+        $existing = [];
+        foreach ($report['applied_foreign_keys'] as $foreignKey) {
+            if (is_array($foreignKey)) {
+                $existing[(string) ($foreignKey['table'] ?? '').'.'.(string) ($foreignKey['column'] ?? '')] = true;
+            }
+        }
+
+        foreach ($required as $foreignKey) {
+            if (! isset($existing[$foreignKey['table'].'.'.$foreignKey['column']])) {
+                $report['applied_foreign_keys'][] = $foreignKey;
+            }
+        }
+
+        return $report;
     }
 
     /**
@@ -935,6 +986,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_foreign_key_columns.php');
         $paths[] = $this->requiredMigrationPath('*_add_lead_documents_and_quote_configuration.php');
         $paths[] = $this->requiredMigrationPath('*_add_include_in_tax_report_to_vat_types_table.php');
+        $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');
 
         return $paths;
     }
@@ -1483,6 +1535,15 @@ SQL,
     {
         $this->info('Normalizing zero-value relations and resolving legacy orphans before applying foreign keys.');
         $this->useDatabase($pdo, $targetDatabase);
+        $availableTables = array_fill_keys($this->targetTables($pdo, $targetDatabase), true);
+        $applicableForeignKeys = array_values(array_filter(
+            $foreignKeyReport['applied_foreign_keys'],
+            static fn (mixed $foreignKey): bool => is_array($foreignKey)
+                && isset(
+                    $availableTables[(string) ($foreignKey['table'] ?? '')],
+                    $availableTables[(string) ($foreignKey['references'] ?? '')],
+                ),
+        ));
 
         $summary = [
             'generated_at' => now()->toISOString(),
@@ -1492,17 +1553,23 @@ SQL,
             'zero_date_to_null_updates' => [],
             'nullified_invalid_references' => [],
             'deleted_orphan_rows' => [],
+            'polymorphic_line_type_inferences' => [],
+            'unresolved_polymorphic_lines' => [],
         ];
 
         foreach ($this->normalizeDomainValues($pdo, $targetDatabase) as $update) {
             $summary['domain_value_normalizations'][] = $update;
         }
 
+        $lineTypeNormalization = $this->inferLegacyJobCardLineTypes($pdo, $targetDatabase);
+        $summary['polymorphic_line_type_inferences'] = $lineTypeNormalization['inferred'];
+        $summary['unresolved_polymorphic_lines'] = $lineTypeNormalization['unresolved'];
+
         foreach ($this->normalizeInvalidTemporalValues($pdo, $targetDatabase) as $update) {
             $summary['zero_date_to_null_updates'][] = $update;
         }
 
-        foreach ($foreignKeyReport['applied_foreign_keys'] as $foreignKey) {
+        foreach ($applicableForeignKeys as $foreignKey) {
             if (! is_array($foreignKey)) {
                 continue;
             }
@@ -1550,7 +1617,7 @@ SQL,
             }
         }
 
-        $this->assertSanitizedForeignKeys($pdo, $targetDatabase, $foreignKeyReport['applied_foreign_keys']);
+        $this->assertSanitizedForeignKeys($pdo, $targetDatabase, $applicableForeignKeys);
 
         $directory = dirname($cleanupReportPath);
 
@@ -1597,6 +1664,133 @@ SQL,
         }
 
         return $updates;
+    }
+
+    /**
+     * @return array{
+     *     inferred: array<int, array{type:string, rule:string, affected_rows:int}>,
+     *     unresolved: array<int, array{reason:string, rows:int}>
+     * }
+     */
+    private function inferLegacyJobCardLineTypes(PDO $pdo, string $targetDatabase): array
+    {
+        $tables = $this->targetTables($pdo, $targetDatabase);
+        $requiredTables = ['costs', 'job_cards', 'job_cards_lines', 'parts'];
+
+        if (array_diff($requiredTables, $tables) !== []) {
+            return ['inferred' => [], 'unresolved' => []];
+        }
+
+        $lines = $this->qualified($targetDatabase, 'job_cards_lines');
+        $jobs = $this->qualified($targetDatabase, 'job_cards');
+        $parts = $this->qualified($targetDatabase, 'parts');
+        $costs = $this->qualified($targetDatabase, 'costs');
+        $blankType = "TRIM(COALESCE(jl.`item_type`, '')) = ''";
+        $inferred = [];
+
+        $rules = [
+            [
+                'type' => 'part',
+                'rule' => 'legacy part code with a same-dealer part',
+                'sql' => "UPDATE {$lines} AS jl
+                    INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                    INNER JOIN {$parts} AS p ON p.`id` = jl.`item_id`
+                        AND p.`dealer_id` = j.`dealer_id`
+                    SET jl.`item_type` = 'part'
+                    WHERE {$blankType}
+                      AND jl.`item_id` > 0
+                      AND LOWER(TRIM(jl.`code`)) = 'part'",
+            ],
+            [
+                'type' => 'cost',
+                'rule' => 'legacy code or description matches same-dealer cost metadata',
+                'sql' => "UPDATE {$lines} AS jl
+                    INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                    INNER JOIN {$costs} AS c ON c.`id` = jl.`item_id`
+                        AND c.`dealer_id` = j.`dealer_id`
+                    SET jl.`item_type` = 'cost'
+                    WHERE {$blankType}
+                      AND jl.`item_id` > 0
+                      AND (
+                          LOWER(TRIM(jl.`code`)) = LOWER(TRIM(c.`category`))
+                          OR LOWER(TRIM(jl.`description`)) = LOWER(TRIM(c.`name`))
+                      )",
+            ],
+            [
+                'type' => 'part',
+                'rule' => 'item exists only as a same-dealer part',
+                'sql' => "UPDATE {$lines} AS jl
+                    INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                    INNER JOIN {$parts} AS p ON p.`id` = jl.`item_id`
+                        AND p.`dealer_id` = j.`dealer_id`
+                    LEFT JOIN {$costs} AS c ON c.`id` = jl.`item_id`
+                        AND c.`dealer_id` = j.`dealer_id`
+                    SET jl.`item_type` = 'part'
+                    WHERE {$blankType}
+                      AND jl.`item_id` > 0
+                      AND c.`id` IS NULL",
+            ],
+            [
+                'type' => 'cost',
+                'rule' => 'item exists only as a same-dealer cost',
+                'sql' => "UPDATE {$lines} AS jl
+                    INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                    INNER JOIN {$costs} AS c ON c.`id` = jl.`item_id`
+                        AND c.`dealer_id` = j.`dealer_id`
+                    LEFT JOIN {$parts} AS p ON p.`id` = jl.`item_id`
+                        AND p.`dealer_id` = j.`dealer_id`
+                    SET jl.`item_type` = 'cost'
+                    WHERE {$blankType}
+                      AND jl.`item_id` > 0
+                      AND p.`id` IS NULL",
+            ],
+        ];
+
+        foreach ($rules as $rule) {
+            $affected = $pdo->exec($rule['sql']);
+
+            if ($affected > 0) {
+                $inferred[] = [
+                    'type' => $rule['type'],
+                    'rule' => $rule['rule'],
+                    'affected_rows' => $affected,
+                ];
+            }
+        }
+
+        $unresolvedQueries = [
+            'matches both a same-dealer part and cost' => "SELECT COUNT(*) AS aggregate
+                FROM {$lines} AS jl
+                INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                INNER JOIN {$parts} AS p ON p.`id` = jl.`item_id`
+                    AND p.`dealer_id` = j.`dealer_id`
+                INNER JOIN {$costs} AS c ON c.`id` = jl.`item_id`
+                    AND c.`dealer_id` = j.`dealer_id`
+                WHERE {$blankType}
+                  AND jl.`item_id` > 0",
+            'matches neither a same-dealer part nor cost' => "SELECT COUNT(*) AS aggregate
+                FROM {$lines} AS jl
+                INNER JOIN {$jobs} AS j ON j.`id` = jl.`job_card_id`
+                LEFT JOIN {$parts} AS p ON p.`id` = jl.`item_id`
+                    AND p.`dealer_id` = j.`dealer_id`
+                LEFT JOIN {$costs} AS c ON c.`id` = jl.`item_id`
+                    AND c.`dealer_id` = j.`dealer_id`
+                WHERE {$blankType}
+                  AND jl.`item_id` > 0
+                  AND p.`id` IS NULL
+                  AND c.`id` IS NULL",
+        ];
+        $unresolved = [];
+
+        foreach ($unresolvedQueries as $reason => $sql) {
+            $rows = (int) $pdo->query($sql)->fetch()['aggregate'];
+
+            if ($rows > 0) {
+                $unresolved[] = ['reason' => $reason, 'rows' => $rows];
+            }
+        }
+
+        return ['inferred' => $inferred, 'unresolved' => $unresolved];
     }
 
     /**

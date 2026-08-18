@@ -924,10 +924,14 @@ PHP;
             $downLines = [];
 
             foreach ($tableForeignKeys as $foreignKey) {
+                $onUpdate = LegacyForeignKeyRules::shouldRestrictOnUpdate(
+                    $foreignKey['table'],
+                    $foreignKey['column'],
+                ) ? 'restrictOnUpdate' : 'cascadeOnUpdate';
                 $upLines[] = "            \$table->foreign('{$foreignKey['column']}', '{$foreignKey['name']}')"
                     . "\n                ->references('{$foreignKey['references_column']}')"
                     . "\n                ->on('{$foreignKey['references']}')"
-                    . "\n                ->cascadeOnUpdate()"
+                    . "\n                ->{$onUpdate}()"
                     . "\n                ->restrictOnDelete();";
                 $downLines[] = "            \$table->dropForeign('{$foreignKey['name']}');";
             }

@@ -56,6 +56,7 @@ class GenerateLegacyModels extends Command
         'site_aliases' => 'SiteAlias',
         'system_email_templates' => 'SystemEmailTemplate',
         'target_hours' => 'TargetHour',
+        'target_fields' => 'TargetField',
         'vat_types' => 'VatType',
         'vehicle_type_logs' => 'VehicleTypeLog',
         'vehicle_types' => 'VehicleType',
@@ -104,6 +105,9 @@ class GenerateLegacyModels extends Command
         'parts_sales_lines.sale_id' => ['table' => 'parts_sales', 'relation' => 'partSale'],
         'quote_templates.dealer_id' => ['table' => 'dealers', 'reverse' => 'quoteTemplates'],
         'quotes.apr_id' => ['table' => 'aprs', 'relation' => 'apr', 'reverse' => 'quotes'],
+        'targets.dealer_id' => ['table' => 'dealers', 'reverse' => 'targets'],
+        'targets.field_id' => ['table' => 'target_fields', 'relation' => 'field', 'reverse' => 'targets'],
+        'targets.user_id' => ['table' => 'users', 'relation' => 'user', 'reverse' => 'targets'],
         'overheads_transactions_lines.overhead_id' => ['table' => 'costs', 'relation' => 'overhead'],
         'overheads_transactions_lines.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
         'overheads_transactions_documents.transaction_id' => ['table' => 'overheads_transactions', 'relation' => 'transaction'],
@@ -135,6 +139,7 @@ class GenerateLegacyModels extends Command
         'redirects.type_id',
         'sales.xero_id',
         'target_hours.group_id',
+        'targets.split_id',
         'vehicles.xero_id',
     ];
 

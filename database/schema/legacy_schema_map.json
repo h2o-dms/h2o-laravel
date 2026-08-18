@@ -1223,6 +1223,38 @@
             "auto_increment_column": "targetId"
         },
         {
+            "source_table": "sys_dealer_targets",
+            "target_table": "targets",
+            "rows": 0,
+            "primary_key": "targetId",
+            "columns": {
+                "targetId": "id",
+                "targetDealer": "dealer_id",
+                "targetYear": "year",
+                "targetMonth": "month",
+                "targetFieldId": "field_id",
+                "targetUserId": "user_id",
+                "targetSplitId": "split_id",
+                "targetValue": "value"
+            },
+            "auto_increment_column": "targetId"
+        },
+        {
+            "source_table": "sys_dealer_targets_fields",
+            "target_table": "target_fields",
+            "rows": 0,
+            "primary_key": "fieldId",
+            "columns": {
+                "fieldId": "id",
+                "fieldName": "name",
+                "fieldType": "type",
+                "fieldUnit": "unit",
+                "fieldCalculation": "calculation",
+                "fieldStatus": "status"
+            },
+            "auto_increment_column": "fieldId"
+        },
+        {
             "source_table": "sys_dealer_vat_types",
             "target_table": "vat_types",
             "rows": 738,

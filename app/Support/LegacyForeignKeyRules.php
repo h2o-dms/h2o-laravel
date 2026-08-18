@@ -36,6 +36,9 @@ final class LegacyForeignKeyRules
             'sales.salesperson_id' => 'users',
             'sales_extras.trade_vehicle_id' => 'vehicles',
             'subscriptions.plan_id' => 'plans',
+            'targets.dealer_id' => 'dealers',
+            'targets.field_id' => 'target_fields',
+            'targets.user_id' => 'users',
             'vehicles.model_id' => 'models',
             'vehicles.supplier_id' => 'contacts',
             'vehicles.type_id' => 'vehicle_types',
@@ -83,6 +86,7 @@ final class LegacyForeignKeyRules
             'redirects.type_id',
             'sales.xero_id',
             'target_hours.group_id',
+            'targets.split_id',
             'vehicles.xero_id',
         ];
     }
@@ -98,6 +102,9 @@ final class LegacyForeignKeyRules
             ['table' => 'job_cards_extras', 'column' => 'id', 'references' => 'job_cards', 'references_column' => 'id'],
             ['table' => 'parts_extras', 'column' => 'id', 'references' => 'parts', 'references_column' => 'id'],
             ['table' => 'job_cards_vehicle_details', 'column' => 'job_card_id', 'references' => 'job_cards', 'references_column' => 'id'],
+            ['table' => 'targets', 'column' => 'dealer_id', 'references' => 'dealers', 'references_column' => 'id'],
+            ['table' => 'targets', 'column' => 'field_id', 'references' => 'target_fields', 'references_column' => 'id'],
+            ['table' => 'targets', 'column' => 'user_id', 'references' => 'users', 'references_column' => 'id'],
         ];
     }
 
@@ -129,6 +136,9 @@ final class LegacyForeignKeyRules
             'reminders.dealer_id' => 'delete_orphan_rows',
             'sales_extras.id' => 'delete_orphan_rows',
             'schedules.job_id' => 'nullify_invalid_references',
+            'targets.dealer_id' => 'delete_orphan_rows',
+            'targets.field_id' => 'delete_orphan_rows',
+            'targets.user_id' => 'nullify_invalid_references',
             'vehicles.dealer_id' => 'delete_orphan_rows',
             'views.dealer_id' => 'delete_orphan_rows',
         ];
@@ -137,5 +147,12 @@ final class LegacyForeignKeyRules
     public static function orphanCleanupStrategy(string $table, string $column): ?string
     {
         return self::orphanCleanupStrategies()["{$table}.{$column}"] ?? null;
+    }
+
+    public static function shouldRestrictOnUpdate(string $table, string $column): bool
+    {
+        return in_array("{$table}.{$column}", [
+            'targets.user_id',
+        ], true);
     }
 }
