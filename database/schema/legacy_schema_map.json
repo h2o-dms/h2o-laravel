@@ -1148,7 +1148,8 @@
                 "extraInvoicedMethod": "invoiced_method",
                 "extraDepositPayments": "deposit_payments",
                 "extraXeroTracking": "xero_tracking",
-                "extraCompany": "company"
+                "extraCompany": "company",
+                "extraSaleCosts": "sale_costs"
             },
             "auto_increment_column": null
         },

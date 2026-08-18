@@ -987,6 +987,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_lead_documents_and_quote_configuration.php');
         $paths[] = $this->requiredMigrationPath('*_add_include_in_tax_report_to_vat_types_table.php');
         $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');
+        $paths[] = $this->requiredMigrationPath('*_add_sale_costs_to_sales_extras_table.php');
 
         return $paths;
     }
