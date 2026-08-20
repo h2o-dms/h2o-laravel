@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Http\Requests\VatRates;
+
+use App\Models\VatType;
+use App\VatRates\VatRateScheme;
+use App\VatRates\VatRateType;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+abstract class VatRateWriteRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'name' => trim((string) $this->input('name')),
+            'type' => mb_strtolower(trim((string) $this->input('type'))),
+            'scheme' => mb_strtolower(trim((string) $this->input('scheme'))),
+            'parts_type' => mb_strtolower(trim((string) $this->input('parts_type'))),
+        ]);
+    }
+
+    public function rules(): array
+    {
+        $dealerId = (int) $this->user()?->dealer_id;
+
+        return [
+            'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', Rule::enum(VatRateType::class)],
+            'scheme' => ['required', Rule::enum(VatRateScheme::class)],
+            'rate' => ['required', 'decimal:0,2', 'min:0', 'max:100'],
+            'parts' => ['required', 'boolean'],
+            'parts_type' => ['nullable', 'required_if:parts,true,1', 'in:retail,service'],
+            'include_in_tax_report' => ['required', 'boolean'],
+            'replacement_of_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('vat_types', 'id')->where(fn ($query) => $query
+                    ->where('dealer_id', $dealerId)
+                    ->where('status', '!=', 'deleted')),
+            ],
+        ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            if ($this->input('type') === VatRateType::Overheads->value
+                && $this->input('scheme') !== VatRateScheme::Qualifying->value) {
+                $validator->errors()->add('scheme', 'Overhead VAT rates must use the VAT Qualifying scheme.');
+            }
+
+            if ($this->boolean('parts')
+                && $this->input('scheme') !== VatRateScheme::Qualifying->value) {
+                $validator->errors()->add('parts', 'Parts VAT rates must use the VAT Qualifying scheme.');
+            }
+
+            if ($this->duplicateActiveNameExists()) {
+                $validator->errors()->add('name', 'An active VAT rate with this name already exists for the dealer.');
+            }
+        });
+    }
+
+    /** @return array<string, mixed> */
+    public function vatRateAttributes(): array
+    {
+        $data = $this->validated();
+        $parts = (bool) $data['parts']
+            && $data['scheme'] === VatRateScheme::Qualifying->value
+            && $data['type'] !== VatRateType::Overheads->value;
+
+        return [
+            'name' => $data['name'],
+            'type' => $data['type'],
+            'scheme' => $data['scheme'],
+            'rate' => $data['scheme'] === VatRateScheme::Margin->value ? '0.00' : $data['rate'],
+            'parts' => $parts,
+            'parts_type' => $parts ? $data['parts_type'] : null,
+            'include_in_tax_report' => (bool) $data['include_in_tax_report'],
+        ];
+    }
+
+    protected function managedVatRateId(): ?int
+    {
+        $vatRate = $this->route('vatRate');
+
+        return is_numeric($vatRate) ? (int) $vatRate : null;
+    }
+
+    protected function managedVatRate(): ?VatType
+    {
+        $id = $this->managedVatRateId();
+
+        return $id === null
+            ? null
+            : VatType::query()->forCurrentDealer()->where('status', '!=', 'deleted')->find($id);
+    }
+
+    private function duplicateActiveNameExists(): bool
+    {
+        return VatType::query()
+            ->forCurrentDealer()
+            ->where('status', 'active')
+            ->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower(trim((string) $this->input('name')))])
+            ->when($this->managedVatRateId(), fn ($query, int $id) => $query->whereKeyNot($id))
+            ->when($this->integer('replacement_of_id'), fn ($query, int $id) => $query->whereKeyNot($id))
+            ->exists();
+    }
+}

@@ -227,10 +227,17 @@ trait CreatesTenantTestSchema
             $table->string('name');
             $table->decimal('rate', 4, 2)->default(0);
             $table->string('status')->default('active');
+            $table->string('scheme')->default('qualifying');
             $table->string('type')->default('purchases');
             $table->boolean('parts')->default(false);
             $table->string('parts_type')->nullable();
             $table->boolean('include_in_tax_report')->default(true);
+            $table->foreignId('replacement_of_id')->nullable();
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->timestamp('archived_at')->nullable();
+            $table->foreignId('archived_by_user_id')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('keyboards', function (Blueprint $table): void {
@@ -295,6 +302,21 @@ trait CreatesTenantTestSchema
         Schema::create('sales', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('customer_id')->nullable();
+        });
+
+        Schema::create('sales_extras', function (Blueprint $table): void {
+            $table->foreignId('id')->primary();
+            $table->foreignId('vat_type_id')->nullable();
+        });
+
+        Schema::create('sale_charges', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('vat_type_id')->nullable();
+        });
+
+        Schema::create('sale_financials', function (Blueprint $table): void {
+            $table->foreignId('sale_id')->primary();
+            $table->foreignId('vat_type_id')->nullable();
         });
 
         Schema::create('job_cards', function (Blueprint $table): void {

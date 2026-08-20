@@ -138,6 +138,21 @@ final class ListViewRegistry
                     $this->column('created_at', 'Created', 'Activity'),
                 ],
             ],
+            'vat_rates' => [
+                'label' => 'VAT Rates',
+                'default_columns' => ['vat_rate', 'type', 'scheme', 'rate', 'parts', 'status', 'usage_count'],
+                'columns' => [
+                    $this->column('vat_rate', 'VAT rate', 'VAT', ['Name']),
+                    $this->column('type', 'Type', 'VAT'),
+                    $this->column('scheme', 'Scheme', 'VAT'),
+                    $this->column('rate', 'Rate', 'VAT', ['VAT Rate']),
+                    $this->column('parts', 'Parts use', 'VAT'),
+                    $this->column('include_in_tax_report', 'Tax report', 'Reporting'),
+                    $this->column('status', 'Status', 'VAT'),
+                    $this->column('usage_count', 'References', 'Activity'),
+                    $this->column('locked', 'Locked', 'Activity'),
+                ],
+            ],
             'job_cards' => [
                 'label' => 'Job Cards',
                 'default_columns' => ['status', 'number', 'pipeline', 'date', 'contact', 'registration', 'vehicle', 'technician'],
@@ -231,6 +246,7 @@ final class ListViewRegistry
             'contacts' => 'contacts',
             'parts' => 'parts',
             'users', 'staff', 'technicians' => 'users',
+            'vat rates', 'vat types' => 'vat_rates',
             'job cards', 'jobcards' => 'job_cards',
             default => null,
         };

@@ -14,6 +14,7 @@ use App\Models\Sale;
 use App\Models\SavedView;
 use App\Models\Target;
 use App\Models\User;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Policies\AppliedCostPolicy;
 use App\Policies\ContactPolicy;
@@ -24,6 +25,7 @@ use App\Policies\PartPolicy;
 use App\Policies\SavedViewPolicy;
 use App\Policies\TargetPolicy;
 use App\Policies\UserPolicy;
+use App\Policies\VatTypePolicy;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
@@ -62,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SavedView::class, SavedViewPolicy::class);
         Gate::policy(Target::class, TargetPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(VatType::class, VatTypePolicy::class);
 
         Auth::provider('legacy-users', function ($app, array $config): LegacyUserProvider {
             return new LegacyUserProvider($app['hash'], $config['model']);

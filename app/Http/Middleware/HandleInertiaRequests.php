@@ -8,6 +8,7 @@ use App\Models\Integration;
 use App\Models\Lead;
 use App\Models\Part;
 use App\Models\SavedView;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -108,6 +109,9 @@ class HandleInertiaRequests extends Middleware
                     'manage_users' => $area === 'app'
                         && $user
                         && $user->can('viewAny', User::class),
+                    'manage_vat_rates' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', VatType::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')

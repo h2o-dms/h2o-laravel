@@ -11,6 +11,7 @@ use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\UserController;
+use App\Http\Controllers\App\VatRateController;
 use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\ViewPreferenceController;
@@ -167,6 +168,25 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/users/{user}/reset-password', [UserController::class, 'resetPassword'])
         ->whereNumber('user')
         ->name('users.reset-password');
+
+    Route::get('/manage/vat-rates', [VatRateController::class, 'index'])->name('vat-rates.index');
+    Route::get('/manage/vat-rates/create', [VatRateController::class, 'create'])->name('vat-rates.create');
+    Route::post('/manage/vat-rates', [VatRateController::class, 'store'])->name('vat-rates.store');
+    Route::get('/manage/vat-rates/{vatRate}/replacement', [VatRateController::class, 'replacement'])
+        ->whereNumber('vatRate')
+        ->name('vat-rates.replacement');
+    Route::get('/manage/vat-rates/{vatRate}/edit', [VatRateController::class, 'edit'])
+        ->whereNumber('vatRate')
+        ->name('vat-rates.edit');
+    Route::put('/manage/vat-rates/{vatRate}', [VatRateController::class, 'update'])
+        ->whereNumber('vatRate')
+        ->name('vat-rates.update');
+    Route::patch('/manage/vat-rates/{vatRate}/archive', [VatRateController::class, 'archive'])
+        ->whereNumber('vatRate')
+        ->name('vat-rates.archive');
+    Route::patch('/manage/vat-rates/{vatRate}/restore', [VatRateController::class, 'restore'])
+        ->whereNumber('vatRate')
+        ->name('vat-rates.restore');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

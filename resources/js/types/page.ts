@@ -28,6 +28,7 @@ export interface AuthProps {
         manage_views: boolean;
         manage_integrations: boolean;
         manage_users: boolean;
+        manage_vat_rates: boolean;
     };
     home_url: string;
     logout_url: string;

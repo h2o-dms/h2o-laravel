@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CarFront, CircleCheck, Copy, Eye, Gauge, LogOut, Menu, PackageSearch, PlugZap, ReceiptText, TriangleAlert, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Copy, Eye, Gauge, LogOut, Menu, PackageSearch, Percent, PlugZap, ReceiptText, TriangleAlert, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -60,6 +60,12 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/manage/users',
         icon: UserCog,
         visible: auth.value.can.manage_users,
+    },
+    {
+        label: 'VAT Rates',
+        href: '/app/manage/vat-rates',
+        icon: Percent,
+        visible: auth.value.can.manage_vat_rates,
     },
     {
         label: 'Views',
