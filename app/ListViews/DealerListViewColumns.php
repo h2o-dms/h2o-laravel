@@ -55,13 +55,10 @@ class DealerListViewColumns
             ->all();
     }
 
-    /**
-     * @param  array<string, mixed>|null  $legacyValues
-     * @return array<string, string|null>
-     */
-    public function values(int $dealerId, string $listingKey, ?array $legacyValues): array
+    /** @return array<string, string|null> */
+    public function values(int $dealerId, string $listingKey, mixed $legacyValues): array
     {
-        $legacyValues ??= [];
+        $legacyValues = is_array($legacyValues) ? $legacyValues : [];
         $normalizedValues = collect($legacyValues)
             ->mapWithKeys(fn (mixed $value, mixed $key): array => [
                 $this->normalizeLabel((string) $key) => $value,

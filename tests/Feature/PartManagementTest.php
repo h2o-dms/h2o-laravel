@@ -6,6 +6,7 @@ use App\Models\Dealer;
 use App\Models\Part;
 use App\Models\PartExtra;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -56,6 +57,27 @@ class PartManagementTest extends TestCase
                 ->where('parts.data.0.code', 'FILTER-1')
                 ->where('list_view.listing_key', 'parts')
                 ->where('summary.active_parts', 2));
+    }
+
+    public function test_part_index_ignores_scalar_legacy_custom_values(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'parts advisor');
+        $part = $this->part($dealer, ['code' => 'LEGACY-CUSTOM']);
+
+        DB::table('parts_extras')
+            ->where('id', $part->id)
+            ->update(['custom' => '0']);
+
+        self::assertSame(0, $part->extra()->firstOrFail()->custom);
+
+        $this->actingAs($user)
+            ->get(route('app.parts.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Parts/Index')
+                ->where('parts.data.0.id', $part->id)
+                ->where('parts.data.0.custom_fields', []));
     }
 
     public function test_authorized_user_can_create_a_part_but_cannot_set_stock_directly(): void

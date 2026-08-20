@@ -98,11 +98,8 @@ class ListViewManager
         ]);
     }
 
-    /**
-     * @param  array<string, mixed>|null  $legacyValues
-     * @return array<string, string|null>
-     */
-    public function customValues(User $user, string $listingKey, ?array $legacyValues): array
+    /** @return array<string, string|null> */
+    public function customValues(User $user, string $listingKey, mixed $legacyValues): array
     {
         return $this->columns->values((int) $user->dealer_id, $listingKey, $legacyValues);
     }
