@@ -123,6 +123,21 @@ final class ListViewRegistry
                     $this->column('rep_code', 'Rep code', 'Part'),
                 ],
             ],
+            'users' => [
+                'label' => 'Users',
+                'default_columns' => ['user', 'email', 'operational_role', 'access_level', 'status'],
+                'columns' => [
+                    $this->column('user', 'User', 'User', ['Name']),
+                    $this->column('email', 'Email', 'User'),
+                    $this->column('operational_role', 'Company role', 'Access', ['Role', 'Type']),
+                    $this->column('access_level', 'Access level', 'Access', ['Permissions']),
+                    $this->column('status', 'Status', 'Access'),
+                    $this->column('pin', 'Technician PIN', 'Technician'),
+                    $this->column('admin_access', 'Backoffice access', 'Access'),
+                    $this->column('display_order', 'Technician order', 'Technician'),
+                    $this->column('created_at', 'Created', 'Activity'),
+                ],
+            ],
             'job_cards' => [
                 'label' => 'Job Cards',
                 'default_columns' => ['status', 'number', 'pipeline', 'date', 'contact', 'registration', 'vehicle', 'technician'],
@@ -215,6 +230,7 @@ final class ListViewRegistry
             'lead manager', 'leads' => 'leads',
             'contacts' => 'contacts',
             'parts' => 'parts',
+            'users', 'staff', 'technicians' => 'users',
             'job cards', 'jobcards' => 'job_cards',
             default => null,
         };

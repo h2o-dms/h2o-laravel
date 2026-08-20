@@ -105,6 +105,9 @@ class HandleInertiaRequests extends Middleware
                     'manage_integrations' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Integration::class),
+                    'manage_users' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', User::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')
@@ -124,6 +127,8 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'status' => fn (): mixed => $request->session()->get('status'),
                 'error' => fn (): mixed => $request->session()->get('error'),
+                'temporary_password' => fn (): mixed => $request->session()->get('temporary_password'),
+                'temporary_password_for' => fn (): mixed => $request->session()->get('temporary_password_for'),
             ],
         ];
     }

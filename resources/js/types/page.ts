@@ -27,6 +27,7 @@ export interface AuthProps {
         create_vehicles: boolean;
         manage_views: boolean;
         manage_integrations: boolean;
+        manage_users: boolean;
     };
     home_url: string;
     logout_url: string;
@@ -44,6 +45,8 @@ export interface AppPageProps extends PageProps {
     flash: {
         status: string | null;
         error: string | null;
+        temporary_password: string | null;
+        temporary_password_for: string | null;
     };
     locale: {
         timezone: string;

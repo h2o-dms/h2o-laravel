@@ -10,6 +10,7 @@ use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\SavedViewController;
+use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\ViewPreferenceController;
@@ -143,6 +144,29 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/costs/{cost}/restore', [CostController::class, 'restore'])
         ->whereNumber('cost')
         ->name('costs.restore');
+
+    Route::get('/manage/users', [UserController::class, 'index'])->name('users.index');
+    Route::get('/manage/users/create', [UserController::class, 'create'])->name('users.create');
+    Route::post('/manage/users', [UserController::class, 'store'])->name('users.store');
+    Route::get('/manage/users/technicians', [UserController::class, 'technicians'])
+        ->name('users.technicians');
+    Route::patch('/manage/users/technicians/order', [UserController::class, 'reorderTechnicians'])
+        ->name('users.technicians.order');
+    Route::get('/manage/users/{user}/edit', [UserController::class, 'edit'])
+        ->whereNumber('user')
+        ->name('users.edit');
+    Route::put('/manage/users/{user}', [UserController::class, 'update'])
+        ->whereNumber('user')
+        ->name('users.update');
+    Route::patch('/manage/users/{user}/archive', [UserController::class, 'archive'])
+        ->whereNumber('user')
+        ->name('users.archive');
+    Route::patch('/manage/users/{user}/restore', [UserController::class, 'restore'])
+        ->whereNumber('user')
+        ->name('users.restore');
+    Route::patch('/manage/users/{user}/reset-password', [UserController::class, 'resetPassword'])
+        ->whereNumber('user')
+        ->name('users.reset-password');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -11,13 +12,13 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use BelongsToDealer, HasFactory, Notifiable;
 
     protected $table = 'users';
 
     protected $guarded = [];
 
-    public $timestamps = false;
+    public $timestamps = true;
 
     protected $hidden = [
         'password',
@@ -25,6 +26,7 @@ class User extends Authenticatable
         'auth_code',
         'admin_auth_code',
         'admin_login_hash',
+        'pin',
     ];
 
     protected function casts(): array
@@ -32,11 +34,13 @@ class User extends Authenticatable
         return [
             'admin_date' => 'datetime',
             'admin_permissions' => 'array',
+            'archived_at' => 'datetime',
             'can_access_admin' => 'boolean',
             'date' => 'datetime',
             'display_order' => 'integer',
             'legacy_details' => 'array',
             'password_reset_required' => 'boolean',
+            'password_reset_at' => 'datetime',
         ];
     }
 
@@ -178,6 +182,11 @@ class User extends Authenticatable
         return $this->hasMany(Absence::class, 'user_id', 'id');
     }
 
+    public function archivedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'archived_by_user_id', 'id');
+    }
+
     public function approvedJobCardExtras(): HasMany
     {
         return $this->hasMany(JobCardExtra::class, 'approved_by_id', 'id');
@@ -284,6 +293,11 @@ class User extends Authenticatable
     public function pageChecks(): HasMany
     {
         return $this->hasMany(PageCheck::class, 'user_id', 'id');
+    }
+
+    public function passwordResetBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'password_reset_by_user_id', 'id');
     }
 
     public function reminderAssignments(): HasMany

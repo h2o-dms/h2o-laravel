@@ -7,7 +7,7 @@ defineProps<{
     columns: ListViewColumn[];
     rows: object[];
     rowLabel: (row: object) => string;
-    rowUrl: (row: object) => string;
+    rowUrl: (row: object) => string | null;
 }>();
 
 const displayValue = (row: object, key: string): string => {
@@ -40,7 +40,7 @@ const displayValue = (row: object, key: string): string => {
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <tr v-for="row in rows" :key="rowUrl(row)" class="group transition hover:bg-h2o-50/50">
+                <tr v-for="row in rows" :key="rowUrl(row) ?? rowLabel(row)" class="group transition hover:bg-h2o-50/50">
                     <td
                         v-for="column in columns"
                         :key="column.key"
@@ -52,7 +52,8 @@ const displayValue = (row: object, key: string): string => {
                     </td>
                     <td class="px-3 py-3">
                         <Link
-                            :href="rowUrl(row)"
+                            v-if="rowUrl(row)"
+                            :href="rowUrl(row) ?? undefined"
                             class="grid size-8 place-items-center rounded-md text-slate-400 transition group-hover:bg-white group-hover:text-h2o-800"
                             :aria-label="`Open ${rowLabel(row)}`"
                         >

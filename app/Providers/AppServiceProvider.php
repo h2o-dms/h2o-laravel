@@ -23,6 +23,7 @@ use App\Policies\LeadPolicy;
 use App\Policies\PartPolicy;
 use App\Policies\SavedViewPolicy;
 use App\Policies\TargetPolicy;
+use App\Policies\UserPolicy;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
@@ -60,6 +61,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Part::class, PartPolicy::class);
         Gate::policy(SavedView::class, SavedViewPolicy::class);
         Gate::policy(Target::class, TargetPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
 
         Auth::provider('legacy-users', function ($app, array $config): LegacyUserProvider {
             return new LegacyUserProvider($app['hash'], $config['model']);

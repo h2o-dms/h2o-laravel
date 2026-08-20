@@ -30,11 +30,25 @@ trait CreatesTenantTestSchema
             $table->boolean('password_reset_required')->default(false);
             $table->string('status')->default('active');
             $table->string('admin_status')->nullable();
+            $table->string('admin_password')->nullable();
             $table->string('permissions')->nullable();
             $table->string('type')->nullable();
             $table->foreignId('dealer_id')->nullable();
+            $table->string('first_name')->nullable();
+            $table->string('last_name')->nullable();
+            $table->string('colour', 50)->nullable();
+            $table->string('pin')->nullable();
+            $table->integer('display_order')->nullable();
+            $table->json('legacy_details')->nullable();
             $table->boolean('can_access_admin')->default(false);
             $table->json('admin_permissions')->nullable();
+            $table->timestamp('date')->nullable();
+            $table->timestamp('created_at')->nullable();
+            $table->timestamp('updated_at')->nullable();
+            $table->timestamp('archived_at')->nullable();
+            $table->foreignId('archived_by_user_id')->nullable();
+            $table->timestamp('password_reset_at')->nullable();
+            $table->foreignId('password_reset_by_user_id')->nullable();
         });
 
         Schema::create('views', function (Blueprint $table): void {

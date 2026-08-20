@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CarFront, CircleCheck, Eye, Gauge, LogOut, Menu, PackageSearch, PlugZap, ReceiptText, TriangleAlert, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Copy, Eye, Gauge, LogOut, Menu, PackageSearch, PlugZap, ReceiptText, TriangleAlert, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -16,6 +16,7 @@ const page = usePage<AppPageProps>();
 const auth = computed(() => page.props.auth);
 const dealer = computed(() => page.props.dealer);
 const mobileNavigationOpen = ref(false);
+const passwordCopied = ref(false);
 
 const navigation = computed<NavigationItem[]>(() => [
     {
@@ -55,6 +56,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_costs,
     },
     {
+        label: 'Users',
+        href: '/app/manage/users',
+        icon: UserCog,
+        visible: auth.value.can.manage_users,
+    },
+    {
         label: 'Views',
         href: '/app/manage/views',
         icon: Eye,
@@ -82,6 +89,20 @@ const initials = computed(() => auth.value.user?.name
 
 const closeMobileNavigation = (): void => {
     mobileNavigationOpen.value = false;
+};
+
+const copyTemporaryPassword = async (): Promise<void> => {
+    const password = page.props.flash.temporary_password;
+
+    if (!password) {
+        return;
+    }
+
+    await navigator.clipboard.writeText(password);
+    passwordCopied.value = true;
+    window.setTimeout(() => {
+        passwordCopied.value = false;
+    }, 2000);
 };
 </script>
 
@@ -211,6 +232,21 @@ const closeMobileNavigation = (): void => {
                     >
                         <TriangleAlert :size="18" />
                         {{ page.props.flash.error }}
+                    </div>
+                    <div
+                        v-if="page.props.flash.temporary_password"
+                        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                        role="status"
+                    >
+                        <div>
+                            <div class="font-bold">Temporary password for {{ page.props.flash.temporary_password_for }}</div>
+                            <code class="mt-1 block select-all font-mono text-base font-bold">{{ page.props.flash.temporary_password }}</code>
+                            <div class="mt-1 text-xs text-amber-800">This password is shown once. Share it through a secure channel.</div>
+                        </div>
+                        <button type="button" class="h2o-button-secondary bg-white" @click="copyTemporaryPassword">
+                            <Copy :size="17" />
+                            {{ passwordCopied ? 'Copied' : 'Copy' }}
+                        </button>
                     </div>
                     <slot />
                 </div>
