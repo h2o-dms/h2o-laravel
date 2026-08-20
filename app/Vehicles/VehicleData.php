@@ -2,6 +2,7 @@
 
 namespace App\Vehicles;
 
+use App\Costs\AppliedCostData;
 use App\Models\Contact;
 use App\Models\Vehicle;
 
@@ -134,6 +135,12 @@ class VehicleData
                 ] : ($vehicle->supplier_name ? ['id' => null, 'name' => $vehicle->supplier_name, 'url' => null] : null),
                 'vat_type' => $vehicle->vatType?->name,
             ],
+            'applied_costs' => $vehicle->relationLoaded('appliedCosts')
+                ? $vehicle->appliedCosts
+                    ->map(fn ($appliedCost): array => AppliedCostData::forVehicle($appliedCost))
+                    ->values()
+                    ->all()
+                : [],
             'counts' => [
                 'job_cards' => (int) ($vehicle->job_cards_count ?? 0),
                 'costs' => (int) ($vehicle->applied_costs_count ?? 0),

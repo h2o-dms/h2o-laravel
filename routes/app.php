@@ -1,11 +1,14 @@
 <?php
 
+use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\ContactController;
+use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
+use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
@@ -75,6 +78,21 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/vehicles/motorcheck-lookup', VehicleMotorcheckLookupController::class)
         ->name('vehicles.motorcheck-lookup');
     Route::post('/vehicles', [VehicleController::class, 'store'])->name('vehicles.store');
+    Route::get('/vehicles/{vehicle}/costs/create', [AppliedCostController::class, 'create'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.costs.create');
+    Route::post('/vehicles/{vehicle}/costs', [AppliedCostController::class, 'store'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.costs.store');
+    Route::get('/vehicles/{vehicle}/costs/{appliedCost}/edit', [AppliedCostController::class, 'edit'])
+        ->whereNumber(['vehicle', 'appliedCost'])
+        ->name('vehicles.costs.edit');
+    Route::put('/vehicles/{vehicle}/costs/{appliedCost}', [AppliedCostController::class, 'update'])
+        ->whereNumber(['vehicle', 'appliedCost'])
+        ->name('vehicles.costs.update');
+    Route::patch('/vehicles/{vehicle}/costs/{appliedCost}/reverse', [AppliedCostController::class, 'reverse'])
+        ->whereNumber(['vehicle', 'appliedCost'])
+        ->name('vehicles.costs.reverse');
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
         ->whereNumber('vehicle')
         ->name('vehicles.edit');
@@ -87,6 +105,44 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])
         ->whereNumber('vehicle')
         ->name('vehicles.show');
+
+    Route::get('/parts', [PartController::class, 'index'])->name('parts.index');
+    Route::get('/parts/create', [PartController::class, 'create'])->name('parts.create');
+    Route::post('/parts', [PartController::class, 'store'])->name('parts.store');
+    Route::get('/parts/{part}/edit', [PartController::class, 'edit'])
+        ->whereNumber('part')
+        ->name('parts.edit');
+    Route::put('/parts/{part}', [PartController::class, 'update'])
+        ->whereNumber('part')
+        ->name('parts.update');
+    Route::post('/parts/{part}/inventory-adjustments', [PartController::class, 'adjustInventory'])
+        ->whereNumber('part')
+        ->name('parts.inventory.adjust');
+    Route::patch('/parts/{part}/archive', [PartController::class, 'archive'])
+        ->whereNumber('part')
+        ->name('parts.archive');
+    Route::patch('/parts/{part}/restore', [PartController::class, 'restore'])
+        ->whereNumber('part')
+        ->name('parts.restore');
+    Route::get('/parts/{part}', [PartController::class, 'show'])
+        ->whereNumber('part')
+        ->name('parts.show');
+
+    Route::get('/manage/costs', [CostController::class, 'index'])->name('costs.index');
+    Route::get('/manage/costs/create', [CostController::class, 'create'])->name('costs.create');
+    Route::post('/manage/costs', [CostController::class, 'store'])->name('costs.store');
+    Route::get('/manage/costs/{cost}/edit', [CostController::class, 'edit'])
+        ->whereNumber('cost')
+        ->name('costs.edit');
+    Route::put('/manage/costs/{cost}', [CostController::class, 'update'])
+        ->whereNumber('cost')
+        ->name('costs.update');
+    Route::patch('/manage/costs/{cost}/archive', [CostController::class, 'archive'])
+        ->whereNumber('cost')
+        ->name('costs.archive');
+    Route::patch('/manage/costs/{cost}/restore', [CostController::class, 'restore'])
+        ->whereNumber('cost')
+        ->name('costs.restore');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

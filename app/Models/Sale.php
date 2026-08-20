@@ -3,12 +3,37 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Sale extends LegacyModel
 {
     protected $table = 'sales';
+
+    protected function casts(): array
+    {
+        return [
+            'costs' => 'decimal:2',
+            'costs_vat' => 'decimal:2',
+            'date' => 'datetime',
+            'expected_date' => 'datetime',
+            'finance_subsidy' => 'decimal:2',
+            'gross_net_profit' => 'decimal:2',
+            'gross_profit' => 'decimal:2',
+            'net_invoice' => 'decimal:2',
+            'net_profit' => 'decimal:2',
+            'parts' => 'decimal:2',
+            'parts_vat' => 'decimal:2',
+            'retail_price' => 'decimal:2',
+            'vat' => 'decimal:2',
+        ];
+    }
+
+    public function charges(): HasMany
+    {
+        return $this->hasMany(SaleCharge::class, 'sale_id', 'id');
+    }
 
     public function customer(): BelongsTo
     {
@@ -23,6 +48,11 @@ class Sale extends LegacyModel
     public function extra(): HasOne
     {
         return $this->hasOne(SaleExtra::class, 'id', 'id');
+    }
+
+    public function financial(): HasOne
+    {
+        return $this->hasOne(SaleFinancial::class, 'sale_id', 'id');
     }
 
     public function reminders(): MorphMany

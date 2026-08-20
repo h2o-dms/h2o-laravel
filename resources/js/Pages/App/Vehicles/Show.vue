@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, FileText, NotebookPen, Pencil, ReceiptText, UserSearch } from '@lucide/vue';
-import { ref } from 'vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, FileText, NotebookPen, Pencil, Plus, ReceiptText, UserSearch } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -53,6 +53,7 @@ interface VehicleDetail {
         supplier: { id: number | null; name: string; url: string | null } | null;
         vat_type: string | null;
     };
+    applied_costs: AppliedCost[];
     counts: {
         job_cards: number;
         costs: number;
@@ -62,17 +63,41 @@ interface VehicleDetail {
     };
 }
 
+interface AppliedCost {
+    id: number;
+    name: string;
+    category: string;
+    category_label: string;
+    description: string | null;
+    net_amount: string;
+    vat_rate: string;
+    vat_amount: string;
+    gross_amount: string;
+    date_applied: string | null;
+    applied_by: string;
+    status: string;
+}
+
 const props = defineProps<{
     vehicle: VehicleDetail;
     actions: {
         edit_url: string | null;
         archive_url: string | null;
+        cost_create_url: string | null;
     };
 }>();
 
 const page = usePage<AppPageProps>();
 const archiveDialogOpen = ref(false);
 const archiveForm = useForm({ reason: '' });
+const selectedAppliedCost = ref<AppliedCost | null>(null);
+const reverseCostForm = useForm({ reason: '' });
+
+const appliedCostTotals = computed(() => props.vehicle.applied_costs.reduce((totals, cost) => ({
+    net: totals.net + Number(cost.net_amount),
+    vat: totals.vat + Number(cost.vat_amount),
+    gross: totals.gross + Number(cost.gross_amount),
+}), { net: 0, vat: 0, gross: 0 }));
 
 const openArchiveDialog = (): void => {
     archiveForm.reset();
@@ -96,6 +121,32 @@ const archiveVehicle = (): void => {
         onSuccess: () => {
             archiveDialogOpen.value = false;
             archiveForm.reset();
+        },
+    });
+};
+
+const openReverseCostDialog = (cost: AppliedCost): void => {
+    reverseCostForm.reset();
+    reverseCostForm.clearErrors();
+    selectedAppliedCost.value = cost;
+};
+
+const closeReverseCostDialog = (): void => {
+    if (!reverseCostForm.processing) {
+        selectedAppliedCost.value = null;
+    }
+};
+
+const reverseAppliedCost = (): void => {
+    if (!selectedAppliedCost.value) {
+        return;
+    }
+
+    reverseCostForm.patch(`/app/vehicles/${props.vehicle.id}/costs/${selectedAppliedCost.value.id}/reverse`, {
+        preserveScroll: true,
+        onSuccess: () => {
+            selectedAppliedCost.value = null;
+            reverseCostForm.reset();
         },
     });
 };
@@ -265,6 +316,84 @@ const hideBrokenImage = (event: Event): void => {
                         </div>
                     </div>
                 </section>
+
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                        <div>
+                            <h2 class="font-bold text-slate-900">Vehicle costs</h2>
+                            <div class="mt-1 text-xs text-slate-500">Values are snapshotted when applied.</div>
+                        </div>
+                        <Link v-if="actions.cost_create_url" :href="actions.cost_create_url" class="h2o-button-primary">
+                            <Plus :size="17" />
+                            Add cost
+                        </Link>
+                    </div>
+
+                    <div v-if="vehicle.applied_costs.length" class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                            <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
+                                <tr>
+                                    <th class="px-5 py-3">Cost</th>
+                                    <th class="px-5 py-3">Applied</th>
+                                    <th class="px-5 py-3 text-right">Net</th>
+                                    <th class="px-5 py-3 text-right">VAT</th>
+                                    <th class="px-5 py-3 text-right">Gross</th>
+                                    <th v-if="actions.cost_create_url" class="px-5 py-3 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="cost in vehicle.applied_costs" :key="cost.id">
+                                    <td class="px-5 py-4">
+                                        <div class="font-semibold text-slate-900">{{ cost.name }}</div>
+                                        <div class="mt-0.5 text-xs text-h2o-800">{{ cost.category_label }}</div>
+                                        <div v-if="cost.description" class="mt-1 max-w-sm text-xs text-slate-500">{{ cost.description }}</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-slate-600">
+                                        <div>{{ formatDate(cost.date_applied) }}</div>
+                                        <div class="mt-0.5 text-xs text-slate-400">{{ cost.applied_by }}</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-slate-800">{{ formatCurrency(Number(cost.net_amount)) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-right text-slate-600">
+                                        {{ formatCurrency(Number(cost.vat_amount)) }}
+                                        <div class="text-xs text-slate-400">{{ cost.vat_rate }}%</div>
+                                    </td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-right font-bold text-slate-950">{{ formatCurrency(Number(cost.gross_amount)) }}</td>
+                                    <td v-if="actions.cost_create_url" class="px-5 py-4">
+                                        <div class="flex justify-end gap-2">
+                                            <Link
+                                                :href="`/app/vehicles/${vehicle.id}/costs/${cost.id}/edit`"
+                                                class="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 hover:border-h2o-300 hover:text-h2o-800"
+                                                title="Edit applied cost"
+                                            >
+                                                <Pencil :size="16" />
+                                            </Link>
+                                            <button
+                                                type="button"
+                                                class="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 hover:border-red-300 hover:text-red-700"
+                                                title="Reverse applied cost"
+                                                @click="openReverseCostDialog(cost)"
+                                            >
+                                                <Archive :size="16" />
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                            <tfoot class="border-t border-slate-200 bg-slate-50 font-bold text-slate-900">
+                                <tr>
+                                    <td colspan="2" class="px-5 py-3">Total applied costs</td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-right">{{ formatCurrency(appliedCostTotals.net) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-right">{{ formatCurrency(appliedCostTotals.vat) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-3 text-right">{{ formatCurrency(appliedCostTotals.gross) }}</td>
+                                    <td v-if="actions.cost_create_url" />
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div v-else class="px-5 py-10 text-center text-sm text-slate-500">
+                        No costs have been applied to this vehicle.
+                    </div>
+                </section>
             </div>
 
             <aside class="space-y-5">
@@ -311,6 +440,27 @@ const hideBrokenImage = (event: Event): void => {
                 class="h2o-field mt-1 w-full resize-y"
             />
             <span v-if="archiveForm.errors.reason" class="h2o-error">{{ archiveForm.errors.reason }}</span>
+        </ConfirmDialog>
+
+        <ConfirmDialog
+            :open="selectedAppliedCost !== null"
+            title="Reverse applied cost"
+            description="The original entry will be preserved for audit and excluded from active vehicle costs."
+            confirm-label="Reverse cost"
+            :processing="reverseCostForm.processing"
+            danger
+            @close="closeReverseCostDialog"
+            @confirm="reverseAppliedCost"
+        >
+            <label for="applied-cost-reversal-reason" class="h2o-label">Reason *</label>
+            <textarea
+                id="applied-cost-reversal-reason"
+                v-model="reverseCostForm.reason"
+                rows="3"
+                maxlength="500"
+                class="h2o-field mt-1 w-full resize-y"
+            />
+            <span v-if="reverseCostForm.errors.reason" class="h2o-error">{{ reverseCostForm.errors.reason }}</span>
         </ConfirmDialog>
     </DealerLayout>
 </template>

@@ -3,8 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Models\Contact;
+use App\Models\Cost;
 use App\Models\Integration;
 use App\Models\Lead;
+use App\Models\Part;
 use App\Models\SavedView;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
@@ -73,12 +75,24 @@ class HandleInertiaRequests extends Middleware
                     'create_contacts' => $area === 'app'
                         && $user
                         && $user->can('create', Contact::class),
+                    'view_costs' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Cost::class),
+                    'manage_costs' => $area === 'app'
+                        && $user
+                        && $user->can('create', Cost::class),
                     'view_leads' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Lead::class),
                     'create_leads' => $area === 'app'
                         && $user
                         && $user->can('create', Lead::class),
+                    'view_parts' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Part::class),
+                    'manage_parts' => $area === 'app'
+                        && $user
+                        && $user->can('create', Part::class),
                     'view_vehicles' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Vehicle::class),

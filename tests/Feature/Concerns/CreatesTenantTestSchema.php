@@ -215,6 +215,7 @@ trait CreatesTenantTestSchema
             $table->string('status')->default('active');
             $table->string('type')->default('purchases');
             $table->boolean('parts')->default(false);
+            $table->string('parts_type')->nullable();
             $table->boolean('include_in_tax_report')->default(true);
         });
 
@@ -284,13 +285,110 @@ trait CreatesTenantTestSchema
 
         Schema::create('job_cards', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
             $table->foreignId('vehicle_id')->nullable();
+            $table->string('status')->default('active');
+        });
+
+        Schema::create('job_cards_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            $table->foreignId('item_id')->nullable();
+            $table->string('item_type');
+            $table->decimal('qty', 10, 3)->default(0);
+        });
+
+        Schema::create('costs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('category');
+            $table->string('category_key', 35)->default('other');
+            $table->string('status')->default('active');
+            $table->string('name');
+            $table->text('description');
+            $table->decimal('default_amount', 10, 2);
+            $table->decimal('vat_rate', 5, 2);
+            $table->string('xero_code')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('applied_costs', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('dealer_id')->nullable();
+            $table->foreignId('cost_id')->nullable();
             $table->foreignId('vehicle_id')->nullable();
+            $table->string('status')->default('active');
+            $table->decimal('amount', 10, 2)->default(0);
+            $table->decimal('vat', 10, 2)->default(0);
+            $table->decimal('gross_amount', 14, 2)->default(0);
+            $table->timestamp('date_applied')->nullable();
+            $table->string('applied_by')->default('');
+            $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->string('description_line')->nullable();
+            $table->string('cost_name_snapshot')->nullable();
+            $table->string('cost_category_key_snapshot', 35)->default('other');
+            $table->string('cost_category_snapshot')->nullable();
+            $table->text('cost_description_snapshot')->nullable();
+            $table->string('xero_code_snapshot')->nullable();
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->timestamp('reversed_at')->nullable();
+            $table->foreignId('reversed_by_user_id')->nullable();
+            $table->string('reversal_reason', 500)->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('parts', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('status')->default('active');
+            $table->string('code');
+            $table->string('name');
+            $table->decimal('stock', 10, 3)->default(0);
+            $table->timestamp('last_sold')->nullable();
+            $table->timestamp('last_bought')->nullable();
+            $table->foreignId('last_supplier_id')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('parts_extras', function (Blueprint $table): void {
+            $table->foreignId('id')->primary();
+            $table->integer('stock')->default(0);
+            $table->string('replacement_code')->nullable();
+            $table->string('bin_number')->nullable();
+            $table->decimal('cost_price', 10, 2)->default(0);
+            $table->decimal('price', 10, 2)->default(0);
+            $table->decimal('retail_vat', 5, 2)->default(23);
+            $table->decimal('service_vat', 5, 2)->default(13.5);
+            $table->json('custom')->nullable();
+            $table->string('xero_p_code')->nullable();
+            $table->string('xero_s_code')->nullable();
+            $table->decimal('retail_price', 10, 2)->default(0);
+            $table->string('xero_c_code')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('part_inventory_movements', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('part_id');
+            $table->string('movement_type', 35);
+            $table->decimal('quantity', 12, 3);
+            $table->decimal('balance_after', 12, 3);
+            $table->decimal('unit_cost_net', 14, 2)->nullable();
+            $table->decimal('unit_cost_vat_rate', 5, 2)->nullable();
+            $table->decimal('unit_cost_vat', 14, 2)->nullable();
+            $table->decimal('unit_cost_gross', 14, 2)->nullable();
+            $table->string('source_type')->nullable();
+            $table->unsignedBigInteger('source_id')->nullable();
+            $table->unsignedBigInteger('source_line_id')->nullable();
+            $table->string('idempotency_key');
+            $table->timestamp('occurred_at');
+            $table->foreignId('posted_by_user_id')->nullable();
+            $table->string('notes', 500)->nullable();
+            $table->timestamps();
+            $table->unique(['dealer_id', 'idempotency_key']);
         });
 
         Schema::create('vehicle_documents', function (Blueprint $table): void {
@@ -300,12 +398,26 @@ trait CreatesTenantTestSchema
 
         Schema::create('parts_purchases', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
+        });
+
+        Schema::create('parts_purchases_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('purchase_id');
+            $table->foreignId('part_id')->nullable();
         });
 
         Schema::create('parts_sales', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
+        });
+
+        Schema::create('parts_sales_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('sale_id');
+            $table->foreignId('part_id')->nullable();
         });
     }
 }

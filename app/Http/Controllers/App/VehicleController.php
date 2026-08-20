@@ -9,6 +9,7 @@ use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\ListViews\ListViewManager;
+use App\Models\AppliedCost;
 use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Dealer;
@@ -158,6 +159,9 @@ class VehicleController extends Controller
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
                     : null,
+                'cost_create_url' => Gate::allows('create', [AppliedCost::class, $vehicle])
+                    ? route('app.vehicles.costs.create', $vehicle)
+                    : null,
             ],
         ]);
     }
@@ -301,13 +305,19 @@ class VehicleController extends Controller
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
             ->with(['extra', 'category', 'vehicleType', 'supplier', 'vatType'])
-            ->when($withDetails, fn (Builder $query) => $query->withCount([
-                'jobCards',
-                'appliedCosts',
-                'vehicleDocuments',
-                'leadVehicles',
-                'notes',
-            ]))
+            ->when($withDetails, fn (Builder $query) => $query
+                ->with(['appliedCosts' => fn ($query) => $query
+                    ->where('status', 'active')
+                    ->with(['cost', 'createdBy'])
+                    ->orderByDesc('date_applied')
+                    ->orderByDesc('id')])
+                ->withCount([
+                    'jobCards',
+                    'appliedCosts' => fn ($query) => $query->where('status', 'active'),
+                    'vehicleDocuments',
+                    'leadVehicles',
+                    'notes',
+                ]))
             ->findOrFail($vehicle);
     }
 

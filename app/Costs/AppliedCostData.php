@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Costs;
+
+use App\Models\AppliedCost;
+
+final class AppliedCostData
+{
+    public static function forVehicle(AppliedCost $appliedCost): array
+    {
+        return [
+            'id' => (int) $appliedCost->getKey(),
+            'cost_id' => $appliedCost->cost_id ? (int) $appliedCost->cost_id : null,
+            'name' => $appliedCost->cost_name_snapshot
+                ?: $appliedCost->cost?->name
+                ?: $appliedCost->description_line
+                ?: 'Legacy cost',
+            'category' => $appliedCost->cost_category_key_snapshot
+                ?: $appliedCost->cost?->category_key?->value
+                ?: CostCategory::Other->value,
+            'category_label' => $appliedCost->cost_category_snapshot
+                ?: $appliedCost->cost?->category
+                ?: CostCategory::Other->label(),
+            'description' => $appliedCost->description_line,
+            'net_amount' => $appliedCost->amount,
+            'vat_rate' => $appliedCost->vat_rate,
+            'vat_amount' => $appliedCost->vat,
+            'gross_amount' => $appliedCost->gross_amount,
+            'date_applied' => $appliedCost->date_applied?->toDateString(),
+            'applied_by' => $appliedCost->createdBy?->name ?: $appliedCost->applied_by,
+            'status' => $appliedCost->status,
+        ];
+    }
+
+    public static function forForm(AppliedCost $appliedCost): array
+    {
+        return [
+            'id' => (int) $appliedCost->getKey(),
+            'cost_id' => $appliedCost->cost_id ? (int) $appliedCost->cost_id : null,
+            'description' => $appliedCost->description_line ?? '',
+            'net_amount' => $appliedCost->amount,
+            'date_applied' => $appliedCost->date_applied?->toDateString(),
+        ];
+    }
+}

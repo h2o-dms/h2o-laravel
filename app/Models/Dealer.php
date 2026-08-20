@@ -187,6 +187,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(PartPurchase::class, 'dealer_id', 'id');
     }
 
+    public function partInventoryMovements(): HasMany
+    {
+        return $this->hasMany(PartInventoryMovement::class, 'dealer_id', 'id');
+    }
+
     public function partSales(): HasMany
     {
         return $this->hasMany(PartSale::class, 'dealer_id', 'id');
@@ -220,6 +225,16 @@ class Dealer extends LegacyModel
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class, 'dealer_id', 'id');
+    }
+
+    public function saleCharges(): HasMany
+    {
+        return $this->hasMany(SaleCharge::class, 'dealer_id', 'id');
+    }
+
+    public function saleFinancials(): HasMany
+    {
+        return $this->hasMany(SaleFinancial::class, 'dealer_id', 'id');
     }
 
     public function savedViews(): HasMany

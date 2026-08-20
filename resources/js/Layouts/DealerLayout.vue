@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CarFront, CircleCheck, Eye, Gauge, LogOut, Menu, PlugZap, TriangleAlert, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Eye, Gauge, LogOut, Menu, PackageSearch, PlugZap, ReceiptText, TriangleAlert, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -41,6 +41,18 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/leads',
         icon: UserSearch,
         visible: auth.value.can.view_leads,
+    },
+    {
+        label: 'Parts',
+        href: '/app/parts',
+        icon: PackageSearch,
+        visible: auth.value.can.view_parts,
+    },
+    {
+        label: 'Costs',
+        href: '/app/manage/costs',
+        icon: ReceiptText,
+        visible: auth.value.can.view_costs,
     },
     {
         label: 'Views',

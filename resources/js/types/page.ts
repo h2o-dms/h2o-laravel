@@ -17,8 +17,12 @@ export interface AuthProps {
     can: {
         view_contacts: boolean;
         create_contacts: boolean;
+        view_costs: boolean;
+        manage_costs: boolean;
         view_leads: boolean;
         create_leads: boolean;
+        view_parts: boolean;
+        manage_parts: boolean;
         view_vehicles: boolean;
         create_vehicles: boolean;
         manage_views: boolean;
