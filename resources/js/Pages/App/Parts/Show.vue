@@ -69,6 +69,7 @@ const props = defineProps<{
         archive_url: string | null;
         restore_url: string | null;
         adjust_inventory_url: string | null;
+        purchase_url: string | null;
     };
     inventory_adjustment_token: string;
 }>();
@@ -147,6 +148,10 @@ const postAdjustment = (): void => {
                 <p class="mt-1 text-sm text-slate-600">{{ part.description }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
+                <Link v-if="actions.purchase_url" :href="actions.purchase_url" class="h2o-button-secondary">
+                    <ShoppingCart :size="17" />
+                    Buy stock
+                </Link>
                 <button v-if="actions.restore_url" type="button" class="h2o-button-secondary" @click="restorePart">
                     <Undo2 :size="17" />
                     Restore

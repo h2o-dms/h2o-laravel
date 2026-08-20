@@ -66,7 +66,7 @@ class Contact extends LegacyModel
 
     public function partPurchases(): HasMany
     {
-        return $this->hasMany(PartPurchase::class, 'contact_id', 'id');
+        return $this->hasMany(PartPurchase::class, 'supplier_id', 'id');
     }
 
     public function partSales(): HasMany

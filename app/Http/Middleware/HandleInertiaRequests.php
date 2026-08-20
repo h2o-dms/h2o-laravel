@@ -7,7 +7,9 @@ use App\Models\Cost;
 use App\Models\Integration;
 use App\Models\Lead;
 use App\Models\Part;
+use App\Models\PartPurchase;
 use App\Models\SavedView;
+use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use Illuminate\Http\Request;
@@ -94,6 +96,12 @@ class HandleInertiaRequests extends Middleware
                     'manage_parts' => $area === 'app'
                         && $user
                         && $user->can('create', Part::class),
+                    'view_part_purchases' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', PartPurchase::class),
+                    'create_part_purchases' => $area === 'app'
+                        && $user
+                        && $user->can('create', PartPurchase::class),
                     'view_vehicles' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Vehicle::class),

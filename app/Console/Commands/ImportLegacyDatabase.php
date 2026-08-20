@@ -269,6 +269,11 @@ class ImportLegacyDatabase extends Command
 
             if (! $this->option('schema-only')) {
                 $this->runApplicationMigrations($target['database']);
+                $this->preserveLegacyPartPurchaseTotals(
+                    $pdo,
+                    $source['database'],
+                    $target['database'],
+                );
             }
 
             $this->info('Legacy database import completed.');
@@ -950,6 +955,53 @@ class ImportLegacyDatabase extends Command
                 $this->runMigrationPath($path);
             }
         }
+    }
+
+    private function preserveLegacyPartPurchaseTotals(
+        PDO $pdo,
+        string $sourceDatabase,
+        string $targetDatabase,
+    ): void {
+        if (! $this->tableExists($pdo, $sourceDatabase, 'sys_dealer_parts_purchases')
+            || ! $this->tableExists($pdo, $targetDatabase, 'parts_purchases')
+            || ! $this->columnExists($pdo, $targetDatabase, 'parts_purchases', 'legacy_net_total')) {
+            return;
+        }
+
+        $this->info('Preserving legacy parts-purchase header totals for audit.');
+
+        $pdo->exec(sprintf(
+            'UPDATE %s target
+             INNER JOIN %s source ON source.purchId = target.id
+             SET target.legacy_net_total = source.purchTotal,
+                 target.legacy_vat_total = source.purchVAT',
+            $this->qualified($targetDatabase, 'parts_purchases'),
+            $this->qualified($sourceDatabase, 'sys_dealer_parts_purchases'),
+        ));
+    }
+
+    private function tableExists(PDO $pdo, string $database, string $table): bool
+    {
+        $statement = $pdo->prepare(
+            'SELECT COUNT(*) AS aggregate
+             FROM information_schema.TABLES
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?',
+        );
+        $statement->execute([$database, $table]);
+
+        return (int) $statement->fetch()['aggregate'] > 0;
+    }
+
+    private function columnExists(PDO $pdo, string $database, string $table, string $column): bool
+    {
+        $statement = $pdo->prepare(
+            'SELECT COUNT(*) AS aggregate
+             FROM information_schema.COLUMNS
+             WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+        );
+        $statement->execute([$database, $table, $column]);
+
+        return (int) $statement->fetch()['aggregate'] > 0;
     }
 
     private function switchMysqlDatabase(string $database): void

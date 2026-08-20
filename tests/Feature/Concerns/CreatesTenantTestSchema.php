@@ -434,14 +434,49 @@ trait CreatesTenantTestSchema
 
         Schema::create('parts_purchases', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('dealer_id')->nullable();
-            $table->foreignId('contact_id')->nullable();
+            $table->date('document_date');
+            $table->string('added_by');
+            $table->foreignId('supplier_id');
+            $table->string('supplier_name_snapshot');
+            $table->json('supplier_address_snapshot')->nullable();
+            $table->string('supplier_email_snapshot')->nullable();
+            $table->string('supplier_phone_snapshot')->nullable();
+            $table->foreignId('dealer_id');
+            $table->string('xero_id')->nullable();
+            $table->string('legacy_xero_reference')->nullable();
+            $table->decimal('legacy_net_total', 14, 2)->nullable();
+            $table->decimal('legacy_vat_total', 14, 2)->nullable();
+            $table->string('supplier_reference')->nullable();
+            $table->string('type')->default('invoice');
+            $table->string('status')->default('posted');
+            $table->foreignId('credited_purchase_id')->nullable();
+            $table->json('xero_tracking')->nullable();
+            $table->timestamp('legacy_updated_at')->nullable();
+            $table->decimal('net_total', 14, 2)->default(0);
+            $table->decimal('vat_total', 14, 2)->default(0);
+            $table->decimal('gross_total', 14, 2)->default(0);
+            $table->timestamp('posted_at')->nullable();
+            $table->foreignId('posted_by_user_id')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('parts_purchases_lines', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('purchase_id');
-            $table->foreignId('part_id')->nullable();
+            $table->foreignId('part_id');
+            $table->foreignId('credited_purchase_line_id')->nullable();
+            $table->string('part_code_snapshot');
+            $table->string('description_snapshot');
+            $table->string('additional_description_snapshot')->nullable();
+            $table->string('bin_number_snapshot')->nullable();
+            $table->decimal('qty', 12, 3);
+            $table->decimal('unit_cost_net', 14, 2);
+            $table->decimal('vat_rate', 5, 2);
+            $table->decimal('net_amount', 14, 2);
+            $table->decimal('vat_amount', 14, 2);
+            $table->decimal('gross_amount', 14, 2);
+            $table->string('xero_code_snapshot')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('parts_sales', function (Blueprint $table): void {
