@@ -178,7 +178,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
                 </div>
             </div>
 
-            <nav class="flex-1 overflow-y-auto px-3 py-5">
+            <nav class="flex-1 overflow-y-auto px-3 py-5" style="scrollbar-width: none">
                 <div class="px-3 pb-2 text-[11px] font-bold uppercase text-h2o-200">Workspace</div>
                 <Link
                     v-for="item in navigation.filter((navigationItem) => navigationItem.visible)"
