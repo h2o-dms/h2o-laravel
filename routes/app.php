@@ -5,6 +5,7 @@ use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\IntegrationController;
+use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
@@ -295,6 +296,25 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/payment-partners/{paymentPartner}/restore', [PaymentPartnerController::class, 'restore'])
         ->whereNumber('paymentPartner')
         ->name('payment-partners.restore');
+
+    Route::get('/manage/job-card-pipelines', [JobCardPipelineController::class, 'index'])
+        ->name('job-card-pipelines.index');
+    Route::get('/manage/job-card-pipelines/create', [JobCardPipelineController::class, 'create'])
+        ->name('job-card-pipelines.create');
+    Route::post('/manage/job-card-pipelines', [JobCardPipelineController::class, 'store'])
+        ->name('job-card-pipelines.store');
+    Route::get('/manage/job-card-pipelines/{jobCardPipeline}/edit', [JobCardPipelineController::class, 'edit'])
+        ->whereNumber('jobCardPipeline')
+        ->name('job-card-pipelines.edit');
+    Route::put('/manage/job-card-pipelines/{jobCardPipeline}', [JobCardPipelineController::class, 'update'])
+        ->whereNumber('jobCardPipeline')
+        ->name('job-card-pipelines.update');
+    Route::patch('/manage/job-card-pipelines/{jobCardPipeline}/archive', [JobCardPipelineController::class, 'archive'])
+        ->whereNumber('jobCardPipeline')
+        ->name('job-card-pipelines.archive');
+    Route::patch('/manage/job-card-pipelines/{jobCardPipeline}/restore', [JobCardPipelineController::class, 'restore'])
+        ->whereNumber('jobCardPipeline')
+        ->name('job-card-pipelines.restore');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

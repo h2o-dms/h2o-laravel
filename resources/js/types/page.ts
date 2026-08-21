@@ -36,6 +36,7 @@ export interface AuthProps {
         manage_users: boolean;
         manage_vat_rates: boolean;
         manage_payment_partners: boolean;
+        manage_job_card_pipelines: boolean;
     };
     home_url: string;
     logout_url: string;

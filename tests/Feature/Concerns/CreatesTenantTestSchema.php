@@ -546,12 +546,23 @@ trait CreatesTenantTestSchema
             $table->timestamps();
         });
 
+        Schema::create('job_card_pipelines', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name', 100)->nullable();
+            $table->foreignId('dealer_id');
+            $table->string('status', 20)->default('active');
+            $table->foreignId('user_id')->nullable();
+            $table->boolean('is_default')->default(false);
+            $table->string('job_status', 10)->nullable()->default('active');
+        });
+
         Schema::create('job_cards', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
             $table->foreignId('vehicle_id')->nullable();
             $table->foreignId('warranty_partner_id')->nullable();
+            $table->foreignId('job_card_pipeline_id')->nullable();
             $table->timestamp('date')->nullable();
             $table->timestamp('created_date')->nullable();
             $table->string('created_by')->nullable();

@@ -219,6 +219,18 @@ final class ListViewRegistry
                     $this->column('status', 'Status', 'Partner'),
                 ],
             ],
+            'job_card_pipelines' => [
+                'label' => 'Job Card Pipelines',
+                'default_columns' => ['pipeline', 'job_status', 'is_default', 'status', 'job_cards'],
+                'columns' => [
+                    $this->column('pipeline', 'Pipeline', 'Pipeline', ['Name']),
+                    $this->column('job_status', 'Used for', 'Pipeline', ['Category']),
+                    $this->column('is_default', 'Default', 'Pipeline'),
+                    $this->column('status', 'Status', 'Pipeline'),
+                    $this->column('job_cards', 'Job cards', 'Activity'),
+                    $this->column('created_by', 'Created by', 'Activity'),
+                ],
+            ],
             'job_cards' => [
                 'label' => 'Job Cards',
                 'default_columns' => ['status', 'number', 'pipeline', 'date', 'contact', 'registration', 'vehicle', 'technician'],
@@ -317,6 +329,7 @@ final class ListViewRegistry
             'users', 'staff', 'technicians' => 'users',
             'vat rates', 'vat types' => 'vat_rates',
             'payment partners', 'payment methods', 'finance companies' => 'payment_partners',
+            'job card pipelines', 'jobcard pipelines', 'pipelines' => 'job_card_pipelines',
             'job cards', 'jobcards' => 'job_cards',
             default => null,
         };

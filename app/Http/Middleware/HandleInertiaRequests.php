@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Integration;
+use App\Models\JobCardPipeline;
 use App\Models\Lead;
 use App\Models\Part;
 use App\Models\PartPurchase;
@@ -120,6 +121,9 @@ class HandleInertiaRequests extends Middleware
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),
+                    'manage_job_card_pipelines' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', JobCardPipeline::class),
                     'view_vehicles' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Vehicle::class),
