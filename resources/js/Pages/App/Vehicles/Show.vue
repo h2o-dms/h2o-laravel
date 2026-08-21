@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, FileText, NotebookPen, Pencil, Plus, ReceiptText, UserSearch } from '@lucide/vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, Download, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -64,6 +64,10 @@ interface VehicleDetail {
         can_view_invoice: boolean;
     };
     applied_costs: AppliedCost[];
+    job_cards: JobCardSummary[];
+    documents: VehicleDocument[];
+    viewed_by_leads: ViewingLead[];
+    notes: VehicleNote[];
     counts: {
         job_cards: number;
         costs: number;
@@ -191,12 +195,57 @@ interface AppliedCost {
     status: string;
 }
 
+interface JobCardSummary {
+    id: number;
+    number: number;
+    date: string | null;
+    status: string;
+    status_label: string;
+    priority: string | null;
+    total: number;
+}
+
+interface VehicleDocument {
+    id: number;
+    name: string;
+    mime: string | null;
+    size: number | null;
+    created_at: string | null;
+    created_by: string | null;
+    download_url: string;
+}
+
+interface ViewingLead {
+    id: number;
+    lead_id: number;
+    name: string;
+    status: string;
+    status_label: string;
+    saved_at: string | null;
+    url: string;
+}
+
+interface VehicleNote {
+    id: number;
+    content: string;
+    author: string;
+    created_at: string | null;
+}
+
+interface RelatedDelete {
+    type: 'note' | 'document';
+    name: string;
+    url: string;
+}
+
 const props = defineProps<{
     vehicle: VehicleDetail;
     actions: {
         edit_url: string | null;
         archive_url: string | null;
         cost_create_url: string | null;
+        note_store_url: string | null;
+        document_store_url: string | null;
     };
 }>();
 
@@ -205,6 +254,11 @@ const archiveDialogOpen = ref(false);
 const archiveForm = useForm({ reason: '' });
 const selectedAppliedCost = ref<AppliedCost | null>(null);
 const reverseCostForm = useForm({ reason: '' });
+const noteForm = useForm({ content: '' });
+const documentForm = useForm<{ name: string; file: File | null }>({ name: '', file: null });
+const documentInput = ref<HTMLInputElement | null>(null);
+const pendingRelatedDelete = ref<RelatedDelete | null>(null);
+const relatedDeleteForm = useForm({});
 
 const appliedCostTotals = computed(() => props.vehicle.applied_costs.reduce((totals, cost) => ({
     net: totals.net + Number(cost.net_amount),
@@ -317,6 +371,68 @@ const reverseAppliedCost = (): void => {
     });
 };
 
+const addNote = (): void => {
+    if (!props.actions.note_store_url) {
+        return;
+    }
+
+    noteForm.post(props.actions.note_store_url, {
+        preserveScroll: true,
+        onSuccess: () => noteForm.reset(),
+    });
+};
+
+const selectDocument = (event: Event): void => {
+    documentForm.file = (event.currentTarget as HTMLInputElement).files?.[0] ?? null;
+};
+
+const uploadDocument = (): void => {
+    if (!props.actions.document_store_url) {
+        return;
+    }
+
+    documentForm.post(props.actions.document_store_url, {
+        forceFormData: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            documentForm.reset();
+
+            if (documentInput.value) {
+                documentInput.value.value = '';
+            }
+        },
+    });
+};
+
+const openRelatedDelete = (type: RelatedDelete['type'], id: number, name: string): void => {
+    pendingRelatedDelete.value = {
+        type,
+        name,
+        url: type === 'note'
+            ? `/app/vehicles/${props.vehicle.id}/notes/${id}`
+            : `/app/vehicles/${props.vehicle.id}/documents/${id}`,
+    };
+};
+
+const closeRelatedDelete = (): void => {
+    if (!relatedDeleteForm.processing) {
+        pendingRelatedDelete.value = null;
+    }
+};
+
+const deleteRelated = (): void => {
+    if (!pendingRelatedDelete.value) {
+        return;
+    }
+
+    relatedDeleteForm.delete(pendingRelatedDelete.value.url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            pendingRelatedDelete.value = null;
+        },
+    });
+};
+
 const formatCurrency = (value: number | null): string => value === null ? '-' : new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
@@ -346,6 +462,22 @@ const titleCase = (value: string | null): string => value
     : '-';
 
 const formatPercentage = (value: number | null): string => value === null ? '-' : `${value.toFixed(2)}%`;
+
+const formatFileSize = (value: number | null): string => {
+    if (value === null) {
+        return '-';
+    }
+
+    if (value < 1024) {
+        return `${value} B`;
+    }
+
+    if (value < 1024 * 1024) {
+        return `${(value / 1024).toFixed(1)} KB`;
+    }
+
+    return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const moneyTone = (value: number | null): string => value !== null && value < 0
     ? 'text-red-700'
@@ -699,7 +831,7 @@ const hideBrokenImage = (event: Event): void => {
                     </template>
                 </section>
 
-                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                <section id="vehicle-costs" class="scroll-mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                         <div>
                             <h2 class="font-bold text-slate-900">Vehicle costs</h2>
@@ -776,6 +908,171 @@ const hideBrokenImage = (event: Event): void => {
                         No costs have been applied to this vehicle.
                     </div>
                 </section>
+
+                <section id="vehicle-service" class="scroll-mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Service &amp; job cards</h2>
+                    </div>
+                    <div v-if="vehicle.job_cards.length" class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                            <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
+                                <tr>
+                                    <th class="px-5 py-3">Job card</th>
+                                    <th class="px-5 py-3">Date</th>
+                                    <th class="px-5 py-3">Status</th>
+                                    <th class="px-5 py-3">Priority</th>
+                                    <th class="px-5 py-3 text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="jobCard in vehicle.job_cards" :key="jobCard.id">
+                                    <td class="px-5 py-4 font-bold text-slate-900">#{{ jobCard.number || jobCard.id }}</td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ formatDate(jobCard.date) }}</td>
+                                    <td class="px-5 py-4">
+                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                                            {{ jobCard.status_label }}
+                                        </span>
+                                    </td>
+                                    <td class="px-5 py-4 text-slate-600">{{ displayValue(jobCard.priority) }}</td>
+                                    <td class="whitespace-nowrap px-5 py-4 text-right font-bold text-slate-900">{{ formatCurrency(jobCard.total) }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div v-else class="px-5 py-10 text-center text-sm text-slate-500">
+                        No job cards are linked to this vehicle.
+                    </div>
+                </section>
+
+                <section id="vehicle-notes" class="scroll-mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Notes</h2>
+                    </div>
+
+                    <form v-if="actions.note_store_url" class="border-b border-slate-200 bg-slate-50 p-5" @submit.prevent="addNote">
+                        <label for="vehicle-note" class="h2o-label">Add note</label>
+                        <textarea
+                            id="vehicle-note"
+                            v-model="noteForm.content"
+                            rows="3"
+                            maxlength="5000"
+                            class="h2o-field mt-1 w-full resize-y"
+                            placeholder="Add information about this vehicle"
+                        />
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                            <span v-if="noteForm.errors.content" class="h2o-error">{{ noteForm.errors.content }}</span>
+                            <span v-else class="text-xs text-slate-500">{{ noteForm.content.length.toLocaleString('en-IE') }} / 5,000</span>
+                            <button type="submit" class="h2o-button-primary" :disabled="noteForm.processing">
+                                <Plus :size="17" />
+                                {{ noteForm.processing ? 'Adding...' : 'Add note' }}
+                            </button>
+                        </div>
+                    </form>
+
+                    <div v-if="vehicle.notes.length" class="divide-y divide-slate-100">
+                        <article v-for="note in vehicle.notes" :key="note.id" class="flex items-start gap-4 p-5">
+                            <div class="grid size-9 shrink-0 place-items-center rounded-md bg-h2o-50 text-h2o-800">
+                                <NotebookPen :size="17" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="whitespace-pre-line break-words text-sm leading-6 text-slate-800">{{ note.content }}</p>
+                                <div class="mt-2 text-xs text-slate-500">{{ note.author }} | {{ formatDateTime(note.created_at) }}</div>
+                            </div>
+                            <button
+                                v-if="actions.note_store_url"
+                                type="button"
+                                class="grid size-8 shrink-0 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                                title="Remove note"
+                                aria-label="Remove note"
+                                @click="openRelatedDelete('note', note.id, 'this note')"
+                            >
+                                <Trash2 :size="16" />
+                            </button>
+                        </article>
+                    </div>
+                    <div v-else class="px-5 py-10 text-center text-sm text-slate-500">
+                        No notes have been recorded for this vehicle.
+                    </div>
+                </section>
+
+                <section id="vehicle-documents" class="scroll-mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Documents</h2>
+                    </div>
+
+                    <form v-if="actions.document_store_url" class="grid gap-3 border-b border-slate-200 bg-slate-50 p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end" @submit.prevent="uploadDocument">
+                        <div>
+                            <label for="vehicle-document-name" class="h2o-label">Document name</label>
+                            <input id="vehicle-document-name" v-model="documentForm.name" type="text" maxlength="255" class="h2o-field mt-1 w-full">
+                            <span v-if="documentForm.errors.name" class="h2o-error">{{ documentForm.errors.name }}</span>
+                        </div>
+                        <div>
+                            <label for="vehicle-document-file" class="h2o-label">File</label>
+                            <input id="vehicle-document-file" ref="documentInput" type="file" class="h2o-field mt-1 w-full" @change="selectDocument">
+                            <span v-if="documentForm.errors.file" class="h2o-error">{{ documentForm.errors.file }}</span>
+                        </div>
+                        <button type="submit" class="h2o-button-primary justify-center" :disabled="documentForm.processing">
+                            <Upload :size="17" />
+                            {{ documentForm.processing ? 'Uploading...' : 'Upload' }}
+                        </button>
+                    </form>
+
+                    <div v-if="vehicle.documents.length" class="divide-y divide-slate-100">
+                        <article v-for="document in vehicle.documents" :key="document.id" class="flex flex-wrap items-center gap-4 px-5 py-4">
+                            <div class="grid size-10 shrink-0 place-items-center rounded-md bg-h2o-50 text-h2o-800">
+                                <FileText :size="19" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="break-words text-sm font-bold text-slate-900">{{ document.name }}</div>
+                                <div class="mt-1 text-xs text-slate-500">
+                                    {{ formatFileSize(document.size) }}
+                                    <template v-if="document.created_by"> | {{ document.created_by }}</template>
+                                    <template v-if="document.created_at"> | {{ formatDateTime(document.created_at) }}</template>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <a :href="document.download_url" class="h2o-button-secondary" title="Download document">
+                                    <Download :size="17" />
+                                    Download
+                                </a>
+                                <button
+                                    v-if="actions.document_store_url"
+                                    type="button"
+                                    class="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-500 hover:border-red-300 hover:text-red-700"
+                                    title="Remove document"
+                                    :aria-label="`Remove ${document.name}`"
+                                    @click="openRelatedDelete('document', document.id, document.name)"
+                                >
+                                    <Trash2 :size="16" />
+                                </button>
+                            </div>
+                        </article>
+                    </div>
+                    <div v-else class="px-5 py-10 text-center text-sm text-slate-500">
+                        No documents have been uploaded for this vehicle.
+                    </div>
+                </section>
+
+                <section id="vehicle-leads" class="scroll-mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Leads viewed by</h2>
+                    </div>
+                    <div v-if="vehicle.viewed_by_leads.length" class="divide-y divide-slate-100">
+                        <Link v-for="lead in vehicle.viewed_by_leads" :key="lead.id" :href="lead.url" class="flex items-center gap-4 px-5 py-4 hover:bg-h2o-50/50">
+                            <div class="grid size-9 shrink-0 place-items-center rounded-md bg-h2o-50 text-h2o-800">
+                                <UserSearch :size="17" />
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <div class="truncate text-sm font-bold text-slate-900">{{ lead.name }}</div>
+                                <div class="mt-1 text-xs text-slate-500">Viewed {{ formatDateTime(lead.saved_at) }}</div>
+                            </div>
+                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">{{ lead.status_label }}</span>
+                        </Link>
+                    </div>
+                    <div v-else class="px-5 py-10 text-center text-sm text-slate-500">
+                        No leads have viewed this vehicle.
+                    </div>
+                </section>
             </div>
 
             <aside class="space-y-5">
@@ -784,19 +1081,19 @@ const hideBrokenImage = (event: Event): void => {
                         <h2 class="font-bold text-slate-900">Activity</h2>
                     </div>
                     <div class="divide-y divide-slate-100">
-                        <div v-for="item in [
-                            { label: 'Job cards', value: vehicle.counts.job_cards, icon: BriefcaseBusiness },
-                            { label: 'Applied costs', value: vehicle.counts.costs, icon: ReceiptText },
-                            { label: 'Documents', value: vehicle.counts.documents, icon: FileText },
-                            { label: 'Viewed by leads', value: vehicle.counts.leads, icon: UserSearch },
-                            { label: 'Notes', value: vehicle.counts.notes, icon: NotebookPen },
-                        ]" :key="item.label" class="flex items-center gap-3 px-5 py-4">
+                        <a v-for="item in [
+                            { label: 'Job cards', value: vehicle.counts.job_cards, icon: BriefcaseBusiness, href: '#vehicle-service' },
+                            { label: 'Applied costs', value: vehicle.counts.costs, icon: ReceiptText, href: '#vehicle-costs' },
+                            { label: 'Documents', value: vehicle.counts.documents, icon: FileText, href: '#vehicle-documents' },
+                            { label: 'Viewed by leads', value: vehicle.counts.leads, icon: UserSearch, href: '#vehicle-leads' },
+                            { label: 'Notes', value: vehicle.counts.notes, icon: NotebookPen, href: '#vehicle-notes' },
+                        ]" :key="item.label" :href="item.href" class="flex items-center gap-3 px-5 py-4 hover:bg-h2o-50/50">
                             <div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800">
                                 <component :is="item.icon" :size="18" />
                             </div>
                             <span class="flex-1 text-sm font-semibold text-slate-700">{{ item.label }}</span>
                             <span class="text-sm font-bold text-slate-950">{{ item.value }}</span>
-                        </div>
+                        </a>
                     </div>
                 </section>
 
@@ -844,5 +1141,18 @@ const hideBrokenImage = (event: Event): void => {
             />
             <span v-if="reverseCostForm.errors.reason" class="h2o-error">{{ reverseCostForm.errors.reason }}</span>
         </ConfirmDialog>
+
+        <ConfirmDialog
+            :open="pendingRelatedDelete !== null"
+            :title="pendingRelatedDelete?.type === 'note' ? 'Remove note' : 'Remove document'"
+            :description="pendingRelatedDelete?.type === 'note'
+                ? 'The note will be removed from the vehicle activity.'
+                : `The document ${pendingRelatedDelete?.name || ''} and its stored file will be removed.`"
+            :confirm-label="pendingRelatedDelete?.type === 'note' ? 'Remove note' : 'Remove document'"
+            :processing="relatedDeleteForm.processing"
+            danger
+            @close="closeRelatedDelete"
+            @confirm="deleteRelated"
+        />
     </DealerLayout>
 </template>

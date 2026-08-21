@@ -11,6 +11,16 @@ class JobCard extends LegacyModel
 {
     protected $table = 'job_cards';
 
+    protected function casts(): array
+    {
+        return [
+            'created_date' => 'datetime',
+            'date' => 'datetime',
+            'number' => 'integer',
+            'total' => 'decimal:2',
+        ];
+    }
+
     public function carriedOutNotes(): HasMany
     {
         return $this->hasMany(JobCardNoteCarriedOut::class, 'job_id', 'id');

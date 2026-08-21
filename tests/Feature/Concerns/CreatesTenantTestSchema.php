@@ -552,6 +552,14 @@ trait CreatesTenantTestSchema
             $table->foreignId('contact_id')->nullable();
             $table->foreignId('vehicle_id')->nullable();
             $table->foreignId('warranty_partner_id')->nullable();
+            $table->timestamp('date')->nullable();
+            $table->timestamp('created_date')->nullable();
+            $table->string('created_by')->nullable();
+            $table->string('registration')->nullable();
+            $table->string('contact_name')->nullable();
+            $table->unsignedInteger('number')->default(0);
+            $table->decimal('total', 10, 2)->default(0);
+            $table->string('priority')->nullable();
             $table->string('status')->default('active');
         });
 
@@ -658,6 +666,13 @@ trait CreatesTenantTestSchema
         Schema::create('vehicle_documents', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('vehicle_id');
+            $table->string('name');
+            $table->string('file');
+            $table->string('mime')->nullable();
+            $table->unsignedBigInteger('size')->nullable();
+            $table->timestamp('created')->nullable();
+            $table->foreignId('created_by_id')->nullable();
+            $table->foreignId('dealer_id');
         });
 
         Schema::create('parts_purchases', function (Blueprint $table): void {

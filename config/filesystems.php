@@ -47,6 +47,14 @@ return [
             'report' => false,
         ],
 
+        'legacy_uploads' => [
+            'driver' => 'local',
+            'root' => env('LEGACY_UPLOADS_PATH') ?: storage_path('app/legacy-uploads'),
+            'serve' => false,
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

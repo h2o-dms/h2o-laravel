@@ -102,6 +102,10 @@ class VehicleData
         $extra = $vehicle->extra;
         $summary = self::forIndex($vehicle);
         $importData = is_array($extra?->import_data) ? $extra->import_data : [];
+        $jobCards = self::jobCards($vehicle);
+        $documents = self::documents($vehicle);
+        $viewedByLeads = self::viewedByLeads($vehicle);
+        $notes = self::notes($vehicle);
 
         if (! $canViewPurchaseAccounting) {
             unset(
@@ -168,12 +172,16 @@ class VehicleData
                     ->values()
                     ->all()
                 : [],
+            'job_cards' => $jobCards,
+            'documents' => $documents,
+            'viewed_by_leads' => $viewedByLeads,
+            'notes' => $notes,
             'counts' => [
-                'job_cards' => (int) ($vehicle->job_cards_count ?? 0),
+                'job_cards' => count($jobCards),
                 'costs' => (int) ($vehicle->applied_costs_count ?? 0),
-                'documents' => (int) ($vehicle->vehicle_documents_count ?? 0),
-                'leads' => (int) ($vehicle->lead_vehicles_count ?? 0),
-                'notes' => (int) ($vehicle->notes_count ?? 0),
+                'documents' => count($documents),
+                'leads' => count($viewedByLeads),
+                'notes' => count($notes),
             ],
         ];
     }
@@ -221,5 +229,95 @@ class VehicleData
         return $extra?->key_position
             ? "{$location}, position {$extra->key_position}"
             : $location;
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function jobCards(Vehicle $vehicle): array
+    {
+        if (! $vehicle->relationLoaded('jobCards')) {
+            return [];
+        }
+
+        return $vehicle->jobCards->map(fn ($jobCard): array => [
+            'id' => (int) $jobCard->getKey(),
+            'number' => (int) $jobCard->number,
+            'date' => $jobCard->date?->toIso8601String(),
+            'status' => $jobCard->status,
+            'status_label' => ucfirst(str_replace('_', ' ', (string) $jobCard->status)),
+            'priority' => $jobCard->priority,
+            'total' => (float) $jobCard->total,
+        ])->values()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function documents(Vehicle $vehicle): array
+    {
+        if (! $vehicle->relationLoaded('vehicleDocuments')) {
+            return [];
+        }
+
+        return $vehicle->vehicleDocuments->map(fn ($document): array => [
+            'id' => (int) $document->getKey(),
+            'name' => $document->name,
+            'mime' => $document->mime,
+            'size' => $document->size,
+            'created_at' => $document->created?->toIso8601String(),
+            'created_by' => (int) $document->createdBy?->dealer_id === (int) $vehicle->dealer_id
+                ? $document->createdBy?->name
+                : null,
+            'download_url' => route('app.vehicles.documents.download', [$vehicle, $document]),
+        ])->values()->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function viewedByLeads(Vehicle $vehicle): array
+    {
+        if (! $vehicle->relationLoaded('leadVehicles')) {
+            return [];
+        }
+
+        return $vehicle->leadVehicles
+            ->filter(fn ($leadVehicle): bool => $leadVehicle->lead !== null)
+            ->map(function ($leadVehicle): array {
+                $lead = $leadVehicle->lead;
+                $name = trim(implode(' ', array_filter([$lead->first_name, $lead->last_name])));
+
+                return [
+                    'id' => (int) $leadVehicle->getKey(),
+                    'lead_id' => (int) $lead->getKey(),
+                    'name' => $name !== '' ? $name : "Lead #{$lead->getKey()}",
+                    'status' => $lead->status,
+                    'status_label' => ucfirst((string) $lead->status),
+                    'saved_at' => $leadVehicle->saved?->toIso8601String(),
+                    'url' => route('app.leads.show', $lead),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private static function notes(Vehicle $vehicle): array
+    {
+        if (! $vehicle->relationLoaded('notes')) {
+            return [];
+        }
+
+        return $vehicle->notes
+            ->filter(fn ($note): bool => trim((string) $note->content) !== '')
+            ->map(function ($note) use ($vehicle): array {
+                $author = (int) $note->author?->dealer_id === (int) $vehicle->dealer_id
+                    ? $note->author?->name
+                    : null;
+
+                return [
+                    'id' => (int) $note->getKey(),
+                    'content' => trim((string) $note->content),
+                    'author' => $note->author_name ?: $author ?: 'Unknown user',
+                    'created_at' => $note->created_at?->toIso8601String(),
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

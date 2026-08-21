@@ -153,6 +153,7 @@ class VehicleController extends Controller
 
         $canViewPurchaseAccounting = Gate::allows('viewPurchaseAccounting', $vehicle);
         $canViewInvoice = Gate::allows('viewInvoice', $vehicle);
+        $canUpdate = Gate::allows('update', $vehicle);
 
         if ($canViewPurchaseAccounting || $canViewInvoice) {
             $currentSale = Sale::query()
@@ -184,7 +185,7 @@ class VehicleController extends Controller
                 $canViewInvoice,
             ),
             'actions' => [
-                'edit_url' => Gate::allows('update', $vehicle)
+                'edit_url' => $canUpdate
                     ? route('app.vehicles.edit', $vehicle)
                     : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
@@ -192,6 +193,12 @@ class VehicleController extends Controller
                     : null,
                 'cost_create_url' => Gate::allows('create', [AppliedCost::class, $vehicle])
                     ? route('app.vehicles.costs.create', $vehicle)
+                    : null,
+                'note_store_url' => $canUpdate
+                    ? route('app.vehicles.notes.store', $vehicle)
+                    : null,
+                'document_store_url' => $canUpdate
+                    ? route('app.vehicles.documents.store', $vehicle)
                     : null,
             ],
         ]);
@@ -332,7 +339,7 @@ class VehicleController extends Controller
 
     private function findVehicle(int $vehicle, bool $withDetails = false): Vehicle
     {
-        return Vehicle::query()
+        $vehicle = Vehicle::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
             ->with([
@@ -343,20 +350,51 @@ class VehicleController extends Controller
                 'supplier',
                 'vatType',
             ])
-            ->when($withDetails, fn (Builder $query) => $query
-                ->with(['appliedCosts' => fn ($query) => $query
-                    ->where('status', 'active')
-                    ->with(['cost', 'createdBy'])
-                    ->orderByDesc('date_applied')
-                    ->orderByDesc('id')])
-                ->withCount([
-                    'jobCards',
-                    'appliedCosts' => fn ($query) => $query->where('status', 'active'),
-                    'vehicleDocuments',
-                    'leadVehicles',
-                    'notes',
-                ]))
             ->findOrFail($vehicle);
+
+        if (! $withDetails) {
+            return $vehicle;
+        }
+
+        $dealerId = (int) $vehicle->dealer_id;
+
+        $vehicle->load([
+            'appliedCosts' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->where('status', 'active')
+                ->with(['cost', 'createdBy'])
+                ->orderByDesc('date_applied')
+                ->orderByDesc('id'),
+            'jobCards' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->orderByDesc('date')
+                ->orderByDesc('id'),
+            'leadVehicles' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->where('status', 'active')
+                ->with(['lead' => fn ($leadQuery) => $leadQuery->where('dealer_id', $dealerId)])
+                ->orderByDesc('saved')
+                ->orderByDesc('id'),
+            'notes' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->where('status', 'active')
+                ->with('author')
+                ->orderByDesc('created_at')
+                ->orderByDesc('id'),
+            'vehicleDocuments' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->with('createdBy')
+                ->orderByDesc('created')
+                ->orderByDesc('id'),
+        ]);
+
+        $vehicle->loadCount([
+            'appliedCosts' => fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->where('status', 'active'),
+        ]);
+
+        return $vehicle;
     }
 
     private function nextStockNumber(int $dealerId): int

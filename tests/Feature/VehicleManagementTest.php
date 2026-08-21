@@ -4,13 +4,20 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\JobCard;
+use App\Models\Lead;
+use App\Models\LeadVehicle;
+use App\Models\Note;
 use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\SaleFinancial;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleDocument;
 use App\Models\VehicleExtra;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -435,6 +442,201 @@ class VehicleManagementTest extends TestCase
                 ->where('vehicle.purchase', null)
                 ->where('vehicle.accounting', null)
                 ->where('vehicle.invoice', null));
+    }
+
+    public function test_vehicle_detail_exposes_notes_documents_job_cards_and_viewing_leads(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $vehicle = $this->vehicle($dealer);
+        $lead = Lead::query()->create([
+            'dealer_id' => $dealer->id,
+            'first_name' => 'Niamh',
+            'last_name' => 'Byrne',
+            'mobile_number' => '0871234567',
+            'status' => 'open',
+        ]);
+
+        Note::query()->create([
+            'dealer_id' => $dealer->id,
+            'notable_type' => 'vehicle',
+            'notable_id' => $vehicle->id,
+            'content' => 'Customer requested a second key.',
+            'author_user_id' => $user->id,
+            'author_name' => $user->name,
+            'status' => 'active',
+            'created_at' => '2026-08-20 10:00:00',
+        ]);
+        Note::query()->create([
+            'dealer_id' => $dealer->id,
+            'notable_type' => 'vehicle',
+            'notable_id' => $vehicle->id,
+            'content' => 'Removed note',
+            'status' => 'deleted',
+        ]);
+        Note::query()->create([
+            'dealer_id' => $dealer->id,
+            'notable_type' => 'vehicle',
+            'notable_id' => $vehicle->id,
+            'content' => " \n",
+            'status' => 'active',
+        ]);
+        Note::query()->create([
+            'dealer_id' => $otherDealer->id,
+            'notable_type' => 'vehicle',
+            'notable_id' => $vehicle->id,
+            'content' => 'Cross-dealer note',
+            'status' => 'active',
+        ]);
+        $document = VehicleDocument::query()->create([
+            'dealer_id' => $dealer->id,
+            'vehicle_id' => $vehicle->id,
+            'name' => 'Registration certificate',
+            'file' => 'doc_registration.pdf',
+            'mime' => 'application/pdf',
+            'size' => 1536,
+            'created' => '2026-08-20 11:00:00',
+            'created_by_id' => $user->id,
+        ]);
+        VehicleDocument::query()->create([
+            'dealer_id' => $otherDealer->id,
+            'vehicle_id' => $vehicle->id,
+            'name' => 'Cross-dealer document',
+            'file' => 'hidden.pdf',
+        ]);
+        JobCard::query()->create([
+            'dealer_id' => $dealer->id,
+            'vehicle_id' => $vehicle->id,
+            'number' => 4102,
+            'date' => '2026-08-19 09:00:00',
+            'status' => 'active',
+            'total' => 246,
+        ]);
+        JobCard::query()->create([
+            'dealer_id' => $otherDealer->id,
+            'vehicle_id' => $vehicle->id,
+            'number' => 9999,
+            'status' => 'active',
+        ]);
+        LeadVehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'lead_id' => $lead->id,
+            'vehicle_id' => $vehicle->id,
+            'registration' => $vehicle->registration,
+            'make' => $vehicle->make_name,
+            'model' => $vehicle->model_name,
+            'saved' => '2026-08-18 14:30:00',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.counts.job_cards', 1)
+                ->where('vehicle.counts.documents', 1)
+                ->where('vehicle.counts.leads', 1)
+                ->where('vehicle.counts.notes', 1)
+                ->where('vehicle.job_cards.0.number', 4102)
+                ->where('vehicle.notes.0.content', 'Customer requested a second key.')
+                ->where('vehicle.notes.0.author', $user->name)
+                ->where('vehicle.documents.0.id', $document->id)
+                ->where('vehicle.documents.0.name', 'Registration certificate')
+                ->where('vehicle.viewed_by_leads.0.name', 'Niamh Byrne')
+                ->where('actions.note_store_url', route('app.vehicles.notes.store', $vehicle))
+                ->where('actions.document_store_url', route('app.vehicles.documents.store', $vehicle)));
+    }
+
+    public function test_authorized_users_can_add_and_remove_vehicle_notes(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $manager = $this->dealerUser($dealer, 'sales manager');
+        $technician = $this->dealerUser($dealer, 'technician');
+        $vehicle = $this->vehicle($dealer);
+
+        $this->actingAs($manager)
+            ->post(route('app.vehicles.notes.store', $vehicle), ['content' => '  Follow up after service.  '])
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        $note = Note::query()->sole();
+        $this->assertSame('Follow up after service.', $note->content);
+        $this->assertSame($manager->id, $note->author_user_id);
+
+        $this->actingAs($technician)
+            ->post(route('app.vehicles.notes.store', $vehicle), ['content' => 'Not allowed'])
+            ->assertForbidden();
+
+        $this->actingAs($manager)
+            ->delete(route('app.vehicles.notes.destroy', [$vehicle, $note]))
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        $this->assertSame('deleted', $note->fresh()->status);
+    }
+
+    public function test_authorized_users_can_upload_download_and_remove_vehicle_documents(): void
+    {
+        Storage::fake('local');
+        Storage::fake('legacy_uploads');
+
+        $dealer = Dealer::factory()->create();
+        $manager = $this->dealerUser($dealer, 'sales manager');
+        $technician = $this->dealerUser($dealer, 'technician');
+        $vehicle = $this->vehicle($dealer);
+
+        $this->actingAs($technician)
+            ->post(route('app.vehicles.documents.store', $vehicle), [
+                'name' => 'Inspection report',
+                'file' => UploadedFile::fake()->create('inspection.pdf', 80, 'application/pdf'),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($manager)
+            ->post(route('app.vehicles.documents.store', $vehicle), [
+                'name' => 'Inspection report',
+                'file' => UploadedFile::fake()->create('inspection.pdf', 80, 'application/pdf'),
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        $document = VehicleDocument::query()->sole();
+        Storage::disk('local')->assertExists($document->file);
+        $this->assertSame($manager->id, $document->created_by_id);
+
+        $this->actingAs($manager)
+            ->get(route('app.vehicles.documents.download', [$vehicle, $document]))
+            ->assertOk()
+            ->assertDownload('Inspection report.pdf');
+
+        $storedFile = $document->file;
+
+        $this->actingAs($manager)
+            ->delete(route('app.vehicles.documents.destroy', [$vehicle, $document]))
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        $this->assertDatabaseMissing('vehicle_documents', ['id' => $document->id]);
+        Storage::disk('local')->assertMissing($storedFile);
+
+        $legacyKey = "sys_dealers/{$dealer->id}/vehicles/{$vehicle->id}/legacy_scan.pdf";
+        Storage::disk('legacy_uploads')->put($legacyKey, 'legacy document');
+        $legacyDocument = VehicleDocument::query()->create([
+            'dealer_id' => $dealer->id,
+            'vehicle_id' => $vehicle->id,
+            'name' => 'Legacy scan',
+            'file' => 'legacy_scan.pdf',
+        ]);
+
+        $this->actingAs($manager)
+            ->get(route('app.vehicles.documents.download', [$vehicle, $legacyDocument]))
+            ->assertOk()
+            ->assertDownload('Legacy scan.pdf');
+
+        $this->actingAs($manager)
+            ->delete(route('app.vehicles.documents.destroy', [$vehicle, $legacyDocument]))
+            ->assertRedirectToRoute('app.vehicles.show', $vehicle);
+
+        Storage::disk('legacy_uploads')->assertExists($legacyKey);
     }
 
     public function test_updating_vehicle_details_preserves_unmanaged_extra_metadata(): void

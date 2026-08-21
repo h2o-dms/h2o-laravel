@@ -19,7 +19,9 @@ use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\VatRateController;
 use App\Http\Controllers\App\VehicleController;
+use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
+use App\Http\Controllers\App\VehicleNoteController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
@@ -135,6 +137,21 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/vehicles/{vehicle}/costs/{appliedCost}/reverse', [AppliedCostController::class, 'reverse'])
         ->whereNumber(['vehicle', 'appliedCost'])
         ->name('vehicles.costs.reverse');
+    Route::post('/vehicles/{vehicle}/notes', [VehicleNoteController::class, 'store'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.notes.store');
+    Route::delete('/vehicles/{vehicle}/notes/{note}', [VehicleNoteController::class, 'destroy'])
+        ->whereNumber(['vehicle', 'note'])
+        ->name('vehicles.notes.destroy');
+    Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.documents.store');
+    Route::get('/vehicles/{vehicle}/documents/{document}', [VehicleDocumentController::class, 'download'])
+        ->whereNumber(['vehicle', 'document'])
+        ->name('vehicles.documents.download');
+    Route::delete('/vehicles/{vehicle}/documents/{document}', [VehicleDocumentController::class, 'destroy'])
+        ->whereNumber(['vehicle', 'document'])
+        ->name('vehicles.documents.destroy');
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
         ->whereNumber('vehicle')
         ->name('vehicles.edit');
