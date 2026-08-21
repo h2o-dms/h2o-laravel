@@ -462,7 +462,7 @@ class VehicleManagementTest extends TestCase
             'dealer_id' => $dealer->id,
             'notable_type' => 'vehicle',
             'notable_id' => $vehicle->id,
-            'content' => 'Customer requested a second key.',
+            'content' => 'Trade-in: Claire Kirwan<br />clairebrucekirwan@gmail.com<br />0876686039<br />',
             'author_user_id' => $user->id,
             'author_name' => $user->name,
             'status' => 'active',
@@ -539,7 +539,7 @@ class VehicleManagementTest extends TestCase
                 ->where('vehicle.counts.leads', 1)
                 ->where('vehicle.counts.notes', 1)
                 ->where('vehicle.job_cards.0.number', 4102)
-                ->where('vehicle.notes.0.content', 'Customer requested a second key.')
+                ->where('vehicle.notes.0.content', "Trade-in: Claire Kirwan\nclairebrucekirwan@gmail.com\n0876686039")
                 ->where('vehicle.notes.0.author', $user->name)
                 ->where('vehicle.documents.0.id', $document->id)
                 ->where('vehicle.documents.0.name', 'Registration certificate')

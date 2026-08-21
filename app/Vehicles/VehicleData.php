@@ -304,7 +304,7 @@ class VehicleData
         }
 
         return $vehicle->notes
-            ->filter(fn ($note): bool => trim((string) $note->content) !== '')
+            ->filter(fn ($note): bool => self::noteContent($note->content) !== '')
             ->map(function ($note) use ($vehicle): array {
                 $author = (int) $note->author?->dealer_id === (int) $vehicle->dealer_id
                     ? $note->author?->name
@@ -312,12 +312,23 @@ class VehicleData
 
                 return [
                     'id' => (int) $note->getKey(),
-                    'content' => trim((string) $note->content),
+                    'content' => self::noteContent($note->content),
                     'author' => $note->author_name ?: $author ?: 'Unknown user',
                     'created_at' => $note->created_at?->toIso8601String(),
                 ];
             })
             ->values()
             ->all();
+    }
+
+    private static function noteContent(mixed $content): string
+    {
+        $content = preg_replace('/<br\s*\/?>/i', "\n", (string) $content) ?? '';
+        $content = preg_replace('/<li\b[^>]*>/i', '- ', $content) ?? '';
+        $content = preg_replace('/<\/(?:p|div|li|tr|h[1-6])>/i', "\n", $content) ?? '';
+        $content = html_entity_decode(strip_tags($content), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $content = preg_replace("/\r\n?|\n{3,}/", "\n", $content) ?? '';
+
+        return trim($content);
     }
 }
