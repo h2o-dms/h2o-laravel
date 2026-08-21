@@ -33,7 +33,7 @@ class ContactData
     public static function forShow(Contact $contact): array
     {
         return [
-            ...self::forIndex($contact),
+            ...self::forIndex($contact, $contact->custom ?? []),
             'first_name' => $contact->first_name,
             'last_name' => $contact->last_name,
             'company_name' => self::companyName($contact),

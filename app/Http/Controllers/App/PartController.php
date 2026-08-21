@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Parts\AdjustPartInventoryRequest;
 use App\Http\Requests\Parts\PartIndexRequest;
@@ -67,6 +68,7 @@ final class PartController extends Controller
             'part' => null,
             'action' => route('app.parts.store'),
             'vat_rates' => $this->vatRates($dealerContext->id()),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions($dealerContext->id(), 'parts'),
         ]);
     }
 
@@ -87,7 +89,6 @@ final class PartController extends Controller
                 ...$request->extraAttributes(),
                 'id' => $part->getKey(),
                 'stock' => 0,
-                'custom' => [],
             ]);
 
             return $part;
@@ -178,6 +179,11 @@ final class PartController extends Controller
             'part' => PartData::forForm($part),
             'action' => route('app.parts.update', $part),
             'vat_rates' => $this->vatRates($dealerContext->id()),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions(
+                $dealerContext->id(),
+                'parts',
+                $part->extra?->custom,
+            ),
         ]);
     }
 

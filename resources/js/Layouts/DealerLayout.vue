@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CarFront, CircleCheck, Columns3, Copy, CreditCard, Eye, FileText, Gauge, LogOut, Menu, PackageSearch, Percent, PlugZap, ReceiptText, ShoppingCart, TriangleAlert, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, PackageSearch, Percent, PlugZap, ReceiptText, ShoppingCart, SlidersHorizontal, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -98,6 +98,42 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_job_card_pipelines,
     },
     {
+        label: 'Key Boards',
+        href: '/app/manage/keyboards',
+        icon: KeyRound,
+        visible: auth.value.can.manage_keyboards,
+    },
+    {
+        label: 'Stock Lists',
+        href: '/app/manage/stock-lists',
+        icon: ListOrdered,
+        visible: auth.value.can.manage_stock_lists,
+    },
+    {
+        label: 'Vehicle Categories',
+        href: '/app/manage/vehicle-categories',
+        icon: LayoutList,
+        visible: auth.value.can.manage_vehicle_categories,
+    },
+    {
+        label: 'Custom Fields',
+        href: '/app/manage/custom-fields',
+        icon: SlidersHorizontal,
+        visible: auth.value.can.manage_custom_fields,
+    },
+    {
+        label: 'Email Templates',
+        href: '/app/manage/email-templates',
+        icon: Mail,
+        visible: auth.value.can.manage_email_templates,
+    },
+    {
+        label: 'Dealer Info',
+        href: '/app/manage/dealer-info',
+        icon: Building2,
+        visible: auth.value.can.manage_dealer_info,
+    },
+    {
         label: 'Views',
         href: '/app/manage/views',
         icon: Eye,
@@ -115,7 +151,9 @@ const isActive = (href: string): boolean => href === '/app'
     ? page.url === '/app' || page.url.startsWith('/app?')
     : page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`);
 
-const currentPage = computed(() => navigation.value.find((item) => isActive(item.href))?.label ?? 'H2O');
+const currentPage = computed(() => page.url.startsWith('/app/profile')
+    ? 'My Profile'
+    : navigation.value.find((item) => isActive(item.href))?.label ?? 'H2O');
 const initials = computed(() => auth.value.user?.name
     .split(/\s+/)
     .filter(Boolean)
@@ -202,6 +240,14 @@ const copyTemporaryPassword = async (): Promise<void> => {
             </nav>
 
             <div class="border-t border-white/10 p-3">
+                <Link
+                    href="/app/profile"
+                    class="mb-2 flex h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-semibold text-h2o-100 transition hover:bg-white/10 hover:text-white"
+                    @click="closeMobileNavigation"
+                >
+                    <User :size="18" />
+                    My Profile
+                </Link>
                 <div class="mb-2 flex items-center gap-3 rounded-md px-3 py-2">
                     <div class="grid size-9 shrink-0 place-items-center rounded-full bg-h2o-500 text-xs font-bold text-white">
                         {{ initials }}

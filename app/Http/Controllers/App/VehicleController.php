@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
@@ -100,6 +101,7 @@ class VehicleController extends Controller
             'action' => route('app.vehicles.store'),
             'supplier_matches_url' => route('app.vehicles.supplier-matches'),
             'motorcheck' => $this->motorcheckData($integrationSettings, $dealerContext->id()),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions($dealerContext->id(), 'current stock'),
         ]);
     }
 
@@ -221,6 +223,11 @@ class VehicleController extends Controller
             'action' => route('app.vehicles.update', $vehicle),
             'supplier_matches_url' => route('app.vehicles.supplier-matches'),
             'motorcheck' => $this->motorcheckData($integrationSettings, $dealerContext->id()),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions(
+                $dealerContext->id(),
+                'current stock',
+                $vehicle->extra?->custom,
+            ),
         ]);
     }
 
@@ -462,6 +469,7 @@ class VehicleController extends Controller
     {
         return Category::query()
             ->where('dealer_id', $dealerId)
+            ->where('status', 'active')
             ->orderBy('order')
             ->get()
             ->map(fn ($category): array => [

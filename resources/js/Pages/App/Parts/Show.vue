@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArrowLeft, Boxes, History, Pencil, RotateCcw, ShoppingCart, SlidersHorizontal, Undo2 } from '@lucide/vue';
+import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -33,6 +34,7 @@ interface MovementPagination {
 
 interface PartDetail {
     id: number;
+    custom_fields: Record<string, unknown>;
     code: string;
     description: string;
     status: string;
@@ -321,5 +323,7 @@ const postAdjustment = (): void => {
                 </section>
             </aside>
         </div>
+
+        <CustomFieldsDisplay :values="part.custom_fields" />
     </DealerLayout>
 </template>

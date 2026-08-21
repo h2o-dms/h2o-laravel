@@ -9,6 +9,15 @@ class Subscription extends LegacyModel
 {
     protected $table = 'subscriptions';
 
+    protected function casts(): array
+    {
+        return [
+            'trial_end' => 'datetime',
+            'period_start' => 'datetime',
+            'period_end' => 'datetime',
+        ];
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');

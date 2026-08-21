@@ -8,6 +8,14 @@ class VehicleTypeLog extends LegacyModel
 {
     protected $table = 'vehicle_type_logs';
 
+    protected function casts(): array
+    {
+        return [
+            'data' => 'array',
+            'date' => 'datetime',
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id', 'id');

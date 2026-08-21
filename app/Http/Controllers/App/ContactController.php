@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Contacts\ActiveContactEmail;
 use App\Contacts\ContactData;
 use App\Contacts\Queries\ContactIndexQuery;
+use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\StoreContactRequest;
@@ -53,6 +54,7 @@ class ContactController extends Controller
             'mode' => 'create',
             'contact' => null,
             'action' => route('app.contacts.store'),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions((int) auth()->user()->dealer_id, 'contacts'),
         ]);
     }
 
@@ -63,7 +65,6 @@ class ContactController extends Controller
             'dealer_id' => $dealerContext->id(),
             'status' => 'active',
             'comms' => [],
-            'custom' => [],
         ]);
 
         return redirect()
@@ -103,6 +104,7 @@ class ContactController extends Controller
             'mode' => 'edit',
             'contact' => ContactData::forForm($contact),
             'action' => route('app.contacts.update', $contact),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions((int) $contact->dealer_id, 'contacts', $contact->custom),
         ]);
     }
 

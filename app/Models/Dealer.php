@@ -19,6 +19,8 @@ class Dealer extends LegacyModel
             'multi_address' => 'array',
             'parts_depreciation' => 'array',
             'quote' => 'array',
+            'active_period_start' => 'date',
+            'active_period_end' => 'date',
         ];
     }
 

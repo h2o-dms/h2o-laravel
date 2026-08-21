@@ -3,11 +3,13 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, Download, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
+import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface VehicleDetail {
     id: number;
+    custom_fields: Record<string, unknown>;
     stock_number: number;
     registration: string;
     display_name: string;
@@ -1099,6 +1101,8 @@ const hideBrokenImage = (event: Event): void => {
 
             </aside>
         </div>
+
+        <CustomFieldsDisplay :values="vehicle.custom_fields" />
 
         <ConfirmDialog
             :open="archiveDialogOpen"

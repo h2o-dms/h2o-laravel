@@ -22,6 +22,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
+import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -54,6 +55,7 @@ interface LeadNote {
 
 interface LeadDetails {
     id: number;
+    custom_fields: Record<string, unknown>;
     display_name: string;
     first_name: string;
     last_name: string;
@@ -373,6 +375,8 @@ const addVehicle = (): void => {
                 </section>
             </aside>
         </div>
+
+        <CustomFieldsDisplay :values="lead.custom_fields" />
 
         <div v-if="vehicleDialogOpen" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-label="Add viewed vehicle" @click.self="vehicleDialogOpen = false">
             <div class="max-h-[85vh] w-full max-w-2xl overflow-hidden rounded-lg bg-white shadow-2xl">

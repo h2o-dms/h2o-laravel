@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Building2, Mail, MapPin, Save, ShieldCheck, TriangleAlert, UserRound } from '@lucide/vue';
+import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { customFieldValues, type CustomFieldDefinition } from '../../../types/custom-fields';
 
 interface ContactFormData {
     id: number;
@@ -33,6 +35,7 @@ const props = defineProps<{
     mode: 'create' | 'edit';
     contact: ContactFormData | null;
     action: string;
+    custom_fields: CustomFieldDefinition[];
 }>();
 
 const emptyContact: Omit<ContactFormData, 'id'> = {
@@ -72,6 +75,7 @@ const form = useForm({
     mobile: initialContact.mobile ?? '',
     address: { ...initialContact.address },
     gdpr: { ...initialContact.gdpr },
+    custom_fields: customFieldValues(props.custom_fields),
 });
 
 const submit = (): void => {
@@ -268,6 +272,8 @@ const pageTitle = props.mode === 'create' ? 'New contact' : 'Edit contact';
                     </label>
                 </div>
             </section>
+
+            <CustomFieldsEditor v-model="form.custom_fields" :fields="custom_fields" :errors="form.errors" />
 
             <div class="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-[#f4f7f8]/95 py-4 backdrop-blur">
                 <Link :href="cancelUrl" class="h2o-button-secondary">Cancel</Link>

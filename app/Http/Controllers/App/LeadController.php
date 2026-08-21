@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Contacts\ActiveContactEmail;
+use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Leads\LeadIndexRequest;
 use App\Http\Requests\Leads\StoreLeadRequest;
@@ -87,7 +88,6 @@ class LeadController extends Controller
             'dealer_id' => $dealerContext->id(),
             'status' => LeadStatus::Open->value,
             'created_date' => now(),
-            'custom' => [],
         ]);
 
         return redirect()
@@ -298,6 +298,11 @@ class LeadController extends Controller
             'sources' => LeadSource::options(),
             'salespeople' => $salespersonOptions->forDealer($dealerContext->id()),
             'contact_matches_url' => route('app.leads.contact-matches'),
+            'custom_fields' => app(DealerCustomFieldManager::class)->definitions(
+                $dealerContext->id(),
+                'lead manager',
+                $lead->custom,
+            ),
         ]);
     }
 

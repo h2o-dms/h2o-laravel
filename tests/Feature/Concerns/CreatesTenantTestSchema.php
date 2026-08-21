@@ -19,8 +19,20 @@ trait CreatesTenantTestSchema
             $table->string('contact_number');
             $table->string('status')->default('active');
             $table->json('invoice')->nullable();
+            $table->json('quote')->nullable();
             $table->string('currency', 3)->nullable();
             $table->integer('part_sale_tolerance')->default(0);
+            $table->unsignedBigInteger('subscription_id')->default(0);
+            $table->integer('price_check')->default(15);
+            $table->integer('lifts')->default(0);
+            $table->string('ready_for_sale')->default('no');
+            $table->string('stock_balance')->default('no');
+            $table->json('multi_address')->nullable();
+            $table->date('active_period_start')->nullable();
+            $table->date('active_period_end')->nullable();
+            $table->json('parts_depreciation')->nullable();
+            $table->string('tan', 15)->nullable();
+            $table->string('tech_profile_data', 5)->default('off');
         });
 
         Schema::create('users', function (Blueprint $table): void {
@@ -37,9 +49,14 @@ trait CreatesTenantTestSchema
             $table->foreignId('dealer_id')->nullable();
             $table->string('first_name')->nullable();
             $table->string('last_name')->nullable();
+            $table->string('landing_page')->nullable();
             $table->string('colour', 50)->nullable();
             $table->string('pin')->nullable();
             $table->integer('display_order')->nullable();
+            foreach (range(1, 5) as $index) {
+                $table->string("favourite_{$index}_name")->nullable();
+                $table->string("favourite_{$index}_url", 500)->nullable();
+            }
             $table->json('legacy_details')->nullable();
             $table->boolean('can_access_admin')->default(false);
             $table->json('admin_permissions')->nullable();
@@ -95,6 +112,24 @@ trait CreatesTenantTestSchema
             $table->string('category')->default('General');
             $table->json('options')->nullable();
             $table->string('required')->default('no');
+        });
+
+        Schema::create('custom_categories', function (Blueprint $table): void {
+            $table->id();
+            $table->string('category', 100);
+            $table->string('status', 100)->default('active');
+            $table->foreignId('dealer_id');
+        });
+
+        Schema::create('email_templates', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->foreignId('dealer_id');
+            $table->string('subject');
+            $table->text('content');
+            $table->string('reply_address')->nullable();
+            $table->string('alias', 100)->nullable();
+            $table->string('status')->default('active');
         });
 
         Schema::create('contacts', function (Blueprint $table): void {
@@ -225,6 +260,22 @@ trait CreatesTenantTestSchema
             $table->foreignId('dealer_id');
             $table->string('status')->default('active');
             $table->string('name')->nullable();
+            $table->string('xero_p_code', 100)->nullable();
+            $table->string('xero_s_code', 100)->nullable();
+            $table->boolean('include_current_stock_calc')->default(true);
+            $table->boolean('include_days_in_stock_calc')->default(true);
+            $table->boolean('include_vehicle_stock_calc')->default(true);
+            $table->boolean('include_retail_average_calc')->default(true);
+            $table->boolean('include_sold_days_in_stock_calc')->default(true);
+        });
+
+        Schema::create('vehicle_type_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('action', 100);
+            $table->timestamp('date')->nullable();
+            $table->json('data')->nullable();
+            $table->foreignId('vehicle_type_id');
         });
 
         Schema::create('categories', function (Blueprint $table): void {
@@ -232,6 +283,26 @@ trait CreatesTenantTestSchema
             $table->foreignId('dealer_id');
             $table->string('name');
             $table->integer('order')->default(0);
+            $table->string('status')->default('active');
+        });
+
+        Schema::create('plans', function (Blueprint $table): void {
+            $table->id();
+            $table->string('product');
+            $table->string('nickname')->nullable();
+            $table->string('interval')->nullable();
+            $table->decimal('amount', 10, 2)->default(0);
+            $table->string('currency', 5)->default('eur');
+        });
+
+        Schema::create('subscriptions', function (Blueprint $table): void {
+            $table->id();
+            $table->string('status')->default('active');
+            $table->foreignId('plan_id');
+            $table->timestamp('trial_end')->nullable();
+            $table->timestamp('period_start')->nullable();
+            $table->timestamp('period_end')->nullable();
+            $table->foreignId('dealer_id');
         });
 
         Schema::create('vat_types', function (Blueprint $table): void {

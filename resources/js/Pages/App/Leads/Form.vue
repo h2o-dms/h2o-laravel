@@ -2,7 +2,9 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Link2, Mail, MapPin, Save, TriangleAlert, UserRound, UserSearch, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { customFieldValues, type CustomFieldDefinition } from '../../../types/custom-fields';
 
 interface Option {
     value: string;
@@ -62,6 +64,7 @@ const props = defineProps<{
     sources: Option[];
     salespeople: Salesperson[];
     contact_matches_url: string;
+    custom_fields: CustomFieldDefinition[];
 }>();
 
 const form = useForm({
@@ -77,6 +80,7 @@ const form = useForm({
         ...props.lead.address,
         country: props.lead.address.country || 'Ireland',
     },
+    custom_fields: customFieldValues(props.custom_fields),
 });
 const contacts = ref<ContactMatch[]>([]);
 const openLeads = ref<OpenLeadMatch[]>([]);
@@ -287,6 +291,8 @@ const submit = (): void => {
                     </div>
                 </div>
             </section>
+
+            <CustomFieldsEditor v-model="form.custom_fields" :fields="custom_fields" :errors="form.errors" />
 
             <div class="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-[#f4f7f8]/95 py-4 backdrop-blur">
                 <Link :href="cancelUrl" class="h2o-button-secondary">Cancel</Link>

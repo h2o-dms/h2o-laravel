@@ -2,10 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Cost;
+use App\Models\CustomField;
+use App\Models\EmailTemplate;
 use App\Models\Integration;
 use App\Models\JobCardPipeline;
+use App\Models\Keyboard;
 use App\Models\Lead;
 use App\Models\Part;
 use App\Models\PartPurchase;
@@ -16,6 +20,7 @@ use App\Models\SavedView;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Models\VehicleType;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -142,6 +147,25 @@ class HandleInertiaRequests extends Middleware
                     'manage_vat_rates' => $area === 'app'
                         && $user
                         && $user->can('viewAny', VatType::class),
+                    'manage_keyboards' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Keyboard::class),
+                    'manage_stock_lists' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Category::class),
+                    'manage_vehicle_categories' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', VehicleType::class),
+                    'manage_custom_fields' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', CustomField::class),
+                    'manage_email_templates' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', EmailTemplate::class),
+                    'manage_dealer_info' => $area === 'app'
+                        && $user
+                        && $dealer
+                        && $user->can('view', $dealer),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')

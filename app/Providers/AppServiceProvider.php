@@ -4,10 +4,15 @@ namespace App\Providers;
 
 use App\Auth\LegacyUserProvider;
 use App\Models\AppliedCost;
+use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Cost;
+use App\Models\CustomField;
+use App\Models\Dealer;
+use App\Models\EmailTemplate;
 use App\Models\Integration;
 use App\Models\JobCard;
+use App\Models\Keyboard;
 use App\Models\Lead;
 use App\Models\Part;
 use App\Models\PartPurchase;
@@ -19,10 +24,16 @@ use App\Models\Target;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Models\VehicleType;
 use App\Policies\AppliedCostPolicy;
+use App\Policies\CategoryPolicy;
 use App\Policies\ContactPolicy;
 use App\Policies\CostPolicy;
+use App\Policies\CustomFieldPolicy;
+use App\Policies\DealerPolicy;
+use App\Policies\EmailTemplatePolicy;
 use App\Policies\IntegrationPolicy;
+use App\Policies\KeyboardPolicy;
 use App\Policies\LeadPolicy;
 use App\Policies\PartPolicy;
 use App\Policies\PartPurchasePolicy;
@@ -32,6 +43,7 @@ use App\Policies\SavedViewPolicy;
 use App\Policies\TargetPolicy;
 use App\Policies\UserPolicy;
 use App\Policies\VatTypePolicy;
+use App\Policies\VehicleTypePolicy;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Auth;
@@ -64,8 +76,13 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(Contact::class, ContactPolicy::class);
         Gate::policy(Cost::class, CostPolicy::class);
+        Gate::policy(Category::class, CategoryPolicy::class);
+        Gate::policy(CustomField::class, CustomFieldPolicy::class);
+        Gate::policy(Dealer::class, DealerPolicy::class);
+        Gate::policy(EmailTemplate::class, EmailTemplatePolicy::class);
         Gate::policy(AppliedCost::class, AppliedCostPolicy::class);
         Gate::policy(Integration::class, IntegrationPolicy::class);
+        Gate::policy(Keyboard::class, KeyboardPolicy::class);
         Gate::policy(Lead::class, LeadPolicy::class);
         Gate::policy(Part::class, PartPolicy::class);
         Gate::policy(PartPurchase::class, PartPurchasePolicy::class);
@@ -75,6 +92,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Target::class, TargetPolicy::class);
         Gate::policy(User::class, UserPolicy::class);
         Gate::policy(VatType::class, VatTypePolicy::class);
+        Gate::policy(VehicleType::class, VehicleTypePolicy::class);
 
         Auth::provider('legacy-users', function ($app, array $config): LegacyUserProvider {
             return new LegacyUserProvider($app['hash'], $config['model']);

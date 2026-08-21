@@ -65,7 +65,7 @@ class LeadData
         $contact = $lead->customer;
 
         return [
-            ...self::forIndex($lead),
+            ...self::forIndex($lead, $lead->custom ?? []),
             'first_name' => self::value($lead, $contact, 'first_name'),
             'last_name' => self::value($lead, $contact, 'last_name'),
             'phone_number' => self::value($lead, $contact, 'phone_number'),

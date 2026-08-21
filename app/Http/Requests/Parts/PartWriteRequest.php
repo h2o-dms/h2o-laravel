@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Parts;
 
+use App\CustomFields\DealerCustomFieldManager;
+use App\Models\PartExtra;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -46,7 +48,7 @@ abstract class PartWriteRequest extends FormRequest
             'xero_purchase_code' => ['nullable', 'string', 'max:255'],
             'xero_job_card_sales_code' => ['nullable', 'string', 'max:255'],
             'xero_counter_sales_code' => ['nullable', 'string', 'max:100'],
-        ];
+        ] + app(DealerCustomFieldManager::class)->rules((int) $this->user()->dealer_id, 'parts');
     }
 
     /** @return array<string, mixed> */
@@ -81,7 +83,23 @@ abstract class PartWriteRequest extends FormRequest
             'xero_p_code' => $data['xero_purchase_code'] ?: null,
             'xero_s_code' => $data['xero_job_card_sales_code'] ?: null,
             'xero_c_code' => $data['xero_counter_sales_code'] ?: null,
+            'custom' => app(DealerCustomFieldManager::class)->mergeValues(
+                (int) $this->user()->dealer_id,
+                'parts',
+                $this->existingCustomValues(),
+                $data['custom_fields'] ?? [],
+            ),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function existingCustomValues(): array
+    {
+        $part = $this->route('part');
+
+        return is_numeric($part)
+            ? (PartExtra::query()->find((int) $part)?->custom ?? [])
+            : [];
     }
 
     private function partId(): ?int

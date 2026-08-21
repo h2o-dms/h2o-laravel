@@ -64,7 +64,7 @@ final class PartData
     public static function forShow(Part $part): array
     {
         return [
-            ...self::forIndex($part),
+            ...self::forIndex($part, $part->extra?->custom ?? []),
             'form' => self::forForm($part),
             'last_supplier' => $part->lastSupplier ? [
                 'id' => (int) $part->lastSupplier->getKey(),

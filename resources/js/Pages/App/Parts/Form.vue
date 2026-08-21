@@ -2,7 +2,9 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Save } from '@lucide/vue';
 import { computed } from 'vue';
+import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { customFieldValues, type CustomFieldDefinition } from '../../../types/custom-fields';
 import type { AppPageProps } from '../../../types/page';
 
 interface PartFormData {
@@ -29,6 +31,7 @@ const props = defineProps<{
         retail: string[];
         service: string[];
     };
+    custom_fields: CustomFieldDefinition[];
 }>();
 
 const page = usePage<AppPageProps>();
@@ -44,6 +47,7 @@ const form = useForm({
     xero_purchase_code: props.part?.xero_purchase_code ?? '',
     xero_job_card_sales_code: props.part?.xero_job_card_sales_code ?? '',
     xero_counter_sales_code: props.part?.xero_counter_sales_code ?? '',
+    custom_fields: customFieldValues(props.custom_fields),
 });
 
 const title = computed(() => props.mode === 'edit' ? 'Edit part' : 'New part');
@@ -158,6 +162,8 @@ const submit = (): void => {
                     </div>
                 </div>
             </section>
+
+            <div class="mt-5"><CustomFieldsEditor v-model="form.custom_fields" :fields="custom_fields" :errors="form.errors" /></div>
 
             <div class="mt-5 flex flex-wrap gap-3">
                 <button type="submit" class="h2o-button-primary" :disabled="form.processing">

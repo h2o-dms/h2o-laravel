@@ -2,7 +2,9 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { customFieldValues, type CustomFieldDefinition } from '../../../types/custom-fields';
 
 interface ModelOption {
     id: number;
@@ -113,6 +115,7 @@ interface VehicleFormData {
     mpg: number | null;
     seats: number | null;
     transmission: string;
+    custom_fields: Record<string, string | null>;
 }
 
 const props = defineProps<{
@@ -133,6 +136,7 @@ const props = defineProps<{
         enabled: boolean;
         lookup_url: string;
     };
+    custom_fields: CustomFieldDefinition[];
 }>();
 
 const form = useForm<VehicleFormData>({
@@ -173,6 +177,7 @@ const form = useForm<VehicleFormData>({
     mpg: props.vehicle.mpg,
     seats: props.vehicle.seats,
     transmission: props.vehicle.transmission || '',
+    custom_fields: customFieldValues(props.custom_fields),
 });
 
 const supplierMatches = ref<SupplierMatch[]>([]);
@@ -722,6 +727,8 @@ const submit = (): void => {
                     </label>
                 </div>
             </details>
+
+            <CustomFieldsEditor v-model="form.custom_fields" :fields="custom_fields" :errors="form.errors" />
 
             <div class="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 rounded-lg border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
                 <Link :href="cancelUrl" class="h2o-button-secondary">Cancel</Link>

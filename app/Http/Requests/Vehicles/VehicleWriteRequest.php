@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Vehicles;
 
+use App\CustomFields\DealerCustomFieldManager;
 use App\Models\Keyboard;
 use App\Models\Vehicle;
+use App\Models\VehicleExtra;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -119,7 +121,7 @@ abstract class VehicleWriteRequest extends FormRequest
             'mpg' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'seats' => ['nullable', 'integer', 'min:0', 'max:99'],
             'transmission' => ['nullable', 'string', 'max:11'],
-        ];
+        ] + app(DealerCustomFieldManager::class)->rules((int) $this->user()->dealer_id, 'current stock');
     }
 
     public function after(): array
@@ -224,7 +226,23 @@ abstract class VehicleWriteRequest extends FormRequest
             'advertise' => $this->boolean('advertise') ? 'yes' : 'no',
             'imported' => $this->boolean('imported') ? 'yes' : 'no',
             'import_data' => $this->input('import_data', []),
+            'custom' => app(DealerCustomFieldManager::class)->mergeValues(
+                (int) $this->user()->dealer_id,
+                'current stock',
+                $this->existingCustomValues(),
+                $this->input('custom_fields', []),
+            ),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function existingCustomValues(): array
+    {
+        $vehicle = $this->route('vehicle');
+
+        return is_numeric($vehicle)
+            ? (VehicleExtra::query()->find((int) $vehicle)?->custom ?? [])
+            : [];
     }
 
     private function normalizedRegistration(string $registration): string

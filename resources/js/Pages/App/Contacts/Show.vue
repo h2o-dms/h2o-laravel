@@ -3,6 +3,7 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArchiveRestore, ArrowLeft, BriefcaseBusiness, CalendarDays, Check, Mail, MapPin, Pencil, Phone, Plus, TriangleAlert, UserRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
+import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -25,6 +26,7 @@ interface ContactDetails {
     gdpr: Record<string, string>;
     comms: Record<string, string>;
     counts: Record<'leads' | 'sales' | 'job_cards' | 'part_purchases' | 'part_sales', number>;
+    custom_fields: Record<string, unknown>;
 }
 
 interface ContactActions {
@@ -288,6 +290,8 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                 </section>
             </aside>
         </div>
+
+        <CustomFieldsDisplay :values="contact.custom_fields" />
 
         <ConfirmDialog
             :open="statusAction !== null"

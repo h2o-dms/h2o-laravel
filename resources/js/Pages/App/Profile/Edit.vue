@@ -1,0 +1,25 @@
+<script setup lang="ts">
+import { Head, useForm } from '@inertiajs/vue3';
+import { KeyRound, Save, UserRound } from '@lucide/vue';
+import DealerLayout from '../../../Layouts/DealerLayout.vue';
+interface Favourite { name: string; url: string }
+interface Profile { first_name: string; last_name: string; email: string; landing_page: string; favourites: Favourite[] }
+const props = defineProps<{ profile: Profile; landing_pages: { label: string; value: string }[]; action: string; password_action: string }>();
+const profileForm = useForm({ ...props.profile, favourites: props.profile.favourites.map((favourite) => ({ ...favourite })) });
+const passwordForm = useForm({ current_password: '', password: '', password_confirmation: '' });
+const updateProfile = (): void => profileForm.put(props.action, { preserveScroll: true });
+const updatePassword = (): void => passwordForm.put(props.password_action, { preserveScroll: true, onSuccess: () => passwordForm.reset() });
+</script>
+<template>
+    <Head title="My Profile" /><DealerLayout>
+        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Account</div><h1 class="text-2xl font-bold text-slate-950">My Profile</h1></div>
+        <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+            <form class="space-y-5" @submit.prevent="updateProfile">
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><UserRound :size="19" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Personal details</h2></div><div class="grid gap-5 p-5 sm:grid-cols-2"><div><label class="h2o-label">First name *</label><input v-model="profileForm.first_name" class="h2o-field mt-1 w-full"><span v-if="profileForm.errors.first_name" class="h2o-error">{{ profileForm.errors.first_name }}</span></div><div><label class="h2o-label">Last name *</label><input v-model="profileForm.last_name" class="h2o-field mt-1 w-full"><span v-if="profileForm.errors.last_name" class="h2o-error">{{ profileForm.errors.last_name }}</span></div><div class="sm:col-span-2"><label class="h2o-label">Email *</label><input v-model="profileForm.email" type="email" class="h2o-field mt-1 w-full"><span v-if="profileForm.errors.email" class="h2o-error">{{ profileForm.errors.email }}</span></div><div class="sm:col-span-2"><label class="h2o-label">Landing page</label><select v-model="profileForm.landing_page" class="h2o-field mt-1 w-full"><option v-for="page in landing_pages" :key="page.value" :value="page.value">{{ page.label }}</option></select><span v-if="profileForm.errors.landing_page" class="h2o-error">{{ profileForm.errors.landing_page }}</span></div></div></section>
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="border-b border-slate-200 px-5 py-4"><h2 class="font-bold text-slate-900">Favourite links</h2></div><div class="space-y-4 p-5"><div v-for="(favourite, index) in profileForm.favourites" :key="index" class="grid gap-3 sm:grid-cols-[12rem_minmax(0,1fr)]"><div><label class="h2o-label">Name {{ index + 1 }}</label><input v-model="favourite.name" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">URL {{ index + 1 }}</label><input v-model="favourite.url" class="h2o-field mt-1 w-full" placeholder="/app/vehicles or https://..."><span v-if="profileForm.errors[`favourites.${index}.url`]" class="h2o-error">{{ profileForm.errors[`favourites.${index}.url`] }}</span></div></div></div></section>
+                <div class="flex justify-end"><button class="h2o-button-primary" :disabled="profileForm.processing"><Save :size="18" /> {{ profileForm.processing ? 'Saving...' : 'Save profile' }}</button></div>
+            </form>
+            <form class="self-start rounded-lg border border-slate-200 bg-white shadow-sm" @submit.prevent="updatePassword"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><KeyRound :size="19" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Change password</h2></div><div class="space-y-4 p-5"><div><label class="h2o-label">Current password</label><input v-model="passwordForm.current_password" type="password" autocomplete="current-password" class="h2o-field mt-1 w-full"><span v-if="passwordForm.errors.current_password" class="h2o-error">{{ passwordForm.errors.current_password }}</span></div><div><label class="h2o-label">New password</label><input v-model="passwordForm.password" type="password" autocomplete="new-password" class="h2o-field mt-1 w-full"><span v-if="passwordForm.errors.password" class="h2o-error">{{ passwordForm.errors.password }}</span></div><div><label class="h2o-label">Confirm new password</label><input v-model="passwordForm.password_confirmation" type="password" autocomplete="new-password" class="h2o-field mt-1 w-full"></div><button class="h2o-button-primary w-full justify-center" :disabled="passwordForm.processing">{{ passwordForm.processing ? 'Updating...' : 'Update password' }}</button></div></form>
+        </div>
+    </DealerLayout>
+</template>

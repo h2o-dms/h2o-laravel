@@ -100,7 +100,7 @@ class VehicleData
         bool $canViewInvoice = true,
     ): array {
         $extra = $vehicle->extra;
-        $summary = self::forIndex($vehicle);
+        $summary = self::forIndex($vehicle, $extra?->custom ?? []);
         $importData = is_array($extra?->import_data) ? $extra->import_data : [];
         $jobCards = self::jobCards($vehicle);
         $documents = self::documents($vehicle);

@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Leads;
 
 use App\Contacts\ActiveContactEmail;
+use App\CustomFields\DealerCustomFieldManager;
 use App\Leads\LeadSource;
 use App\Models\Contact;
+use App\Models\Lead;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -44,7 +46,7 @@ abstract class LeadWriteRequest extends FormRequest
             'address.county' => ['nullable', 'string', 'max:255'],
             'address.postcode' => ['nullable', 'string', 'max:50'],
             'address.country' => ['nullable', 'string', 'max:100'],
-        ];
+        ] + app(DealerCustomFieldManager::class)->rules((int) $this->user()->dealer_id, 'lead manager');
     }
 
     public function withValidator(Validator $validator): void
@@ -101,6 +103,22 @@ abstract class LeadWriteRequest extends FormRequest
             'source' => $data['source'],
             'address' => $address,
             'updated_at' => now(),
+            'custom' => app(DealerCustomFieldManager::class)->mergeValues(
+                (int) $this->user()->dealer_id,
+                'lead manager',
+                $this->existingCustomValues(),
+                $data['custom_fields'] ?? [],
+            ),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function existingCustomValues(): array
+    {
+        $lead = $this->route('lead');
+
+        return is_numeric($lead)
+            ? (Lead::query()->forCurrentDealer()->find((int) $lead)?->custom ?? [])
+            : [];
     }
 }

@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Contacts;
 
 use App\Contacts\ActiveContactEmail;
+use App\CustomFields\DealerCustomFieldManager;
+use App\Models\Contact;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -47,7 +49,7 @@ abstract class ContactWriteRequest extends FormRequest
             'gdpr.sms' => ['required', 'boolean'],
             'gdpr.email' => ['required', 'boolean'],
             'gdpr.phone' => ['required', 'boolean'],
-        ];
+        ] + app(DealerCustomFieldManager::class)->rules((int) $this->user()->dealer_id, 'contacts');
     }
 
     public function withValidator(Validator $validator): void
@@ -97,7 +99,23 @@ abstract class ContactWriteRequest extends FormRequest
                     $channel => ($gdpr[$channel] ?? false) ? 'yes' : 'no',
                 ])
                 ->all(),
+            'custom' => app(DealerCustomFieldManager::class)->mergeValues(
+                (int) $this->user()->dealer_id,
+                'contacts',
+                $this->existingCustomValues(),
+                $data['custom_fields'] ?? [],
+            ),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function existingCustomValues(): array
+    {
+        $id = $this->contactId();
+
+        return $id
+            ? (Contact::query()->forCurrentDealer()->find($id)?->custom ?? [])
+            : [];
     }
 
     protected function contactId(): ?int

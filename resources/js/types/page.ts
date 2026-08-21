@@ -37,6 +37,12 @@ export interface AuthProps {
         manage_vat_rates: boolean;
         manage_payment_partners: boolean;
         manage_job_card_pipelines: boolean;
+        manage_keyboards: boolean;
+        manage_stock_lists: boolean;
+        manage_vehicle_categories: boolean;
+        manage_custom_fields: boolean;
+        manage_email_templates: boolean;
+        manage_dealer_info: boolean;
     };
     home_url: string;
     logout_url: string;

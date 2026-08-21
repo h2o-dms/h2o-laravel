@@ -3,9 +3,13 @@
 use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\CostController;
+use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\DealerInfoController;
+use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\JobCardPipelineController;
+use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
@@ -13,12 +17,15 @@ use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
 use App\Http\Controllers\App\PartSaleController;
 use App\Http\Controllers\App\PaymentPartnerController;
+use App\Http\Controllers\App\ProfileController;
 use App\Http\Controllers\App\QuoteController;
 use App\Http\Controllers\App\QuoteDocumentController;
 use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\SavedViewController;
+use App\Http\Controllers\App\StockListController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\VatRateController;
+use App\Http\Controllers\App\VehicleCategoryController;
 use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
@@ -315,6 +322,53 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/job-card-pipelines/{jobCardPipeline}/restore', [JobCardPipelineController::class, 'restore'])
         ->whereNumber('jobCardPipeline')
         ->name('job-card-pipelines.restore');
+
+    Route::get('/manage/keyboards', [KeyboardController::class, 'index'])->name('keyboards.index');
+    Route::get('/manage/keyboards/create', [KeyboardController::class, 'create'])->name('keyboards.create');
+    Route::post('/manage/keyboards', [KeyboardController::class, 'store'])->name('keyboards.store');
+    Route::get('/manage/keyboards/{keyboard}/edit', [KeyboardController::class, 'edit'])->whereNumber('keyboard')->name('keyboards.edit');
+    Route::put('/manage/keyboards/{keyboard}', [KeyboardController::class, 'update'])->whereNumber('keyboard')->name('keyboards.update');
+    Route::patch('/manage/keyboards/{keyboard}/archive', [KeyboardController::class, 'archive'])->whereNumber('keyboard')->name('keyboards.archive');
+    Route::patch('/manage/keyboards/{keyboard}/restore', [KeyboardController::class, 'restore'])->whereNumber('keyboard')->name('keyboards.restore');
+
+    Route::get('/manage/stock-lists', [StockListController::class, 'index'])->name('stock-lists.index');
+    Route::get('/manage/stock-lists/create', [StockListController::class, 'create'])->name('stock-lists.create');
+    Route::post('/manage/stock-lists', [StockListController::class, 'store'])->name('stock-lists.store');
+    Route::get('/manage/stock-lists/{stockList}/edit', [StockListController::class, 'edit'])->whereNumber('stockList')->name('stock-lists.edit');
+    Route::put('/manage/stock-lists/{stockList}', [StockListController::class, 'update'])->whereNumber('stockList')->name('stock-lists.update');
+    Route::patch('/manage/stock-lists/{stockList}/archive', [StockListController::class, 'archive'])->whereNumber('stockList')->name('stock-lists.archive');
+    Route::patch('/manage/stock-lists/{stockList}/restore', [StockListController::class, 'restore'])->whereNumber('stockList')->name('stock-lists.restore');
+
+    Route::get('/manage/vehicle-categories', [VehicleCategoryController::class, 'index'])->name('vehicle-categories.index');
+    Route::get('/manage/vehicle-categories/create', [VehicleCategoryController::class, 'create'])->name('vehicle-categories.create');
+    Route::post('/manage/vehicle-categories', [VehicleCategoryController::class, 'store'])->name('vehicle-categories.store');
+    Route::get('/manage/vehicle-categories/{vehicleCategory}/edit', [VehicleCategoryController::class, 'edit'])->whereNumber('vehicleCategory')->name('vehicle-categories.edit');
+    Route::put('/manage/vehicle-categories/{vehicleCategory}', [VehicleCategoryController::class, 'update'])->whereNumber('vehicleCategory')->name('vehicle-categories.update');
+    Route::patch('/manage/vehicle-categories/{vehicleCategory}/archive', [VehicleCategoryController::class, 'archive'])->whereNumber('vehicleCategory')->name('vehicle-categories.archive');
+    Route::patch('/manage/vehicle-categories/{vehicleCategory}/restore', [VehicleCategoryController::class, 'restore'])->whereNumber('vehicleCategory')->name('vehicle-categories.restore');
+
+    Route::get('/manage/custom-fields', [CustomFieldController::class, 'index'])->name('custom-fields.index');
+    Route::get('/manage/custom-fields/create', [CustomFieldController::class, 'create'])->name('custom-fields.create');
+    Route::post('/manage/custom-fields', [CustomFieldController::class, 'store'])->name('custom-fields.store');
+    Route::get('/manage/custom-fields/{customField}/edit', [CustomFieldController::class, 'edit'])->whereNumber('customField')->name('custom-fields.edit');
+    Route::put('/manage/custom-fields/{customField}', [CustomFieldController::class, 'update'])->whereNumber('customField')->name('custom-fields.update');
+    Route::patch('/manage/custom-fields/{customField}/archive', [CustomFieldController::class, 'archive'])->whereNumber('customField')->name('custom-fields.archive');
+    Route::patch('/manage/custom-fields/{customField}/restore', [CustomFieldController::class, 'restore'])->whereNumber('customField')->name('custom-fields.restore');
+
+    Route::get('/manage/email-templates', [EmailTemplateController::class, 'index'])->name('email-templates.index');
+    Route::get('/manage/email-templates/create', [EmailTemplateController::class, 'create'])->name('email-templates.create');
+    Route::post('/manage/email-templates', [EmailTemplateController::class, 'store'])->name('email-templates.store');
+    Route::get('/manage/email-templates/{emailTemplate}/edit', [EmailTemplateController::class, 'edit'])->whereNumber('emailTemplate')->name('email-templates.edit');
+    Route::put('/manage/email-templates/{emailTemplate}', [EmailTemplateController::class, 'update'])->whereNumber('emailTemplate')->name('email-templates.update');
+    Route::patch('/manage/email-templates/{emailTemplate}/archive', [EmailTemplateController::class, 'archive'])->whereNumber('emailTemplate')->name('email-templates.archive');
+    Route::patch('/manage/email-templates/{emailTemplate}/restore', [EmailTemplateController::class, 'restore'])->whereNumber('emailTemplate')->name('email-templates.restore');
+
+    Route::get('/manage/dealer-info', [DealerInfoController::class, 'edit'])->name('dealer-info.edit');
+    Route::put('/manage/dealer-info', [DealerInfoController::class, 'update'])->name('dealer-info.update');
+
+    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
+use App\Support\AppLandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +30,7 @@ class AuthenticatedSessionController extends Controller
 
     public function storeApp(LoginRequest $request): RedirectResponse
     {
-        return $this->authenticate($request, guard: 'web', scope: 'app', redirectTo: route('app.dashboard'));
+        return $this->authenticate($request, guard: 'web', scope: 'app', redirectTo: null);
     }
 
     public function destroyApp(Request $request): RedirectResponse
@@ -70,7 +71,7 @@ class AuthenticatedSessionController extends Controller
         return $this->logout($request, guard: 'admin', redirectTo: route('admin.login'));
     }
 
-    private function authenticate(LoginRequest $request, string $guard, string $scope, string $redirectTo): RedirectResponse
+    private function authenticate(LoginRequest $request, string $guard, string $scope, ?string $redirectTo): RedirectResponse
     {
         if (! Auth::guard($guard)->attempt($request->credentials($scope))) {
             throw ValidationException::withMessages([
@@ -85,7 +86,7 @@ class AuthenticatedSessionController extends Controller
 
         $this->syncLegacyLoginState($user, $scope, $request);
 
-        return redirect()->intended($redirectTo);
+        return redirect()->intended($redirectTo ?? AppLandingPage::url($user));
     }
 
     private function logout(Request $request, string $guard, string $redirectTo): RedirectResponse
