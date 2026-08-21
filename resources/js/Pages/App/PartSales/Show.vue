@@ -1,0 +1,59 @@
+<script setup lang="ts">
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, BadgePoundSterling, Link2, ReceiptText, Undo2, UserRound } from '@lucide/vue';
+import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import type { AppPageProps } from '../../../types/page';
+
+interface SaleLine {
+    id: number; part_id: number; part_url: string; part_code: string; description: string;
+    additional_description: string | null; quantity: string; unit_price_net: string;
+    unit_price_after_discount_net: string; discount_rate: string; discount_amount: string;
+    vat_rate: string; net_amount: string; vat_amount: string; gross_amount: string;
+    unit_cost_net: string | null; xero_code: string | null;
+}
+interface SaleDetail {
+    id: number; document: string; type: 'invoice' | 'credit_note' | 'quote'; type_label: string;
+    status: string; customer: string; customer_id: number | null; customer_email: string | null;
+    customer_phone: string | null; customer_address: Record<string, string>; reference: string | null;
+    document_date: string; net_total: string; vat_total: string; gross_total: string;
+    xero_status: string; xero_id: string | null; posted_at: string | null; posted_by: string | null;
+    credited_sale: { id: number; document: string; url: string } | null; lines: SaleLine[];
+    legacy_document_number: string | null; legacy_xero_reference: string | null;
+}
+const props = defineProps<{ sale: SaleDetail; actions: { credit_note_url: string | null } }>();
+const page = usePage<AppPageProps>();
+const money = (value: string | null): string => new Intl.NumberFormat('en-IE', {
+    style: 'currency', currency: page.props.dealer?.currency || 'EUR',
+}).format(Number(value || 0));
+const date = (value: string): string => new Intl.DateTimeFormat('en-IE', { dateStyle: 'long' }).format(new Date(`${value}T12:00:00Z`));
+const address = Object.values(props.sale.customer_address).filter(Boolean).join(', ');
+</script>
+
+<template>
+    <Head :title="sale.document" />
+    <DealerLayout>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <Link href="/app/parts/sales" class="mb-2 inline-flex items-center gap-1.5 text-sm font-semibold text-h2o-800 hover:text-h2o-950"><ArrowLeft :size="17" /> Parts sales</Link>
+                <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold text-slate-950">{{ sale.document }}</h1><span class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="sale.type === 'credit_note' ? 'border-amber-200 bg-amber-50 text-amber-800' : sale.type === 'quote' ? 'border-slate-200 bg-slate-100 text-slate-700' : 'border-sky-200 bg-sky-50 text-sky-800'">{{ sale.type_label }}</span></div>
+                <p class="mt-1 text-sm text-slate-500">{{ date(sale.document_date) }} · Posted by {{ sale.posted_by || 'Legacy system' }}</p>
+            </div>
+            <Link v-if="actions.credit_note_url" :href="actions.credit_note_url" class="h2o-button-primary"><Undo2 :size="18" /> Create customer credit note</Link>
+        </div>
+
+        <div class="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+            <div class="space-y-5">
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4"><div><h2 class="font-bold text-slate-900">Parts</h2><p class="text-xs text-slate-500">Stored fiscal and inventory snapshot</p></div><ReceiptText :size="19" class="text-slate-400" /></div>
+                    <div class="overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-left text-sm"><thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500"><tr><th class="px-5 py-3">Part</th><th class="px-5 py-3 text-right">Qty</th><th class="px-5 py-3 text-right">Unit net</th><th class="px-5 py-3 text-right">Discount</th><th class="px-5 py-3 text-right">VAT</th><th class="px-5 py-3 text-right">Gross</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="line in sale.lines" :key="line.id"><td class="px-5 py-4"><Link :href="line.part_url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ line.part_code }}</Link><div class="text-slate-700">{{ line.description }}</div><div v-if="line.additional_description" class="mt-0.5 text-xs text-slate-500">{{ line.additional_description }}</div></td><td class="whitespace-nowrap px-5 py-4 text-right font-semibold">{{ line.quantity }}</td><td class="whitespace-nowrap px-5 py-4 text-right">{{ money(line.unit_price_net) }}</td><td class="whitespace-nowrap px-5 py-4 text-right">{{ line.discount_rate }}%<div class="text-xs text-slate-500">{{ money(line.discount_amount) }}</div></td><td class="whitespace-nowrap px-5 py-4 text-right">{{ line.vat_rate }}%<div class="text-xs text-slate-500">{{ money(line.vat_amount) }}</div></td><td class="whitespace-nowrap px-5 py-4 text-right font-bold">{{ money(line.gross_amount) }}</td></tr></tbody></table></div>
+                    <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4"><dl class="grid w-full max-w-sm grid-cols-2 gap-x-6 gap-y-2 text-sm"><dt class="text-slate-500">Subtotal</dt><dd class="text-right font-semibold">{{ money(sale.net_total) }}</dd><dt class="text-slate-500">VAT</dt><dd class="text-right font-semibold">{{ money(sale.vat_total) }}</dd><dt class="border-t border-slate-300 pt-2 font-bold">Total</dt><dd class="border-t border-slate-300 pt-2 text-right text-lg font-bold">{{ money(sale.gross_total) }}</dd></dl></div>
+                </section>
+            </div>
+
+            <aside class="space-y-5">
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><UserRound :size="18" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Customer</h2></div><dl class="space-y-3 p-5 text-sm"><div><dt class="text-xs font-bold uppercase text-slate-500">Name</dt><dd class="mt-1 font-semibold text-slate-900"><Link v-if="sale.customer_id" :href="`/app/contacts/${sale.customer_id}`" class="text-h2o-800 hover:text-h2o-950">{{ sale.customer }}</Link><span v-else>{{ sale.customer }}</span></dd></div><div v-if="sale.customer_email"><dt class="text-xs font-bold uppercase text-slate-500">Email</dt><dd class="mt-1 break-all text-slate-700">{{ sale.customer_email }}</dd></div><div v-if="sale.customer_phone"><dt class="text-xs font-bold uppercase text-slate-500">Phone</dt><dd class="mt-1 text-slate-700">{{ sale.customer_phone }}</dd></div><div v-if="address"><dt class="text-xs font-bold uppercase text-slate-500">Address</dt><dd class="mt-1 text-slate-700">{{ address }}</dd></div></dl></section>
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><BadgePoundSterling :size="18" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Document details</h2></div><dl class="space-y-3 p-5 text-sm"><div><dt class="text-xs font-bold uppercase text-slate-500">Reference</dt><dd class="mt-1 text-slate-700">{{ sale.reference || '-' }}</dd></div><div><dt class="text-xs font-bold uppercase text-slate-500">Xero</dt><dd class="mt-1 text-slate-700">{{ sale.xero_id ? 'Synced' : 'Not synced' }}</dd></div><div v-if="sale.credited_sale"><dt class="text-xs font-bold uppercase text-slate-500">Credits invoice</dt><dd class="mt-1"><Link :href="sale.credited_sale.url" class="inline-flex items-center gap-1 font-semibold text-h2o-800 hover:text-h2o-950"><Link2 :size="15" /> {{ sale.credited_sale.document }}</Link></dd></div><div v-if="sale.legacy_document_number"><dt class="text-xs font-bold uppercase text-slate-500">Legacy document</dt><dd class="mt-1 text-slate-700">{{ sale.legacy_document_number }}</dd></div></dl></section>
+            </aside>
+        </div>
+    </DealerLayout>
+</template>

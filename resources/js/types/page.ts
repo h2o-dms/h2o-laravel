@@ -25,6 +25,8 @@ export interface AuthProps {
         manage_parts: boolean;
         view_part_purchases: boolean;
         create_part_purchases: boolean;
+        view_part_sales: boolean;
+        create_part_sales: boolean;
         view_vehicles: boolean;
         create_vehicles: boolean;
         manage_views: boolean;

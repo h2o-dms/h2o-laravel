@@ -8,6 +8,7 @@ use App\Models\Integration;
 use App\Models\Lead;
 use App\Models\Part;
 use App\Models\PartPurchase;
+use App\Models\PartSale;
 use App\Models\PaymentPartner;
 use App\Models\SavedView;
 use App\Models\User;
@@ -103,6 +104,12 @@ class HandleInertiaRequests extends Middleware
                     'create_part_purchases' => $area === 'app'
                         && $user
                         && $user->can('create', PartPurchase::class),
+                    'view_part_sales' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', PartSale::class),
+                    'create_part_sales' => $area === 'app'
+                        && $user
+                        && $user->can('create', PartSale::class),
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),

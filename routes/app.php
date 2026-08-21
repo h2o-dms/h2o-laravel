@@ -10,6 +10,7 @@ use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
+use App\Http\Controllers\App\PartSaleController;
 use App\Http\Controllers\App\PaymentPartnerController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\UserController;
@@ -127,6 +128,22 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/parts/purchases/{partPurchase}', [PartPurchaseController::class, 'show'])
         ->whereNumber('partPurchase')
         ->name('part-purchases.show');
+    Route::get('/parts/sales', [PartSaleController::class, 'index'])
+        ->name('part-sales.index');
+    Route::get('/parts/sales/create', [PartSaleController::class, 'create'])
+        ->name('part-sales.create');
+    Route::get('/parts/sales/customer-matches', [PartSaleController::class, 'customerMatches'])
+        ->name('part-sales.customer-matches');
+    Route::get('/parts/sales/part-matches', [PartSaleController::class, 'partMatches'])
+        ->name('part-sales.part-matches');
+    Route::post('/parts/sales', [PartSaleController::class, 'store'])
+        ->name('part-sales.store');
+    Route::get('/parts/sales/{partSale}/credit-note', [PartSaleController::class, 'createCreditNote'])
+        ->whereNumber('partSale')
+        ->name('part-sales.credit-note');
+    Route::get('/parts/sales/{partSale}', [PartSaleController::class, 'show'])
+        ->whereNumber('partSale')
+        ->name('part-sales.show');
     Route::get('/parts/create', [PartController::class, 'create'])->name('parts.create');
     Route::post('/parts', [PartController::class, 'store'])->name('parts.store');
     Route::get('/parts/{part}/edit', [PartController::class, 'edit'])

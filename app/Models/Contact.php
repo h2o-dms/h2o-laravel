@@ -71,7 +71,7 @@ class Contact extends LegacyModel
 
     public function partSales(): HasMany
     {
-        return $this->hasMany(PartSale::class, 'contact_id', 'id');
+        return $this->hasMany(PartSale::class, 'customer_id', 'id');
     }
 
     public function reminders(): MorphMany

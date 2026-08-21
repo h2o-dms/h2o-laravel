@@ -56,6 +56,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_part_purchases,
     },
     {
+        label: 'Sell Parts',
+        href: '/app/parts/sales',
+        icon: ReceiptText,
+        visible: auth.value.can.view_part_sales,
+    },
+    {
         label: 'Costs',
         href: '/app/manage/costs',
         icon: ReceiptText,

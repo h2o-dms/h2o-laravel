@@ -13,6 +13,7 @@ use App\Models\Part;
 use App\Models\PartExtra;
 use App\Models\PartInventoryMovement;
 use App\Models\PartPurchase;
+use App\Models\PartSale;
 use App\Models\VatType;
 use App\Parts\PartData;
 use App\Parts\PartInventoryLedger;
@@ -131,6 +132,10 @@ final class PartController extends Controller
                 'purchase_url' => Gate::allows('create', PartPurchase::class)
                     && $part->status === 'active'
                         ? route('app.part-purchases.create', ['part_id' => $part->getKey()])
+                        : null,
+                'sale_url' => Gate::allows('create', PartSale::class)
+                    && $part->status === 'active'
+                        ? route('app.part-sales.create', ['part_id' => $part->getKey()])
                         : null,
             ],
             'inventory_adjustment_token' => (string) Str::uuid(),

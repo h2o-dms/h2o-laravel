@@ -20,6 +20,7 @@ trait CreatesTenantTestSchema
             $table->string('status')->default('active');
             $table->json('invoice')->nullable();
             $table->string('currency', 3)->nullable();
+            $table->integer('part_sale_tolerance')->default(0);
         });
 
         Schema::create('users', function (Blueprint $table): void {
@@ -500,14 +501,64 @@ trait CreatesTenantTestSchema
 
         Schema::create('parts_sales', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('dealer_id')->nullable();
-            $table->foreignId('contact_id')->nullable();
+            $table->string('document_type', 35)->default('invoice');
+            $table->string('status', 35)->default('posted');
+            $table->unsignedBigInteger('number')->nullable();
+            $table->foreignId('credited_sale_id')->nullable();
+            $table->date('document_date')->nullable();
+            $table->decimal('legacy_header_total', 14, 2)->default(0);
+            $table->decimal('legacy_header_vat', 14, 2)->default(0);
+            $table->string('added_by');
+            $table->foreignId('customer_id')->nullable();
+            $table->string('customer_name_snapshot');
+            $table->json('customer_address_snapshot')->nullable();
+            $table->string('customer_email_snapshot')->nullable();
+            $table->string('customer_phone_snapshot')->nullable();
+            $table->foreignId('dealer_id');
+            $table->string('legacy_document_number')->nullable();
+            $table->string('xero_id')->nullable();
+            $table->string('legacy_xero_reference')->nullable();
+            $table->string('reference')->nullable();
+            $table->json('xero_tracking')->nullable();
+            $table->decimal('net_total', 14, 2)->default(0);
+            $table->decimal('vat_total', 14, 2)->default(0);
+            $table->decimal('gross_total', 14, 2)->default(0);
+            $table->timestamp('posted_at')->nullable();
+            $table->foreignId('posted_by_user_id')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('parts_sales_lines', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('sale_id');
-            $table->foreignId('part_id')->nullable();
+            $table->foreignId('part_sale_id');
+            $table->foreignId('part_id');
+            $table->foreignId('credited_part_sale_line_id')->nullable();
+            $table->decimal('quantity', 12, 3);
+            $table->decimal('unit_price_net', 14, 2);
+            $table->decimal('unit_price_after_discount_net', 14, 2);
+            $table->decimal('legacy_vat_value', 14, 2)->default(0);
+            $table->decimal('legacy_net_amount', 14, 2)->default(0);
+            $table->string('description_snapshot');
+            $table->string('part_code_snapshot');
+            $table->decimal('discount_rate', 5, 2)->default(0);
+            $table->decimal('discount_amount', 14, 2)->default(0);
+            $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->decimal('net_amount', 14, 2)->default(0);
+            $table->decimal('vat_amount', 14, 2)->default(0);
+            $table->decimal('gross_amount', 14, 2)->default(0);
+            $table->decimal('unit_cost_net_snapshot', 14, 2)->nullable();
+            $table->string('additional_description_snapshot', 1000)->nullable();
+            $table->string('xero_code_snapshot')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('document_sequences', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('family', 50);
+            $table->unsignedBigInteger('next_number')->default(1);
+            $table->timestamps();
+            $table->unique(['dealer_id', 'family']);
         });
     }
 }
