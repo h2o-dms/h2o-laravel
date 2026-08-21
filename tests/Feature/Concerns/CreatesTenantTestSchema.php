@@ -161,6 +161,7 @@ trait CreatesTenantTestSchema
             $table->string('type')->default('used vehicle');
             $table->string('ready_for_sale')->default('no');
             $table->decimal('vat', 10, 2)->default(0);
+            $table->string('xero_id')->nullable();
             $table->decimal('total_cost', 10, 2)->default(0);
             $table->decimal('total_cost_inc_vat', 10, 2)->nullable();
             $table->boolean('archive')->default(false);
@@ -189,15 +190,26 @@ trait CreatesTenantTestSchema
             $table->json('custom')->nullable();
             $table->string('trade_in')->default('no');
             $table->string('key_location_text')->nullable();
+            $table->foreignId('trade_in_contact_id')->nullable();
             $table->string('price_check')->default('orange');
+            $table->date('last_check')->nullable();
+            $table->string('vehicle_description', 3000)->nullable();
             $table->json('features')->nullable();
+            $table->decimal('inc_vat_price_api', 10, 2)->nullable();
+            $table->json('finance_option_api')->nullable();
             $table->string('emissions')->nullable();
             $table->string('owners')->nullable();
             $table->string('doors')->nullable();
             $table->string('bhp')->nullable();
             $table->string('mpg')->nullable();
             $table->string('seats')->nullable();
+            $table->string('road_tax')->nullable();
+            $table->string('tax_class')->nullable();
             $table->string('transmission')->nullable();
+            $table->json('vehicle_api')->nullable();
+            $table->json('xero_tracking')->nullable();
+            $table->decimal('stocking_balance', 10, 2)->nullable();
+            $table->decimal('stock_provision', 10, 2)->nullable();
             $table->json('exciting_features')->nullable();
         });
 
@@ -408,22 +420,130 @@ trait CreatesTenantTestSchema
 
         Schema::create('sales', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('vehicle_id');
+            $table->timestamp('date')->nullable();
+            $table->timestamp('expected_date')->nullable();
+            $table->string('status')->default('awaiting invoice');
+            $table->decimal('retail_price', 10, 2)->default(0);
+            $table->decimal('discount', 10, 2)->default(0);
+            $table->foreignId('salesperson_id')->nullable();
+            $table->decimal('vat', 10, 2)->default(0);
+            $table->decimal('costs', 10, 2)->default(0);
+            $table->decimal('net_profit', 10, 2)->default(0);
+            $table->decimal('gross_profit', 10, 2)->default(0);
+            $table->decimal('costs_vat', 10, 2)->default(0);
             $table->foreignId('customer_id')->nullable();
+            $table->string('customer_name')->default('');
+            $table->decimal('parts', 10, 2)->default(0);
+            $table->decimal('parts_vat', 10, 2)->default(0);
+            $table->string('salesperson_name')->nullable();
+            $table->decimal('net_invoice', 10, 2)->nullable();
+            $table->foreignId('dealer_id');
+            $table->integer('days')->nullable();
+            $table->string('key_terms', 2000)->nullable();
+            $table->string('xero_id')->nullable();
+            $table->decimal('gross_net_profit', 10, 2)->default(0);
+            $table->decimal('finance_subsidy', 10, 2)->default(0);
         });
 
         Schema::create('sales_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
+            $table->timestamp('date_recorded')->nullable();
+            $table->string('recorded_by')->default('');
             $table->foreignId('vat_type_id')->nullable();
+            $table->string('vat_scheme')->default('margin');
+            $table->string('odometer')->nullable();
+            $table->timestamp('warranty_expiry')->nullable();
+            $table->string('payment_method')->nullable();
+            $table->string('odometer_type')->default('km');
+            $table->string('trade_in')->default('no');
+            $table->foreignId('trade_vehicle_id')->nullable();
+            $table->json('custom_fields')->nullable();
+            $table->json('invoiced_method')->nullable();
+            $table->json('deposit_payments')->nullable();
+            $table->json('xero_tracking')->nullable();
+            $table->string('company')->nullable();
+            $table->json('sale_costs')->nullable();
         });
 
         Schema::create('sale_charges', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('sale_id')->nullable();
+            $table->foreignId('dealer_id')->nullable();
             $table->foreignId('vat_type_id')->nullable();
+            $table->string('description')->default('');
+            $table->decimal('net_amount', 14, 2)->default(0);
+            $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->decimal('vat_amount', 14, 2)->default(0);
+            $table->decimal('gross_amount', 14, 2)->default(0);
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->string('status', 35)->default('active');
+            $table->timestamps();
         });
 
         Schema::create('sale_financials', function (Blueprint $table): void {
             $table->foreignId('sale_id')->primary();
+            $table->foreignId('dealer_id');
             $table->foreignId('vat_type_id')->nullable();
+            $table->string('currency', 3)->default('EUR');
+            $table->string('jurisdiction', 2)->default('IE');
+            $table->string('vat_scheme', 20)->default('margin');
+            $table->decimal('sale_vat_rate', 5, 2)->default(0);
+            $table->decimal('margin_vat_rate', 5, 2)->default(0);
+
+            foreach ([
+                'vehicle_retail_gross',
+                'sale_charges_net',
+                'sale_charges_vat',
+                'sale_charges_gross',
+                'invoice_net',
+                'invoice_vat',
+                'invoice_gross',
+                'purchase_net',
+                'purchase_vat',
+                'purchase_gross',
+                'taxes_and_charges_net',
+                'taxes_and_charges_vat',
+                'taxes_and_charges_gross',
+                'warranty_cost_net',
+                'warranty_cost_vat',
+                'warranty_cost_gross',
+                'administration_cost_net',
+                'administration_cost_vat',
+                'administration_cost_gross',
+                'reconditioning_cost_net',
+                'reconditioning_cost_vat',
+                'reconditioning_cost_gross',
+                'aftersales_cost_net',
+                'aftersales_cost_vat',
+                'aftersales_cost_gross',
+                'parts_cost_net',
+                'parts_cost_vat',
+                'parts_cost_gross',
+                'other_cost_net',
+                'other_cost_vat',
+                'other_cost_gross',
+                'total_cost_net',
+                'total_cost_vat',
+                'total_cost_gross',
+                'taxable_vehicle_gross',
+                'taxable_margin',
+                'vehicle_output_vat',
+                'margin_vat',
+                'accounting_gross_profit',
+                'accounting_net_profit',
+                'actual_net_profit',
+                'finance_subsidy',
+                'profit_including_finance_subsidy',
+            ] as $column) {
+                $table->decimal($column, 14, 2)->default(0);
+            }
+
+            $table->unsignedSmallInteger('calculation_version')->default(1);
+            $table->string('input_hash', 64)->default('test');
+            $table->timestamp('calculated_at')->nullable();
+            $table->timestamp('invoice_locked_at')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('job_cards', function (Blueprint $table): void {

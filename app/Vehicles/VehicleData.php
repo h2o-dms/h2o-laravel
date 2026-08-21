@@ -94,14 +94,30 @@ class VehicleData
         ];
     }
 
-    public static function forShow(Vehicle $vehicle): array
-    {
+    public static function forShow(
+        Vehicle $vehicle,
+        bool $canViewPurchaseAccounting = true,
+        bool $canViewInvoice = true,
+    ): array {
         $extra = $vehicle->extra;
+        $summary = self::forIndex($vehicle);
+        $importData = is_array($extra?->import_data) ? $extra->import_data : [];
+
+        if (! $canViewPurchaseAccounting) {
+            unset(
+                $summary['purchase_price'],
+                $summary['vat'],
+                $summary['total_cost'],
+                $summary['supplier'],
+            );
+        }
 
         return [
-            ...self::forIndex($vehicle),
+            ...$summary,
             'chassis' => $vehicle->chassis,
             'reg_book' => $vehicle->reg_book,
+            'created_date' => $vehicle->created_date?->toIso8601String(),
+            'added_by' => $vehicle->added_by,
             'colour' => $extra?->colour,
             'engine' => $extra?->engine,
             'emissions' => $extra?->emissions,
@@ -114,26 +130,37 @@ class VehicleData
             'bhp' => $extra?->bhp,
             'mpg' => $extra?->mpg,
             'seats' => $extra?->seats,
+            'road_tax' => $extra?->road_tax,
+            'tax_class' => $extra?->tax_class,
             'transmission' => $extra?->transmission,
             'key_location' => $vehicle->relationLoaded('extra') ? $extra?->key_location : null,
-            'key_location_text' => $extra?->key_location_text,
+            'key_position' => $extra?->key_position,
+            'key_location_text' => self::keyLocation($vehicle),
+            'original_registration' => $importData['original registration']
+                ?? $importData['original_registration']
+                ?? null,
             'imported' => $extra?->imported === 'yes',
             'import_data' => $extra?->import_data ?? [],
+            'trade_in' => $extra?->trade_in === 'yes',
+            'price_check' => $extra?->price_check,
+            'last_price_check' => $extra?->last_check?->toDateString(),
+            'vehicle_description' => $extra?->vehicle_description,
             'archive' => [
                 'reason' => $vehicle->archive_reason,
                 'by' => $vehicle->archive_by,
             ],
-            'purchase' => [
-                'price_including_vat' => (float) $vehicle->purchase_price,
-                'vat' => (float) $vehicle->vat,
-                'total_cost' => (float) $vehicle->total_cost,
-                'total_cost_including_vat' => (float) ($vehicle->total_cost_inc_vat ?? 0),
-                'supplier' => $vehicle->supplier ? [
-                    'id' => (int) $vehicle->supplier->getKey(),
-                    'name' => self::contactName($vehicle->supplier),
-                    'url' => route('app.contacts.show', $vehicle->supplier),
-                ] : ($vehicle->supplier_name ? ['id' => null, 'name' => $vehicle->supplier_name, 'url' => null] : null),
-                'vat_type' => $vehicle->vatType?->name,
+            'purchase' => $canViewPurchaseAccounting
+                ? VehicleFinancialData::purchase($vehicle)
+                : null,
+            'accounting' => $canViewPurchaseAccounting
+                ? VehicleFinancialData::accounting($vehicle)
+                : null,
+            'invoice' => $canViewInvoice
+                ? VehicleFinancialData::invoice($vehicle)
+                : null,
+            'permissions' => [
+                'can_view_purchase_accounting' => $canViewPurchaseAccounting,
+                'can_view_invoice' => $canViewInvoice,
             ],
             'applied_costs' => $vehicle->relationLoaded('appliedCosts')
                 ? $vehicle->appliedCosts
@@ -176,5 +203,23 @@ class VehicleData
         }
 
         return trim(implode(' ', array_filter([$contact->first_name, $contact->last_name]))) ?: $companyName;
+    }
+
+    private static function keyLocation(Vehicle $vehicle): ?string
+    {
+        $extra = $vehicle->extra;
+        $location = trim((string) $extra?->key_location_text);
+
+        if ($extra?->keyboard) {
+            $location = $extra->keyboard->name;
+        }
+
+        if ($location === '') {
+            return null;
+        }
+
+        return $extra?->key_position
+            ? "{$location}, position {$extra->key_position}"
+            : $location;
     }
 }

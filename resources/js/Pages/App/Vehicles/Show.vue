@@ -21,6 +21,7 @@ interface VehicleDetail {
     advertise: boolean;
     retail_price: number;
     date_bought: string | null;
+    days_in_stock: number | null;
     vehicle_category: string | null;
     stock_list: string | null;
     chassis: string;
@@ -32,26 +33,35 @@ interface VehicleDetail {
     fuel: string | null;
     first_reg: string | null;
     nct_expiry: string | null;
+    original_registration: string | null;
     owners: string | null;
     doors: string | null;
     bhp: string | null;
     mpg: string | null;
     seats: string | null;
+    road_tax: string | null;
+    tax_class: string | null;
     transmission: string | null;
     key_location_text: string | null;
+    key_position: number | null;
     imported: boolean;
+    trade_in: boolean;
+    price_check: string | null;
+    last_price_check: string | null;
+    vehicle_description: string | null;
+    created_date: string | null;
+    added_by: string | null;
     import_data: Record<string, string | number | null>;
     archive: {
         reason: string | null;
         by: string | null;
     };
-    purchase: {
-        price_including_vat: number;
-        vat: number;
-        total_cost: number;
-        total_cost_including_vat: number;
-        supplier: { id: number | null; name: string; url: string | null } | null;
-        vat_type: string | null;
+    purchase: PurchaseDetails | null;
+    accounting: AccountingDetails | null;
+    invoice: InvoiceDetails | null;
+    permissions: {
+        can_view_purchase_accounting: boolean;
+        can_view_invoice: boolean;
     };
     applied_costs: AppliedCost[];
     counts: {
@@ -61,6 +71,109 @@ interface VehicleDetail {
         leads: number;
         notes: number;
     };
+}
+
+interface LinkedRecord {
+    id: number | null;
+    name: string;
+    url: string | null;
+}
+
+interface VatSummary {
+    id: number;
+    name: string;
+    rate: number;
+    scheme: string;
+}
+
+interface PurchaseDetails {
+    date_purchased: string | null;
+    supplier: (LinkedRecord & { source: string }) | null;
+    vat_type: VatSummary | null;
+    price_excluding_vat: number;
+    price_including_vat: number;
+    vat_content: number;
+    applied_costs_excluding_vat: number;
+    applied_costs_vat: number;
+    applied_costs_including_vat: number;
+    cost_excluding_taxes: number;
+    cost_including_taxes: number;
+    imported: boolean;
+    original_registration: string | null;
+    import_currency: string | null;
+    foreign_currency_price: number | null;
+    exchange_rate: string | number | null;
+    xero_purchase_id: string | null;
+}
+
+interface AccountingDetails {
+    source: 'inventory' | 'legacy_snapshot' | 'normalized';
+    calculated_at: string | null;
+    stocking_balance: number | null;
+    vehicle_equity: number | null;
+    purchase_price_excluding_vat: number;
+    purchase_vat_content: number;
+    cost_excluding_taxes: number;
+    total_cost_vat: number;
+    total_cost_including_taxes: number;
+    accounting_gross_profit: number | null;
+    accounting_gross_profit_percentage: number | null;
+    accounting_vat_payable: number | null;
+    accounting_net_profit: number | null;
+    accounting_net_profit_percentage: number | null;
+    actual_net_profit: number | null;
+    actual_net_profit_percentage: number | null;
+    finance_subsidy: number | null;
+    profit_including_finance_subsidy: number | null;
+    balance_due: number | null;
+}
+
+interface InvoiceDetails {
+    sale_id: number;
+    status: string;
+    status_label: string;
+    date_sold: string | null;
+    sale_date: string | null;
+    expected_date: string | null;
+    customer: LinkedRecord;
+    salesperson: string | null;
+    payment_method: string | null;
+    vat_type: VatSummary | null;
+    vat_scheme: string | null;
+    warranty_expiry: string | null;
+    invoice_price_excluding_tax: number;
+    invoice_vat: number;
+    invoice_price_including_tax: number;
+    discount: number;
+    trade_in_vehicle: { id: number; registration: string; purchase_price: number; url: string } | null;
+    deposit_total: number;
+    balance_due: number;
+    finance: {
+        finance_type: string | null;
+        repayment: number | null;
+        term: string | number | null;
+        apr: string | number | null;
+        buy_back: number | null;
+        settlement: number;
+        settlement_notes: string | null;
+        cash_deposit: number;
+        bank_reference_number: string | null;
+    };
+    odometer: string | null;
+    odometer_type: string | null;
+    company: string | null;
+    recorded_at: string | null;
+    recorded_by: string | null;
+    xero_invoice_id: string | null;
+    calculation_source: 'legacy_snapshot' | 'normalized';
+    charges: Array<{
+        id: number;
+        description: string;
+        net_amount: number;
+        vat_rate: number;
+        vat_amount: number;
+        gross_amount: number;
+    }>;
 }
 
 interface AppliedCost {
@@ -98,6 +211,59 @@ const appliedCostTotals = computed(() => props.vehicle.applied_costs.reduce((tot
     vat: totals.vat + Number(cost.vat_amount),
     gross: totals.gross + Number(cost.gross_amount),
 }), { net: 0, vat: 0, gross: 0 }));
+
+const vehicleDetailItems = computed(() => [
+    { label: 'Vehicle stock number', value: props.vehicle.stock_number },
+    { label: 'Registration', value: props.vehicle.registration },
+    { label: 'Vehicle category', value: props.vehicle.vehicle_category },
+    { label: 'Stock list', value: props.vehicle.stock_list },
+    { label: 'Days in stock', value: props.vehicle.days_in_stock },
+    { label: 'Registration year', value: props.vehicle.year },
+    { label: 'Date of first registration', value: formatDate(props.vehicle.first_reg) },
+    { label: 'Original registration', value: props.vehicle.original_registration },
+    { label: 'Odometer', value: formatOdometer(props.vehicle.odometer, props.vehicle.odometer_type) },
+    { label: 'Chassis / VIN', value: props.vehicle.chassis },
+    { label: 'Fuel type', value: props.vehicle.fuel },
+    { label: 'CO2 emissions', value: props.vehicle.emissions },
+    { label: 'Engine CC', value: props.vehicle.engine },
+    { label: 'Colour', value: props.vehicle.colour },
+    { label: 'Body type', value: props.vehicle.body },
+    { label: 'Transmission', value: props.vehicle.transmission },
+    { label: 'Reg book number', value: props.vehicle.reg_book },
+    { label: 'NCT expiry', value: formatDate(props.vehicle.nct_expiry) },
+    { label: 'Number of owners', value: props.vehicle.owners },
+    { label: 'Number of doors', value: props.vehicle.doors },
+    { label: 'Number of seats', value: props.vehicle.seats },
+    { label: 'Engine BHP', value: props.vehicle.bhp },
+    { label: 'MPG', value: props.vehicle.mpg },
+    { label: 'Road tax', value: props.vehicle.road_tax },
+    { label: 'Tax class', value: props.vehicle.tax_class },
+    { label: 'Key location', value: props.vehicle.key_location_text },
+    { label: 'Price checker', value: titleCase(props.vehicle.price_check) },
+    { label: 'Last price check', value: formatDate(props.vehicle.last_price_check) },
+    { label: 'Ready for sale', value: props.vehicle.ready_for_sale ? 'Yes' : 'No' },
+    { label: 'Advertised', value: props.vehicle.advertise ? 'Yes' : 'No' },
+    { label: 'Imported', value: props.vehicle.imported ? 'Yes' : 'No' },
+    { label: 'Trade in', value: props.vehicle.trade_in ? 'Yes' : 'No' },
+    { label: 'Added by', value: props.vehicle.added_by },
+    { label: 'Added at', value: formatDate(props.vehicle.created_date) },
+]);
+
+const hasFinanceDetails = computed(() => {
+    const finance = props.vehicle.invoice?.finance;
+
+    return Boolean(finance && (
+        finance.finance_type
+        || finance.repayment !== null
+        || finance.term
+        || finance.apr
+        || finance.buy_back !== null
+        || finance.settlement
+        || finance.cash_deposit
+        || finance.settlement_notes
+        || finance.bank_reference_number
+    ));
+});
 
 const openArchiveDialog = (): void => {
     archiveForm.reset();
@@ -151,7 +317,7 @@ const reverseAppliedCost = (): void => {
     });
 };
 
-const formatCurrency = (value: number): string => new Intl.NumberFormat('en-IE', {
+const formatCurrency = (value: number | null): string => value === null ? '-' : new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
 }).format(value);
@@ -162,6 +328,42 @@ const formatDate = (value: string | null): string => value
         timeZone: page.props.locale.timezone,
     }).format(new Date(value))
     : '-';
+
+const formatDateTime = (value: string | null): string => value
+    ? new Intl.DateTimeFormat('en-IE', {
+        dateStyle: 'medium',
+        timeStyle: 'short',
+        timeZone: page.props.locale.timezone,
+    }).format(new Date(value))
+    : '-';
+
+const displayValue = (value: unknown): string | number => value === null || value === undefined || value === ''
+    ? '-'
+    : String(value);
+
+const titleCase = (value: string | null): string => value
+    ? value.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
+    : '-';
+
+const formatPercentage = (value: number | null): string => value === null ? '-' : `${value.toFixed(2)}%`;
+
+const moneyTone = (value: number | null): string => value !== null && value < 0
+    ? 'text-red-700'
+    : 'text-slate-900';
+
+const formatOdometer = (value: number | null, unit: string | null): string => {
+    if (value === null || !unit) {
+        return '-';
+    }
+
+    const formatter = new Intl.NumberFormat('en-IE', { maximumFractionDigits: 0 });
+
+    if (unit === 'm') {
+        return `${formatter.format(value)} mi | ${formatter.format(value * 1.60934)} km`;
+    }
+
+    return `${formatter.format(value)} km | ${formatter.format(value / 1.60934)} mi`;
+};
 
 const statusClass = (status: string): string => ({
     stock: 'border-emerald-200 bg-emerald-50 text-emerald-800',
@@ -267,54 +469,234 @@ const hideBrokenImage = (event: Event): void => {
                         <h2 class="font-bold text-slate-900">Vehicle details</h2>
                     </div>
                     <dl class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
-                        <div v-for="item in [
-                            ['Chassis / VIN', vehicle.chassis],
-                            ['Registration year', vehicle.year],
-                            ['Colour', vehicle.colour],
-                            ['Engine', vehicle.engine],
-                            ['Fuel', vehicle.fuel],
-                            ['Body', vehicle.body],
-                            ['Transmission', vehicle.transmission],
-                            ['CO2 emissions', vehicle.emissions],
-                            ['First registration', formatDate(vehicle.first_reg)],
-                            ['NCT expiry', formatDate(vehicle.nct_expiry)],
-                            ['Reg book number', vehicle.reg_book],
-                            ['Key location', vehicle.key_location_text],
-                            ['Owners', vehicle.owners],
-                            ['Doors', vehicle.doors],
-                            ['Seats', vehicle.seats],
-                            ['BHP', vehicle.bhp],
-                            ['MPG', vehicle.mpg],
-                            ['Imported', vehicle.imported ? 'Yes' : 'No'],
-                        ]" :key="String(item[0])" class="bg-white px-5 py-4">
-                            <dt class="text-xs font-bold uppercase text-slate-500">{{ item[0] }}</dt>
-                            <dd class="mt-1 break-words text-sm font-semibold text-slate-800">{{ item[1] || '-' }}</dd>
+                        <div v-for="item in vehicleDetailItems" :key="item.label" class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                            <dd class="mt-1 break-words text-sm font-semibold text-slate-800">{{ displayValue(item.value) }}</dd>
                         </div>
+                    </dl>
+                    <div v-if="vehicle.vehicle_description" class="border-t border-slate-200 px-5 py-4">
+                        <div class="text-xs font-bold uppercase text-slate-500">Vehicle description</div>
+                        <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ vehicle.vehicle_description }}</p>
+                    </div>
+                </section>
+
+                <section v-if="vehicle.purchase" class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Purchase &amp; cost details</h2>
+                        <span v-if="vehicle.purchase.xero_purchase_id" class="text-xs font-semibold text-slate-500">
+                            Xero {{ vehicle.purchase.xero_purchase_id }}
+                        </span>
+                    </div>
+                    <dl class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+                        <div class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">Date purchased</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ formatDate(vehicle.purchase.date_purchased) }}</dd>
+                        </div>
+                        <div class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">Supplier</dt>
+                            <dd class="mt-1 text-sm font-semibold">
+                                <span v-if="vehicle.purchase.supplier?.source === 'trade_in'" class="mr-1 text-slate-500">Trade in:</span>
+                                <Link v-if="vehicle.purchase.supplier?.url" :href="vehicle.purchase.supplier.url" class="text-h2o-800 hover:text-h2o-950">
+                                    {{ vehicle.purchase.supplier.name }}
+                                </Link>
+                                <span v-else class="text-slate-800">{{ vehicle.purchase.supplier?.name || '-' }}</span>
+                            </dd>
+                        </div>
+                        <div class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">Purchase VAT type</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ vehicle.purchase.vat_type?.name || '-' }}</dd>
+                            <div v-if="vehicle.purchase.vat_type" class="mt-1 text-xs text-slate-500">
+                                {{ vehicle.purchase.vat_type.rate }}% | {{ titleCase(vehicle.purchase.vat_type.scheme) }}
+                            </div>
+                        </div>
+                        <div v-for="item in [
+                            { label: 'Purchase price excluding VAT', value: vehicle.purchase.price_excluding_vat },
+                            { label: 'Purchase VAT content', value: vehicle.purchase.vat_content },
+                            { label: 'Purchase price including VAT', value: vehicle.purchase.price_including_vat },
+                            { label: 'Applied costs excluding VAT', value: vehicle.purchase.applied_costs_excluding_vat },
+                            { label: 'VAT in applied costs', value: vehicle.purchase.applied_costs_vat },
+                            { label: 'Applied costs including VAT', value: vehicle.purchase.applied_costs_including_vat },
+                            { label: 'Cost of vehicle excluding taxes', value: vehicle.purchase.cost_excluding_taxes },
+                            { label: 'Cost of vehicle including taxes', value: vehicle.purchase.cost_including_taxes },
+                        ]" :key="item.label" class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                            <dd class="mt-1 text-base font-bold text-slate-900">{{ formatCurrency(item.value) }}</dd>
+                        </div>
+                        <div class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">Imported</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ vehicle.purchase.imported ? 'Yes' : 'No' }}</dd>
+                        </div>
+                        <template v-if="vehicle.purchase.imported">
+                            <div v-for="item in [
+                                { label: 'Original registration', value: vehicle.purchase.original_registration },
+                                { label: 'Currency of import', value: titleCase(vehicle.purchase.import_currency) },
+                                { label: 'Foreign currency price', value: vehicle.purchase.foreign_currency_price },
+                                { label: 'Exchange rate', value: vehicle.purchase.exchange_rate },
+                            ]" :key="item.label" class="bg-white px-5 py-4">
+                                <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                                <dd class="mt-1 text-sm font-semibold text-slate-800">{{ displayValue(item.value) }}</dd>
+                            </div>
+                        </template>
                     </dl>
                 </section>
 
-                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-                    <div class="border-b border-slate-200 px-5 py-4">
-                        <h2 class="font-bold text-slate-900">Purchase</h2>
+                <section v-if="vehicle.accounting" class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Accounting details</h2>
+                        <span class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="vehicle.accounting.source === 'normalized' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-50 text-slate-600'">
+                            {{ vehicle.accounting.source === 'normalized' ? 'Normalized calculation' : vehicle.accounting.source === 'legacy_snapshot' ? 'Legacy snapshot' : 'Current inventory' }}
+                        </span>
                     </div>
-                    <div class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-                        <div class="bg-white p-5">
-                            <div class="text-xs font-bold uppercase text-slate-500">Price including VAT</div>
-                            <div class="mt-2 text-lg font-bold text-slate-950">{{ formatCurrency(vehicle.purchase.price_including_vat) }}</div>
-                        </div>
-                        <div class="bg-white p-5">
-                            <div class="text-xs font-bold uppercase text-slate-500">Purchase VAT</div>
-                            <div class="mt-2 text-lg font-bold text-slate-950">{{ formatCurrency(vehicle.purchase.vat) }}</div>
-                            <div class="mt-1 text-xs text-slate-500">{{ vehicle.purchase.vat_type || '-' }}</div>
-                        </div>
-                        <div class="bg-white p-5 sm:col-span-2">
-                            <div class="text-xs font-bold uppercase text-slate-500">Supplier</div>
-                            <Link v-if="vehicle.purchase.supplier?.url" :href="vehicle.purchase.supplier.url" class="mt-2 inline-block font-bold text-h2o-800 hover:text-h2o-950">
-                                {{ vehicle.purchase.supplier.name }}
-                            </Link>
-                            <div v-else class="mt-2 font-bold text-slate-900">{{ vehicle.purchase.supplier?.name || '-' }}</div>
-                        </div>
+
+                    <div v-if="vehicle.accounting.source === 'legacy_snapshot'" class="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">
+                        Profit values are preserved from the imported legacy sale and are pending normalized recalculation.
                     </div>
+
+                    <dl class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+                        <div v-for="item in [
+                            { label: 'Stocking balance', value: vehicle.accounting.stocking_balance },
+                            { label: 'Vehicle equity', value: vehicle.accounting.vehicle_equity },
+                            { label: 'Purchase price excluding VAT', value: vehicle.accounting.purchase_price_excluding_vat },
+                            { label: 'Purchase VAT content', value: vehicle.accounting.purchase_vat_content },
+                            { label: 'Cost of vehicle excluding taxes', value: vehicle.accounting.cost_excluding_taxes },
+                            { label: 'VAT in total costs', value: vehicle.accounting.total_cost_vat },
+                            { label: 'Cost of vehicle including taxes', value: vehicle.accounting.total_cost_including_taxes },
+                            { label: 'Accounting VAT payable', value: vehicle.accounting.accounting_vat_payable },
+                            { label: 'Finance subsidy', value: vehicle.accounting.finance_subsidy },
+                            { label: 'Balance due', value: vehicle.accounting.balance_due },
+                        ]" :key="item.label" class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                            <dd class="mt-1 text-base font-bold" :class="moneyTone(item.value)">{{ formatCurrency(item.value) }}</dd>
+                        </div>
+                        <div v-for="item in [
+                            { label: 'Accounting gross profit', value: vehicle.accounting.accounting_gross_profit, percentage: vehicle.accounting.accounting_gross_profit_percentage },
+                            { label: 'Accounting net profit', value: vehicle.accounting.accounting_net_profit, percentage: vehicle.accounting.accounting_net_profit_percentage },
+                            { label: 'Actual net profit', value: vehicle.accounting.actual_net_profit, percentage: vehicle.accounting.actual_net_profit_percentage },
+                            { label: 'Profit including finance subsidy', value: vehicle.accounting.profit_including_finance_subsidy, percentage: null },
+                        ]" :key="item.label" class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                            <dd class="mt-1 text-base font-bold" :class="moneyTone(item.value)">{{ formatCurrency(item.value) }}</dd>
+                            <div v-if="item.percentage !== null" class="mt-1 text-xs font-semibold text-h2o-800">{{ formatPercentage(item.percentage) }}</div>
+                        </div>
+                    </dl>
+                    <div v-if="vehicle.accounting.calculated_at" class="border-t border-slate-200 bg-slate-50 px-5 py-2 text-right text-xs text-slate-500">
+                        Calculated {{ formatDateTime(vehicle.accounting.calculated_at) }}
+                    </div>
+                </section>
+
+                <section v-if="vehicle.permissions.can_view_invoice" class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+                        <h2 class="font-bold text-slate-900">Invoice details</h2>
+                        <span v-if="vehicle.invoice" class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass(vehicle.invoice.status)">
+                            {{ vehicle.invoice.status_label }}
+                        </span>
+                    </div>
+
+                    <div v-if="!vehicle.invoice" class="px-5 py-10 text-center text-sm text-slate-500">
+                        No invoice or awaiting-invoice record exists for this vehicle.
+                    </div>
+
+                    <template v-else>
+                        <div v-if="vehicle.invoice.calculation_source === 'legacy_snapshot'" class="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm text-amber-950">
+                            Invoice values are preserved from the imported legacy sale and are pending normalized recalculation.
+                        </div>
+
+                        <dl class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+                            <div class="bg-white px-5 py-4">
+                                <dt class="text-xs font-bold uppercase text-slate-500">Customer</dt>
+                                <dd class="mt-1 text-sm font-semibold">
+                                    <Link v-if="vehicle.invoice.customer.url" :href="vehicle.invoice.customer.url" class="text-h2o-800 hover:text-h2o-950">
+                                        {{ vehicle.invoice.customer.name }}
+                                    </Link>
+                                    <span v-else class="text-slate-800">{{ vehicle.invoice.customer.name || '-' }}</span>
+                                </dd>
+                            </div>
+                            <div v-for="item in [
+                                { label: 'Date sold', value: formatDate(vehicle.invoice.date_sold) },
+                                { label: 'Expected invoice date', value: formatDate(vehicle.invoice.expected_date) },
+                                { label: 'Payment method', value: vehicle.invoice.payment_method },
+                                { label: 'Salesperson', value: vehicle.invoice.salesperson },
+                                { label: 'Sale VAT type', value: vehicle.invoice.vat_type?.name },
+                                { label: 'VAT scheme', value: titleCase(vehicle.invoice.vat_scheme) },
+                                { label: 'Warranty expiry', value: formatDate(vehicle.invoice.warranty_expiry) },
+                                { label: 'Odometer at sale', value: vehicle.invoice.odometer ? `${vehicle.invoice.odometer} ${vehicle.invoice.odometer_type || ''}` : null },
+                                { label: 'Company location', value: vehicle.invoice.company },
+                                { label: 'Recorded by', value: vehicle.invoice.recorded_by },
+                                { label: 'Recorded at', value: formatDateTime(vehicle.invoice.recorded_at) },
+                                { label: 'Xero invoice ID', value: vehicle.invoice.xero_invoice_id },
+                            ]" :key="item.label" class="bg-white px-5 py-4">
+                                <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                                <dd class="mt-1 break-words text-sm font-semibold text-slate-800">{{ displayValue(item.value) }}</dd>
+                            </div>
+                            <div v-for="item in [
+                                { label: vehicle.invoice.status === 'awaiting invoice' ? 'Expected invoice price' : 'Invoice price', value: vehicle.invoice.invoice_price_including_tax },
+                                { label: 'Invoice price excluding tax', value: vehicle.invoice.invoice_price_excluding_tax },
+                                { label: 'Invoice VAT', value: vehicle.invoice.invoice_vat },
+                                { label: 'Discount', value: vehicle.invoice.discount },
+                                { label: 'Deposits received', value: vehicle.invoice.deposit_total },
+                                { label: 'Balance due', value: vehicle.invoice.balance_due },
+                            ]" :key="item.label" class="bg-white px-5 py-4">
+                                <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                                <dd class="mt-1 text-base font-bold" :class="moneyTone(item.value)">{{ formatCurrency(item.value) }}</dd>
+                            </div>
+                            <div v-if="vehicle.invoice.trade_in_vehicle" class="bg-white px-5 py-4">
+                                <dt class="text-xs font-bold uppercase text-slate-500">Trade in vehicle</dt>
+                                <dd class="mt-1">
+                                    <Link :href="vehicle.invoice.trade_in_vehicle.url" class="text-sm font-bold text-h2o-800 hover:text-h2o-950">
+                                        {{ vehicle.invoice.trade_in_vehicle.registration }}
+                                    </Link>
+                                    <div class="mt-1 text-xs text-slate-500">Allowance {{ formatCurrency(vehicle.invoice.trade_in_vehicle.purchase_price) }}</div>
+                                </dd>
+                            </div>
+                        </dl>
+
+                        <div v-if="hasFinanceDetails" class="border-t border-slate-200">
+                            <div class="bg-slate-50 px-5 py-3 text-xs font-bold uppercase text-slate-600">Finance details</div>
+                            <dl class="grid gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-3">
+                                <div v-for="item in [
+                                    { label: 'Finance type', value: vehicle.invoice.finance.finance_type },
+                                    { label: 'Repayment', value: vehicle.invoice.finance.repayment !== null ? formatCurrency(vehicle.invoice.finance.repayment) : null },
+                                    { label: 'Term', value: vehicle.invoice.finance.term },
+                                    { label: 'APR', value: vehicle.invoice.finance.apr },
+                                    { label: 'Buy back', value: vehicle.invoice.finance.buy_back !== null ? formatCurrency(vehicle.invoice.finance.buy_back) : null },
+                                    { label: 'Settlement', value: formatCurrency(vehicle.invoice.finance.settlement) },
+                                    { label: 'Cash deposit', value: formatCurrency(vehicle.invoice.finance.cash_deposit) },
+                                    { label: 'Bank reference', value: vehicle.invoice.finance.bank_reference_number },
+                                    { label: 'Settlement notes', value: vehicle.invoice.finance.settlement_notes },
+                                ]" :key="item.label" class="bg-white px-5 py-4">
+                                    <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                                    <dd class="mt-1 break-words text-sm font-semibold text-slate-800">{{ displayValue(item.value) }}</dd>
+                                </div>
+                            </dl>
+                        </div>
+
+                        <div v-if="vehicle.invoice.charges.length" class="border-t border-slate-200">
+                            <div class="bg-slate-50 px-5 py-3 text-xs font-bold uppercase text-slate-600">Sale additions</div>
+                            <div class="overflow-x-auto">
+                                <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+                                    <thead class="text-xs font-bold uppercase text-slate-500">
+                                        <tr>
+                                            <th class="px-5 py-3">Description</th>
+                                            <th class="px-5 py-3 text-right">Net</th>
+                                            <th class="px-5 py-3 text-right">VAT</th>
+                                            <th class="px-5 py-3 text-right">Gross</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-100">
+                                        <tr v-for="charge in vehicle.invoice.charges" :key="charge.id">
+                                            <td class="px-5 py-3 font-semibold text-slate-800">{{ charge.description }}</td>
+                                            <td class="px-5 py-3 text-right">{{ formatCurrency(charge.net_amount) }}</td>
+                                            <td class="px-5 py-3 text-right">
+                                                {{ formatCurrency(charge.vat_amount) }}
+                                                <span class="ml-1 text-xs text-slate-400">{{ charge.vat_rate }}%</span>
+                                            </td>
+                                            <td class="px-5 py-3 text-right font-bold text-slate-900">{{ formatCurrency(charge.gross_amount) }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </template>
                 </section>
 
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

@@ -13,6 +13,7 @@ use App\Models\AppliedCost;
 use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
@@ -150,8 +151,38 @@ class VehicleController extends Controller
 
         Gate::authorize('view', $vehicle);
 
+        $canViewPurchaseAccounting = Gate::allows('viewPurchaseAccounting', $vehicle);
+        $canViewInvoice = Gate::allows('viewInvoice', $vehicle);
+
+        if ($canViewPurchaseAccounting || $canViewInvoice) {
+            $currentSale = Sale::query()
+                ->where('dealer_id', $vehicle->dealer_id)
+                ->where('vehicle_id', $vehicle->id)
+                ->whereNotIn('status', ['deleted', 'credited'])
+                ->with([
+                    'customer',
+                    'salesperson',
+                    'extra.tradeVehicle',
+                    'extra.vatType',
+                    'financial',
+                    'charges' => fn ($query) => $query
+                        ->where('dealer_id', $vehicle->dealer_id)
+                        ->where('status', 'active')
+                        ->orderBy('sort_order')
+                        ->orderBy('id'),
+                ])
+                ->orderByDesc('id')
+                ->first();
+
+            $vehicle->setRelation('currentSale', $currentSale);
+        }
+
         return Inertia::render('App/Vehicles/Show', [
-            'vehicle' => VehicleData::forShow($vehicle),
+            'vehicle' => VehicleData::forShow(
+                $vehicle,
+                $canViewPurchaseAccounting,
+                $canViewInvoice,
+            ),
             'actions' => [
                 'edit_url' => Gate::allows('update', $vehicle)
                     ? route('app.vehicles.edit', $vehicle)
@@ -304,7 +335,14 @@ class VehicleController extends Controller
         return Vehicle::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
-            ->with(['extra', 'category', 'vehicleType', 'supplier', 'vatType'])
+            ->with([
+                'extra.keyboard',
+                'extra.tradeInContact',
+                'category',
+                'vehicleType',
+                'supplier',
+                'vatType',
+            ])
             ->when($withDetails, fn (Builder $query) => $query
                 ->with(['appliedCosts' => fn ($query) => $query
                     ->where('status', 'active')

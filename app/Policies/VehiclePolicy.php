@@ -30,6 +30,18 @@ class VehiclePolicy
         'sales manager',
     ];
 
+    private const FINANCIAL_ACCESS_LEVELS = [
+        'accounts',
+        'sales manager',
+    ];
+
+    private const INVOICE_ACCESS_LEVELS = [
+        'accounts',
+        'sales executive',
+        'sales manager',
+        'salesperson',
+    ];
+
     public function viewAny(User $user): bool
     {
         return $user->hasOperationalPermission(self::VIEW_ACCESS_LEVELS);
@@ -45,6 +57,18 @@ class VehiclePolicy
     public function create(User $user): bool
     {
         return $user->hasOperationalPermission(self::WRITE_ACCESS_LEVELS);
+    }
+
+    public function viewInvoice(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle)
+            && $user->hasOperationalPermission(self::INVOICE_ACCESS_LEVELS);
+    }
+
+    public function viewPurchaseAccounting(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle)
+            && $user->hasOperationalPermission(self::FINANCIAL_ACCESS_LEVELS);
     }
 
     public function update(User $user, Vehicle $vehicle): bool

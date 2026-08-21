@@ -19,9 +19,16 @@ class VehicleExtra extends LegacyModel
             'import_data' => 'array',
             'last_check' => 'date',
             'nct_expiry' => 'datetime',
+            'stock_provision' => 'decimal:2',
+            'stocking_balance' => 'decimal:2',
             'vehicle_api' => 'array',
             'xero_tracking' => 'array',
         ];
+    }
+
+    public function keyboard(): BelongsTo
+    {
+        return $this->belongsTo(Keyboard::class, 'key_location', 'id');
     }
 
     public function tradeInContact(): BelongsTo

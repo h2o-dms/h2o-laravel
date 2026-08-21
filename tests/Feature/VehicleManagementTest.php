@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\Sale;
+use App\Models\SaleExtra;
+use App\Models\SaleFinancial;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
@@ -181,6 +184,257 @@ class VehicleManagementTest extends TestCase
         $this->actingAs($user)
             ->put(route('app.vehicles.update', $sold), [])
             ->assertForbidden();
+    }
+
+    public function test_vehicle_detail_contains_the_complete_legacy_sections_using_the_canonical_sale(): void
+    {
+        $dealer = Dealer::factory()->create(['currency' => 'EUR']);
+        $accountsUser = $this->dealerUser($dealer, 'accounts');
+        $salesperson = $this->dealerUser($dealer, 'sales executive');
+        $supplier = Contact::factory()->forDealer($dealer)->create([
+            'kind' => 'company',
+            'name' => 'H2O Vehicle Supply',
+            'type' => 'supplier',
+            'status' => 'active',
+        ]);
+        $customer = Contact::factory()->forDealer($dealer)->create([
+            'first_name' => 'Aoife',
+            'last_name' => 'Murphy',
+            'type' => 'customer',
+            'status' => 'active',
+        ]);
+        $options = $this->vehicleOptions($dealer);
+        $tradeIn = $this->vehicle($dealer, [
+            'registration' => '221-D-4000',
+            'status' => 'tradein',
+            'purchase_price' => 4000,
+        ]);
+        $vehicle = $this->vehicle($dealer, [
+            'registration' => '261-D-9876',
+            'status' => 'awaiting invoice',
+            'stock_number' => 812,
+            'reg_book' => 'RB-261-9876',
+            'date_bought' => '2026-06-01 00:00:00',
+            'supplier_id' => $supplier->id,
+            'supplier_name' => 'H2O Vehicle Supply',
+            'vat_type_id' => $options['vatTypeId'],
+            'type_id' => $options['vehicleTypeId'],
+            'category_id' => $options['categoryId'],
+            'purchase_price' => 24600,
+            'vat' => 4600,
+            'sticker_price' => 30000,
+            'xero_id' => 'PUR-812',
+        ]);
+        VehicleExtra::query()->create([
+            'id' => $vehicle->id,
+            'year' => 261,
+            'colour' => 'Midnight Blue',
+            'engine' => '1998',
+            'body' => 'SUV',
+            'first_reg' => '2026-01-15 00:00:00',
+            'nct_expiry' => '2030-01-15 00:00:00',
+            'fuel' => 'hybrid petrol',
+            'odometer' => 12400,
+            'odometer_type' => 'km',
+            'key_location' => $options['keyboardId'],
+            'key_position' => 7,
+            'advertise' => 'yes',
+            'imported' => 'yes',
+            'import_data' => [
+                'original registration' => 'UK26 H2O',
+                'currency' => 'sterling',
+                'price' => '18500',
+                'exchange rate' => '0.84',
+            ],
+            'custom' => [],
+            'trade_in' => 'no',
+            'key_location_text' => '',
+            'price_check' => 'green',
+            'last_check' => '2026-08-20',
+            'features' => [],
+            'exciting_features' => [],
+            'emissions' => '118',
+            'owners' => '1',
+            'doors' => '5',
+            'bhp' => '190',
+            'mpg' => '52',
+            'seats' => '5',
+            'road_tax' => '190',
+            'tax_class' => 'Private',
+            'transmission' => 'Automatic',
+            'stocking_balance' => 18000,
+        ]);
+        DB::table('applied_costs')->insert([
+            'dealer_id' => $dealer->id,
+            'vehicle_id' => $vehicle->id,
+            'status' => 'active',
+            'amount' => 500,
+            'vat' => 115,
+            'gross_amount' => 615,
+            'date_applied' => '2026-06-05 00:00:00',
+            'applied_by' => $accountsUser->name,
+            'vat_rate' => 23,
+            'cost_name_snapshot' => 'Preparation',
+            'cost_category_key_snapshot' => 'reconditioning',
+            'cost_category_snapshot' => 'Reconditioning',
+        ]);
+
+        Sale::query()->create([
+            'vehicle_id' => $vehicle->id,
+            'dealer_id' => $dealer->id,
+            'customer_id' => $customer->id,
+            'customer_name' => 'Older duplicate',
+            'status' => 'awaiting invoice',
+            'retail_price' => 28000,
+        ]);
+        $sale = Sale::query()->create([
+            'vehicle_id' => $vehicle->id,
+            'dealer_id' => $dealer->id,
+            'customer_id' => $customer->id,
+            'customer_name' => 'Aoife Murphy',
+            'salesperson_id' => $salesperson->id,
+            'salesperson_name' => $salesperson->name,
+            'status' => 'awaiting invoice',
+            'date' => '2026-08-20 00:00:00',
+            'expected_date' => '2026-08-25 00:00:00',
+            'retail_price' => 30000,
+            'discount' => 500,
+            'vat' => 500,
+            'net_invoice' => 29500,
+            'finance_subsidy' => 350,
+            'xero_id' => 'INV-0812',
+        ]);
+        SaleExtra::query()->create([
+            'id' => $sale->id,
+            'date_recorded' => '2026-08-20 10:30:00',
+            'recorded_by' => $accountsUser->name,
+            'vat_type_id' => $options['vatTypeId'],
+            'vat_scheme' => 'margin',
+            'odometer' => '12400',
+            'odometer_type' => 'km',
+            'warranty_expiry' => '2027-08-20 00:00:00',
+            'payment_method' => 'Finance Ireland',
+            'trade_in' => 'yes',
+            'trade_vehicle_id' => $tradeIn->id,
+            'custom_fields' => [],
+            'invoiced_method' => [
+                'settlement' => '1000',
+                'cash deposit' => '2000',
+                'repayment' => '350',
+                'term' => '48',
+            ],
+            'deposit_payments' => [
+                ['payment' => 750],
+                ['payment' => '250.00'],
+            ],
+            'xero_tracking' => [],
+            'company' => 'Dublin',
+            'sale_costs' => [],
+        ]);
+        SaleFinancial::query()->create([
+            'sale_id' => $sale->id,
+            'dealer_id' => $dealer->id,
+            'vat_type_id' => $options['vatTypeId'],
+            'currency' => 'EUR',
+            'jurisdiction' => 'IE',
+            'vat_scheme' => 'margin',
+            'sale_vat_rate' => 23,
+            'margin_vat_rate' => 23,
+            'vehicle_retail_gross' => 30000,
+            'invoice_net' => 29500,
+            'invoice_vat' => 500,
+            'invoice_gross' => 30000,
+            'purchase_net' => 20000,
+            'purchase_vat' => 4600,
+            'purchase_gross' => 24600,
+            'total_cost_net' => 26452,
+            'total_cost_vat' => 4715,
+            'total_cost_gross' => 31167,
+            'margin_vat' => 500,
+            'accounting_gross_profit' => 5400,
+            'accounting_net_profit' => 4390,
+            'actual_net_profit' => 3048,
+            'finance_subsidy' => 350,
+            'profit_including_finance_subsidy' => 3398,
+            'calculation_version' => 1,
+            'input_hash' => str_repeat('a', 64),
+            'calculated_at' => '2026-08-20 11:00:00',
+        ]);
+        DB::table('sale_charges')->insert([
+            'sale_id' => $sale->id,
+            'dealer_id' => $dealer->id,
+            'vat_type_id' => $options['vatTypeId'],
+            'description' => 'Paint protection',
+            'net_amount' => 100,
+            'vat_rate' => 23,
+            'vat_amount' => 23,
+            'gross_amount' => 123,
+            'sort_order' => 1,
+            'status' => 'active',
+        ]);
+        Sale::query()->create([
+            'vehicle_id' => $vehicle->id,
+            'dealer_id' => Dealer::factory()->create()->id,
+            'customer_name' => 'Cross-dealer import error',
+            'status' => 'awaiting invoice',
+            'retail_price' => 99999,
+        ]);
+
+        $this->actingAs($accountsUser)
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Vehicles/Show')
+                ->where('vehicle.original_registration', 'UK26 H2O')
+                ->where('vehicle.key_location_text', 'Main board, position 7')
+                ->where('vehicle.purchase.price_excluding_vat', 20000)
+                ->where('vehicle.purchase.cost_excluding_taxes', 20500)
+                ->where('vehicle.purchase.cost_including_taxes', 25215)
+                ->where('vehicle.accounting.source', 'normalized')
+                ->where('vehicle.accounting.actual_net_profit', 3048)
+                ->where('vehicle.accounting.profit_including_finance_subsidy', 3398)
+                ->where('vehicle.accounting.balance_due', 24000)
+                ->where('vehicle.invoice.sale_id', $sale->id)
+                ->where('vehicle.invoice.customer.name', 'Aoife Murphy')
+                ->where('vehicle.invoice.trade_in_vehicle.registration', '221-D-4000')
+                ->where('vehicle.invoice.charges.0.description', 'Paint protection')
+                ->where('vehicle.invoice.calculation_source', 'normalized'));
+    }
+
+    public function test_vehicle_financial_sections_follow_legacy_role_visibility(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $vehicle = $this->vehicle($dealer, ['status' => 'awaiting invoice']);
+        $customer = Contact::factory()->forDealer($dealer)->create([
+            'first_name' => 'Visible',
+            'last_name' => 'Customer',
+        ]);
+        Sale::query()->create([
+            'vehicle_id' => $vehicle->id,
+            'dealer_id' => $dealer->id,
+            'customer_id' => $customer->id,
+            'customer_name' => 'Visible Customer',
+            'status' => 'awaiting invoice',
+            'retail_price' => 10000,
+        ]);
+
+        $this->actingAs($this->dealerUser($dealer, 'sales executive'))
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.permissions.can_view_purchase_accounting', false)
+                ->where('vehicle.permissions.can_view_invoice', true)
+                ->where('vehicle.purchase', null)
+                ->where('vehicle.accounting', null)
+                ->where('vehicle.invoice.customer.name', 'Visible Customer'));
+
+        $this->actingAs($this->dealerUser($dealer, 'technician'))
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.permissions.can_view_purchase_accounting', false)
+                ->where('vehicle.permissions.can_view_invoice', false)
+                ->where('vehicle.purchase', null)
+                ->where('vehicle.accounting', null)
+                ->where('vehicle.invoice', null));
     }
 
     public function test_updating_vehicle_details_preserves_unmanaged_extra_metadata(): void

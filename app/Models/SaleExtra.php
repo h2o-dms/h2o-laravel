@@ -11,7 +11,13 @@ class SaleExtra extends LegacyModel
     protected function casts(): array
     {
         return [
+            'custom_fields' => 'array',
+            'date_recorded' => 'datetime',
+            'deposit_payments' => 'array',
+            'invoiced_method' => 'array',
             'sale_costs' => 'array',
+            'warranty_expiry' => 'datetime',
+            'xero_tracking' => 'array',
         ];
     }
 

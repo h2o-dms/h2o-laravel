@@ -38,6 +38,14 @@ class Vehicle extends LegacyModel
         return $this->belongsTo(Category::class, 'category_id', 'id');
     }
 
+    public function currentSale(): HasOne
+    {
+        return $this->hasOne(Sale::class, 'vehicle_id', 'id')->ofMany(
+            ['id' => 'max'],
+            fn ($query) => $query->whereNotIn('status', ['deleted', 'credited']),
+        );
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');

@@ -17,6 +17,8 @@ class Sale extends LegacyModel
             'costs' => 'decimal:2',
             'costs_vat' => 'decimal:2',
             'date' => 'datetime',
+            'days' => 'integer',
+            'discount' => 'decimal:2',
             'expected_date' => 'datetime',
             'finance_subsidy' => 'decimal:2',
             'gross_net_profit' => 'decimal:2',
