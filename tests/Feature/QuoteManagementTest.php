@@ -1,0 +1,282 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Dealer;
+use App\Models\DocumentSequence;
+use App\Models\Lead;
+use App\Models\Part;
+use App\Models\PartExtra;
+use App\Models\Quote;
+use App\Models\QuoteTemplate;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Feature\Concerns\CreatesTenantTestSchema;
+use Tests\TestCase;
+
+class QuoteManagementTest extends TestCase
+{
+    use CreatesTenantTestSchema;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->createTenantTestSchema();
+    }
+
+    public function test_quote_access_matches_lead_manager_roles(): void
+    {
+        $dealer = Dealer::factory()->create();
+
+        foreach (['sales executive', 'sales manager', 'administrator', 'super admin'] as $accessLevel) {
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->get(route('app.quotes.index'))
+                ->assertOk();
+        }
+
+        foreach (['accounts', 'parts advisor', 'service advisor', 'service manager', 'technician'] as $accessLevel) {
+            $this->actingAs($this->dealerUser($dealer, $accessLevel))
+                ->get(route('app.quotes.index'))
+                ->assertForbidden();
+        }
+    }
+
+    public function test_quote_uses_server_calculations_snapshots_sequence_and_does_not_move_stock(): void
+    {
+        $dealer = Dealer::factory()->create(['currency' => 'EUR']);
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = $this->lead($dealer);
+        $part = $this->part($dealer, '7.000');
+
+        $response = $this->actingAs($user)->post(route('app.quotes.store'), [
+            ...$this->validQuote($lead),
+            'lines' => [
+                [
+                    'item_type' => 'part',
+                    'item_id' => $part->id,
+                    'item_code' => $part->code,
+                    'description' => $part->name,
+                    'additional_description' => 'Front axle set',
+                    'quantity' => '2.000',
+                    'unit_price_net' => '100.00',
+                    'discount_rate' => '10.00',
+                    'vat_rate' => '23.00',
+                ],
+                [
+                    'item_type' => 'freetype',
+                    'item_id' => null,
+                    'item_code' => '',
+                    'description' => 'Delivery charge',
+                    'additional_description' => '',
+                    'quantity' => '1.000',
+                    'unit_price_net' => '50.00',
+                    'discount_rate' => '0.00',
+                    'vat_rate' => '0.00',
+                ],
+            ],
+        ]);
+
+        $quote = Quote::query()->with('quoteLines')->sole();
+        $response->assertRedirect(route('app.quotes.show', $quote));
+
+        self::assertSame(1, $quote->number);
+        self::assertSame(1, $quote->version);
+        self::assertSame('QUOTE-0001', $quote->xero_id);
+        self::assertSame('230.00', $quote->net_total);
+        self::assertSame('41.40', $quote->vat_total);
+        self::assertSame('271.40', $quote->gross_total);
+        self::assertSame($lead->email, $quote->lead_email_snapshot);
+        self::assertNull($quote->quoteLines->last()->item_id);
+        self::assertSame('7.000', $part->refresh()->stock);
+        self::assertDatabaseCount('part_inventory_movements', 0);
+        self::assertSame(2, DocumentSequence::query()
+            ->where('dealer_id', $dealer->id)
+            ->where('family', 'quote')
+            ->value('next_number'));
+    }
+
+    public function test_edit_recalculates_the_same_quote_number_and_version(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $lead = $this->lead($dealer);
+
+        $this->actingAs($user)->post(route('app.quotes.store'), $this->validQuote($lead));
+        $quote = Quote::query()->with('quoteLines')->sole();
+        $originalLineId = $quote->quoteLines->sole()->id;
+
+        $response = $this->actingAs($user)->put(route('app.quotes.update', $quote), [
+            ...$this->validQuote($lead),
+            'reference' => 'UPDATED',
+            'lines' => [[
+                'item_type' => 'freetype',
+                'item_id' => null,
+                'item_code' => '',
+                'description' => 'Updated package',
+                'additional_description' => 'Same quote, revised value',
+                'quantity' => '2.000',
+                'unit_price_net' => '75.00',
+                'discount_rate' => '0.00',
+                'vat_rate' => '23.00',
+            ]],
+        ]);
+
+        $response->assertRedirect(route('app.quotes.show', $quote));
+        $quote->refresh()->load('quoteLines');
+        self::assertSame(1, $quote->number);
+        self::assertSame(1, $quote->version);
+        self::assertSame('UPDATED', $quote->reference);
+        self::assertSame('150.00', $quote->net_total);
+        self::assertSame('34.50', $quote->vat_total);
+        self::assertSame('184.50', $quote->gross_total);
+        self::assertNotSame($originalLineId, $quote->quoteLines->sole()->id);
+        self::assertSame(1, Quote::query()->count());
+    }
+
+    public function test_quotes_items_documents_and_templates_are_tenant_scoped(): void
+    {
+        Storage::fake('local');
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = $this->lead($dealer);
+        $otherPart = $this->part($otherDealer, '4.000');
+
+        $this->actingAs($user)->post(route('app.quotes.store'), [
+            ...$this->validQuote($lead),
+            'lines' => [[
+                'item_type' => 'part',
+                'item_id' => $otherPart->id,
+                'item_code' => $otherPart->code,
+                'description' => $otherPart->name,
+                'additional_description' => '',
+                'quantity' => '1.000',
+                'unit_price_net' => '20.00',
+                'discount_rate' => '0.00',
+                'vat_rate' => '23.00',
+            ]],
+        ])->assertSessionHasErrors('lines.0.item_id');
+
+        $this->actingAs($user)->post(route('app.quotes.store'), $this->validQuote($lead));
+        $quote = Quote::query()->sole();
+
+        $this->actingAs($user)->post(route('app.quotes.documents.store', $quote), [
+            'category' => 'second_page',
+            'file' => UploadedFile::fake()->create('terms.pdf', 100, 'application/pdf'),
+        ])->assertRedirect();
+        $document = $quote->documents()->sole();
+        Storage::disk('local')->assertExists($document->storage_key);
+        $this->actingAs($user)
+            ->get(route('app.quotes.documents.download', [$quote, $document]))
+            ->assertOk();
+
+        $this->actingAs($user)->post(route('app.quotes.templates.store'), [
+            'title' => 'Retail vehicle template',
+            'lines' => $this->validQuote($lead)['lines'],
+        ])->assertRedirect();
+        self::assertSame($dealer->id, QuoteTemplate::query()->sole()->dealer_id);
+
+        $otherUser = $this->dealerUser($otherDealer, 'sales executive');
+        $this->actingAs($otherUser)->get(route('app.quotes.show', $quote))->assertNotFound();
+        $this->actingAs($otherUser)
+            ->get(route('app.quotes.documents.download', [$quote, $document]))
+            ->assertNotFound();
+    }
+
+    public function test_quote_index_is_dealer_scoped_and_uses_configurable_views(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = $this->lead($dealer);
+        $otherLead = $this->lead($otherDealer);
+
+        $this->actingAs($user)->post(route('app.quotes.store'), $this->validQuote($lead));
+        $this->actingAs($this->dealerUser($otherDealer, 'sales executive'))
+            ->post(route('app.quotes.store'), $this->validQuote($otherLead));
+        $quote = Quote::query()->where('dealer_id', $dealer->id)->sole();
+
+        $this->actingAs($user)
+            ->get(route('app.quotes.index', ['lead_id' => $lead->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('App/Quotes/Index')
+                ->has('quotes.data', 1)
+                ->where('quotes.data.0.id', $quote->id)
+                ->where('list_view.listing_key', 'quotes'));
+    }
+
+    private function dealerUser(Dealer $dealer, string $accessLevel): User
+    {
+        return User::factory()->forDealer($dealer)->create([
+            'permissions' => $accessLevel,
+            'type' => $accessLevel,
+        ]);
+    }
+
+    private function lead(Dealer $dealer): Lead
+    {
+        return Lead::query()->create([
+            'dealer_id' => $dealer->id,
+            'first_name' => 'Niamh',
+            'last_name' => 'Kelly',
+            'email' => "niamh.{$dealer->id}@example.test",
+            'mobile_number' => '0871234567',
+            'phone_number' => '',
+            'status' => 'open',
+            'source' => 'walk_in',
+            'address' => ['town' => 'Dublin', 'country' => 'Ireland'],
+            'created_date' => now(),
+            'custom' => [],
+        ]);
+    }
+
+    private function part(Dealer $dealer, string $stock): Part
+    {
+        $part = Part::query()->create([
+            'dealer_id' => $dealer->id,
+            'status' => 'active',
+            'code' => 'QUOTE-'.$dealer->id,
+            'name' => 'Brake pad set',
+            'stock' => $stock,
+        ]);
+        PartExtra::query()->create([
+            'id' => $part->id,
+            'stock' => 0,
+            'cost_price' => '40.00',
+            'price' => '100.00',
+            'retail_price' => '123.00',
+            'retail_vat' => '23.00',
+            'service_vat' => '13.50',
+            'custom' => [],
+        ]);
+
+        return $part;
+    }
+
+    /** @return array<string, mixed> */
+    private function validQuote(Lead $lead): array
+    {
+        return [
+            'lead_id' => $lead->id,
+            'document_date' => '2026-08-21',
+            'reference' => 'WEB-LEAD',
+            'note' => 'Valid for seven days.',
+            'apr_id' => null,
+            'lines' => [[
+                'item_type' => 'freetype',
+                'item_id' => null,
+                'item_code' => '',
+                'description' => 'Vehicle package',
+                'additional_description' => 'Customer specification',
+                'quantity' => '1.000',
+                'unit_price_net' => '100.00',
+                'discount_rate' => '0.00',
+                'vat_rate' => '23.00',
+            ]],
+        ];
+    }
+}

@@ -12,6 +12,7 @@ use App\Models\Lead;
 use App\Models\Part;
 use App\Models\PartPurchase;
 use App\Models\PaymentPartner;
+use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\SavedView;
 use App\Models\Target;
@@ -26,6 +27,7 @@ use App\Policies\LeadPolicy;
 use App\Policies\PartPolicy;
 use App\Policies\PartPurchasePolicy;
 use App\Policies\PaymentPartnerPolicy;
+use App\Policies\QuotePolicy;
 use App\Policies\SavedViewPolicy;
 use App\Policies\TargetPolicy;
 use App\Policies\UserPolicy;
@@ -57,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
             'jobcard' => JobCard::class,
             'contact' => Contact::class,
             'lead' => Lead::class,
+            'quote' => Quote::class,
         ]);
 
         Gate::policy(Contact::class, ContactPolicy::class);
@@ -67,6 +70,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Part::class, PartPolicy::class);
         Gate::policy(PartPurchase::class, PartPurchasePolicy::class);
         Gate::policy(PaymentPartner::class, PaymentPartnerPolicy::class);
+        Gate::policy(Quote::class, QuotePolicy::class);
         Gate::policy(SavedView::class, SavedViewPolicy::class);
         Gate::policy(Target::class, TargetPolicy::class);
         Gate::policy(User::class, UserPolicy::class);

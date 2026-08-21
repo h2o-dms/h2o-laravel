@@ -2,20 +2,35 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Quote extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'quotes';
+
+    public $timestamps = true;
 
     protected function casts(): array
     {
         return [
             'apr_id' => 'integer',
+            'apr_periods_snapshot' => 'array',
+            'created_at' => 'datetime',
             'date' => 'datetime',
+            'document_date' => 'date',
+            'gross_total' => 'decimal:2',
+            'lead_address_snapshot' => 'array',
+            'net_total' => 'decimal:2',
             'number' => 'integer',
+            'sent_at' => 'datetime',
             'update_date' => 'datetime',
+            'updated_at' => 'datetime',
+            'vat_total' => 'decimal:2',
             'version' => 'integer',
         ];
     }
@@ -35,8 +50,23 @@ class Quote extends LegacyModel
         return $this->belongsTo(Lead::class, 'lead_id', 'id');
     }
 
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id', 'id');
+    }
+
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by_user_id', 'id');
+    }
+
     public function quoteLines(): HasMany
     {
-        return $this->hasMany(QuoteLine::class, 'quote_id', 'id');
+        return $this->hasMany(QuoteLine::class, 'quote_id', 'id')->orderBy('order');
+    }
+
+    public function documents(): MorphMany
+    {
+        return $this->morphMany(Document::class, 'documentable');
     }
 }

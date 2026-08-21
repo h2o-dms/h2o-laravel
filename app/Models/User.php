@@ -255,6 +255,11 @@ class User extends Authenticatable
         return $this->hasMany(LeadDocument::class, 'created_by_id', 'id');
     }
 
+    public function uploadedDocuments(): HasMany
+    {
+        return $this->hasMany(Document::class, 'uploaded_by_user_id', 'id');
+    }
+
     public function createdReminders(): HasMany
     {
         return $this->hasMany(Reminder::class, 'created_by_user_id', 'id');

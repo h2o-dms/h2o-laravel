@@ -92,6 +92,7 @@ interface Actions {
     add_vehicle_url: string | null;
     add_note_url: string | null;
     vehicle_matches_url: string | null;
+    create_quote_url: string | null;
 }
 
 type PendingAction = {
@@ -366,7 +367,7 @@ const addVehicle = (): void => {
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div class="border-b border-slate-200 px-5 py-4"><h2 class="font-bold text-slate-900">Related records</h2></div>
                     <div class="grid grid-cols-2 divide-x divide-slate-100">
-                        <div class="p-5 text-center"><CircleDollarSign class="mx-auto text-h2o-700" :size="21" /><div class="mt-2 text-2xl font-bold text-slate-900">{{ lead.counts.quotes }}</div><div class="text-xs font-semibold text-slate-500">Quotes</div></div>
+                        <div class="p-5 text-center"><Link :href="`/app/quotes?lead_id=${lead.id}`" class="block rounded-md hover:bg-h2o-50"><CircleDollarSign class="mx-auto text-h2o-700" :size="21" /><div class="mt-2 text-2xl font-bold text-slate-900">{{ lead.counts.quotes }}</div><div class="text-xs font-semibold text-slate-500">Quotes</div></Link><Link v-if="actions.create_quote_url" :href="actions.create_quote_url" class="mt-3 inline-flex items-center gap-1 text-xs font-bold text-h2o-800 hover:underline"><Plus :size="14" /> New quote</Link></div>
                         <div class="p-5 text-center"><CalendarDays class="mx-auto text-h2o-700" :size="21" /><div class="mt-2 text-2xl font-bold text-slate-900">{{ lead.counts.reminders }}</div><div class="text-xs font-semibold text-slate-500">Reminders</div></div>
                     </div>
                 </section>

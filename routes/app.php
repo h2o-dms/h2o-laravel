@@ -12,6 +12,9 @@ use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
 use App\Http\Controllers\App\PartSaleController;
 use App\Http\Controllers\App\PaymentPartnerController;
+use App\Http\Controllers\App\QuoteController;
+use App\Http\Controllers\App\QuoteDocumentController;
+use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\VatRateController;
@@ -75,6 +78,40 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/leads/{lead}', [LeadController::class, 'show'])
         ->whereNumber('lead')
         ->name('leads.show');
+
+    Route::get('/quotes', [QuoteController::class, 'index'])->name('quotes.index');
+    Route::get('/quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
+    Route::get('/quotes/lead-matches', [QuoteController::class, 'leadMatches'])
+        ->name('quotes.lead-matches');
+    Route::get('/quotes/item-matches', [QuoteController::class, 'itemMatches'])
+        ->name('quotes.item-matches');
+    Route::post('/quotes', [QuoteController::class, 'store'])->name('quotes.store');
+    Route::post('/quotes/templates', [QuoteTemplateController::class, 'store'])
+        ->name('quotes.templates.store');
+    Route::delete('/quotes/templates/{quoteTemplate}', [QuoteTemplateController::class, 'destroy'])
+        ->whereNumber('quoteTemplate')
+        ->name('quotes.templates.destroy');
+    Route::get('/quotes/{quote}/edit', [QuoteController::class, 'edit'])
+        ->whereNumber('quote')
+        ->name('quotes.edit');
+    Route::put('/quotes/{quote}', [QuoteController::class, 'update'])
+        ->whereNumber('quote')
+        ->name('quotes.update');
+    Route::post('/quotes/{quote}/documents', [QuoteDocumentController::class, 'store'])
+        ->whereNumber('quote')
+        ->name('quotes.documents.store');
+    Route::get('/quotes/{quote}/documents/{document}', [QuoteDocumentController::class, 'download'])
+        ->whereNumber(['quote', 'document'])
+        ->name('quotes.documents.download');
+    Route::delete('/quotes/{quote}/documents/{document}', [QuoteDocumentController::class, 'destroy'])
+        ->whereNumber(['quote', 'document'])
+        ->name('quotes.documents.destroy');
+    Route::get('/quotes/{quote}/print', [QuoteController::class, 'print'])
+        ->whereNumber('quote')
+        ->name('quotes.print');
+    Route::get('/quotes/{quote}', [QuoteController::class, 'show'])
+        ->whereNumber('quote')
+        ->name('quotes.show');
 
     Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
     Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');

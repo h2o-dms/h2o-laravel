@@ -87,6 +87,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(EmailTemplate::class, 'dealer_id', 'id');
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(Document::class, 'dealer_id', 'id');
+    }
+
     public function errorLogs(): HasMany
     {
         return $this->hasMany(ErrorLog::class, 'dealer_id', 'id');

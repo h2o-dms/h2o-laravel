@@ -10,6 +10,7 @@ use App\Models\Part;
 use App\Models\PartPurchase;
 use App\Models\PartSale;
 use App\Models\PaymentPartner;
+use App\Models\Quote;
 use App\Models\SavedView;
 use App\Models\User;
 use App\Models\VatType;
@@ -110,6 +111,12 @@ class HandleInertiaRequests extends Middleware
                     'create_part_sales' => $area === 'app'
                         && $user
                         && $user->can('create', PartSale::class),
+                    'view_quotes' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Quote::class),
+                    'create_quotes' => $area === 'app'
+                        && $user
+                        && $user->can('create', Quote::class),
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),

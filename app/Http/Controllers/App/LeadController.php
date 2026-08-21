@@ -16,6 +16,7 @@ use App\Leads\SalespersonOptions;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\Lead;
+use App\Models\Quote;
 use App\Models\Vehicle;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\JsonResponse;
@@ -109,6 +110,9 @@ class LeadController extends Controller
                 'add_vehicle_url' => Gate::allows('update', $lead) ? route('app.leads.vehicles.store', $lead) : null,
                 'add_note_url' => Gate::allows('update', $lead) ? route('app.leads.notes.store', $lead) : null,
                 'vehicle_matches_url' => Gate::allows('update', $lead) ? route('app.leads.vehicle-matches') : null,
+                'create_quote_url' => Gate::allows('create', Quote::class) && $lead->status === LeadStatus::Open->value
+                    ? route('app.quotes.create', ['lead_id' => $lead->getKey()])
+                    : null,
             ],
         ]);
     }

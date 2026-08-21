@@ -308,9 +308,97 @@ trait CreatesTenantTestSchema
             $table->timestamp('updated_at')->nullable();
         });
 
+        Schema::create('aprs', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->json('periods')->nullable();
+        });
+
         Schema::create('quotes', function (Blueprint $table): void {
             $table->id();
+            $table->unsignedBigInteger('number')->default(0);
+            $table->unsignedInteger('version')->default(1);
+            $table->string('status', 35)->default('draft');
+            $table->date('document_date')->nullable();
+            $table->timestamp('date')->nullable();
+            $table->string('added_by');
             $table->foreignId('lead_id');
+            $table->string('lead_name');
+            $table->json('lead_address_snapshot')->nullable();
+            $table->string('lead_email_snapshot')->nullable();
+            $table->string('lead_phone_snapshot')->nullable();
+            $table->foreignId('dealer_id');
+            $table->string('xero_id')->nullable();
+            $table->string('reference')->nullable();
+            $table->timestamp('update_date')->nullable();
+            $table->string('note', 1000)->default('');
+            $table->string('currency_code', 3)->nullable();
+            $table->decimal('net_total', 14, 2)->default(0);
+            $table->decimal('vat_total', 14, 2)->default(0);
+            $table->decimal('gross_total', 14, 2)->default(0);
+            $table->foreignId('apr_id')->nullable();
+            $table->string('apr_name_snapshot')->nullable();
+            $table->json('apr_periods_snapshot')->nullable();
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamps();
+            $table->unique(['dealer_id', 'number', 'version']);
+        });
+
+        Schema::create('quotes_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('item_id')->nullable();
+            $table->string('item_type', 35);
+            $table->string('description', 1000);
+            $table->decimal('qty', 12, 3);
+            $table->decimal('price', 14, 2);
+            $table->decimal('vat', 5, 2);
+            $table->decimal('discount', 5, 2);
+            $table->decimal('total', 14, 2);
+            $table->foreignId('quote_id');
+            $table->string('code')->default('');
+            $table->integer('order')->default(0);
+            $table->text('additional_description')->nullable();
+            $table->decimal('quantity', 12, 3)->default(1);
+            $table->decimal('unit_price_net', 14, 2)->default(0);
+            $table->decimal('discount_rate', 5, 2)->default(0);
+            $table->decimal('discount_amount', 14, 2)->default(0);
+            $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->decimal('net_amount', 14, 2)->default(0);
+            $table->decimal('vat_amount', 14, 2)->default(0);
+            $table->decimal('gross_amount', 14, 2)->default(0);
+            $table->string('item_code_snapshot')->nullable();
+            $table->string('item_description_snapshot', 1000)->default('');
+            $table->text('additional_description_snapshot')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('quote_templates', function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+            $table->foreignId('dealer_id');
+            $table->string('status', 35)->default('active');
+            $table->json('lines');
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->timestamp('archived_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('documentable_type', 50);
+            $table->unsignedBigInteger('documentable_id');
+            $table->string('category', 35)->default('attachment');
+            $table->string('name');
+            $table->string('storage_disk', 50)->default('local');
+            $table->string('storage_key');
+            $table->string('mime', 100)->nullable();
+            $table->unsignedBigInteger('size')->nullable();
+            $table->foreignId('uploaded_by_user_id')->nullable();
+            $table->timestamps();
         });
 
         Schema::create('reminders', function (Blueprint $table): void {

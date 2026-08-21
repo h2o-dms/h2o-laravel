@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\Lead;
+use App\Models\Quote;
 use App\Models\Reminder;
 use App\Models\ReminderUser;
 use App\Models\Sale;
@@ -54,6 +55,7 @@ class ReminderRelationshipsTest extends TestCase
             'jobcard' => JobCard::class,
             'contact' => Contact::class,
             'lead' => Lead::class,
+            'quote' => Quote::class,
         ], Relation::morphMap());
     }
 
