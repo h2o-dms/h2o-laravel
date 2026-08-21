@@ -10,6 +10,7 @@ use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
+use App\Http\Controllers\App\PaymentPartnerController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\VatRateController;
@@ -204,6 +205,25 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/vat-rates/{vatRate}/restore', [VatRateController::class, 'restore'])
         ->whereNumber('vatRate')
         ->name('vat-rates.restore');
+
+    Route::get('/manage/payment-partners', [PaymentPartnerController::class, 'index'])
+        ->name('payment-partners.index');
+    Route::get('/manage/payment-partners/create', [PaymentPartnerController::class, 'create'])
+        ->name('payment-partners.create');
+    Route::post('/manage/payment-partners', [PaymentPartnerController::class, 'store'])
+        ->name('payment-partners.store');
+    Route::get('/manage/payment-partners/{paymentPartner}/edit', [PaymentPartnerController::class, 'edit'])
+        ->whereNumber('paymentPartner')
+        ->name('payment-partners.edit');
+    Route::put('/manage/payment-partners/{paymentPartner}', [PaymentPartnerController::class, 'update'])
+        ->whereNumber('paymentPartner')
+        ->name('payment-partners.update');
+    Route::patch('/manage/payment-partners/{paymentPartner}/archive', [PaymentPartnerController::class, 'archive'])
+        ->whereNumber('paymentPartner')
+        ->name('payment-partners.archive');
+    Route::patch('/manage/payment-partners/{paymentPartner}/restore', [PaymentPartnerController::class, 'restore'])
+        ->whereNumber('paymentPartner')
+        ->name('payment-partners.restore');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');
     Route::post('/manage/views', [SavedViewController::class, 'store'])->name('views.store');

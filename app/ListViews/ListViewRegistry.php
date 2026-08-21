@@ -170,6 +170,21 @@ final class ListViewRegistry
                     $this->column('locked', 'Locked', 'Activity'),
                 ],
             ],
+            'payment_partners' => [
+                'label' => 'Payment Partners',
+                'default_columns' => ['payment_partner', 'capability', 'email', 'phone_number', 'xero_status', 'status'],
+                'columns' => [
+                    $this->column('payment_partner', 'Payment partner', 'Partner', ['Name']),
+                    $this->column('capability', 'Capability', 'Partner', ['Type']),
+                    $this->column('email', 'Email', 'Contact'),
+                    $this->column('phone_number', 'Phone number', 'Contact'),
+                    $this->column('supports_sales_finance', 'Sales finance', 'Capabilities'),
+                    $this->column('supports_warranty_claims', 'Warranty claims', 'Capabilities'),
+                    $this->column('xero_status', 'Xero contact', 'Integration'),
+                    $this->column('warranty_job_cards', 'Warranty job cards', 'Activity'),
+                    $this->column('status', 'Status', 'Partner'),
+                ],
+            ],
             'job_cards' => [
                 'label' => 'Job Cards',
                 'default_columns' => ['status', 'number', 'pipeline', 'date', 'contact', 'registration', 'vehicle', 'technician'],
@@ -265,6 +280,7 @@ final class ListViewRegistry
             'parts purchases', 'buy parts', 'supplier credit notes' => 'part_purchases',
             'users', 'staff', 'technicians' => 'users',
             'vat rates', 'vat types' => 'vat_rates',
+            'payment partners', 'payment methods', 'finance companies' => 'payment_partners',
             'job cards', 'jobcards' => 'job_cards',
             default => null,
         };

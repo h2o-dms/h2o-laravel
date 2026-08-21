@@ -89,7 +89,7 @@ class JobCard extends LegacyModel
 
     public function warrantyPartner(): BelongsTo
     {
-        return $this->belongsTo(FinanceCompany::class, 'warranty_partner_id', 'id');
+        return $this->belongsTo(PaymentPartner::class, 'warranty_partner_id', 'id');
     }
 
     public function workCategory(): BelongsTo

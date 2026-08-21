@@ -261,6 +261,24 @@ trait CreatesTenantTestSchema
             $table->text('value')->nullable();
         });
 
+        Schema::create('payment_partners', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('name');
+            $table->string('status')->default('active');
+            $table->text('address')->nullable();
+            $table->string('email', 100)->nullable();
+            $table->string('phone_number', 100)->nullable();
+            $table->boolean('supports_sales_finance')->default(false);
+            $table->boolean('supports_warranty_claims')->default(false);
+            $table->string('xero_contact_id')->nullable();
+            $table->timestamps();
+            $table->timestamp('archived_at')->nullable();
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->foreignId('archived_by_user_id')->nullable();
+        });
+
         Schema::create('lead_vehicles', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('lead_id');
@@ -324,6 +342,7 @@ trait CreatesTenantTestSchema
             $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
             $table->foreignId('vehicle_id')->nullable();
+            $table->foreignId('warranty_partner_id')->nullable();
             $table->string('status')->default('active');
         });
 

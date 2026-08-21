@@ -92,9 +92,9 @@ class Dealer extends LegacyModel
         return $this->hasMany(ErrorLog::class, 'dealer_id', 'id');
     }
 
-    public function financeCompanies(): HasMany
+    public function paymentPartners(): HasMany
     {
-        return $this->hasMany(FinanceCompany::class, 'dealer_id', 'id');
+        return $this->hasMany(PaymentPartner::class, 'dealer_id', 'id');
     }
 
     public function integrations(): HasMany
