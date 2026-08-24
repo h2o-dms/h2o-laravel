@@ -221,8 +221,10 @@ final class UserController extends Controller
                     'email' => $user->email,
                     'colour' => $user->colour,
                     'has_pin' => filled($user->pin),
+                    'edit_url' => route('app.users.edit', $user),
                 ]),
             'action' => route('app.users.technicians.order'),
+            'create_url' => route('app.users.create', ['role' => DealerUserRole::Technician->value]),
         ]);
     }
 

@@ -126,6 +126,38 @@ class DealerAdministrationModulesTest extends TestCase
         $this->assertSame('Green', Contact::query()->sole()->custom['Preferred colour']);
     }
 
+    public function test_legacy_custom_field_option_objects_are_normalized_for_forms(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $sales = $this->dealerUser($dealer, 'sales executive');
+
+        CustomField::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => 'Purchase Type',
+            'section' => 'current stock',
+            'type' => 'dropdown',
+            'category' => 'Vehicle',
+            'options' => [
+                ['name' => 'Normal Purchase', 'value' => 'Normal Purchase'],
+                ['name' => 'Trade In', 'value' => 'trade-in'],
+                ['name' => 'Name fallback', 'value' => ''],
+            ],
+            'required' => 'no',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($sales)
+            ->get(route('app.vehicles.create'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Vehicles/Form')
+                ->where('custom_fields.0.options', [
+                    'Normal Purchase',
+                    'trade-in',
+                    'Name fallback',
+                ]));
+    }
+
     public function test_email_template_alias_must_be_unique_inside_the_dealer(): void
     {
         $dealer = Dealer::factory()->create();

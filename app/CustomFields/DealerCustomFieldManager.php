@@ -90,7 +90,15 @@ final class DealerCustomFieldManager
     private function options(CustomField $field): array
     {
         return collect($field->options ?? [])
-            ->map(fn (mixed $option): string => trim((string) $option))
+            ->map(function (mixed $option): string {
+                if (is_array($option)) {
+                    $option = filled($option['value'] ?? null)
+                        ? $option['value']
+                        : ($option['name'] ?? '');
+                }
+
+                return is_scalar($option) ? trim((string) $option) : '';
+            })
             ->filter()
             ->unique()
             ->values()

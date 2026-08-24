@@ -87,10 +87,28 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_costs,
     },
     {
+        label: 'Invoices',
+        href: '/app/manage/invoices',
+        icon: FileText,
+        visible: auth.value.can.view_financial_documents,
+    },
+    {
+        label: 'Overheads',
+        href: '/app/manage/overheads',
+        icon: ReceiptText,
+        visible: auth.value.can.view_overheads,
+    },
+    {
         label: 'Users',
         href: '/app/manage/users',
         icon: UserCog,
         visible: auth.value.can.manage_users,
+    },
+    {
+        label: 'Technicians',
+        href: '/app/manage/users/technicians',
+        icon: UserCog,
+        visible: auth.value.can.manage_technicians,
     },
     {
         label: 'VAT Rates',

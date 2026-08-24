@@ -11,6 +11,7 @@ use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealerInfoController;
 use App\Http\Controllers\App\EmailTemplateController;
+use App\Http\Controllers\App\FinancialDocumentController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardPipelineController;
@@ -18,6 +19,8 @@ use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
+use App\Http\Controllers\App\OverheadController;
+use App\Http\Controllers\App\OverheadDocumentController;
 use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
 use App\Http\Controllers\App\PartSaleController;
@@ -271,6 +274,35 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::patch('/manage/costs/{cost}/restore', [CostController::class, 'restore'])
         ->whereNumber('cost')
         ->name('costs.restore');
+
+    Route::get('/manage/invoices', [FinancialDocumentController::class, 'index'])
+        ->name('financial-documents.index');
+    Route::get('/manage/invoices/{financialDocument}', [FinancialDocumentController::class, 'show'])
+        ->whereNumber('financialDocument')
+        ->name('financial-documents.show');
+
+    Route::get('/manage/overheads', [OverheadController::class, 'index'])->name('overheads.index');
+    Route::get('/manage/overheads/create', [OverheadController::class, 'create'])->name('overheads.create');
+    Route::get('/manage/overheads/supplier-matches', [OverheadController::class, 'supplierMatches'])
+        ->name('overheads.supplier-matches');
+    Route::post('/manage/overheads', [OverheadController::class, 'store'])->name('overheads.store');
+    Route::get('/manage/overheads/{overhead}/credit-note', [OverheadController::class, 'createCreditNote'])
+        ->whereNumber('overhead')
+        ->name('overheads.credit-note');
+    Route::get('/manage/overheads/{overhead}', [OverheadController::class, 'show'])
+        ->whereNumber('overhead')
+        ->name('overheads.show');
+    Route::post('/manage/overheads/{overhead}/documents', [OverheadDocumentController::class, 'store'])
+        ->whereNumber('overhead')
+        ->name('overheads.documents.store');
+    Route::get('/manage/overheads/{overhead}/documents/{document}', [OverheadDocumentController::class, 'download'])
+        ->whereNumber('overhead')
+        ->whereNumber('document')
+        ->name('overheads.documents.download');
+    Route::delete('/manage/overheads/{overhead}/documents/{document}', [OverheadDocumentController::class, 'destroy'])
+        ->whereNumber('overhead')
+        ->whereNumber('document')
+        ->name('overheads.documents.destroy');
 
     Route::get('/manage/users', [UserController::class, 'index'])->name('users.index');
     Route::get('/manage/users/create', [UserController::class, 'create'])->name('users.create');

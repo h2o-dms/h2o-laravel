@@ -57,6 +57,11 @@ class PartSale extends LegacyModel
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
     }
 
+    public function financialDocument(): BelongsTo
+    {
+        return $this->belongsTo(FinancialDocument::class, 'financial_document_id', 'id');
+    }
+
     public function lines(): HasMany
     {
         return $this->hasMany(PartSaleLine::class, 'part_sale_id', 'id');

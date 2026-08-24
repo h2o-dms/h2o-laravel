@@ -24,6 +24,7 @@ class PartPurchase extends LegacyModel
             'legacy_updated_at' => 'datetime',
             'legacy_vat_total' => 'decimal:2',
             'net_total' => 'decimal:2',
+            'number' => 'integer',
             'posted_at' => 'datetime',
             'supplier_address_snapshot' => 'array',
             'type' => PartPurchaseType::class,
@@ -50,6 +51,11 @@ class PartPurchase extends LegacyModel
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
+    }
+
+    public function financialDocument(): BelongsTo
+    {
+        return $this->belongsTo(FinancialDocument::class, 'financial_document_id', 'id');
     }
 
     public function lines(): HasMany

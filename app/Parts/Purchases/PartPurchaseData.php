@@ -87,9 +87,9 @@ final class PartPurchaseData
 
     private static function documentLabel(PartPurchase $purchase): string
     {
-        $prefix = self::type($purchase) === PartPurchaseType::CreditNote ? 'SCN' : 'PI';
+        $prefix = self::type($purchase) === PartPurchaseType::CreditNote ? 'SCN' : 'BILL';
 
-        return sprintf('%s-%06d', $prefix, $purchase->getKey());
+        return sprintf('%s-%06d', $prefix, $purchase->number ?: $purchase->getKey());
     }
 
     /** @return array{line_1:string,line_2:string,town:string,county:string,postcode:string,country:string} */

@@ -3,6 +3,10 @@
 namespace App\Parts\Sales;
 
 use App\Documents\DealerDocumentNumber;
+use App\FinancialDocuments\FinancialDocumentDirection;
+use App\FinancialDocuments\FinancialDocumentFamily;
+use App\FinancialDocuments\FinancialDocumentRegistrar;
+use App\FinancialDocuments\FinancialDocumentType;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\Part;
@@ -24,6 +28,7 @@ final class PostPartSale
     public function __construct(
         private PartInventoryLedger $inventory,
         private DealerDocumentNumber $numbers,
+        private FinancialDocumentRegistrar $documents,
     ) {}
 
     /**
@@ -200,7 +205,50 @@ final class PostPartSale
                 'gross_total' => DecimalMoney::decimal($netTotal + $vatTotal),
             ]);
 
-            return $sale->load(['creditedSale', 'customer', 'lines.part', 'postedBy']);
+            $sale->load('lines');
+            $family = $type === PartSaleDocumentType::CreditNote
+                ? FinancialDocumentFamily::CreditNote
+                : FinancialDocumentFamily::Invoice;
+            $this->documents->register($sale, 'part_sale', [
+                'family' => $family,
+                'direction' => FinancialDocumentDirection::Receivable,
+                'type' => $type === PartSaleDocumentType::CreditNote
+                    ? FinancialDocumentType::CreditNote
+                    : FinancialDocumentType::Invoice,
+                'number' => $number,
+                'date' => $data['document_date'],
+                'contact' => $customer,
+                'name' => $sale->customer_name_snapshot,
+                'address' => $sale->customer_address_snapshot,
+                'email' => $sale->customer_email_snapshot,
+                'phone' => $sale->customer_phone_snapshot,
+                'reference' => $sale->reference,
+                'currency' => $dealer->currency ?: 'EUR',
+                'net' => $sale->net_total,
+                'vat' => $sale->vat_total,
+                'gross' => $sale->gross_total,
+                'credited_document_id' => $creditedSale?->financial_document_id,
+                'lines' => $sale->lines->map(fn (PartSaleLine $line): array => [
+                    'source_type' => 'part_sale_line',
+                    'source_id' => (int) $line->getKey(),
+                    'credited_source_type' => $line->credited_part_sale_line_id ? 'part_sale_line' : null,
+                    'credited_source_id' => $line->credited_part_sale_line_id,
+                    'item_id' => (int) $line->part_id,
+                    'item_type' => 'part',
+                    'code' => $line->part_code_snapshot,
+                    'description' => trim($line->description_snapshot.' '.($line->additional_description_snapshot ?? '')),
+                    'quantity' => $line->quantity,
+                    'unit_net' => $line->unit_price_after_discount_net,
+                    'discount' => $line->discount_amount,
+                    'vat_rate' => $line->vat_rate,
+                    'net' => $line->net_amount,
+                    'vat' => $line->vat_amount,
+                    'gross' => $line->gross_amount,
+                    'xero_code' => $line->xero_code_snapshot,
+                ])->all(),
+            ], $actor);
+
+            return $sale->load(['creditedSale', 'customer', 'financialDocument', 'lines.part', 'postedBy']);
         }, 3);
     }
 

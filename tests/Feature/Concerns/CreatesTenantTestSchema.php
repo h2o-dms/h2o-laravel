@@ -884,6 +884,7 @@ trait CreatesTenantTestSchema
 
         Schema::create('parts_purchases', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('financial_document_id')->nullable();
             $table->date('document_date');
             $table->string('added_by');
             $table->foreignId('supplier_id');
@@ -898,6 +899,7 @@ trait CreatesTenantTestSchema
             $table->decimal('legacy_vat_total', 14, 2)->nullable();
             $table->string('supplier_reference')->nullable();
             $table->string('type')->default('invoice');
+            $table->unsignedBigInteger('number')->nullable();
             $table->string('status')->default('posted');
             $table->foreignId('credited_purchase_id')->nullable();
             $table->json('xero_tracking')->nullable();
@@ -931,6 +933,7 @@ trait CreatesTenantTestSchema
 
         Schema::create('parts_sales', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('financial_document_id')->nullable();
             $table->string('document_type', 35)->default('invoice');
             $table->string('status', 35)->default('posted');
             $table->unsignedBigInteger('number')->nullable();
@@ -989,6 +992,123 @@ trait CreatesTenantTestSchema
             $table->unsignedBigInteger('next_number')->default(1);
             $table->timestamps();
             $table->unique(['dealer_id', 'family']);
+        });
+
+        Schema::create('financial_documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('family', 50);
+            $table->string('direction', 20);
+            $table->string('document_type', 35);
+            $table->unsignedBigInteger('number');
+            $table->string('status', 35)->default('posted');
+            $table->date('document_date');
+            $table->foreignId('counterparty_id')->nullable();
+            $table->string('counterparty_name_snapshot');
+            $table->json('counterparty_address_snapshot')->nullable();
+            $table->string('counterparty_email_snapshot')->nullable();
+            $table->string('counterparty_phone_snapshot')->nullable();
+            $table->string('reference')->nullable();
+            $table->string('currency', 3)->default('EUR');
+            $table->decimal('net_total', 14, 2)->default(0);
+            $table->decimal('vat_total', 14, 2)->default(0);
+            $table->decimal('gross_total', 14, 2)->default(0);
+            $table->foreignId('credited_document_id')->nullable();
+            $table->string('source_type', 50);
+            $table->unsignedBigInteger('source_id');
+            $table->string('xero_id')->nullable();
+            $table->string('xero_sync_status', 35)->default('not_synced');
+            $table->text('xero_sync_error')->nullable();
+            $table->timestamp('posted_at')->nullable();
+            $table->foreignId('posted_by_user_id')->nullable();
+            $table->timestamps();
+            $table->unique(['dealer_id', 'family', 'number']);
+            $table->unique(['source_type', 'source_id']);
+        });
+
+        Schema::create('financial_document_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('financial_document_id');
+            $table->string('source_line_type', 50);
+            $table->unsignedBigInteger('source_line_id');
+            $table->foreignId('credited_line_id')->nullable();
+            $table->foreignId('catalogue_item_id')->nullable();
+            $table->string('catalogue_item_type', 50)->nullable();
+            $table->string('code_snapshot')->nullable();
+            $table->string('description_snapshot', 2000);
+            $table->decimal('quantity', 12, 3);
+            $table->decimal('unit_amount_net', 14, 2);
+            $table->decimal('discount_amount', 14, 2)->default(0);
+            $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->decimal('net_amount', 14, 2);
+            $table->decimal('vat_amount', 14, 2);
+            $table->decimal('gross_amount', 14, 2);
+            $table->string('xero_code_snapshot')->nullable();
+            $table->timestamps();
+            $table->unique(['source_line_type', 'source_line_id']);
+        });
+
+        Schema::create('overheads_transactions', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('financial_document_id')->nullable();
+            $table->string('document_type', 35)->default('invoice');
+            $table->unsignedBigInteger('number')->nullable();
+            $table->foreignId('credited_transaction_id')->nullable();
+            $table->dateTime('date');
+            $table->string('added_by');
+            $table->foreignId('contact_id');
+            $table->string('contact_name');
+            $table->json('contact_address_snapshot')->nullable();
+            $table->string('contact_email_snapshot')->nullable();
+            $table->string('contact_phone_snapshot')->nullable();
+            $table->foreignId('dealer_id');
+            $table->string('xero_id')->nullable();
+            $table->string('reference')->nullable();
+            $table->string('status', 35)->default('posted');
+            $table->json('xero_tracking')->nullable();
+            $table->decimal('net_total', 14, 2)->default(0);
+            $table->decimal('vat_total', 14, 2)->default(0);
+            $table->decimal('gross_total', 14, 2)->default(0);
+            $table->string('xero_sync_status', 35)->default('not_synced');
+            $table->text('xero_sync_error')->nullable();
+            $table->timestamp('posted_at')->nullable();
+            $table->foreignId('posted_by_user_id')->nullable();
+            $table->timestamp('update_date')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('overheads_transactions_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('transaction_id');
+            $table->foreignId('credited_transaction_line_id')->nullable();
+            $table->string('overhead_name');
+            $table->string('description', 2000)->nullable();
+            $table->decimal('qty', 12, 3);
+            $table->foreignId('overhead_id');
+            $table->decimal('amount', 14, 2);
+            $table->decimal('vat_rate', 5, 2);
+            $table->foreignId('vat_type_id')->nullable();
+            $table->decimal('total', 14, 2);
+            $table->decimal('net_amount', 14, 2);
+            $table->decimal('vat_amount', 14, 2);
+            $table->decimal('gross_amount', 14, 2);
+            $table->string('xero_code')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('overheads_transactions_documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('transaction_id');
+            $table->string('name');
+            $table->string('file')->nullable();
+            $table->string('storage_disk')->nullable();
+            $table->string('storage_path')->nullable();
+            $table->string('mime')->nullable();
+            $table->unsignedBigInteger('size')->nullable();
+            $table->timestamp('created')->nullable();
+            $table->foreignId('created_by_id')->nullable();
+            $table->foreignId('dealer_id');
+            $table->timestamps();
         });
     }
 }

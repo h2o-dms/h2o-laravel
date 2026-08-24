@@ -16,7 +16,13 @@ final class VatRateIndexQuery
         $query = VatType::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
-            ->withCount(['vehicles', 'saleExtras', 'saleCharges', 'saleFinancials'])
+            ->withCount([
+                'vehicles',
+                'saleExtras',
+                'saleCharges',
+                'saleFinancials',
+                'overheadTransactionLines',
+            ])
             ->when($filters['search'] ?? null, fn (Builder $query, string $search): Builder => $query
                 ->where('name', 'like', '%'.trim($search).'%'))
             ->when(

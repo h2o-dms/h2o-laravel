@@ -169,6 +169,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(Link::class, 'dealer_id', 'id');
     }
 
+    public function financialDocuments(): HasMany
+    {
+        return $this->hasMany(FinancialDocument::class, 'dealer_id', 'id');
+    }
+
     public function notes(): HasMany
     {
         return $this->hasMany(Note::class, 'dealer_id', 'id');

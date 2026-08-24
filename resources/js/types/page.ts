@@ -30,6 +30,9 @@ export interface AuthProps {
         create_part_purchases: boolean;
         view_part_sales: boolean;
         create_part_sales: boolean;
+        view_financial_documents: boolean;
+        view_overheads: boolean;
+        create_overheads: boolean;
         view_quotes: boolean;
         create_quotes: boolean;
         view_vehicles: boolean;
@@ -37,6 +40,7 @@ export interface AuthProps {
         manage_views: boolean;
         manage_integrations: boolean;
         manage_users: boolean;
+        manage_technicians: boolean;
         manage_vat_rates: boolean;
         manage_payment_partners: boolean;
         manage_job_card_pipelines: boolean;

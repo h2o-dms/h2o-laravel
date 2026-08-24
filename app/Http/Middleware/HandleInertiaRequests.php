@@ -8,10 +8,12 @@ use App\Models\Conversation;
 use App\Models\Cost;
 use App\Models\CustomField;
 use App\Models\EmailTemplate;
+use App\Models\FinancialDocument;
 use App\Models\Integration;
 use App\Models\JobCardPipeline;
 use App\Models\Keyboard;
 use App\Models\Lead;
+use App\Models\OverheadTransaction;
 use App\Models\Part;
 use App\Models\PartPurchase;
 use App\Models\PartSale;
@@ -131,6 +133,15 @@ class HandleInertiaRequests extends Middleware
                     'create_part_sales' => $area === 'app'
                         && $user
                         && $user->can('create', PartSale::class),
+                    'view_financial_documents' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', FinancialDocument::class),
+                    'view_overheads' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', OverheadTransaction::class),
+                    'create_overheads' => $area === 'app'
+                        && $user
+                        && $user->can('create', OverheadTransaction::class),
                     'view_quotes' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Quote::class),
@@ -158,6 +169,9 @@ class HandleInertiaRequests extends Middleware
                     'manage_users' => $area === 'app'
                         && $user
                         && $user->can('viewAny', User::class),
+                    'manage_technicians' => $area === 'app'
+                        && $user
+                        && $user->can('reorderTechnicians', User::class),
                     'manage_vat_rates' => $area === 'app'
                         && $user
                         && $user->can('viewAny', VatType::class),

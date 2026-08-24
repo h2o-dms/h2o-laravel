@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Contact;
+use App\Models\Cost;
+use App\Models\Dealer;
+use App\Models\FinancialDocument;
+use App\Models\OverheadTransaction;
+use App\Models\User;
+use App\Models\VatType;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Feature\Concerns\CreatesTenantTestSchema;
+use Tests\TestCase;
+
+class OverheadManagementTest extends TestCase
+{
+    use CreatesTenantTestSchema;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->createTenantTestSchema();
+    }
+
+    public function test_overheads_are_accounts_only_and_scoped_to_the_dealer(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $other = $this->postedOverhead($otherDealer, $this->supplier($otherDealer));
+
+        $this->actingAs($accounts)->get(route('app.overheads.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Overheads/Index')
+                ->has('transactions.data', 0));
+        $this->actingAs($accounts)->get(route('app.overheads.show', $other))->assertNotFound();
+        $this->actingAs($this->dealerUser($dealer, 'sales manager'))
+            ->get(route('app.overheads.index'))->assertForbidden();
+    }
+
+    public function test_posting_overhead_invoice_creates_immutable_snapshots_and_financial_register(): void
+    {
+        $dealer = Dealer::factory()->create(['currency' => 'EUR']);
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $supplier = $this->supplier($dealer);
+        $cost = $this->cost($dealer);
+        $vat = $this->vat($dealer);
+
+        $response = $this->actingAs($accounts)->post(route('app.overheads.store'), [
+            ...$this->payload($supplier, $cost, $vat),
+            'lines' => [[
+                'overhead_id' => $cost->id,
+                'description' => 'August office rent',
+                'quantity' => '2.000',
+                'unit_amount_net' => '100.00',
+                'vat_type_id' => $vat->id,
+                'credited_transaction_line_id' => null,
+            ]],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $transaction = OverheadTransaction::query()->with(['lines', 'financialDocument.lines'])->sole();
+        $this->assertSame('200.00', $transaction->net_total);
+        $this->assertSame('46.00', $transaction->vat_total);
+        $this->assertSame('246.00', $transaction->gross_total);
+        $this->assertNotNull($transaction->financial_document_id);
+        $this->assertSame('supplier_invoice', $transaction->financialDocument->family->value);
+        $this->assertSame('August office rent', $transaction->lines->sole()->description);
+        $this->assertSame('246.00', $transaction->financialDocument->gross_total);
+        $this->assertSame(1, $transaction->financialDocument->lines->count());
+        $this->assertDatabaseCount('document_sequences', 1);
+    }
+
+    public function test_supplier_credit_note_copies_original_fiscal_values_and_cannot_overcredit(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $supplier = $this->supplier($dealer);
+        $cost = $this->cost($dealer);
+        $vat = $this->vat($dealer);
+
+        $this->actingAs($accounts)->post(route('app.overheads.store'), $this->payload($supplier, $cost, $vat))
+            ->assertSessionHasNoErrors();
+        $invoice = OverheadTransaction::query()->with('lines')->sole();
+        $sourceLine = $invoice->lines->sole();
+        $credit = [
+            'type' => 'credit_note',
+            'supplier_id' => $supplier->id,
+            'reference' => 'CN-RENT-1',
+            'document_date' => '2026-08-24',
+            'credited_transaction_id' => $invoice->id,
+            'xero_tracking' => [],
+            'lines' => [[
+                'overhead_id' => $cost->id,
+                'description' => 'Changed input must be ignored',
+                'quantity' => '0.500',
+                'unit_amount_net' => '1.00',
+                'vat_type_id' => null,
+                'credited_transaction_line_id' => $sourceLine->id,
+            ]],
+        ];
+
+        $this->actingAs($accounts)->post(route('app.overheads.store'), $credit)->assertSessionHasNoErrors();
+        $creditNote = OverheadTransaction::query()->where('document_type', 'credit_note')->with('lines')->sole();
+        $this->assertSame('50.00', $creditNote->net_total);
+        $this->assertSame('11.50', $creditNote->vat_total);
+        $this->assertSame($sourceLine->description, $creditNote->lines->sole()->description);
+        $this->assertSame($invoice->financial_document_id, $creditNote->financialDocument->credited_document_id);
+
+        $this->actingAs($accounts)->post(route('app.overheads.store'), [
+            ...$credit,
+            'reference' => 'CN-OVER-CREDIT',
+            'lines' => [[...$credit['lines'][0], 'quantity' => '0.600']],
+        ])->assertSessionHasErrors('lines.0.quantity');
+        $this->assertSame(1, OverheadTransaction::query()->where('document_type', 'credit_note')->count());
+    }
+
+    public function test_financial_register_lists_overheads_and_existing_part_documents(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $supplier = $this->supplier($dealer);
+        $cost = $this->cost($dealer);
+        $vat = $this->vat($dealer);
+        $this->actingAs($accounts)->post(route('app.overheads.store'), $this->payload($supplier, $cost, $vat));
+
+        $this->actingAs($accounts)->get(route('app.financial-documents.index', ['source' => 'overhead']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/FinancialDocuments/Index')
+                ->has('documents.data', 1)
+                ->where('documents.data.0.source_type', 'overhead'));
+
+        $document = FinancialDocument::query()->sole();
+        $this->actingAs($accounts)->get(route('app.financial-documents.show', $document))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/FinancialDocuments/Show')
+                ->where('document.document', 'BILL-000001'));
+    }
+
+    private function dealerUser(Dealer $dealer, string $level): User
+    {
+        return User::factory()->forDealer($dealer)->create(['permissions' => $level, 'type' => $level]);
+    }
+
+    private function supplier(Dealer $dealer): Contact
+    {
+        return Contact::query()->create([
+            'dealer_id' => $dealer->id, 'kind' => 'company', 'type' => 'supplier', 'status' => 'active',
+            'name' => 'Dublin Property Ltd', 'first_name' => '', 'last_name' => '',
+            'email' => 'accounts@property.test', 'phone_number' => '01234567', 'mobile' => '',
+            'address' => ['address line 1' => '1 Main Street', 'town' => 'Dublin', 'country' => 'Ireland'],
+        ]);
+    }
+
+    private function cost(Dealer $dealer): Cost
+    {
+        return Cost::query()->create([
+            'dealer_id' => $dealer->id, 'category' => 'Overheads', 'category_key' => 'overhead',
+            'status' => 'active', 'name' => 'Premises rent', 'description' => 'Monthly rent',
+            'default_amount' => '100.00', 'vat_rate' => '23.00', 'xero_code' => '410',
+        ]);
+    }
+
+    private function vat(Dealer $dealer): VatType
+    {
+        return VatType::query()->create([
+            'dealer_id' => $dealer->id, 'name' => 'Standard overhead VAT', 'rate' => '23.00',
+            'status' => 'active', 'scheme' => 'qualifying', 'type' => 'overheads', 'parts' => false,
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(Contact $supplier, Cost $cost, VatType $vat): array
+    {
+        return [
+            'type' => 'invoice', 'supplier_id' => $supplier->id, 'reference' => 'RENT-2026-08',
+            'document_date' => '2026-08-24', 'credited_transaction_id' => null, 'xero_tracking' => [],
+            'lines' => [[
+                'overhead_id' => $cost->id, 'description' => 'Office rent', 'quantity' => '1.000',
+                'unit_amount_net' => '100.00', 'vat_type_id' => $vat->id,
+                'credited_transaction_line_id' => null,
+            ]],
+        ];
+    }
+
+    private function postedOverhead(Dealer $dealer, Contact $supplier): OverheadTransaction
+    {
+        return OverheadTransaction::query()->create([
+            'dealer_id' => $dealer->id, 'document_type' => 'invoice', 'number' => 1,
+            'date' => '2026-08-24', 'added_by' => 'Legacy', 'contact_id' => $supplier->id,
+            'contact_name' => $supplier->name, 'reference' => 'LEGACY', 'status' => 'posted',
+            'net_total' => 0, 'vat_total' => 0, 'gross_total' => 0, 'xero_tracking' => [],
+        ]);
+    }
+}

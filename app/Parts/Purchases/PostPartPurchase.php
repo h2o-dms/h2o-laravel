@@ -2,7 +2,13 @@
 
 namespace App\Parts\Purchases;
 
+use App\Documents\DealerDocumentNumber;
+use App\FinancialDocuments\FinancialDocumentDirection;
+use App\FinancialDocuments\FinancialDocumentFamily;
+use App\FinancialDocuments\FinancialDocumentRegistrar;
+use App\FinancialDocuments\FinancialDocumentType;
 use App\Models\Contact;
+use App\Models\Dealer;
 use App\Models\Part;
 use App\Models\PartExtra;
 use App\Models\PartPurchase;
@@ -20,7 +26,11 @@ use Illuminate\Validation\ValidationException;
 
 final class PostPartPurchase
 {
-    public function __construct(private PartInventoryLedger $inventory) {}
+    public function __construct(
+        private PartInventoryLedger $inventory,
+        private DealerDocumentNumber $numbers,
+        private FinancialDocumentRegistrar $documents,
+    ) {}
 
     /**
      * @param array{
@@ -45,6 +55,11 @@ final class PostPartPurchase
         return DB::transaction(function () use ($data, $actor): PartPurchase {
             $dealerId = (int) $actor->dealer_id;
             $type = PartPurchaseType::from($data['type']);
+            $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            $family = $type === PartPurchaseType::CreditNote
+                ? FinancialDocumentFamily::SupplierCreditNote
+                : FinancialDocumentFamily::SupplierInvoice;
+            $number = $this->numbers->next($dealerId, $family->value);
             $supplier = Contact::query()
                 ->where('dealer_id', $dealerId)
                 ->whereIn('status', ['active', 'contact'])
@@ -72,6 +87,7 @@ final class PostPartPurchase
                 'legacy_xero_reference' => null,
                 'supplier_reference' => $data['supplier_reference'],
                 'type' => $type,
+                'number' => $number,
                 'status' => 'posted',
                 'credited_purchase_id' => $creditedPurchase?->getKey(),
                 'xero_tracking' => $data['xero_tracking'] ?? [],
@@ -161,7 +177,46 @@ final class PostPartPurchase
                 'gross_total' => DecimalMoney::decimal($netTotal + $vatTotal),
             ]);
 
-            return $purchase->load(['lines.part', 'supplier', 'postedBy']);
+            $purchase->load('lines');
+            $this->documents->register($purchase, 'part_purchase', [
+                'family' => $family,
+                'direction' => FinancialDocumentDirection::Payable,
+                'type' => $type === PartPurchaseType::CreditNote
+                    ? FinancialDocumentType::CreditNote
+                    : FinancialDocumentType::Invoice,
+                'number' => $number,
+                'date' => $data['document_date'],
+                'contact' => $supplier,
+                'name' => $purchase->supplier_name_snapshot,
+                'address' => $purchase->supplier_address_snapshot,
+                'email' => $purchase->supplier_email_snapshot,
+                'phone' => $purchase->supplier_phone_snapshot,
+                'reference' => $purchase->supplier_reference,
+                'currency' => $dealer->currency ?: 'EUR',
+                'net' => $purchase->net_total,
+                'vat' => $purchase->vat_total,
+                'gross' => $purchase->gross_total,
+                'credited_document_id' => $creditedPurchase?->financial_document_id,
+                'lines' => $purchase->lines->map(fn (PartPurchaseLine $line): array => [
+                    'source_type' => 'part_purchase_line',
+                    'source_id' => (int) $line->getKey(),
+                    'credited_source_type' => $line->credited_purchase_line_id ? 'part_purchase_line' : null,
+                    'credited_source_id' => $line->credited_purchase_line_id,
+                    'item_id' => (int) $line->part_id,
+                    'item_type' => 'part',
+                    'code' => $line->part_code_snapshot,
+                    'description' => trim($line->description_snapshot.' '.($line->additional_description_snapshot ?? '')),
+                    'quantity' => $line->qty,
+                    'unit_net' => $line->unit_cost_net,
+                    'vat_rate' => $line->vat_rate,
+                    'net' => $line->net_amount,
+                    'vat' => $line->vat_amount,
+                    'gross' => $line->gross_amount,
+                    'xero_code' => $line->xero_code_snapshot,
+                ])->all(),
+            ], $actor);
+
+            return $purchase->load(['financialDocument', 'lines.part', 'supplier', 'postedBy']);
         }, 3);
     }
 

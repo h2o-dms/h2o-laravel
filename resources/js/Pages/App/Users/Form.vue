@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArrowLeft, KeyRound, RotateCcw, Save, ShieldCheck, UserRound } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -48,7 +48,11 @@ const props = defineProps<{
     };
 }>();
 
-const defaultRole = props.roles.find((role) => role.value === 'sales executive')?.value ?? props.roles[0]?.value ?? '';
+const requestedRole = new URLSearchParams(usePage().url.split('?')[1] ?? '').get('role');
+const defaultRole = props.roles.find((role) => role.value === requestedRole)?.value
+    ?? props.roles.find((role) => role.value === 'sales executive')?.value
+    ?? props.roles[0]?.value
+    ?? '';
 const form = useForm<UserFormData>({
     first_name: props.managed_user?.first_name ?? '',
     last_name: props.managed_user?.last_name ?? '',

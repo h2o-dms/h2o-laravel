@@ -34,6 +34,11 @@ class Contact extends LegacyModel
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');
     }
 
+    public function financialDocuments(): HasMany
+    {
+        return $this->hasMany(FinancialDocument::class, 'counterparty_id', 'id');
+    }
+
     public function jobCards(): HasMany
     {
         return $this->hasMany(JobCard::class, 'contact_id', 'id');

@@ -64,6 +64,11 @@ class VatType extends LegacyModel
         return $this->hasMany(SaleFinancial::class, 'vat_type_id', 'id');
     }
 
+    public function overheadTransactionLines(): HasMany
+    {
+        return $this->hasMany(OverheadTransactionLine::class, 'vat_type_id', 'id');
+    }
+
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class, 'vat_type_id', 'id');
@@ -79,7 +84,8 @@ class VatType extends LegacyModel
         return $this->vehicles()->exists()
             || $this->saleExtras()->exists()
             || $this->saleCharges()->exists()
-            || $this->saleFinancials()->exists();
+            || $this->saleFinancials()->exists()
+            || $this->overheadTransactionLines()->exists();
     }
 
     public function hasActiveReplacement(): bool
@@ -92,7 +98,8 @@ class VatType extends LegacyModel
         return $this->vehicles()->count()
             + $this->saleExtras()->count()
             + $this->saleCharges()->count()
-            + $this->saleFinancials()->count();
+            + $this->saleFinancials()->count()
+            + $this->overheadTransactionLines()->count();
     }
 
     public function loadedUsageCount(): int
@@ -100,6 +107,7 @@ class VatType extends LegacyModel
         return (int) ($this->vehicles_count ?? 0)
             + (int) ($this->sale_extras_count ?? 0)
             + (int) ($this->sale_charges_count ?? 0)
-            + (int) ($this->sale_financials_count ?? 0);
+            + (int) ($this->sale_financials_count ?? 0)
+            + (int) ($this->overhead_transaction_lines_count ?? 0);
     }
 }

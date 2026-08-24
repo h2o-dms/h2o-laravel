@@ -1,0 +1,48 @@
+<script setup lang="ts">
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, FileText, Search, TriangleAlert } from '@lucide/vue';
+import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import type { AppPageProps } from '../../../types/page';
+
+interface DocumentRow { id: number; document: string; direction: 'receivable' | 'payable'; direction_label: string; type: 'invoice' | 'credit_note' | 'quote'; type_label: string; source_label: string; counterparty: string; reference: string | null; document_date: string; currency: string; net_total: string; vat_total: string; gross_total: string; line_count: number; xero_status: string; url: string }
+interface PaginationLink { url: string | null; label: string; active: boolean }
+interface Documents { data: DocumentRow[]; links: PaginationLink[]; total: number; from: number | null; to: number | null; last_page: number }
+interface Filters { search: string; direction: string; type: string; source: string; xero: string; date_from: string; date_to: string; sort: string; per_page: number }
+
+const props = defineProps<{ documents: Documents; filters: Filters; summary: { receivable_documents: number; payable_documents: number; receivable_gross: string; payable_gross: string; not_synced: number } }>();
+const page = usePage<AppPageProps>();
+const form = useForm({ ...props.filters });
+const applyFilters = (): void => form.get('/app/manage/invoices', { preserveState: true, preserveScroll: true, replace: true });
+const money = (value: string, currency?: string): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: currency || page.props.dealer?.currency || 'EUR' }).format(Number(value));
+const date = (value: string): string => new Intl.DateTimeFormat('en-IE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value}T12:00:00Z`));
+const paginationLabel = (label: string): string => label.replace('&laquo;', '').replace('&raquo;', '').replace('Previous', 'Prev').trim();
+</script>
+
+<template>
+    <Head title="Invoices" />
+    <DealerLayout>
+        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Immutable sales and purchase documents across H2O.</p></div>
+
+        <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+            <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"><div class="flex items-center gap-2 text-xs font-bold uppercase text-slate-500"><ArrowUpFromLine :size="15" /> Sales documents</div><div class="mt-1 text-xl font-bold text-slate-950">{{ summary.receivable_documents }}</div><div class="text-xs text-slate-500">{{ money(summary.receivable_gross) }} net of credits</div></div>
+            <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"><div class="flex items-center gap-2 text-xs font-bold uppercase text-slate-500"><ArrowDownToLine :size="15" /> Purchase documents</div><div class="mt-1 text-xl font-bold text-slate-950">{{ summary.payable_documents }}</div><div class="text-xs text-slate-500">{{ money(summary.payable_gross) }} net of credits</div></div>
+            <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm sm:col-span-2 xl:col-span-3"><div class="flex items-center gap-2 text-xs font-bold uppercase text-slate-500"><TriangleAlert :size="15" /> Awaiting Xero</div><div class="mt-1 text-xl font-bold text-slate-950">{{ summary.not_synced }}</div><div class="text-xs text-slate-500">Includes imported and newly posted documents not yet transferred.</div></div>
+        </div>
+
+        <form class="mt-5 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-8" @submit.prevent="applyFilters">
+            <div class="relative md:col-span-2 xl:col-span-2"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input v-model="form.search" type="search" placeholder="Counterparty, reference or line" class="h2o-field w-full pl-10"></div>
+            <select v-model="form.direction" class="h2o-field w-full" aria-label="Direction"><option value="">Sales and purchases</option><option value="receivable">Sales</option><option value="payable">Purchases</option></select>
+            <select v-model="form.type" class="h2o-field w-full" aria-label="Document type"><option value="">All document types</option><option value="invoice">Invoices</option><option value="credit_note">Credit notes</option><option value="quote">Quotes</option></select>
+            <select v-model="form.source" class="h2o-field w-full" aria-label="Source"><option value="">All sources</option><option value="part_sale">Parts sales</option><option value="part_purchase">Parts purchases</option><option value="overhead">Overheads</option></select>
+            <select v-model="form.xero" class="h2o-field w-full" aria-label="Xero status"><option value="">All Xero states</option><option value="synced">Synced</option><option value="not_synced">Not synced</option><option value="failed">Failed</option></select>
+            <input v-model="form.date_from" type="date" class="h2o-field w-full" aria-label="From date"><input v-model="form.date_to" type="date" class="h2o-field w-full" aria-label="To date">
+            <div class="flex gap-2 md:col-span-2 xl:col-span-8"><select v-model="form.sort" class="h2o-field max-w-48" aria-label="Sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="counterparty">Counterparty A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select><button class="h2o-button-primary">Apply filters</button></div>
+        </form>
+
+        <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto"><table class="min-w-[1050px] w-full text-left text-sm"><thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500"><tr><th class="px-5 py-3">Document</th><th class="px-4 py-3">Counterparty</th><th class="px-4 py-3">Source</th><th class="px-4 py-3">Date</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3 text-right">VAT</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3">Xero</th><th class="w-10"></th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="document in documents.data" :key="document.id" class="hover:bg-h2o-50/40"><td class="px-5 py-3"><Link :href="document.url" class="font-bold text-h2o-900">{{ document.document }}</Link><div class="mt-1"><span class="rounded border px-2 py-0.5 text-xs font-semibold" :class="document.type === 'credit_note' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-sky-200 bg-sky-50 text-sky-800'">{{ document.type_label }}</span></div></td><td class="px-4 py-3"><div class="font-semibold text-slate-800">{{ document.counterparty }}</div><div class="text-xs text-slate-500">{{ document.reference || 'No reference' }}</div></td><td class="px-4 py-3 text-slate-600">{{ document.source_label }}</td><td class="px-4 py-3 text-slate-600">{{ date(document.document_date) }}</td><td class="px-4 py-3 text-right text-slate-700">{{ money(document.net_total, document.currency) }}</td><td class="px-4 py-3 text-right text-slate-700">{{ money(document.vat_total, document.currency) }}</td><td class="px-4 py-3 text-right font-bold text-slate-900">{{ money(document.gross_total, document.currency) }}</td><td class="px-4 py-3"><span class="rounded-full px-2 py-1 text-xs font-semibold" :class="document.xero_status === 'synced' ? 'bg-emerald-50 text-emerald-700' : document.xero_status === 'failed' ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-600'">{{ document.xero_status.replace('_', ' ') }}</span></td><td><Link :href="document.url" class="text-slate-400 hover:text-h2o-800"><ChevronRight :size="18" /></Link></td></tr></tbody></table></div>
+            <div v-if="!documents.data.length" class="p-12 text-center"><FileText class="mx-auto text-slate-300" :size="36" /><div class="mt-3 font-semibold text-slate-700">No financial documents found</div></div>
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3 text-sm"><div class="text-slate-500"><template v-if="documents.total">Showing {{ documents.from }}-{{ documents.to }} of {{ documents.total }}</template><template v-else>No records</template></div><nav v-if="documents.last_page > 1" class="flex flex-wrap gap-1"><template v-for="link in documents.links" :key="link.label"><Link v-if="link.url" :href="link.url" preserve-scroll preserve-state class="grid min-h-9 min-w-9 place-items-center rounded-md border px-3 text-sm font-semibold" :class="link.active ? 'border-h2o-800 bg-h2o-800 text-white' : 'border-slate-300 bg-white text-slate-600'">{{ paginationLabel(link.label) }}</Link></template></nav></div>
+        </section>
+    </DealerLayout>
+</template>
