@@ -22,6 +22,14 @@ x-app-environment: &app-environment
   REDIS_HOST: redis
   REDIS_PORT: 6379
   SESSION_DRIVER: file
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: ${REVERB_APP_ID:-h2o-local}
+  REVERB_APP_KEY: ${REVERB_APP_KEY:-h2o-local-key}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:-h2o-local-secret}
+  REVERB_HOST: reverb
+  REVERB_PORT: 8080
+  REVERB_SCHEME: http
+  REVERB_ALLOWED_ORIGINS: localhost,127.0.0.1
   MAIL_MAILER: log
   XERO_CLIENT_ID: ${XERO_CLIENT_ID:-}
   XERO_CLIENT_SECRET: ${XERO_CLIENT_SECRET:-}
@@ -90,6 +98,16 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  reverb:
+    <<: *app-service
+    command: php artisan reverb:start --host=0.0.0.0 --port=8080
+    ports:
+      - "${DOCKER_REVERB_PORT:-8082}:8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
   vite:
     image: node:22-alpine
     working_dir: /var/www/html
@@ -104,6 +122,10 @@ services:
       VITE_PORT: 5173
       VITE_HMR_HOST: localhost
       VITE_HMR_CLIENT_PORT: ${DOCKER_VITE_PORT:-5173}
+      VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-h2o-local-key}
+      VITE_REVERB_HOST: localhost
+      VITE_REVERB_PORT: ${DOCKER_REVERB_PORT:-8082}
+      VITE_REVERB_SCHEME: http
     restart: unless-stopped
 
   database:

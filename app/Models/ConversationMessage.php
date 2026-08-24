@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ConversationMessage extends LegacyModel
@@ -28,5 +29,10 @@ class ConversationMessage extends LegacyModel
     public function conversation(): BelongsTo
     {
         return $this->belongsTo(Conversation::class, 'conversation_id', 'id');
+    }
+
+    public function attachment(): HasOne
+    {
+        return $this->hasOne(ConversationAttachment::class, 'message_id');
     }
 }

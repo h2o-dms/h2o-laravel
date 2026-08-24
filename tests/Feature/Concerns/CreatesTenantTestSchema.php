@@ -522,7 +522,94 @@ trait CreatesTenantTestSchema
 
         Schema::create('reminders', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('created_by_user_id');
+            $table->string('title', 100);
+            $table->text('notes')->nullable();
             $table->nullableMorphs('linked_object');
+            $table->string('linked_object_label')->nullable();
+            $table->timestamp('due_at')->nullable();
+            $table->boolean('email_notifications')->default(false);
+            $table->timestamp('email_sent_at')->nullable();
+            $table->string('status')->default('active');
+            $table->timestamp('completed_at')->nullable();
+            $table->foreignId('completed_by_user_id')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('reminder_user', function (Blueprint $table): void {
+            $table->foreignId('reminder_id');
+            $table->foreignId('user_id');
+            $table->primary(['reminder_id', 'user_id']);
+        });
+
+        Schema::create('reminder_email_deliveries', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('reminder_id');
+            $table->foreignId('user_id');
+            $table->string('status')->default('pending');
+            $table->unsignedSmallInteger('attempts')->default(0);
+            $table->text('error')->nullable();
+            $table->timestamp('sent_at')->nullable();
+            $table->timestamps();
+            $table->unique(['reminder_id', 'user_id']);
+        });
+
+        Schema::create('conversations', function (Blueprint $table): void {
+            $table->id();
+            $table->string('title');
+            $table->string('type')->default('direct');
+            $table->string('direct_key', 50)->nullable();
+            $table->foreignId('dealer_id');
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->string('status')->default('active');
+            $table->timestamps();
+            $table->unique(['dealer_id', 'direct_key']);
+        });
+
+        Schema::create('conversation_user', function (Blueprint $table): void {
+            $table->foreignId('user_id');
+            $table->foreignId('conversation_id');
+            $table->timestamp('last_read_at')->nullable();
+            $table->primary(['conversation_id', 'user_id']);
+        });
+
+        Schema::create('conversation_messages', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('author_id');
+            $table->foreignId('conversation_id');
+            $table->text('content');
+            $table->string('type')->default('text');
+            $table->timestamp('created_at')->nullable();
+            $table->timestamp('edited_at')->nullable();
+            $table->timestamp('deleted_at')->nullable();
+        });
+
+        Schema::create('conversation_attachments', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('message_id')->unique();
+            $table->string('disk')->default('local');
+            $table->string('storage_key');
+            $table->string('original_name');
+            $table->string('mime_type')->nullable();
+            $table->unsignedBigInteger('size')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('user_notifications', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('user_id');
+            $table->string('type');
+            $table->string('title');
+            $table->text('body')->nullable();
+            $table->string('link', 1000)->nullable();
+            $table->json('data')->nullable();
+            $table->string('dedupe_key')->nullable();
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+            $table->unique(['user_id', 'dedupe_key']);
         });
 
         Schema::create('sales', function (Blueprint $table): void {

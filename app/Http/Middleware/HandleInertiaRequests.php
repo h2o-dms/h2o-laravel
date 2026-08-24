@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\Conversation;
 use App\Models\Cost;
 use App\Models\CustomField;
 use App\Models\EmailTemplate;
@@ -16,6 +17,7 @@ use App\Models\PartPurchase;
 use App\Models\PartSale;
 use App\Models\PaymentPartner;
 use App\Models\Quote;
+use App\Models\Reminder;
 use App\Models\SavedView;
 use App\Models\User;
 use App\Models\VatType;
@@ -61,6 +63,9 @@ class HandleInertiaRequests extends Middleware
         $dealer = $area === 'app' && $user
             ? $user->dealer
             : null;
+        $communicationSummary = $area === 'app' && $user
+            ? $this->communicationSummary($user)
+            : ['notifications' => ['unread_count' => 0, 'latest' => []], 'chat_unread_count' => 0];
 
         return [
             ...parent::share($request),
@@ -175,6 +180,8 @@ class HandleInertiaRequests extends Middleware
                         && $user
                         && $dealer
                         && $user->can('view', $dealer),
+                    'view_reminders' => $area === 'app' && $user && $user->can('viewAny', Reminder::class),
+                    'use_chat' => $area === 'app' && $user && $user->can('viewAny', Conversation::class),
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')
@@ -188,6 +195,7 @@ class HandleInertiaRequests extends Middleware
                 'name' => $dealer->name,
                 'currency' => $dealer->currency,
             ] : null,
+            'communications' => $communicationSummary,
             'impersonation' => $area === 'app' && $request->session()->has('impersonator_admin_id') ? [
                 'active' => true,
                 'stop_url' => route('app.impersonation.stop'),
@@ -201,6 +209,43 @@ class HandleInertiaRequests extends Middleware
                 'temporary_password' => fn (): mixed => $request->session()->get('temporary_password'),
                 'temporary_password_for' => fn (): mixed => $request->session()->get('temporary_password_for'),
             ],
+        ];
+    }
+
+    private function communicationSummary(User $user): array
+    {
+        $notifications = $user->userNotifications()->latest()->limit(10)->get()
+            ->map(fn ($notification): array => [
+                'id' => $notification->getKey(),
+                'type' => $notification->type,
+                'title' => $notification->title,
+                'body' => $notification->body,
+                'link' => $notification->link,
+                'data' => $notification->data ?? [],
+                'read_at' => $notification->read_at?->toIso8601String(),
+                'created_at' => $notification->created_at?->toIso8601String(),
+            ]);
+
+        $chatUnread = Conversation::query()
+            ->where('dealer_id', $user->dealer_id)
+            ->where('status', 'active')
+            ->whereHas('participants', fn ($query) => $query->whereKey($user->getKey()))
+            ->get(['id'])
+            ->sum(function (Conversation $conversation) use ($user): int {
+                $lastRead = $conversation->memberships()->where('user_id', $user->getKey())->value('last_read_at');
+
+                return $conversation->messages()
+                    ->where('author_id', '!=', $user->getKey())
+                    ->when($lastRead, fn ($query) => $query->where('created_at', '>', $lastRead))
+                    ->count();
+            });
+
+        return [
+            'notifications' => [
+                'unread_count' => $user->userNotifications()->whereNull('read_at')->count(),
+                'latest' => $notifications,
+            ],
+            'chat_unread_count' => $chatUnread,
         ];
     }
 }

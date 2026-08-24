@@ -3,6 +3,9 @@
 use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
 use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\ContactController;
+use App\Http\Controllers\App\ConversationAttachmentController;
+use App\Http\Controllers\App\ConversationController;
+use App\Http\Controllers\App\ConversationMessageController;
 use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
@@ -23,9 +26,11 @@ use App\Http\Controllers\App\ProfileController;
 use App\Http\Controllers\App\QuoteController;
 use App\Http\Controllers\App\QuoteDocumentController;
 use App\Http\Controllers\App\QuoteTemplateController;
+use App\Http\Controllers\App\ReminderController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\StockListController;
 use App\Http\Controllers\App\UserController;
+use App\Http\Controllers\App\UserNotificationController;
 use App\Http\Controllers\App\VatRateController;
 use App\Http\Controllers\App\VehicleCategoryController;
 use App\Http\Controllers\App\VehicleController;
@@ -39,6 +44,25 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('/impersonation/stop', [AdminImpersonationController::class, 'destroy'])
         ->name('impersonation.stop');
+
+    Route::get('/reminders', [ReminderController::class, 'index'])->name('reminders.index');
+    Route::get('/reminders/linked-matches', [ReminderController::class, 'linkedMatches'])->name('reminders.linked-matches');
+    Route::post('/reminders', [ReminderController::class, 'store'])->name('reminders.store');
+    Route::put('/reminders/{reminder}', [ReminderController::class, 'update'])->whereNumber('reminder')->name('reminders.update');
+    Route::patch('/reminders/{reminder}/complete', [ReminderController::class, 'complete'])->whereNumber('reminder')->name('reminders.complete');
+    Route::patch('/reminders/{reminder}/archive', [ReminderController::class, 'archive'])->whereNumber('reminder')->name('reminders.archive');
+
+    Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications.index');
+    Route::patch('/notifications/read-all', [UserNotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/{notification}/read', [UserNotificationController::class, 'read'])->whereNumber('notification')->name('notifications.read');
+
+    Route::get('/chat', [ConversationController::class, 'index'])->name('chat.index');
+    Route::post('/chat/conversations', [ConversationController::class, 'store'])->name('conversations.store');
+    Route::get('/chat/conversations/{conversation}/messages', [ConversationController::class, 'messages'])->whereNumber('conversation')->name('conversations.messages');
+    Route::post('/chat/conversations/{conversation}/messages', [ConversationMessageController::class, 'store'])->whereNumber('conversation')->name('conversation-messages.store');
+    Route::patch('/chat/conversations/{conversation}/read', [ConversationController::class, 'read'])->whereNumber('conversation')->name('conversations.read');
+    Route::delete('/chat/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->whereNumber('conversation')->name('conversations.leave');
+    Route::get('/chat/attachments/{attachment}', [ConversationAttachmentController::class, 'show'])->whereNumber('attachment')->name('conversation-attachments.show');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');

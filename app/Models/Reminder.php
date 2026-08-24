@@ -17,6 +17,9 @@ class Reminder extends LegacyModel
             'due_at' => 'datetime',
             'email_notifications' => 'boolean',
             'email_sent_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
         ];
     }
 
@@ -39,6 +42,16 @@ class Reminder extends LegacyModel
     public function createdByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id', 'id');
+    }
+
+    public function completedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'completed_by_user_id', 'id');
+    }
+
+    public function emailDeliveries(): HasMany
+    {
+        return $this->hasMany(ReminderEmailDelivery::class);
     }
 
     public function dealer(): BelongsTo

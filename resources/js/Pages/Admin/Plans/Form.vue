@@ -4,7 +4,7 @@ import { Save } from '@lucide/vue';
 import BackofficeLayout from '../../../Layouts/BackofficeLayout.vue';
 interface PlanData { id: number; product: string; nickname: string | null; description: string | null; features: string; interval: string; amount: string; currency: string; status: string }
 const props = defineProps<{ mode: 'create' | 'edit'; plan: PlanData | null; action: string }>();
-const form = useForm({ product: props.plan?.product ?? '', nickname: props.plan?.nickname ?? '', description: props.plan?.description ?? '', features: props.plan?.features ?? '', interval: props.plan?.interval ?? 'month', amount: props.plan?.amount ?? '0.00', currency: props.plan?.currency ?? 'eur', status: props.plan?.status ?? 'active' });
+const form = useForm({ product: props.plan?.product ?? '', nickname: props.plan?.nickname ?? '', description: props.plan?.description ?? '', features: props.plan?.features ?? '', features_list: '', interval: props.plan?.interval ?? 'month', amount: props.plan?.amount ?? '0.00', currency: props.plan?.currency ?? 'eur', status: props.plan?.status ?? 'active' });
 const submit = (): void => props.mode === 'create' ? form.post(props.action) : form.put(props.action, { preserveScroll: true });
 </script>
 <template>

@@ -5,10 +5,19 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Conversation extends LegacyModel
 {
     protected $table = 'conversations';
+
+    protected function casts(): array
+    {
+        return [
+            'created_at' => 'datetime',
+            'updated_at' => 'datetime',
+        ];
+    }
 
     public function dealer(): BelongsTo
     {
@@ -23,6 +32,16 @@ class Conversation extends LegacyModel
     public function messages(): HasMany
     {
         return $this->hasMany(ConversationMessage::class, 'conversation_id', 'id');
+    }
+
+    public function latestMessage(): HasOne
+    {
+        return $this->hasOne(ConversationMessage::class)->latestOfMany('created_at');
+    }
+
+    public function createdByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
     }
 
     public function participants(): BelongsToMany

@@ -203,6 +203,11 @@ class User extends Authenticatable
             ->using(ReminderUser::class);
     }
 
+    public function userNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
+    }
+
     public function authoredConversationMessages(): HasMany
     {
         return $this->hasMany(ConversationMessage::class, 'author_id', 'id');

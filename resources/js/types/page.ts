@@ -46,6 +46,8 @@ export interface AuthProps {
         manage_custom_fields: boolean;
         manage_email_templates: boolean;
         manage_dealer_info: boolean;
+        view_reminders: boolean;
+        use_chat: boolean;
     };
     home_url: string;
     logout_url: string;
@@ -73,4 +75,22 @@ export interface AppPageProps extends PageProps {
     locale: {
         timezone: string;
     };
+    communications: {
+        notifications: {
+            unread_count: number;
+            latest: InternalNotification[];
+        };
+        chat_unread_count: number;
+    };
+}
+
+export interface InternalNotification {
+    id: number;
+    type: string;
+    title: string;
+    body: string | null;
+    link: string | null;
+    data: Record<string, unknown>;
+    read_at: string | null;
+    created_at: string;
 }
