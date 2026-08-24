@@ -15,6 +15,9 @@ export interface AuthProps {
     area: 'app' | 'admin';
     user: AuthUser | null;
     can: {
+        admin_view_dealers: boolean;
+        admin_manage_plans: boolean;
+        admin_manage_mail: boolean;
         view_contacts: boolean;
         create_contacts: boolean;
         view_costs: boolean;
@@ -57,6 +60,10 @@ export interface DealerProps {
 export interface AppPageProps extends PageProps {
     auth: AuthProps;
     dealer: DealerProps | null;
+    impersonation: {
+        active: boolean;
+        stop_url: string;
+    } | null;
     flash: {
         status: string | null;
         error: string | null;

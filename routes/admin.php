@@ -1,8 +1,32 @@
 <?php
 
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DealerController;
+use App\Http\Controllers\Admin\ImpersonationController;
+use App\Http\Controllers\Admin\MailSettingController;
+use App\Http\Controllers\Admin\PlanController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+
+    Route::get('/dealers', [DealerController::class, 'index'])->name('dealers.index');
+    Route::get('/dealers/create', [DealerController::class, 'create'])->name('dealers.create');
+    Route::post('/dealers', [DealerController::class, 'store'])->name('dealers.store');
+    Route::get('/dealers/{dealer}/edit', [DealerController::class, 'edit'])->whereNumber('dealer')->name('dealers.edit');
+    Route::put('/dealers/{dealer}', [DealerController::class, 'update'])->whereNumber('dealer')->name('dealers.update');
+    Route::patch('/dealers/{dealer}/archive', [DealerController::class, 'archive'])->whereNumber('dealer')->name('dealers.archive');
+    Route::patch('/dealers/{dealer}/restore', [DealerController::class, 'restore'])->whereNumber('dealer')->name('dealers.restore');
+    Route::post('/dealers/{dealer}/users/{user}/impersonate', [ImpersonationController::class, 'store'])
+        ->whereNumber(['dealer', 'user'])
+        ->name('dealers.impersonate');
+
+    Route::get('/plans', [PlanController::class, 'index'])->name('plans.index');
+    Route::get('/plans/create', [PlanController::class, 'create'])->name('plans.create');
+    Route::post('/plans', [PlanController::class, 'store'])->name('plans.store');
+    Route::get('/plans/{plan}/edit', [PlanController::class, 'edit'])->whereNumber('plan')->name('plans.edit');
+    Route::put('/plans/{plan}', [PlanController::class, 'update'])->whereNumber('plan')->name('plans.update');
+
+    Route::get('/email-settings', [MailSettingController::class, 'edit'])->name('mail-settings.edit');
+    Route::put('/email-settings', [MailSettingController::class, 'update'])->name('mail-settings.update');
 });

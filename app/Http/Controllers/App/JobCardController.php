@@ -46,7 +46,6 @@ final class JobCardController extends Controller
         $workCategories = JobCardWorkCategory::query()
             ->select(['id', 'name'])
             ->where('status', '!=', 'deleted')
-            ->where('legacy_dealer_id', '=', 0)
             ->orderBy('name')
             ->orderBy('id')
             ->get();

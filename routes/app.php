@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
 use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\CostController;
@@ -36,6 +37,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::post('/impersonation/stop', [AdminImpersonationController::class, 'destroy'])
+        ->name('impersonation.stop');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');

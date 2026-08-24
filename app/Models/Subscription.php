@@ -12,6 +12,7 @@ class Subscription extends LegacyModel
     protected function casts(): array
     {
         return [
+            'cancelled_at' => 'datetime',
             'trial_end' => 'datetime',
             'period_start' => 'datetime',
             'period_end' => 'datetime',

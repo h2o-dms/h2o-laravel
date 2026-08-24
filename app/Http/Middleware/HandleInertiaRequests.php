@@ -81,6 +81,15 @@ class HandleInertiaRequests extends Middleware
                         : [],
                 ] : null,
                 'can' => [
+                    'admin_view_dealers' => $area === 'admin'
+                        && $user
+                        && $user->hasAdminPermission('dealers.view'),
+                    'admin_manage_plans' => $area === 'admin'
+                        && $user
+                        && $user->hasAdminPermission('plans.manage'),
+                    'admin_manage_mail' => $area === 'admin'
+                        && $user
+                        && $user->hasAdminPermission('mail.manage'),
                     'view_contacts' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Contact::class),
@@ -178,6 +187,10 @@ class HandleInertiaRequests extends Middleware
                 'id' => $dealer->getKey(),
                 'name' => $dealer->name,
                 'currency' => $dealer->currency,
+            ] : null,
+            'impersonation' => $area === 'app' && $request->session()->has('impersonator_admin_id') ? [
+                'active' => true,
+                'stop_url' => route('app.impersonation.stop'),
             ] : null,
             'locale' => [
                 'timezone' => config('h2o.display_timezone'),

@@ -16,13 +16,15 @@ trait CreatesTenantTestSchema
             $table->string('name');
             $table->json('address')->nullable();
             $table->string('email')->unique();
+            $table->string('reply_to_name')->nullable();
+            $table->string('reply_to_email')->nullable();
             $table->string('contact_number');
             $table->string('status')->default('active');
             $table->json('invoice')->nullable();
             $table->json('quote')->nullable();
             $table->string('currency', 3)->nullable();
             $table->integer('part_sale_tolerance')->default(0);
-            $table->unsignedBigInteger('subscription_id')->default(0);
+            $table->unsignedBigInteger('subscription_id')->nullable();
             $table->integer('price_check')->default(15);
             $table->integer('lifts')->default(0);
             $table->string('ready_for_sale')->default('no');
@@ -38,6 +40,7 @@ trait CreatesTenantTestSchema
         Schema::create('users', function (Blueprint $table): void {
             $table->id();
             $table->string('name');
+            $table->string('admin_name')->nullable();
             $table->string('email')->unique();
             $table->string('password');
             $table->boolean('password_reset_required')->default(false);
@@ -67,6 +70,34 @@ trait CreatesTenantTestSchema
             $table->foreignId('archived_by_user_id')->nullable();
             $table->timestamp('password_reset_at')->nullable();
             $table->foreignId('password_reset_by_user_id')->nullable();
+        });
+
+        Schema::create('mail_settings', function (Blueprint $table): void {
+            $table->id();
+            $table->boolean('enabled')->default(false);
+            $table->string('mailer', 35)->default('smtp');
+            $table->string('host')->nullable();
+            $table->unsignedSmallInteger('port')->default(587);
+            $table->string('scheme', 20)->nullable();
+            $table->string('username')->nullable();
+            $table->text('password')->nullable();
+            $table->string('from_name');
+            $table->string('from_address');
+            $table->foreignId('updated_by_user_id')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('admin_audit_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('actor_user_id')->nullable();
+            $table->foreignId('dealer_id')->nullable();
+            $table->string('action', 100);
+            $table->string('subject_type', 100)->nullable();
+            $table->unsignedBigInteger('subject_id')->nullable();
+            $table->json('metadata')->nullable();
+            $table->string('ip_address', 45)->nullable();
+            $table->string('user_agent', 500)->nullable();
+            $table->timestamp('created_at')->nullable();
         });
 
         Schema::create('views', function (Blueprint $table): void {
@@ -290,9 +321,12 @@ trait CreatesTenantTestSchema
             $table->id();
             $table->string('product');
             $table->string('nickname')->nullable();
+            $table->text('description')->nullable();
+            $table->json('features')->nullable();
             $table->string('interval')->nullable();
             $table->decimal('amount', 10, 2)->default(0);
             $table->string('currency', 5)->default('eur');
+            $table->string('status', 35)->default('active');
         });
 
         Schema::create('subscriptions', function (Blueprint $table): void {
@@ -302,6 +336,8 @@ trait CreatesTenantTestSchema
             $table->timestamp('trial_end')->nullable();
             $table->timestamp('period_start')->nullable();
             $table->timestamp('period_end')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
+            $table->text('notes')->nullable();
             $table->foreignId('dealer_id');
         });
 

@@ -109,6 +109,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(Integration::class, 'dealer_id', 'id');
     }
 
+    public function adminAuditLogs(): HasMany
+    {
+        return $this->hasMany(AdminAuditLog::class, 'dealer_id', 'id');
+    }
+
     public function jobCardDocuments(): HasMany
     {
         return $this->hasMany(JobCardDocument::class, 'dealer_id', 'id');

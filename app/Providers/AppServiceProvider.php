@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Auth\LegacyUserProvider;
+use App\Mail\CentralMailSettings;
 use App\Models\AppliedCost;
 use App\Models\Category;
 use App\Models\Contact;
@@ -65,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->app->booted(fn () => $this->app->make(CentralMailSettings::class)->apply());
+
         Relation::enforceMorphMap([
             'vehicle' => Vehicle::class,
             'sale' => Sale::class,

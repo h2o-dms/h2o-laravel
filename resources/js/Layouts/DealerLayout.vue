@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CarFront, CircleCheck, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, PackageSearch, Percent, PlugZap, ReceiptText, ShoppingCart, SlidersHorizontal, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CarFront, CircleCheck, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -299,6 +299,19 @@ const copyTemporaryPassword = async (): Promise<void> => {
 
             <main class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
                 <div class="mx-auto w-full max-w-[1600px]">
+                    <div
+                        v-if="page.props.impersonation?.active"
+                        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
+                        role="status"
+                    >
+                        <div>
+                            <div class="font-bold">Backoffice impersonation active</div>
+                            <div class="mt-0.5 text-xs text-amber-800">Actions are performed with this dealer user's permissions and are audit logged.</div>
+                        </div>
+                        <Link :href="page.props.impersonation.stop_url" method="post" as="button" class="h2o-button-secondary bg-white">
+                            <RotateCcw :size="17" /> Return to backoffice
+                        </Link>
+                    </div>
                     <div
                         v-if="page.props.flash.status"
                         class="mb-5 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800"
