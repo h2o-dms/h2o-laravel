@@ -8,6 +8,7 @@ use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealerInfoController;
 use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\IntegrationController;
+use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
@@ -35,6 +36,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
