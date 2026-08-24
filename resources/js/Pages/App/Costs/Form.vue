@@ -14,6 +14,7 @@ interface CostFormData {
     description: string;
     category: string;
     default_amount: string;
+    is_internal_warranty: boolean;
     vat_rate: string;
     xero_code: string;
 }
@@ -35,6 +36,7 @@ const form = useForm<CostFormData>({
     description: props.cost?.description ?? '',
     category: props.cost?.category ?? 'reconditioning',
     default_amount: props.cost?.default_amount ?? '0.00',
+    is_internal_warranty: props.cost?.is_internal_warranty ?? false,
     vat_rate: props.cost?.vat_rate ?? '0.00',
     xero_code: props.cost?.xero_code ?? '',
 });
@@ -135,6 +137,14 @@ const submit = (): void => {
                         >
                         <div v-if="form.errors.xero_code" class="mt-1 text-sm text-red-600">{{ form.errors.xero_code }}</div>
                     </div>
+
+                    <label class="flex items-start gap-3 rounded-md border border-slate-200 bg-slate-50 p-4">
+                        <input v-model="form.is_internal_warranty" type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-700">
+                        <span>
+                            <span class="block text-sm font-semibold text-slate-800">Internal warranty cost</span>
+                            <span class="mt-0.5 block text-xs text-slate-500">Classify this item for internal warranty reporting and future profitability calculations.</span>
+                        </span>
+                    </label>
 
                     <div class="sm:col-span-2">
                         <label for="cost-description" class="mb-1.5 block text-sm font-semibold text-slate-700">Description</label>

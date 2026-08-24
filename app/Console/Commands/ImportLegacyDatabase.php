@@ -69,6 +69,7 @@ class ImportLegacyDatabase extends Command
     private array $legacyColumnOverrides = [
         'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
         'sys_dealer_conversations_users.userId' => 'user_id',
+        'sys_dealer_costs.costInternalWarranty' => 'is_internal_warranty',
         'sys_dealer_job_cards.jobClosedPipeline' => 'job_card_work_category_id',
         'sys_dealer_job_cards.jobPipeline' => 'job_card_pipeline_id',
         'sys_dealer_job_cards.jobType' => 'legacy_type_id',
@@ -1040,6 +1041,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_include_in_tax_report_to_vat_types_table.php');
         $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');
         $paths[] = $this->requiredMigrationPath('*_add_sale_costs_to_sales_extras_table.php');
+        $paths[] = $this->requiredMigrationPath('*_add_internal_warranty_flag_to_costs_table.php');
 
         return $paths;
     }

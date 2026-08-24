@@ -13,6 +13,10 @@ class AppliedCost extends LegacyModel
 
     public $timestamps = true;
 
+    protected $attributes = [
+        'is_internal_warranty_snapshot' => false,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -20,6 +24,7 @@ class AppliedCost extends LegacyModel
             'created_at' => 'datetime',
             'date_applied' => 'datetime',
             'gross_amount' => 'decimal:2',
+            'is_internal_warranty_snapshot' => 'boolean',
             'reversed_at' => 'datetime',
             'updated_at' => 'datetime',
             'vat' => 'decimal:2',

@@ -664,6 +664,7 @@ trait CreatesTenantTestSchema
             $table->decimal('default_amount', 10, 2);
             $table->decimal('vat_rate', 5, 2);
             $table->string('xero_code')->nullable();
+            $table->boolean('is_internal_warranty')->default(false);
             $table->timestamps();
         });
 
@@ -683,6 +684,7 @@ trait CreatesTenantTestSchema
             $table->string('cost_name_snapshot')->nullable();
             $table->string('cost_category_key_snapshot', 35)->default('other');
             $table->string('cost_category_snapshot')->nullable();
+            $table->boolean('is_internal_warranty_snapshot')->default(false);
             $table->text('cost_description_snapshot')->nullable();
             $table->string('xero_code_snapshot')->nullable();
             $table->foreignId('created_by_user_id')->nullable();

@@ -16,6 +16,7 @@ interface CostOption {
     name: string;
     category: string;
     default_amount: string;
+    is_internal_warranty: boolean;
     vat_rate: string;
 }
 
@@ -103,7 +104,7 @@ const submit = (): void => {
                         <label for="applied-cost-item" class="mb-1.5 block text-sm font-semibold text-slate-700">Cost item</label>
                         <select id="applied-cost-item" v-model="form.cost_id" required class="h2o-field w-full">
                             <option v-for="cost in costs" :key="cost.id" :value="cost.id">
-                                {{ cost.category }} / {{ cost.name }}
+                                {{ cost.category }} / {{ cost.name }}{{ cost.is_internal_warranty ? ' (Internal warranty)' : '' }}
                             </option>
                         </select>
                         <div v-if="form.errors.cost_id" class="mt-1 text-sm text-red-600">{{ form.errors.cost_id }}</div>

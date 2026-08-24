@@ -50,6 +50,7 @@ class AppliedCostManagementTest extends TestCase
             'name' => 'Valeting',
             'description' => 'Full vehicle valet',
             'default_amount' => '100.00',
+            'is_internal_warranty' => true,
             'vat_rate' => '23.00',
             'xero_code' => '320',
         ]);
@@ -73,15 +74,21 @@ class AppliedCostManagementTest extends TestCase
         self::assertSame('Valeting', $appliedCost->cost_name_snapshot);
         self::assertSame('reconditioning', $appliedCost->cost_category_key_snapshot);
         self::assertSame('Reconditioning', $appliedCost->cost_category_snapshot);
+        self::assertTrue($appliedCost->is_internal_warranty_snapshot);
         self::assertSame('Full vehicle valet', $appliedCost->cost_description_snapshot);
         self::assertSame('320', $appliedCost->xero_code_snapshot);
         self::assertSame($user->id, $appliedCost->created_by_user_id);
         self::assertSame($vehicle->id, $appliedCost->vehicle_id);
         self::assertSame($dealer->id, $appliedCost->dealer_id);
 
-        $cost->update(['name' => 'Renamed catalog item', 'vat_rate' => '13.50']);
+        $cost->update([
+            'name' => 'Renamed catalog item',
+            'is_internal_warranty' => false,
+            'vat_rate' => '13.50',
+        ]);
 
         self::assertSame('Valeting', $appliedCost->refresh()->cost_name_snapshot);
+        self::assertTrue($appliedCost->is_internal_warranty_snapshot);
         self::assertSame('23.00', $appliedCost->vat_rate);
     }
 
@@ -220,6 +227,7 @@ class AppliedCostManagementTest extends TestCase
             'cost_name_snapshot' => $cost->name,
             'cost_category_key_snapshot' => $cost->category_key->value,
             'cost_category_snapshot' => $cost->category,
+            'is_internal_warranty_snapshot' => $cost->is_internal_warranty,
             'cost_description_snapshot' => $cost->description,
             'xero_code_snapshot' => $cost->xero_code,
             'created_by_user_id' => $user->id,

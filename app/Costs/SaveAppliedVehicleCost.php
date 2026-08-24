@@ -56,6 +56,7 @@ final class SaveAppliedVehicleCost
                 'cost_name_snapshot' => $cost->name,
                 'cost_category_key_snapshot' => $cost->category_key->value,
                 'cost_category_snapshot' => $cost->category_key->label(),
+                'is_internal_warranty_snapshot' => $cost->is_internal_warranty,
                 'cost_description_snapshot' => $cost->description,
                 'xero_code_snapshot' => $cost->xero_code,
                 'updated_by_user_id' => $user->getKey(),

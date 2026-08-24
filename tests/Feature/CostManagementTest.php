@@ -87,6 +87,7 @@ class CostManagementTest extends TestCase
                 'description' => '  Registration administration  ',
                 'category' => CostCategory::TaxesAndCharges->value,
                 'default_amount' => '125.50',
+                'is_internal_warranty' => true,
                 'vat_rate' => '23.00',
                 'xero_code' => '404',
             ])
@@ -98,6 +99,7 @@ class CostManagementTest extends TestCase
         self::assertSame('Registration fee', $cost->name);
         self::assertSame(CostCategory::TaxesAndCharges, $cost->category_key);
         self::assertSame('Taxes & Charges', $cost->category);
+        self::assertTrue($cost->is_internal_warranty);
         self::assertSame('0.00', $cost->vat_rate);
         self::assertSame('404', $cost->xero_code);
 
@@ -107,6 +109,7 @@ class CostManagementTest extends TestCase
                 'description' => '',
                 'category' => CostCategory::Administration->value,
                 'default_amount' => '150.00',
+                'is_internal_warranty' => false,
                 'vat_rate' => '23.00',
                 'xero_code' => '999',
             ])
@@ -115,6 +118,7 @@ class CostManagementTest extends TestCase
 
         $cost->refresh();
         self::assertSame(CostCategory::Administration, $cost->category_key);
+        self::assertFalse($cost->is_internal_warranty);
         self::assertNull($cost->xero_code);
         self::assertSame('23.00', $cost->vat_rate);
     }

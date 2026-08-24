@@ -21,6 +21,7 @@ final class AppliedCostData
             'category_label' => $appliedCost->cost_category_snapshot
                 ?: $appliedCost->cost?->category
                 ?: CostCategory::Other->label(),
+            'is_internal_warranty' => $appliedCost->is_internal_warranty_snapshot,
             'description' => $appliedCost->description_line,
             'net_amount' => $appliedCost->amount,
             'vat_rate' => $appliedCost->vat_rate,

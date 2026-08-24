@@ -154,6 +154,7 @@ final class AppliedCostController extends Controller
                 'name' => $cost->name,
                 'category' => $cost->category_key->label(),
                 'default_amount' => $cost->default_amount,
+                'is_internal_warranty' => $cost->is_internal_warranty,
                 'vat_rate' => $cost->vat_rate,
             ])
             ->all();

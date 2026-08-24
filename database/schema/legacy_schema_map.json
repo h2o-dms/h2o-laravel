@@ -288,7 +288,8 @@
                 "costDescription": "description",
                 "costDefaultAmount": "default_amount",
                 "costVATRate": "vat_rate",
-                "costXeroCode": "xero_code"
+                "costXeroCode": "xero_code",
+                "costInternalWarranty": "is_internal_warranty"
             },
             "auto_increment_column": "costId"
         },

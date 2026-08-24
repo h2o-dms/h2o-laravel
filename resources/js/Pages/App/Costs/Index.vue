@@ -16,6 +16,7 @@ interface CostRow {
     category: string;
     category_label: string;
     default_amount: string;
+    is_internal_warranty: boolean;
     vat_rate: string;
     xero_code: string | null;
     status: 'active' | 'archived';
@@ -187,6 +188,7 @@ const restoreCost = (cost: CostRow): void => {
                         <tr v-for="cost in costs.data" :key="cost.id" class="hover:bg-h2o-50/40">
                             <td class="px-5 py-4">
                                 <div class="font-semibold text-slate-900">{{ cost.name }}</div>
+                                <div v-if="cost.is_internal_warranty" class="mt-1 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800">Internal warranty</div>
                                 <div class="mt-0.5 max-w-md truncate text-xs text-slate-500">{{ cost.description || 'No description' }}</div>
                             </td>
                             <td class="px-5 py-4">
@@ -249,6 +251,7 @@ const restoreCost = (cost: CostRow): void => {
                         <div class="min-w-0">
                             <div class="truncate font-semibold text-slate-900">{{ cost.name }}</div>
                             <div class="mt-1 text-xs font-semibold text-h2o-800">{{ cost.category_label }}</div>
+                            <div v-if="cost.is_internal_warranty" class="mt-1 text-[11px] font-bold text-amber-700">Internal warranty</div>
                         </div>
                         <div class="whitespace-nowrap font-bold text-slate-900">{{ formatMoney(cost.default_amount) }}</div>
                     </div>

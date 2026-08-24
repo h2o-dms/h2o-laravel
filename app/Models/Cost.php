@@ -15,11 +15,16 @@ class Cost extends LegacyModel
 
     public $timestamps = true;
 
+    protected $attributes = [
+        'is_internal_warranty' => false,
+    ];
+
     protected function casts(): array
     {
         return [
             'category_key' => CostCategory::class,
             'default_amount' => 'decimal:2',
+            'is_internal_warranty' => 'boolean',
             'vat_rate' => 'decimal:2',
         ];
     }

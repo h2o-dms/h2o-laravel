@@ -184,6 +184,7 @@ interface InvoiceDetails {
 
 interface AppliedCost {
     id: number;
+    is_internal_warranty: boolean;
     name: string;
     category: string;
     category_label: string;
@@ -862,6 +863,7 @@ const hideBrokenImage = (event: Event): void => {
                                     <td class="px-5 py-4">
                                         <div class="font-semibold text-slate-900">{{ cost.name }}</div>
                                         <div class="mt-0.5 text-xs text-h2o-800">{{ cost.category_label }}</div>
+                                        <div v-if="cost.is_internal_warranty" class="mt-1 text-[11px] font-bold text-amber-700">Internal warranty</div>
                                         <div v-if="cost.description" class="mt-1 max-w-sm text-xs text-slate-500">{{ cost.description }}</div>
                                     </td>
                                     <td class="whitespace-nowrap px-5 py-4 text-slate-600">
