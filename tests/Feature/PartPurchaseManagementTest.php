@@ -6,7 +6,9 @@ use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\Part;
 use App\Models\PartExtra;
+use App\Models\PartInventoryMovement;
 use App\Models\PartPurchase;
+use App\Models\PartPurchaseLine;
 use App\Models\User;
 use App\Parts\PartMovementType;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -87,12 +89,14 @@ class PartPurchaseManagementTest extends TestCase
         $purchase = PartPurchase::query()->sole();
         $line = $purchase->lines()->sole();
 
+        self::assertNull($purchase->credited_purchase_id);
         self::assertSame('25.00', $purchase->net_total);
         self::assertSame('5.75', $purchase->vat_total);
         self::assertSame('30.75', $purchase->gross_total);
         self::assertSame('2.500', $line->qty);
         self::assertSame('10.00', $line->unit_cost_net);
         self::assertSame('5.75', $line->vat_amount);
+        self::assertNull($line->credited_purchase_line_id);
         self::assertSame('4.500', $part->refresh()->stock);
         self::assertSame($supplier->id, $part->last_supplier_id);
         self::assertSame('10.00', $part->extra->refresh()->cost_price);
@@ -104,54 +108,107 @@ class PartPurchaseManagementTest extends TestCase
             'source_id' => $purchase->id,
             'source_line_id' => $line->id,
         ]);
+        self::assertSame(1, PartInventoryMovement::query()
+            ->where('source_type', 'part_purchase')
+            ->where('source_id', $purchase->id)
+            ->where('source_line_id', $line->id)
+            ->count());
     }
 
-    public function test_linked_supplier_credit_note_reduces_stock_without_changing_last_cost(): void
+    public function test_linked_supplier_credit_note_persists_sources_and_posts_one_return_per_line(): void
     {
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'parts advisor');
         $supplier = $this->supplier($dealer);
-        $part = $this->part($dealer, stock: '5.000', cost: '12.00');
+        $firstPart = $this->part($dealer, stock: '5.000', cost: '12.00');
+        $secondPart = $this->part($dealer, stock: '5.000', cost: '20.00');
 
         $this->actingAs($user)->post(route('app.part-purchases.store'), [
-            ...$this->validDocument($supplier, $part),
-            'lines' => [[
-                'part_id' => $part->id,
-                'qty' => '3.000',
-                'unit_cost_net' => '10.00',
-                'vat_rate' => '23.00',
-                'additional_description' => '',
-                'credited_purchase_line_id' => null,
-            ]],
+            ...$this->validDocument($supplier, $firstPart),
+            'lines' => [
+                [
+                    'part_id' => $firstPart->id,
+                    'qty' => '3.000',
+                    'unit_cost_net' => '10.00',
+                    'vat_rate' => '23.00',
+                    'additional_description' => '',
+                    'credited_purchase_line_id' => null,
+                ],
+                [
+                    'part_id' => $secondPart->id,
+                    'qty' => '4.000',
+                    'unit_cost_net' => '15.00',
+                    'vat_rate' => '23.00',
+                    'additional_description' => '',
+                    'credited_purchase_line_id' => null,
+                ],
+            ],
         ])->assertSessionHasNoErrors();
 
         $invoice = PartPurchase::query()->sole();
-        $invoiceLine = $invoice->lines()->sole();
-        self::assertSame('8.000', $part->refresh()->stock);
+        $invoiceLines = $invoice->lines()->get()->keyBy('part_id');
 
         $this->actingAs($user)->post(route('app.part-purchases.store'), [
-            ...$this->validDocument($supplier, $part),
+            ...$this->validDocument($supplier, $firstPart),
             'type' => 'credit_note',
             'supplier_reference' => 'CN-001',
             'credited_purchase_id' => $invoice->id,
-            'lines' => [[
-                'part_id' => $part->id,
-                'qty' => '1.500',
-                'unit_cost_net' => '10.00',
-                'vat_rate' => '23.00',
-                'additional_description' => 'Returned to supplier',
-                'credited_purchase_line_id' => $invoiceLine->id,
-            ]],
+            'lines' => [
+                [
+                    'part_id' => $firstPart->id,
+                    'qty' => '1.500',
+                    'unit_cost_net' => '10.00',
+                    'vat_rate' => '23.00',
+                    'additional_description' => 'Returned to supplier',
+                    'credited_purchase_line_id' => $invoiceLines[$firstPart->id]->id,
+                ],
+                [
+                    'part_id' => $secondPart->id,
+                    'qty' => '2.000',
+                    'unit_cost_net' => '15.00',
+                    'vat_rate' => '23.00',
+                    'additional_description' => '',
+                    'credited_purchase_line_id' => $invoiceLines[$secondPart->id]->id,
+                ],
+            ],
         ])->assertSessionHasNoErrors();
 
         $credit = PartPurchase::query()->where('type', 'credit_note')->sole();
+        $creditLines = $credit->lines()->get()->keyBy('part_id');
+
         self::assertSame($invoice->id, $credit->credited_purchase_id);
-        self::assertSame('18.45', $credit->gross_total);
-        self::assertSame('6.500', $part->refresh()->stock);
-        self::assertSame('10.00', $part->extra->refresh()->cost_price);
+        self::assertSame($invoiceLines[$firstPart->id]->id, $creditLines[$firstPart->id]->credited_purchase_line_id);
+        self::assertSame($invoiceLines[$secondPart->id]->id, $creditLines[$secondPart->id]->credited_purchase_line_id);
+        self::assertSame('6.500', $firstPart->refresh()->stock);
+        self::assertSame('7.000', $secondPart->refresh()->stock);
+        self::assertSame('10.00', $firstPart->extra->refresh()->cost_price);
+        self::assertSame('15.00', $secondPart->extra->refresh()->cost_price);
+
+        $returnMovements = PartInventoryMovement::query()
+            ->where('source_type', 'part_supplier_credit_note')
+            ->where('source_id', $credit->id)
+            ->get();
+
+        self::assertCount(2, $returnMovements);
+        foreach ($creditLines as $creditLine) {
+            self::assertSame(1, $returnMovements
+                ->where('source_line_id', $creditLine->id)
+                ->where('movement_type', PartMovementType::SupplierReturn)
+                ->count());
+        }
         $this->assertDatabaseHas('part_inventory_movements', [
+            'part_id' => $firstPart->id,
             'movement_type' => PartMovementType::SupplierReturn->value,
             'quantity' => '-1.500',
+            'source_id' => $credit->id,
+            'source_line_id' => $creditLines[$firstPart->id]->id,
+        ]);
+        $this->assertDatabaseHas('part_inventory_movements', [
+            'part_id' => $secondPart->id,
+            'movement_type' => PartMovementType::SupplierReturn->value,
+            'quantity' => '-2.000',
+            'source_id' => $credit->id,
+            'source_line_id' => $creditLines[$secondPart->id]->id,
         ]);
     }
 
@@ -183,54 +240,196 @@ class PartPurchaseManagementTest extends TestCase
         self::assertSame('7.50', $part->fresh()->extra->cost_price);
     }
 
-    public function test_credit_note_cannot_exceed_source_quantity_or_available_stock(): void
+    public function test_credit_note_requires_purchase_and_line_sources_without_mutation(): void
     {
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'parts advisor');
         $supplier = $this->supplier($dealer);
-        $part = $this->part($dealer, stock: '1.000');
-        $invoice = $this->postedPurchase($dealer, $supplier);
-        $sourceLine = $invoice->lines()->create([
-            'part_id' => $part->id,
-            'part_code_snapshot' => $part->code,
-            'description_snapshot' => $part->name,
-            'qty' => '1.000',
-            'unit_cost_net' => '10.00',
-            'vat_rate' => '23.00',
-            'net_amount' => '10.00',
-            'vat_amount' => '2.30',
-            'gross_amount' => '12.30',
-        ]);
+        $part = $this->part($dealer, stock: '5.000', cost: '12.00');
 
-        $this->actingAs($user)->post(route('app.part-purchases.store'), [
-            ...$this->validDocument($supplier, $part),
+        $purchaseCount = PartPurchase::query()->count();
+        $lineCount = PartPurchaseLine::query()->count();
+        $movementCount = PartInventoryMovement::query()->count();
+
+        $this->actingAs($user)
+            ->post(route('app.part-purchases.store'), $this->creditDocument($supplier, $part))
+            ->assertSessionHasErrors([
+                'credited_purchase_id',
+                'lines.0.credited_purchase_line_id',
+            ]);
+
+        $this->assertPostingStateUnchanged(
+            $part,
+            '5.000',
+            '12.00',
+            $purchaseCount,
+            $lineCount,
+            $movementCount,
+        );
+
+        $invoice = $this->postedPurchase($dealer, $supplier);
+        $this->purchaseLine($invoice, $part, '3.000');
+        $purchaseCount = PartPurchase::query()->count();
+        $lineCount = PartPurchaseLine::query()->count();
+
+        $this->actingAs($user)
+            ->post(route('app.part-purchases.store'), $this->creditDocument(
+                $supplier,
+                $part,
+                $invoice->id,
+            ))
+            ->assertSessionHasErrors('lines.0.credited_purchase_line_id');
+
+        $this->assertPostingStateUnchanged(
+            $part,
+            '5.000',
+            '12.00',
+            $purchaseCount,
+            $lineCount,
+            $movementCount,
+        );
+    }
+
+    public function test_credit_sources_must_match_the_posted_dealer_invoice_supplier_part_and_line(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'parts advisor');
+        $supplier = $this->supplier($dealer);
+        $otherSupplier = $this->supplier($dealer, ['name' => 'Other Supplier Ltd']);
+        $foreignSupplier = $this->supplier($otherDealer);
+        $part = $this->part($dealer, stock: '5.000', cost: '12.00');
+        $otherPart = $this->part($dealer, stock: '5.000', cost: '8.00');
+        $foreignPart = $this->part($otherDealer, stock: '5.000', cost: '9.00');
+
+        $invoice = $this->postedPurchase($dealer, $supplier);
+        $sourceLine = $this->purchaseLine($invoice, $part, '3.000');
+        $otherInvoice = $this->postedPurchase($dealer, $supplier, ['supplier_reference' => 'SUP-OTHER']);
+        $otherInvoiceLine = $this->purchaseLine($otherInvoice, $part, '3.000');
+        $otherSupplierInvoice = $this->postedPurchase($dealer, $otherSupplier);
+        $otherSupplierLine = $this->purchaseLine($otherSupplierInvoice, $part, '3.000');
+        $foreignInvoice = $this->postedPurchase($otherDealer, $foreignSupplier);
+        $foreignLine = $this->purchaseLine($foreignInvoice, $foreignPart, '3.000');
+        $nonInvoice = $this->postedPurchase($dealer, $supplier, ['type' => 'credit_note']);
+        $nonInvoiceLine = $this->purchaseLine($nonInvoice, $part, '3.000');
+        $notPostedInvoice = $this->postedPurchase($dealer, $supplier, [
+            'status' => 'cancelled',
+            'posted_at' => null,
+        ]);
+        $notPostedLine = $this->purchaseLine($notPostedInvoice, $part, '3.000');
+
+        $invalidCredits = [
+            [
+                $this->creditDocument($supplier, $part, $foreignInvoice->id, $foreignLine->id),
+                'credited_purchase_id',
+            ],
+            [
+                $this->creditDocument($supplier, $part, $nonInvoice->id, $nonInvoiceLine->id),
+                'credited_purchase_id',
+            ],
+            [
+                $this->creditDocument($supplier, $part, $notPostedInvoice->id, $notPostedLine->id),
+                'credited_purchase_id',
+            ],
+            [
+                $this->creditDocument($supplier, $part, $otherSupplierInvoice->id, $otherSupplierLine->id),
+                'credited_purchase_id',
+            ],
+            [
+                $this->creditDocument($supplier, $part, $invoice->id, $otherInvoiceLine->id),
+                'lines.0.credited_purchase_line_id',
+            ],
+            [
+                $this->creditDocument($supplier, $otherPart, $invoice->id, $sourceLine->id),
+                'lines.0.credited_purchase_line_id',
+            ],
+            [
+                $this->creditDocument($supplier, $foreignPart, $invoice->id, $sourceLine->id),
+                'lines.0.part_id',
+            ],
+        ];
+        $purchaseCount = PartPurchase::query()->count();
+        $lineCount = PartPurchaseLine::query()->count();
+        $movementCount = PartInventoryMovement::query()->count();
+
+        foreach ($invalidCredits as [$payload, $errorKey]) {
+            $this->actingAs($user)
+                ->post(route('app.part-purchases.store'), $payload)
+                ->assertSessionHasErrors($errorKey);
+        }
+
+        $this->assertPostingStateUnchanged(
+            $part,
+            '5.000',
+            '12.00',
+            $purchaseCount,
+            $lineCount,
+            $movementCount,
+        );
+    }
+
+    public function test_credit_note_cannot_exceed_aggregate_source_quantity_or_available_stock(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'parts advisor');
+        $supplier = $this->supplier($dealer);
+        $part = $this->part($dealer, stock: '5.000', cost: '12.00');
+        $invoice = $this->postedPurchase($dealer, $supplier);
+        $sourceLine = $this->purchaseLine($invoice, $part, '3.000');
+        $priorCredit = $this->postedPurchase($dealer, $supplier, [
             'type' => 'credit_note',
             'credited_purchase_id' => $invoice->id,
-            'lines' => [[
-                'part_id' => $part->id,
-                'qty' => '1.500',
-                'unit_cost_net' => '10.00',
-                'vat_rate' => '23.00',
-                'additional_description' => '',
-                'credited_purchase_line_id' => $sourceLine->id,
-            ]],
-        ])->assertSessionHasErrors('lines.0.qty');
+            'supplier_reference' => 'CN-PRIOR',
+        ]);
+        $this->purchaseLine($priorCredit, $part, '2.000', $sourceLine->id);
 
-        $this->actingAs($user)->post(route('app.part-purchases.store'), [
-            ...$this->validDocument($supplier, $part),
-            'type' => 'credit_note',
-            'credited_purchase_id' => null,
-            'lines' => [[
-                'part_id' => $part->id,
-                'qty' => '1.500',
-                'unit_cost_net' => '10.00',
-                'vat_rate' => '23.00',
-                'additional_description' => '',
-                'credited_purchase_line_id' => null,
-            ]],
-        ])->assertSessionHasErrors('lines.0.qty');
+        $purchaseCount = PartPurchase::query()->count();
+        $lineCount = PartPurchaseLine::query()->count();
+        $movementCount = PartInventoryMovement::query()->count();
 
-        self::assertSame('1.000', $part->refresh()->stock);
+        $this->actingAs($user)
+            ->post(route('app.part-purchases.store'), $this->creditDocument(
+                $supplier,
+                $part,
+                $invoice->id,
+                $sourceLine->id,
+                '1.001',
+            ))
+            ->assertSessionHasErrors('lines.0.qty');
+
+        $this->assertPostingStateUnchanged(
+            $part,
+            '5.000',
+            '12.00',
+            $purchaseCount,
+            $lineCount,
+            $movementCount,
+        );
+
+        $lowStockPart = $this->part($dealer, stock: '1.000', cost: '7.00');
+        $lowStockInvoice = $this->postedPurchase($dealer, $supplier);
+        $lowStockSourceLine = $this->purchaseLine($lowStockInvoice, $lowStockPart, '2.000');
+        $purchaseCount = PartPurchase::query()->count();
+        $lineCount = PartPurchaseLine::query()->count();
+
+        $this->actingAs($user)
+            ->post(route('app.part-purchases.store'), $this->creditDocument(
+                $supplier,
+                $lowStockPart,
+                $lowStockInvoice->id,
+                $lowStockSourceLine->id,
+                '1.500',
+            ))
+            ->assertSessionHasErrors('lines.0.qty');
+
+        $this->assertPostingStateUnchanged(
+            $lowStockPart,
+            '1.000',
+            '7.00',
+            $purchaseCount,
+            $lineCount,
+            $movementCount,
+        );
     }
 
     public function test_documents_are_read_only_and_cross_dealer_records_are_hidden(): void
@@ -243,7 +442,12 @@ class PartPurchaseManagementTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('app.part-purchases.show', $purchase))
-            ->assertOk();
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/PartPurchases/Show')
+                ->where(
+                    'actions.credit_note_url',
+                    route('app.part-purchases.credit-note', $purchase),
+                ));
 
         $this->actingAs($user)
             ->get(route('app.part-purchases.show', $otherPurchase))
@@ -316,6 +520,68 @@ class PartPurchaseManagementTest extends TestCase
             'posted_at' => now(),
             ...$attributes,
         ]);
+    }
+
+    private function purchaseLine(
+        PartPurchase $purchase,
+        Part $part,
+        string $quantity,
+        ?int $creditedPurchaseLineId = null,
+    ): PartPurchaseLine {
+        $net = (float) $quantity * 10;
+        $vat = $net * 0.23;
+
+        return $purchase->lines()->create([
+            'part_id' => $part->id,
+            'credited_purchase_line_id' => $creditedPurchaseLineId,
+            'part_code_snapshot' => $part->code,
+            'description_snapshot' => $part->name,
+            'qty' => $quantity,
+            'unit_cost_net' => '10.00',
+            'vat_rate' => '23.00',
+            'net_amount' => number_format($net, 2, '.', ''),
+            'vat_amount' => number_format($vat, 2, '.', ''),
+            'gross_amount' => number_format($net + $vat, 2, '.', ''),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function creditDocument(
+        Contact $supplier,
+        Part $part,
+        ?int $creditedPurchaseId = null,
+        ?int $creditedPurchaseLineId = null,
+        string $quantity = '1.000',
+    ): array {
+        return [
+            ...$this->validDocument($supplier, $part),
+            'type' => 'credit_note',
+            'supplier_reference' => 'CN-001',
+            'credited_purchase_id' => $creditedPurchaseId,
+            'lines' => [[
+                'part_id' => $part->id,
+                'qty' => $quantity,
+                'unit_cost_net' => '10.00',
+                'vat_rate' => '23.00',
+                'additional_description' => '',
+                'credited_purchase_line_id' => $creditedPurchaseLineId,
+            ]],
+        ];
+    }
+
+    private function assertPostingStateUnchanged(
+        Part $part,
+        string $stock,
+        string $cost,
+        int $purchaseCount,
+        int $lineCount,
+        int $movementCount,
+    ): void {
+        $this->assertDatabaseCount('parts_purchases', $purchaseCount);
+        $this->assertDatabaseCount('parts_purchases_lines', $lineCount);
+        $this->assertDatabaseCount('part_inventory_movements', $movementCount);
+        self::assertSame($stock, $part->refresh()->stock);
+        self::assertSame($cost, $part->extra->refresh()->cost_price);
     }
 
     private function dealerUser(Dealer $dealer, string $accessLevel): User

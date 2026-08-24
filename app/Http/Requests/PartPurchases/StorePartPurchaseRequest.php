@@ -3,8 +3,11 @@
 namespace App\Http\Requests\PartPurchases;
 
 use App\Models\PartPurchase;
+use App\Models\PartPurchaseLine;
+use App\Parts\DecimalQuantity;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 final class StorePartPurchaseRequest extends FormRequest
 {
@@ -54,10 +57,12 @@ final class StorePartPurchaseRequest extends FormRequest
             'supplier_reference' => ['required', 'string', 'max:255'],
             'document_date' => ['required', 'date_format:Y-m-d'],
             'credited_purchase_id' => [
-                'nullable',
+                'exclude_unless:type,credit_note',
+                'required',
                 'integer',
                 Rule::exists('parts_purchases', 'id')->where(fn ($query) => $query
                     ->where('dealer_id', $dealerId)
+                    ->where('supplier_id', (int) $this->input('supplier_id'))
                     ->where('type', 'invoice')
                     ->where('status', 'posted')),
             ],
@@ -79,10 +84,104 @@ final class StorePartPurchaseRequest extends FormRequest
             'lines.*.vat_rate' => ['required', 'decimal:0,2', 'min:0', 'max:100'],
             'lines.*.additional_description' => ['nullable', 'string', 'max:1000'],
             'lines.*.credited_purchase_line_id' => [
-                'nullable',
+                'exclude_unless:type,credit_note',
+                'required',
                 'integer',
-                Rule::exists('parts_purchases_lines', 'id'),
+                Rule::exists('parts_purchases_lines', 'id')->where(fn ($query) => $query
+                    ->where('purchase_id', (int) $this->input('credited_purchase_id'))),
             ],
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            if ($validator->errors()->isNotEmpty()
+                || $this->input('type') !== 'credit_note') {
+                return;
+            }
+
+            $creditedPurchase = PartPurchase::query()
+                ->forDealer((int) $this->user()?->dealer_id)
+                ->where('supplier_id', $this->integer('supplier_id'))
+                ->where('type', 'invoice')
+                ->where('status', 'posted')
+                ->find($this->integer('credited_purchase_id'));
+
+            if ($creditedPurchase === null) {
+                $validator->errors()->add(
+                    'credited_purchase_id',
+                    'Select a posted supplier invoice for this supplier.',
+                );
+
+                return;
+            }
+
+            $submittedLines = collect($this->input('lines'));
+            $sourceLines = PartPurchaseLine::query()
+                ->where('purchase_id', $creditedPurchase->getKey())
+                ->whereIn(
+                    'id',
+                    $submittedLines->pluck('credited_purchase_line_id')->map(
+                        static fn (mixed $id): int => (int) $id,
+                    ),
+                )
+                ->get()
+                ->keyBy('id');
+            $requestedBySourceLine = [];
+            $indexesBySourceLine = [];
+
+            foreach ($submittedLines as $index => $lineData) {
+                $sourceLineId = (int) $lineData['credited_purchase_line_id'];
+                $sourceLine = $sourceLines->get($sourceLineId);
+
+                if ($sourceLine === null
+                    || (int) $sourceLine->part_id !== (int) $lineData['part_id']) {
+                    $validator->errors()->add(
+                        "lines.{$index}.credited_purchase_line_id",
+                        'The selected source line does not belong to this supplier invoice.',
+                    );
+
+                    continue;
+                }
+
+                $requestedBySourceLine[$sourceLineId] = ($requestedBySourceLine[$sourceLineId] ?? 0)
+                    + DecimalQuantity::thousandths((string) $lineData['qty']);
+                $indexesBySourceLine[$sourceLineId][] = $index;
+            }
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $alreadyCredited = PartPurchaseLine::query()
+                ->whereIn('credited_purchase_line_id', array_keys($requestedBySourceLine))
+                ->whereHas('purchase', fn ($query) => $query
+                    ->where('type', 'credit_note')
+                    ->where('status', 'posted'))
+                ->get(['credited_purchase_line_id', 'qty'])
+                ->groupBy('credited_purchase_line_id')
+                ->map(fn ($lines): int => $lines->sum(
+                    static fn (PartPurchaseLine $line): int => DecimalQuantity::thousandths($line->qty),
+                ));
+
+            foreach ($requestedBySourceLine as $sourceLineId => $requested) {
+                $sourceQuantity = abs(DecimalQuantity::thousandths(
+                    $sourceLines->get($sourceLineId)->qty,
+                ));
+                $remaining = $sourceQuantity - ($alreadyCredited->get($sourceLineId) ?? 0);
+
+                if ($requested <= $remaining) {
+                    continue;
+                }
+
+                foreach ($indexesBySourceLine[$sourceLineId] as $index) {
+                    $validator->errors()->add(
+                        "lines.{$index}.qty",
+                        'The credit quantity exceeds the uncredited quantity on the supplier invoice.',
+                    );
+                }
+            }
+        });
     }
 }

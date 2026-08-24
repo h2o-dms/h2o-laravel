@@ -98,7 +98,6 @@ const purchaseRow = (row: object): PurchaseRow => row as PurchaseRow;
                 <p class="mt-1 text-sm text-slate-500">Posted supplier invoices and credit notes with inventory movements.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Link href="/app/parts/purchases/create?type=credit_note" class="h2o-button-secondary"><ReceiptText :size="18" /> Supplier credit note</Link>
                 <Link href="/app/parts/purchases/create" class="h2o-button-primary"><Plus :size="18" /> Buy parts</Link>
             </div>
         </div>

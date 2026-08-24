@@ -48,9 +48,16 @@ final class PostPartPurchase
             $supplier = Contact::query()
                 ->where('dealer_id', $dealerId)
                 ->whereIn('status', ['active', 'contact'])
+                ->whereIn('type', ['supplier', 'both'])
                 ->lockForUpdate()
                 ->findOrFail($data['supplier_id']);
             $creditedPurchase = $this->creditedPurchase($data, $dealerId, $type, $supplier);
+            $resolvedLines = $this->resolveLines(
+                $data['lines'],
+                $dealerId,
+                $type,
+                $creditedPurchase,
+            );
 
             $purchase = PartPurchase::query()->create([
                 'document_date' => $data['document_date'],
@@ -79,26 +86,16 @@ final class PostPartPurchase
             $netTotal = 0;
             $vatTotal = 0;
 
-            foreach ($data['lines'] as $index => $lineData) {
-                $part = Part::query()
-                    ->forDealer($dealerId)
-                    ->where('status', 'active')
-                    ->with('extra')
-                    ->lockForUpdate()
-                    ->findOrFail($lineData['part_id']);
-                $quantity = DecimalQuantity::thousandths($lineData['qty']);
+            foreach ($resolvedLines as $index => $resolvedLine) {
+                $lineData = $resolvedLine['data'];
+                $part = $resolvedLine['part'];
+                $quantity = $resolvedLine['quantity'];
+                $creditedLineId = $resolvedLine['credited_line_id'];
                 $unitNet = DecimalMoney::cents($lineData['unit_cost_net']);
                 $vatRate = DecimalMoney::rateBasisPoints($lineData['vat_rate']);
                 $lineNet = $this->multiplyMoneyByQuantity($unitNet, $quantity);
                 $lineVat = DecimalMoney::percentage($lineNet, $vatRate);
                 $unitVat = DecimalMoney::percentage($unitNet, $vatRate);
-                $creditedLineId = $this->validateCreditedLine(
-                    $creditedPurchase,
-                    $lineData['credited_purchase_line_id'] ?? null,
-                    $part,
-                    $quantity,
-                    $index,
-                );
 
                 $line = $purchase->lines()->create([
                     'part_id' => $part->getKey(),
@@ -175,58 +172,134 @@ final class PostPartPurchase
         PartPurchaseType $type,
         Contact $supplier,
     ): ?PartPurchase {
-        $id = (int) ($data['credited_purchase_id'] ?? 0);
-
-        if ($type !== PartPurchaseType::CreditNote || $id === 0) {
+        if ($type !== PartPurchaseType::CreditNote) {
             return null;
         }
 
-        return PartPurchase::query()
+        $source = PartPurchase::query()
             ->forDealer($dealerId)
             ->where('type', PartPurchaseType::Invoice->value)
             ->where('status', 'posted')
             ->where('supplier_id', $supplier->getKey())
             ->lockForUpdate()
-            ->findOrFail($id);
+            ->find($data['credited_purchase_id'] ?? null);
+
+        if ($source === null) {
+            throw ValidationException::withMessages([
+                'credited_purchase_id' => 'Select a posted supplier invoice for this supplier.',
+            ]);
+        }
+
+        return $source;
     }
 
-    private function validateCreditedLine(
+    /**
+     * @param  array<int, array<string, mixed>>  $lines
+     * @return array<int, array{data:array<string, mixed>,part:Part,quantity:int,credited_line_id:?int}>
+     */
+    private function resolveLines(
+        array $lines,
+        int $dealerId,
+        PartPurchaseType $type,
         ?PartPurchase $creditedPurchase,
-        mixed $creditedLineId,
-        Part $part,
-        int $quantity,
-        int $index,
-    ): ?int {
-        if ($creditedPurchase === null || ! $creditedLineId) {
-            return null;
-        }
-
-        $sourceLine = PartPurchaseLine::query()
-            ->where('purchase_id', $creditedPurchase->getKey())
-            ->where('part_id', $part->getKey())
+    ): array {
+        $partIds = collect($lines)
+            ->map(static fn (array $line): int => (int) ($line['part_id'] ?? 0))
+            ->unique()
+            ->sort()
+            ->values();
+        $parts = Part::query()
+            ->forDealer($dealerId)
+            ->where('status', 'active')
+            ->whereIn('id', $partIds)
+            ->with('extra')
+            ->orderBy('id')
             ->lockForUpdate()
-            ->find($creditedLineId);
+            ->get()
+            ->keyBy('id');
+        $resolved = [];
 
-        if ($sourceLine === null) {
-            throw ValidationException::withMessages([
-                "lines.{$index}.credited_purchase_line_id" => 'The selected source line does not belong to this supplier invoice.',
-            ]);
+        foreach ($lines as $index => $lineData) {
+            $part = $parts->get((int) ($lineData['part_id'] ?? 0));
+
+            if ($part === null) {
+                throw ValidationException::withMessages([
+                    "lines.{$index}.part_id" => 'The selected part is invalid.',
+                ]);
+            }
+
+            $resolved[$index] = [
+                'data' => $lineData,
+                'part' => $part,
+                'quantity' => DecimalQuantity::thousandths($lineData['qty']),
+                'credited_line_id' => null,
+            ];
         }
+
+        if ($type !== PartPurchaseType::CreditNote) {
+            return $resolved;
+        }
+
+        $sourceLineIds = collect($lines)
+            ->map(static fn (array $line): int => (int) ($line['credited_purchase_line_id'] ?? 0))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+        $sourceLines = PartPurchaseLine::query()
+            ->where('purchase_id', $creditedPurchase?->getKey())
+            ->whereIn('id', $sourceLineIds)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+        $requestedBySourceLine = [];
+        $indexesBySourceLine = [];
+
+        foreach ($resolved as $index => &$resolvedLine) {
+            $sourceLineId = (int) ($resolvedLine['data']['credited_purchase_line_id'] ?? 0);
+            $sourceLine = $sourceLines->get($sourceLineId);
+
+            if ($sourceLine === null
+                || (int) $sourceLine->part_id !== (int) $resolvedLine['part']->getKey()) {
+                throw ValidationException::withMessages([
+                    "lines.{$index}.credited_purchase_line_id" => 'The selected source line does not belong to this supplier invoice.',
+                ]);
+            }
+
+            $resolvedLine['credited_line_id'] = (int) $sourceLine->getKey();
+            $requestedBySourceLine[$sourceLineId] = ($requestedBySourceLine[$sourceLineId] ?? 0)
+                + $resolvedLine['quantity'];
+            $indexesBySourceLine[$sourceLineId][] = $index;
+        }
+        unset($resolvedLine);
 
         $alreadyCredited = PartPurchaseLine::query()
-            ->where('credited_purchase_line_id', $sourceLine->getKey())
-            ->whereHas('purchase', fn ($query) => $query->where('status', 'posted'))
-            ->sum('qty');
-        $remaining = abs(DecimalQuantity::thousandths($sourceLine->qty))
-            - DecimalQuantity::thousandths((string) $alreadyCredited);
+            ->whereIn('credited_purchase_line_id', array_keys($requestedBySourceLine))
+            ->whereHas('purchase', fn ($query) => $query
+                ->where('dealer_id', $dealerId)
+                ->where('type', PartPurchaseType::CreditNote->value)
+                ->where('status', 'posted'))
+            ->get(['credited_purchase_line_id', 'qty'])
+            ->groupBy('credited_purchase_line_id')
+            ->map(fn ($creditLines): int => $creditLines->sum(
+                static fn (PartPurchaseLine $line): int => DecimalQuantity::thousandths($line->qty),
+            ));
 
-        if ($quantity > $remaining) {
-            throw ValidationException::withMessages([
-                "lines.{$index}.qty" => 'The credit quantity exceeds the uncredited quantity on the supplier invoice.',
-            ]);
+        foreach ($requestedBySourceLine as $sourceLineId => $requested) {
+            $sourceQuantity = abs(DecimalQuantity::thousandths($sourceLines->get($sourceLineId)->qty));
+            $remaining = $sourceQuantity - ($alreadyCredited->get($sourceLineId) ?? 0);
+
+            if ($requested > $remaining) {
+                $index = $indexesBySourceLine[$sourceLineId][0];
+
+                throw ValidationException::withMessages([
+                    "lines.{$index}.qty" => 'The credit quantity exceeds the uncredited quantity on the supplier invoice.',
+                ]);
+            }
         }
 
-        return (int) $sourceLine->getKey();
+        return $resolved;
     }
 
     private function multiplyMoneyByQuantity(int $unitCents, int $quantityThousandths): int
