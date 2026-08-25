@@ -93,6 +93,11 @@ class JobCard extends LegacyModel
         return $this->hasMany(ScheduleEntry::class, 'job_id', 'id');
     }
 
+    public function technicianTimeLogs(): HasMany
+    {
+        return $this->hasMany(ScheduleTimeLog::class, 'job_card_id', 'id');
+    }
+
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id', 'id');

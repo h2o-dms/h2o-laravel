@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\JobCards\JobCardData;
+use App\JobCards\JobCardDocumentData;
 use App\JobCards\SaveJobCard;
+use App\JobCards\TechnicianTimerManager;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -52,9 +54,13 @@ final class JobCardController extends Controller
     {
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('view', $jobCard);
+        $jobCard->load('jobCardDocuments.createdBy');
 
         return Inertia::render('App/JobCards/Show', [
-            'job_card' => JobCardData::forShow($jobCard),
+            'job_card' => [
+                ...JobCardData::forShow($jobCard),
+                'documents' => JobCardDocumentData::collection($jobCard),
+            ],
             'actions' => [
                 'edit_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.edit', $jobCard)
@@ -67,12 +73,18 @@ final class JobCardController extends Controller
                 'email_estimate_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.email-estimate', $jobCard)
                     : null,
+                'document_upload_url' => Gate::allows('update', $jobCard)
+                    ? route('app.job-cards.documents.store', $jobCard)
+                    : null,
             ],
         ]);
     }
 
-    public function sendToTechnician(int $jobCard, UserNotificationPublisher $notifications): RedirectResponse
-    {
+    public function sendToTechnician(
+        int $jobCard,
+        UserNotificationPublisher $notifications,
+        TechnicianTimerManager $timers,
+    ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('update', $jobCard);
         $technicianIds = collect([$jobCard->extra?->technician_id])
@@ -91,6 +103,7 @@ final class JobCardController extends Controller
             'sent_to_technician' => true,
             'send_to_technician_date' => now('UTC'),
         ]);
+        $timers->reopenCompletedAssignments($jobCard, $technicianIds);
 
         User::query()
             ->where('dealer_id', $jobCard->dealer_id)

@@ -989,7 +989,7 @@ SQL);
 CREATE TABLE `schedule_time_logs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
   `user_id` int(11) NOT NULL,
-  `event_id` int(11) NOT NULL,
+  `job_card_id` int(11) NOT NULL,
   `start` timestamp NOT NULL DEFAULT current_timestamp(),
   `end` datetime DEFAULT NULL,
   `updated_by_id` int(11) NOT NULL,

@@ -16,6 +16,7 @@ use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\JobCardController;
+use App\Http\Controllers\App\JobCardDocumentController;
 use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
@@ -38,6 +39,7 @@ use App\Http\Controllers\App\SoldStockController;
 use App\Http\Controllers\App\StockListController;
 use App\Http\Controllers\App\TechnicianHoursController;
 use App\Http\Controllers\App\TechnicianJobCardController;
+use App\Http\Controllers\App\TechnicianJobCardTimerController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\UserNotificationController;
 use App\Http\Controllers\App\VatRateController;
@@ -104,6 +106,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('jobCard')->name('job-cards.print-estimate');
     Route::post('/service/job-cards/{jobCard}/email-estimate', [JobCardController::class, 'emailEstimate'])
         ->whereNumber('jobCard')->name('job-cards.email-estimate');
+    Route::post('/service/job-cards/{jobCard}/documents', [JobCardDocumentController::class, 'store'])
+        ->whereNumber('jobCard')->name('job-cards.documents.store');
+    Route::get('/service/job-cards/{jobCard}/documents/{document}', [JobCardDocumentController::class, 'download'])
+        ->whereNumber(['jobCard', 'document'])->name('job-cards.documents.download');
+    Route::delete('/service/job-cards/{jobCard}/documents/{document}', [JobCardDocumentController::class, 'destroy'])
+        ->whereNumber(['jobCard', 'document'])->name('job-cards.documents.destroy');
 
     Route::get('/technician/job-cards', [TechnicianJobCardController::class, 'index'])
         ->name('technician.job-cards.index');
@@ -111,6 +119,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('jobCard')->name('technician.job-cards.show');
     Route::put('/technician/job-cards/{jobCard}', [TechnicianJobCardController::class, 'update'])
         ->whereNumber('jobCard')->name('technician.job-cards.update');
+    Route::patch('/technician/job-cards/{jobCard}/timer', TechnicianJobCardTimerController::class)
+        ->whereNumber('jobCard')->name('technician.job-cards.timer');
 
     Route::get('/sold-stock', SoldStockController::class)->name('sold-stock.index');
     Route::get('/vehicle-sales/customer-matches', [VehicleSaleController::class, 'customerMatches'])

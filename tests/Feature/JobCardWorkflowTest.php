@@ -11,7 +11,10 @@ use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -302,6 +305,129 @@ class JobCardWorkflowTest extends TestCase
         );
     }
 
+    public function test_a_technician_can_switch_pause_and_complete_job_card_timers(): void
+    {
+        Carbon::setTestNow('2026-08-25 09:00:00 UTC');
+        $dealer = Dealer::factory()->create();
+        $advisor = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'service advisor',
+            'type' => 'service advisor',
+        ]);
+        $technician = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'technician',
+            'type' => 'technician',
+        ]);
+        $first = app(SaveJobCard::class)->handle($this->payload([
+            'registration' => '26-D-201',
+            'technician_id' => $technician->id,
+        ]), $advisor);
+        $second = app(SaveJobCard::class)->handle($this->payload([
+            'registration' => '26-D-202',
+            'technician_id' => $technician->id,
+            'schedules' => [[
+                'id' => null,
+                'user_id' => $technician->id,
+                'start' => '2026-08-25T10:00',
+                'length' => 60,
+                'details' => 'Bay 2',
+            ]],
+        ]), $advisor);
+
+        $this->actingAs($advisor)->patch(route('app.job-cards.send-to-technician', $first));
+        $this->actingAs($advisor)->patch(route('app.job-cards.send-to-technician', $second));
+        $this->actingAs($technician)->patch(route('app.technician.job-cards.timer', $first), [
+            'action' => 'start',
+        ])->assertSessionHasNoErrors();
+
+        Carbon::setTestNow('2026-08-25 09:12:00 UTC');
+        $this->actingAs($technician)->patch(route('app.technician.job-cards.timer', $second), [
+            'action' => 'start',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('schedule_time_logs', [
+            'job_card_id' => $first->id,
+            'user_id' => $technician->id,
+            'status' => 'paused',
+            'end' => '2026-08-25 09:12:00',
+        ]);
+        $this->assertDatabaseHas('schedule_time_logs', [
+            'job_card_id' => $second->id,
+            'user_id' => $technician->id,
+            'status' => 'in_progress',
+            'end' => null,
+        ]);
+        self::assertSame(1, Schema::getConnection()->table('schedule_time_logs')->whereNull('end')->count());
+
+        Carbon::setTestNow('2026-08-25 09:27:00 UTC');
+        $this->actingAs($technician)->patch(route('app.technician.job-cards.timer', $second), [
+            'action' => 'complete',
+        ])->assertRedirect(route('app.technician.job-cards.index'));
+
+        $this->assertDatabaseHas('schedule_time_logs', [
+            'job_card_id' => $second->id,
+            'status' => 'completed',
+            'end' => '2026-08-25 09:27:00',
+        ]);
+        $this->assertDatabaseHas('schedules', [
+            'job_id' => $second->id,
+            'user_id' => $technician->id,
+            'status' => 'completed',
+            'completed_by_id' => $technician->id,
+        ]);
+        $this->assertDatabaseHas('job_cards_logs', [
+            'job_card_id' => $second->id,
+            'event' => 'Technician completed work',
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $advisor->id,
+            'type' => 'job_card_technician_completed',
+        ]);
+        $this->actingAs($technician)
+            ->get(route('app.technician.job-cards.show', $second))
+            ->assertNotFound();
+    }
+
+    public function test_assigned_technicians_can_manage_private_job_card_documents(): void
+    {
+        Storage::fake('local');
+        $dealer = Dealer::factory()->create();
+        $advisor = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'service advisor',
+            'type' => 'service advisor',
+        ]);
+        $technician = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'technician',
+            'type' => 'technician',
+        ]);
+        $unassigned = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'technician',
+            'type' => 'technician',
+        ]);
+        $jobCard = app(SaveJobCard::class)->handle($this->payload([
+            'technician_id' => $technician->id,
+        ]), $advisor);
+        $this->actingAs($advisor)->patch(route('app.job-cards.send-to-technician', $jobCard));
+
+        $this->actingAs($technician)->post(route('app.job-cards.documents.store', $jobCard), [
+            'name' => 'Workshop inspection',
+            'file' => UploadedFile::fake()->create('inspection.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasNoErrors();
+
+        $document = $jobCard->jobCardDocuments()->firstOrFail();
+        Storage::disk('local')->assertExists($document->file);
+        $this->actingAs($technician)
+            ->get(route('app.job-cards.documents.download', [$jobCard, $document]))
+            ->assertOk();
+        $this->actingAs($unassigned)
+            ->get(route('app.job-cards.documents.download', [$jobCard, $document]))
+            ->assertNotFound();
+        $this->actingAs($technician)
+            ->delete(route('app.job-cards.documents.destroy', [$jobCard, $document]))
+            ->assertSessionHasNoErrors();
+        Storage::disk('local')->assertMissing($document->file);
+        $this->assertDatabaseMissing('job_cards_documents', ['id' => $document->id]);
+    }
+
     /** @param array<string, mixed> $overrides */
     private function payload(array $overrides = []): array
     {
@@ -432,6 +558,26 @@ class JobCardWorkflowTest extends TestCase
             $table->string('status')->default('active');
             $table->string('details')->nullable();
             $table->foreignId('completed_by_id')->nullable();
+        });
+        Schema::create('schedule_time_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            $table->foreignId('user_id');
+            $table->timestamp('start');
+            $table->timestamp('end')->nullable();
+            $table->foreignId('updated_by_id');
+            $table->string('status')->default('pending');
+        });
+        Schema::create('job_cards_documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            $table->string('name');
+            $table->string('file');
+            $table->string('mime')->nullable();
+            $table->integer('size')->nullable();
+            $table->timestamp('created')->nullable();
+            $table->foreignId('created_by_id')->nullable();
+            $table->foreignId('dealer_id');
         });
     }
 }

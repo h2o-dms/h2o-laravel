@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarClock, Car, Mail, Pencil, Printer, Send, UserRound, Wrench, X } from '@lucide/vue';
 import { ref } from 'vue';
+import JobCardDocumentsPanel, { type JobCardDocument } from '../../../Components/JobCardDocumentsPanel.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -13,9 +14,9 @@ interface JobCard {
     warranty_partner: string | null; claim_number: string | null; reference: string | null; instructions: string | null; instructions_text: string | null; job_description: string | null; advisor_notes: string | null;
     odometer: number | null; odometer_type: string | null; next_service: string | null; next_service_odometer: number | null; next_service_odometer_type: string | null;
     vehicle_engine: string; vehicle_fuel: string; technician_id: number | null; technician_name: string | null; sent_to_technician: boolean; sent_to_technician_at: string | null;
-    faults: string[]; lines: Line[]; schedules: Schedule[]; vehicle_detail: Record<string, string | null>; total_net: string; total_vat: string; is_closed: boolean;
+    faults: string[]; lines: Line[]; schedules: Schedule[]; documents: JobCardDocument[]; vehicle_detail: Record<string, string | null>; total_net: string; total_vat: string; is_closed: boolean;
 }
-const props = defineProps<{ job_card: JobCard; actions: { edit_url: string | null; send_to_technician_url: string | null; print_url: string; print_estimate_url: string; email_estimate_url: string | null } }>();
+const props = defineProps<{ job_card: JobCard; actions: { edit_url: string | null; send_to_technician_url: string | null; print_url: string; print_estimate_url: string; email_estimate_url: string | null; document_upload_url: string | null } }>();
 const page = usePage<AppPageProps>();
 const money = (value: string | number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(Number(value));
 const formatDateTime = (value: string): string => new Intl.DateTimeFormat('en-IE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -45,6 +46,8 @@ const sendEstimate = (): void => { if (props.actions.email_estimate_url) emailFo
         <section class="mt-5 grid gap-5 lg:grid-cols-2"><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold">Work scope</h2><dl class="mt-4 space-y-4 text-sm"><div v-if="job_card.instructions_text"><dt class="font-semibold text-slate-500">Customer instructions</dt><dd class="mt-1 whitespace-pre-wrap">{{ job_card.instructions_text }}</dd></div><div v-if="job_card.job_description"><dt class="font-semibold text-slate-500">Job description</dt><dd class="mt-1 whitespace-pre-wrap">{{ job_card.job_description }}</dd></div><div v-if="job_card.advisor_notes"><dt class="font-semibold text-slate-500">Advisor notes</dt><dd class="mt-1 whitespace-pre-wrap">{{ job_card.advisor_notes }}</dd></div><div v-if="!job_card.instructions_text&&!job_card.job_description&&!job_card.advisor_notes" class="text-slate-500">No work notes recorded.</div></dl></div><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold">Reported faults</h2><ul v-if="job_card.faults.length" class="mt-4 list-disc space-y-2 pl-5 text-sm"><li v-for="(fault,index) in job_card.faults" :key="index">{{ fault }}</li></ul><p v-else class="mt-4 text-sm text-slate-500">No faults recorded.</p></div></section>
 
         <section class="mt-5 rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b px-5 py-4"><CalendarClock :size="19" class="text-h2o-800" /><h2 class="font-bold">Technician appointments</h2></div><div v-if="job_card.schedules.length" class="grid gap-3 p-5 md:grid-cols-2 xl:grid-cols-3"><article v-for="entry in job_card.schedules" :key="entry.id" class="rounded-md border border-slate-200 p-4"><div class="font-bold">{{ entry.technician_name || 'Unknown technician' }}</div><div class="mt-1 text-sm text-slate-600">{{ formatDateTime(entry.start) }} · {{ entry.length }} minutes</div><div v-if="entry.details" class="mt-2 text-sm">{{ entry.details }}</div></article></div><p v-else class="p-5 text-sm text-slate-500">No technician appointments assigned.</p></section>
+
+        <div class="mt-5"><JobCardDocumentsPanel :documents="job_card.documents" :upload-url="actions.document_upload_url" /></div>
 
         <details class="mt-5 rounded-lg border border-slate-200 bg-white shadow-sm"><summary class="cursor-pointer px-5 py-4 font-bold">Workshop inspection and service details</summary><dl class="grid gap-4 border-t p-5 sm:grid-cols-2 lg:grid-cols-4"><template v-for="(label,key) in inspectionLabels" :key="key"><div v-if="job_card.vehicle_detail[key]"><dt class="text-xs font-bold uppercase text-slate-500">{{ label }}</dt><dd class="mt-1 text-sm font-semibold">{{ job_card.vehicle_detail[key] }}</dd></div></template><div v-if="job_card.odometer"><dt class="text-xs font-bold uppercase text-slate-500">Odometer</dt><dd class="mt-1 text-sm font-semibold">{{ job_card.odometer }} {{ job_card.odometer_type }}</dd></div><div v-if="job_card.next_service"><dt class="text-xs font-bold uppercase text-slate-500">Next service</dt><dd class="mt-1 text-sm font-semibold">{{ job_card.next_service }}</dd></div></dl></details>
 

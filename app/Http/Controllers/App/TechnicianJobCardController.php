@@ -5,9 +5,11 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\UpdateTechnicianJobCardRequest;
 use App\JobCards\JobCardData;
+use App\JobCards\JobCardDocumentData;
+use App\JobCards\TechnicianJobCardAccess;
+use App\JobCards\TechnicianTimerManager;
 use App\Models\JobCard;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -16,10 +18,10 @@ use Inertia\Response;
 
 final class TechnicianJobCardController extends Controller
 {
-    public function index(): Response
+    public function index(TechnicianJobCardAccess $access): Response
     {
         $technician = $this->technician();
-        $jobCards = $this->assigned($technician)
+        $jobCards = $access->query($technician)
             ->with(['extra', 'scheduleEntries' => fn ($query) => $query
                 ->where('status', 'active')
                 ->where('user_id', $technician->getKey())
@@ -47,25 +49,37 @@ final class TechnicianJobCardController extends Controller
         ]);
     }
 
-    public function show(int $jobCard): Response
-    {
+    public function show(
+        int $jobCard,
+        TechnicianJobCardAccess $access,
+        TechnicianTimerManager $timers,
+    ): Response {
         $technician = $this->technician();
-        $jobCard = $this->findAssigned($technician, $jobCard);
+        $jobCard = $this->findAssigned($access, $technician, $jobCard);
 
         return Inertia::render('App/Technician/JobCards/Show', [
             'job_card' => [
                 ...JobCardData::forShow($jobCard),
                 'work_carried_out' => $jobCard->carriedOutNotes->pluck('description')->values(),
                 'work_outstanding' => $jobCard->outstandingNotes->pluck('description')->filter()->values(),
+                'documents' => JobCardDocumentData::collection($jobCard),
             ],
-            'action' => route('app.technician.job-cards.update', $jobCard),
+            'actions' => [
+                'update_url' => route('app.technician.job-cards.update', $jobCard),
+                'timer_url' => route('app.technician.job-cards.timer', $jobCard),
+                'document_upload_url' => route('app.job-cards.documents.store', $jobCard),
+            ],
+            'timer' => $timers->state($jobCard, $technician),
         ]);
     }
 
-    public function update(UpdateTechnicianJobCardRequest $request, int $jobCard): RedirectResponse
-    {
+    public function update(
+        UpdateTechnicianJobCardRequest $request,
+        int $jobCard,
+        TechnicianJobCardAccess $access,
+    ): RedirectResponse {
         $technician = $this->technician();
-        $jobCard = $this->findAssigned($technician, $jobCard);
+        $jobCard = $this->findAssigned($access, $technician, $jobCard);
         abort_if(strtolower(trim((string) $jobCard->status)) === 'closed', 403);
         $data = $request->validated();
 
@@ -111,26 +125,12 @@ final class TechnicianJobCardController extends Controller
         return $user;
     }
 
-    private function assigned(User $technician): Builder
+    private function findAssigned(TechnicianJobCardAccess $access, User $technician, int $id): JobCard
     {
-        return JobCard::query()
-            ->where('dealer_id', $technician->dealer_id)
-            ->whereIn('status', ['active', 'awaiting approval'])
-            ->whereHas('extra', fn (Builder $query) => $query->where('sent_to_technician', true))
-            ->where(function (Builder $query) use ($technician): void {
-                $query->whereHas('extra', fn (Builder $query) => $query
-                    ->where('technician_id', $technician->getKey()))
-                    ->orWhereHas('scheduleEntries', fn (Builder $query) => $query
-                        ->where('status', 'active')
-                        ->where('user_id', $technician->getKey()));
-            });
-    }
-
-    private function findAssigned(User $technician, int $id): JobCard
-    {
-        return $this->assigned($technician)
+        return $access->query($technician)
             ->with([
                 'carriedOutNotes', 'contact', 'extra', 'jobCardFaults', 'outstandingNotes',
+                'jobCardDocuments.createdBy',
                 'jobCardLines' => fn ($query) => $query->orderBy('order')->orderBy('id'),
                 'pipeline', 'scheduleEntries.user', 'vehicle', 'vehicleDetail', 'warrantyPartner', 'workCategory',
             ])

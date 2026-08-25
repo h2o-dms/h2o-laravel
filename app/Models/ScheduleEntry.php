@@ -4,7 +4,6 @@ namespace App\Models;
 
 use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ScheduleEntry extends LegacyModel
 {
@@ -34,11 +33,6 @@ class ScheduleEntry extends LegacyModel
     public function jobCard(): BelongsTo
     {
         return $this->belongsTo(JobCard::class, 'job_id', 'id');
-    }
-
-    public function scheduleTimeLogs(): HasMany
-    {
-        return $this->hasMany(ScheduleTimeLog::class, 'event_id', 'id');
     }
 
     public function user(): BelongsTo

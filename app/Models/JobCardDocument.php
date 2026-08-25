@@ -8,6 +8,14 @@ class JobCardDocument extends LegacyModel
 {
     protected $table = 'job_cards_documents';
 
+    protected function casts(): array
+    {
+        return [
+            'created' => 'datetime',
+            'size' => 'integer',
+        ];
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id', 'id');

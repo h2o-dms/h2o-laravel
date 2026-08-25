@@ -1181,7 +1181,7 @@
             "columns": {
                 "timeId": "id",
                 "timeUser": "user_id",
-                "timeEvent": "event_id",
+                "timeEvent": "job_card_id",
                 "timeStart": "start",
                 "timeEnd": "end",
                 "timeUpdatedBy": "updated_by_id",

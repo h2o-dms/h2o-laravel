@@ -859,6 +859,30 @@ class ImportLegacyDatabase extends Command
     {
         $required = [
             [
+                'table' => 'schedule_time_logs',
+                'column' => 'job_card_id',
+                'references' => 'job_cards',
+                'references_column' => 'id',
+                'cleanup_action' => 'delete_orphan_rows',
+                'zero_value_rows' => 0,
+            ],
+            [
+                'table' => 'schedule_time_logs',
+                'column' => 'user_id',
+                'references' => 'users',
+                'references_column' => 'id',
+                'cleanup_action' => 'delete_orphan_rows',
+                'zero_value_rows' => 0,
+            ],
+            [
+                'table' => 'schedule_time_logs',
+                'column' => 'updated_by_id',
+                'references' => 'users',
+                'references_column' => 'id',
+                'cleanup_action' => 'delete_orphan_rows',
+                'zero_value_rows' => 0,
+            ],
+            [
                 'table' => 'targets',
                 'column' => 'dealer_id',
                 'references' => 'dealers',

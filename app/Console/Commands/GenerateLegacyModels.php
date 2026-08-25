@@ -86,7 +86,7 @@ class GenerateLegacyModels extends Command
         'lead_documents.lead_id' => ['table' => 'leads', 'relation' => 'lead', 'reverse' => 'leadDocuments'],
         'schedules.job_id' => ['table' => 'job_cards', 'relation' => 'jobCard'],
         'schedules.completed_by_id' => ['table' => 'users', 'relation' => 'completedBy', 'reverse' => 'completedSchedules'],
-        'schedule_time_logs.event_id' => ['table' => 'schedules', 'relation' => 'event'],
+        'schedule_time_logs.job_card_id' => ['table' => 'job_cards', 'relation' => 'jobCard'],
         'schedule_time_logs.updated_by_id' => ['table' => 'users', 'relation' => 'updatedBy', 'reverse' => 'updatedScheduleTimeLogs'],
         'leads.customer_id' => ['table' => 'contacts', 'relation' => 'customer'],
         'leads.salesperson_id' => ['table' => 'users', 'relation' => 'salesperson'],

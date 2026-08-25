@@ -8,9 +8,17 @@ class ScheduleTimeLog extends LegacyModel
 {
     protected $table = 'schedule_time_logs';
 
-    public function event(): BelongsTo
+    protected function casts(): array
     {
-        return $this->belongsTo(ScheduleEntry::class, 'event_id', 'id');
+        return [
+            'start' => 'datetime',
+            'end' => 'datetime',
+        ];
+    }
+
+    public function jobCard(): BelongsTo
+    {
+        return $this->belongsTo(JobCard::class, 'job_card_id', 'id');
     }
 
     public function updatedBy(): BelongsTo
