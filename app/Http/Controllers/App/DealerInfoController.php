@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\DealerInfo\DealerAssetStorage;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DealerInfo\UpdateDealerInfoRequest;
 use App\Models\Dealer;
@@ -13,14 +14,20 @@ use Inertia\Response;
 
 final class DealerInfoController extends Controller
 {
-    public function edit(DealerContext $dealerContext): Response
+    public function edit(DealerContext $dealerContext, DealerAssetStorage $assets): Response
     {
         $dealer = Dealer::query()->with('subscription.plan')->findOrFail($dealerContext->id());
         Gate::authorize('view', $dealer);
 
         return Inertia::render('App/DealerInfo/Edit', [
-            'dealer_info' => $this->data($dealer),
+            'dealer_info' => $this->data($dealer, $assets),
             'action' => route('app.dealer-info.update'),
+            'asset_actions' => [
+                'logo_store_url' => route('app.dealer-info.logo.store'),
+                'logo_delete_url' => route('app.dealer-info.logo.destroy'),
+                'invoice_details_store_url' => route('app.dealer-info.invoice-details.store'),
+                'invoice_details_delete_url' => route('app.dealer-info.invoice-details.destroy'),
+            ],
             'can_manage_system_fields' => request()->user()->isSuperAdmin(),
         ]);
     }
@@ -73,10 +80,12 @@ final class DealerInfoController extends Controller
     }
 
     /** @return array<string, mixed> */
-    private function data(Dealer $dealer): array
+    private function data(Dealer $dealer, DealerAssetStorage $assets): array
     {
         $address = is_array($dealer->address) ? $dealer->address : [];
         $depreciation = is_array($dealer->parts_depreciation) ? $dealer->parts_depreciation : [];
+        $logo = $assets->logo($dealer);
+        $invoiceDetails = $assets->invoiceDetails($dealer);
 
         return [
             'name' => $dealer->name,
@@ -96,6 +105,14 @@ final class DealerInfoController extends Controller
             ])->values()->all(),
             'invoice_footer' => $dealer->invoice['Footer Text'] ?? '',
             'quote_footer' => $dealer->quote['Footer Text'] ?? '',
+            'logo' => $logo ? [
+                'name' => $logo['name'],
+                'url' => route('app.dealer-info.logo'),
+            ] : null,
+            'invoice_details' => $invoiceDetails ? [
+                'name' => $invoiceDetails['name'],
+                'url' => route('app.dealer-info.invoice-details'),
+            ] : null,
             'price_check' => (int) $dealer->price_check,
             'lifts' => (int) $dealer->lifts,
             'ready_for_sale' => $dealer->ready_for_sale === 'yes',

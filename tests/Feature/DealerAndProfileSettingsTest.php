@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Dealer;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -64,6 +66,90 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->assertSame(25, $dealer->part_sale_tolerance);
         $this->assertSame('on', $dealer->tech_profile_data);
         $this->assertSame('2026-01-01', $dealer->active_period_start->format('Y-m-d'));
+    }
+
+    public function test_accounts_can_manage_dealer_logo_and_vehicle_invoice_details(): void
+    {
+        Storage::fake('local');
+
+        $dealer = Dealer::factory()->create([
+            'invoice' => ['Footer Text' => 'Keep this footer'],
+            'warranty_doc_path' => null,
+        ]);
+        $accounts = $this->dealerUser($dealer, 'accounts');
+
+        $this->actingAs($accounts)->post(route('app.dealer-info.logo.store'), [
+            'file' => UploadedFile::fake()->image('dealer-logo.png', 320, 180),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dealer->refresh();
+        $firstLogo = (string) $dealer->invoice['logo'];
+        $this->assertStringStartsWith("dealers/{$dealer->id}/dealer-info/logo/", $firstLogo);
+        $this->assertSame('Keep this footer', $dealer->invoice['Footer Text']);
+        Storage::disk('local')->assertExists($firstLogo);
+        $this->actingAs($accounts)->get(route('app.dealer-info.logo'))->assertOk();
+
+        $this->actingAs($accounts)->post(route('app.dealer-info.logo.store'), [
+            'file' => UploadedFile::fake()->image('replacement.webp', 320, 180),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dealer->refresh();
+        Storage::disk('local')->assertMissing($firstLogo);
+        Storage::disk('local')->assertExists((string) $dealer->invoice['logo']);
+
+        $this->actingAs($accounts)->post(route('app.dealer-info.invoice-details.store'), [
+            'file' => UploadedFile::fake()->create('invoice-details.pdf', 120, 'application/pdf'),
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $dealer->refresh();
+        $invoiceDetails = (string) $dealer->warranty_doc_path;
+        $this->assertStringStartsWith("dealers/{$dealer->id}/dealer-info/invoice-details/", $invoiceDetails);
+        Storage::disk('local')->assertExists($invoiceDetails);
+        $this->actingAs($accounts)->get(route('app.dealer-info.invoice-details'))->assertOk();
+
+        $this->actingAs($accounts)->delete(route('app.dealer-info.logo.destroy'))->assertRedirect();
+        $this->actingAs($accounts)->delete(route('app.dealer-info.invoice-details.destroy'))->assertRedirect();
+
+        $dealer->refresh();
+        $this->assertNull($dealer->invoice['logo']);
+        $this->assertNull($dealer->warranty_doc_path);
+        $this->assertSame('Keep this footer', $dealer->invoice['Footer Text']);
+        Storage::disk('local')->assertMissing($invoiceDetails);
+    }
+
+    public function test_transplanted_legacy_dealer_assets_remain_available(): void
+    {
+        Storage::fake('legacy_uploads');
+
+        $dealer = Dealer::factory()->create([
+            'invoice' => ['logo' => 'legacy-logo.png'],
+            'warranty_doc_path' => 'legacy-invoice-details.pdf',
+        ]);
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        Storage::disk('legacy_uploads')->put("sys_dealers/{$dealer->id}/legacy-logo.png", 'logo');
+        Storage::disk('legacy_uploads')->put("sys_dealers/{$dealer->id}/legacy-invoice-details.pdf", 'pdf');
+
+        $this->actingAs($accounts)->get(route('app.dealer-info.edit'))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('dealer_info.logo.name', 'legacy-logo.png')
+                ->where('dealer_info.invoice_details.name', 'legacy-invoice-details.pdf'));
+        $this->actingAs($accounts)->get(route('app.dealer-info.logo'))->assertOk();
+        $this->actingAs($accounts)->get(route('app.dealer-info.invoice-details'))->assertOk();
+    }
+
+    public function test_users_without_dealer_info_access_cannot_manage_assets(): void
+    {
+        Storage::fake('local');
+
+        $dealer = Dealer::factory()->create();
+        $salesExecutive = $this->dealerUser($dealer, 'sales executive');
+
+        $this->actingAs($salesExecutive)->post(route('app.dealer-info.logo.store'), [
+            'file' => UploadedFile::fake()->image('dealer-logo.png'),
+        ])->assertForbidden();
+        $this->actingAs($salesExecutive)->post(route('app.dealer-info.invoice-details.store'), [
+            'file' => UploadedFile::fake()->create('invoice-details.pdf', 20, 'application/pdf'),
+        ])->assertForbidden();
     }
 
     public function test_user_can_update_own_profile_favourites_and_password(): void

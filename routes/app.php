@@ -9,6 +9,7 @@ use App\Http\Controllers\App\ConversationMessageController;
 use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
+use App\Http\Controllers\App\DealerInfoAssetController;
 use App\Http\Controllers\App\DealerInfoController;
 use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
@@ -426,6 +427,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
 
     Route::get('/manage/dealer-info', [DealerInfoController::class, 'edit'])->name('dealer-info.edit');
     Route::put('/manage/dealer-info', [DealerInfoController::class, 'update'])->name('dealer-info.update');
+    Route::get('/manage/dealer-info/logo', [DealerInfoAssetController::class, 'logo'])->name('dealer-info.logo');
+    Route::post('/manage/dealer-info/logo', [DealerInfoAssetController::class, 'storeLogo'])->name('dealer-info.logo.store');
+    Route::delete('/manage/dealer-info/logo', [DealerInfoAssetController::class, 'destroyLogo'])->name('dealer-info.logo.destroy');
+    Route::get('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'invoiceDetails'])->name('dealer-info.invoice-details');
+    Route::post('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'storeInvoiceDetails'])->name('dealer-info.invoice-details.store');
+    Route::delete('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'destroyInvoiceDetails'])->name('dealer-info.invoice-details.destroy');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

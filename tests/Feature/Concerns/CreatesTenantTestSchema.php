@@ -30,6 +30,7 @@ trait CreatesTenantTestSchema
             $table->string('ready_for_sale')->default('no');
             $table->string('stock_balance')->default('no');
             $table->json('multi_address')->nullable();
+            $table->string('warranty_doc_path', 300)->nullable();
             $table->date('active_period_start')->nullable();
             $table->date('active_period_end')->nullable();
             $table->json('parts_depreciation')->nullable();
