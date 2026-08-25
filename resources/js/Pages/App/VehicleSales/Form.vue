@@ -18,7 +18,11 @@ interface SalePrefill { id:number; customer_id:number|null; customer_name:string
 const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;statuses:Status[];salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string}>();
 const page=usePage<AppPageProps>();
 const makeCharge=(value?:Partial<Charge>):Charge=>({key:crypto.randomUUID(),description:'',net_amount:'0.00',vat_type_id:null,vat_rate:'23.00',...value});
-const initialTradeVehicle=():TradeInVehicleFormData=>({...structuredClone(props.trade_in.vehicle),custom_fields:customFieldValues(props.trade_in.custom_fields)});
+const initialTradeVehicle=():TradeInVehicleFormData=>({
+    ...props.trade_in.vehicle,
+    import_data:{...(props.trade_in.vehicle.import_data||{})},
+    custom_fields:customFieldValues(props.trade_in.custom_fields),
+});
 const form=useForm({
     customer_id:props.sale?.customer_id||null as number|null,
     salesperson_id:props.sale?.salesperson_id||page.props.auth.user?.id||null as number|null,
