@@ -28,7 +28,7 @@ final class JobCardData
             'vehicle_vin' => $jobCard->vehicle_vin,
             'vehicle_engine' => $jobCard->vehicle_engine,
             'vehicle_fuel' => $jobCard->vehicle_fuel,
-            'date_first_reg' => $jobCard->date_first_reg,
+            'date_first_reg' => $jobCard->date_first_reg?->toDateString(),
             'previous_registration' => $jobCard->previous_registration,
             'date' => $jobCard->date?->clone()->setTimezone($timezone)->format('Y-m-d\TH:i'),
             'status' => strtolower(trim((string) $jobCard->status)),

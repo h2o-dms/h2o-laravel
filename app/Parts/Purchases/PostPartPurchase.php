@@ -118,7 +118,7 @@ final class PostPartPurchase
                     'credited_purchase_line_id' => $creditedLineId,
                     'part_code_snapshot' => $part->code,
                     'description_snapshot' => $part->name,
-                    'additional_description_snapshot' => $lineData['additional_description'] ?: null,
+                    'additional_description_snapshot' => $lineData['additional_description'] ?: $part->name,
                     'bin_number_snapshot' => $part->extra?->bin_number,
                     'qty' => DecimalQuantity::decimal($quantity),
                     'unit_cost_net' => DecimalMoney::decimal($unitNet),

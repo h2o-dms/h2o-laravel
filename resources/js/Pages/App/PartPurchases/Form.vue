@@ -53,8 +53,13 @@ const blankLine = (): PurchaseLine => ({
     key: nextKey++, part_id: null, part_code: '', part_name: '', qty: '1.000', max_qty: null,
     unit_cost_net: '0.00', vat_rate: props.vat_rates[0] ?? '23.00', additional_description: '', credited_purchase_line_id: null,
 });
-const initialLines = props.prefill?.lines.map((line) => ({ ...line, key: nextKey++ }))
-    ?? (props.initial_line ? [{ ...props.initial_line, key: nextKey++ }] : [blankLine()]);
+const makeLine = (line: Omit<PurchaseLine, 'key'>): PurchaseLine => ({
+    ...line,
+    key: nextKey++,
+    additional_description: line.additional_description || line.part_name,
+});
+const initialLines = props.prefill?.lines.map(makeLine)
+    ?? (props.initial_line ? [makeLine(props.initial_line)] : [blankLine()]);
 const today = new Date().toISOString().slice(0, 10);
 const form = useForm<FormData>({
     type: props.document_type,
@@ -121,6 +126,7 @@ const chooseSupplier = (supplier: SupplierMatch): void => {
 const queuePartSearch = (line: PurchaseLine): void => {
     line.part_id = null;
     line.part_name = '';
+    line.additional_description = '';
     const existingTimer = partTimers.get(line.key);
     if (existingTimer) clearTimeout(existingTimer);
     if (line.part_code.trim().length < 2) { partResults.value[line.key] = []; return; }
@@ -138,6 +144,7 @@ const choosePart = (line: PurchaseLine, part: PartMatch): void => {
     line.part_id = part.id;
     line.part_code = part.code;
     line.part_name = part.name;
+    line.additional_description = part.name;
     line.unit_cost_net = part.cost_price || '0.00';
     partResults.value[line.key] = [];
 };

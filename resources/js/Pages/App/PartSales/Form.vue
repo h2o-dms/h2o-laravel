@@ -25,11 +25,17 @@ const props = defineProps<{
     document_date: string;
 }>();
 const page = usePage<AppPageProps>();
-const makeLine = (line?: Partial<SaleLine>): SaleLine => ({
-    key: crypto.randomUUID(), part_id: null, part_code: '', part_name: '', quantity: '1.000', max_quantity: null,
-    unit_price_net: '0.00', discount_rate: '0.00', vat_rate: props.vat_rates[0] || '23.00',
-    additional_description: '', credited_part_sale_line_id: null, ...line,
-});
+const makeLine = (line?: Partial<SaleLine>): SaleLine => {
+    const value = {
+        key: crypto.randomUUID(), part_id: null, part_code: '', part_name: '', quantity: '1.000', max_quantity: null,
+        unit_price_net: '0.00', discount_rate: '0.00', vat_rate: props.vat_rates[0] || '23.00',
+        additional_description: '', credited_part_sale_line_id: null, ...line,
+    };
+
+    value.additional_description ||= value.part_name;
+
+    return value;
+};
 const startingLines = props.prefill?.lines.length
     ? props.prefill.lines.map((line) => makeLine(line))
     : [makeLine(props.initial_line || undefined)];
@@ -66,7 +72,7 @@ const chooseCustomer = (customer: CustomerMatch): void => {
 };
 const invalidateCustomer = (): void => { if (!props.prefill) form.customer_id = null; };
 const queuePartSearch = (line: SaleLine): void => {
-    line.part_id = null; line.part_name = '';
+    line.part_id = null; line.part_name = ''; line.additional_description = '';
     window.clearTimeout(partTimers.get(line.key));
     if (line.part_code.trim().length < 2) { partResults[line.key] = []; return; }
     partTimers.set(line.key, window.setTimeout(async () => {
@@ -75,7 +81,7 @@ const queuePartSearch = (line: SaleLine): void => {
     }, 220));
 };
 const choosePart = (line: SaleLine, part: PartMatch): void => {
-    line.part_id = part.id; line.part_code = part.code; line.part_name = part.name;
+    line.part_id = part.id; line.part_code = part.code; line.part_name = part.name; line.additional_description = part.name;
     line.unit_price_net = part.unit_price_net; line.vat_rate = part.vat_rate; partResults[line.key] = [];
 };
 const addLine = (): void => { form.lines.push(makeLine()); };

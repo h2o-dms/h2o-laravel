@@ -11,6 +11,17 @@ final class SaveJobCardRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $firstRegistration = trim((string) $this->input('date_first_reg'));
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}(?:T|\s)/', $firstRegistration) === 1) {
+            $firstRegistration = substr($firstRegistration, 0, 10);
+        }
+
+        $this->merge(['date_first_reg' => $firstRegistration]);
+    }
+
     /** @return array<string, mixed> */
     public function rules(): array
     {

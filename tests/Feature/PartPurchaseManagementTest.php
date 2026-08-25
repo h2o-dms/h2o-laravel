@@ -96,6 +96,7 @@ class PartPurchaseManagementTest extends TestCase
         self::assertSame('2.500', $line->qty);
         self::assertSame('10.00', $line->unit_cost_net);
         self::assertSame('5.75', $line->vat_amount);
+        self::assertSame('Batch A', $line->additional_description_snapshot);
         self::assertNull($line->credited_purchase_line_id);
         self::assertSame('4.500', $part->refresh()->stock);
         self::assertSame($supplier->id, $part->last_supplier_id);
@@ -113,6 +114,20 @@ class PartPurchaseManagementTest extends TestCase
             ->where('source_id', $purchase->id)
             ->where('source_line_id', $line->id)
             ->count());
+    }
+
+    public function test_blank_additional_description_falls_back_to_the_part_description(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'parts advisor');
+        $supplier = $this->supplier($dealer);
+        $part = $this->part($dealer);
+
+        $this->actingAs($user)
+            ->post(route('app.part-purchases.store'), $this->validDocument($supplier, $part))
+            ->assertSessionHasNoErrors();
+
+        self::assertSame($part->name, PartPurchase::query()->sole()->lines()->sole()->additional_description_snapshot);
     }
 
     public function test_linked_supplier_credit_note_persists_sources_and_posts_one_return_per_line(): void

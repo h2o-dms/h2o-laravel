@@ -61,7 +61,7 @@ final class SaveJobCard
                 'vehicle_vin' => $vehicle?->chassis ?: $this->nullableString($data['vehicle_vin'] ?? null),
                 'vehicle_engine' => $vehicle?->extra?->engine ?: $this->nullableString($data['vehicle_engine'] ?? null),
                 'vehicle_fuel' => $vehicle?->extra?->fuel ?: $this->nullableString($data['vehicle_fuel'] ?? null),
-                'date_first_reg' => $vehicle?->extra?->first_reg ?: ($data['date_first_reg'] ?? null),
+                'date_first_reg' => $vehicle?->extra?->first_reg?->toDateString() ?: ($data['date_first_reg'] ?? null),
                 'previous_registration' => $this->nullableString($data['previous_registration'] ?? null),
                 'date' => $this->toUtc((string) $data['date']),
                 'status' => $data['status'],
@@ -186,11 +186,12 @@ final class SaveJobCard
             $price = (float) $line['unit_price_net'];
             $discount = (float) $line['discount_rate'];
             $total = round($quantity * $price * (1 - $discount / 100), 2);
+            $description = trim((string) $item->name);
 
             return [
                 'item_id' => (int) $item->getKey(),
                 'item_type' => $line['item_type'],
-                'description' => trim((string) $line['description']),
+                'description' => $description,
                 'qty' => number_format($quantity, 2, '.', ''),
                 'price' => number_format($price, 2, '.', ''),
                 'vat' => number_format((float) $line['vat_rate'], 2, '.', ''),
@@ -199,7 +200,7 @@ final class SaveJobCard
                 'code' => $line['item_type'] === 'part' ? (string) $item->code : (string) $item->name,
                 'processed' => false,
                 'order' => $order,
-                'additional_description' => $this->nullableString($line['additional_description'] ?? null),
+                'additional_description' => $this->nullableString($line['additional_description'] ?? null) ?? $description,
             ];
         })->all();
     }

@@ -233,7 +233,7 @@ final class PartSaleController extends Controller
                             'unit_price_net' => $line->unit_price_net,
                             'discount_rate' => $line->discount_rate,
                             'vat_rate' => $line->vat_rate,
-                            'additional_description' => $line->additional_description_snapshot,
+                            'additional_description' => $line->additional_description_snapshot ?: $line->description_snapshot,
                             'credited_part_sale_line_id' => (int) $line->getKey(),
                         ];
                     })
@@ -266,7 +266,7 @@ final class PartSaleController extends Controller
                 'unit_price_net' => $initialPart->extra?->price ?? '0.00',
                 'discount_rate' => '0.00',
                 'vat_rate' => $initialPart->extra?->retail_vat ?? ($vatRates[0] ?? '23.00'),
-                'additional_description' => '',
+                'additional_description' => $initialPart->name,
                 'credited_part_sale_line_id' => null,
             ] : null,
             'action' => route('app.part-sales.store'),

@@ -73,6 +73,7 @@ class PartSaleManagementTest extends TestCase
         self::assertSame('8.28', $sale->vat_total);
         self::assertSame('44.28', $sale->gross_total);
         self::assertSame('7.25', $sale->lines->first()->unit_cost_net_snapshot);
+        self::assertSame('Counter order', $sale->lines->first()->additional_description_snapshot);
         self::assertSame('3.000', $part->refresh()->stock);
 
         $this->assertDatabaseHas('part_inventory_movements', [
@@ -86,6 +87,20 @@ class PartSaleManagementTest extends TestCase
             ->where('dealer_id', $dealer->id)
             ->where('family', 'invoice')
             ->value('next_number'));
+    }
+
+    public function test_blank_additional_description_falls_back_to_the_part_description(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'parts advisor');
+        $customer = $this->customer($dealer);
+        $part = $this->part($dealer, '5.000', '7.25');
+
+        $this->actingAs($user)
+            ->post(route('app.part-sales.store'), $this->validInvoice($customer, $part))
+            ->assertSessionHasNoErrors();
+
+        self::assertSame($part->name, PartSale::query()->sole()->lines()->sole()->additional_description_snapshot);
     }
 
     public function test_customer_credit_note_copies_original_fiscal_values_restores_stock_and_prevents_overcredit(): void

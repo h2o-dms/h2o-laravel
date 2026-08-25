@@ -134,7 +134,7 @@ final class JobCardController extends Controller
                 'vin' => $vehicle->chassis,
                 'engine' => $vehicle->extra?->engine,
                 'fuel' => $vehicle->extra?->fuel,
-                'date_first_reg' => $vehicle->extra?->first_reg,
+                'date_first_reg' => $vehicle->extra?->first_reg?->toDateString(),
                 'status' => $vehicle->status,
             ]);
 

@@ -230,7 +230,7 @@ final class PartPurchaseController extends Controller
                             'max_qty' => DecimalQuantity::decimal($remaining),
                             'unit_cost_net' => $line->unit_cost_net,
                             'vat_rate' => $line->vat_rate,
-                            'additional_description' => $line->additional_description_snapshot,
+                            'additional_description' => $line->additional_description_snapshot ?: $line->description_snapshot,
                             'credited_purchase_line_id' => (int) $line->getKey(),
                         ];
                     })
@@ -262,7 +262,7 @@ final class PartPurchaseController extends Controller
                 'max_qty' => null,
                 'unit_cost_net' => $initialPart->extra?->cost_price ?? '0.00',
                 'vat_rate' => $vatRates[0] ?? '23.00',
-                'additional_description' => '',
+                'additional_description' => $initialPart->name,
                 'credited_purchase_line_id' => null,
             ] : null,
             'action' => route('app.part-purchases.store'),

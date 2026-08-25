@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\JobCards\SaveJobCard;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -177,6 +178,18 @@ class JobCardWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_iso_first_registration_is_normalized_before_validation(): void
+    {
+        $request = SaveJobCardRequest::create('/', 'POST', $this->payload([
+            'date_first_reg' => '2026-01-01T00:00:00.000000Z',
+        ]));
+        $request->setContainer($this->app)->setRedirector($this->app['redirect']);
+
+        $request->validateResolved();
+
+        self::assertSame('2026-01-01', $request->validated('date_first_reg'));
+    }
+
     public function test_an_existing_line_can_be_preserved_after_its_catalogue_item_is_archived(): void
     {
         $dealer = Dealer::factory()->create();
@@ -197,7 +210,7 @@ class JobCardWorkflowTest extends TestCase
         $lines = [[
             'item_type' => 'cost',
             'item_id' => $cost->id,
-            'description' => 'Legacy Labour',
+            'description' => 'Tampered description',
             'additional_description' => null,
             'quantity' => '1.00',
             'unit_price_net' => '75.00',
@@ -214,6 +227,8 @@ class JobCardWorkflowTest extends TestCase
             'job_card_id' => $jobCard->id,
             'item_type' => 'cost',
             'item_id' => $cost->id,
+            'description' => 'Legacy Labour',
+            'additional_description' => 'Legacy Labour',
             'total' => 75,
         ]);
     }

@@ -131,6 +131,8 @@ final class PostPartSale
                     );
                 }
 
+                $description = $amounts['description'] ?? $part->name;
+
                 $line = $sale->lines()->create([
                     'part_id' => $part->getKey(),
                     'credited_part_sale_line_id' => $amounts['credited_line_id'],
@@ -139,7 +141,7 @@ final class PostPartSale
                     'unit_price_after_discount_net' => DecimalMoney::decimal($amounts['unit_after_discount']),
                     'legacy_vat_value' => DecimalMoney::decimal($amounts['vat']),
                     'legacy_net_amount' => DecimalMoney::decimal($amounts['net']),
-                    'description_snapshot' => $amounts['description'] ?? $part->name,
+                    'description_snapshot' => $description,
                     'part_code_snapshot' => $amounts['part_code'] ?? $part->code,
                     'discount_rate' => DecimalMoney::decimal($amounts['discount_rate']),
                     'discount_amount' => DecimalMoney::decimal($amounts['discount']),
@@ -149,8 +151,8 @@ final class PostPartSale
                     'gross_amount' => DecimalMoney::decimal($amounts['net'] + $amounts['vat']),
                     'unit_cost_net_snapshot' => DecimalMoney::decimal($amounts['unit_cost']),
                     'additional_description_snapshot' => $type === PartSaleDocumentType::CreditNote
-                        ? $amounts['additional_description']
-                        : (($lineData['additional_description'] ?? null) ?: null),
+                        ? ($amounts['additional_description'] ?: $description)
+                        : (($lineData['additional_description'] ?? null) ?: $description),
                     'xero_code_snapshot' => $type === PartSaleDocumentType::CreditNote
                         ? $amounts['xero_code']
                         : $part->extra?->xero_c_code,

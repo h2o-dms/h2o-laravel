@@ -19,6 +19,7 @@ class JobCard extends LegacyModel
         return [
             'created_date' => 'datetime',
             'date' => 'datetime',
+            'date_first_reg' => 'date',
             'archived' => 'boolean',
             'number' => 'integer',
             'priority' => 'integer',
