@@ -4,6 +4,7 @@ namespace App\FinancialDocuments;
 
 use App\Models\FinancialDocument;
 use App\Models\FinancialDocumentLine;
+use App\Models\JobCardCreditNote;
 
 final class FinancialDocumentData
 {
@@ -89,6 +90,8 @@ final class FinancialDocumentData
             'part_sale' => 'Parts sale',
             'part_purchase' => 'Parts purchase',
             'overhead' => 'Overhead',
+            'job_card' => 'Job card',
+            'job_card_credit_note' => 'Job card',
             default => ucfirst(str_replace('_', ' ', $source)),
         };
     }
@@ -99,6 +102,11 @@ final class FinancialDocumentData
             'part_sale' => route('app.part-sales.show', $document->source_id),
             'part_purchase' => route('app.part-purchases.show', $document->source_id),
             'overhead' => route('app.overheads.show', $document->source_id),
+            'job_card' => route('app.job-cards.show', $document->source_id),
+            'job_card_credit_note' => route(
+                'app.job-cards.show',
+                JobCardCreditNote::query()->whereKey($document->source_id)->value('job_card_id'),
+            ),
             default => null,
         };
     }

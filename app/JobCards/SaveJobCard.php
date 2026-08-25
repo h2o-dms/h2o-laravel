@@ -64,7 +64,7 @@ final class SaveJobCard
                 'date_first_reg' => $vehicle?->extra?->first_reg?->toDateString() ?: ($data['date_first_reg'] ?? null),
                 'previous_registration' => $this->nullableString($data['previous_registration'] ?? null),
                 'date' => $this->toUtc((string) $data['date']),
-                'status' => $data['status'],
+                'status' => $existing ? $jobCard->status : 'active',
                 'priority' => (int) $data['priority'],
                 'legacy_type_id' => null,
                 'job_card_pipeline_id' => $data['job_card_pipeline_id'] ?? null,

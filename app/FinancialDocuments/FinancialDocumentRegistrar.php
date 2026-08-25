@@ -14,7 +14,7 @@ final class FinancialDocumentRegistrar
     /**
      * @param array{
      *   family:FinancialDocumentFamily,direction:FinancialDocumentDirection,type:FinancialDocumentType,
-     *   number:int,date:string,contact:Contact,name:string,address?:array<string,mixed>|null,email?:?string,
+     *   number:int,date:string,contact?:?Contact,name:string,address?:array<string,mixed>|null,email?:?string,
      *   phone?:?string,reference?:?string,currency:string,net:string,vat:string,gross:string,
      *   xero_id?:?string,credited_document_id?:?int,
      *   lines:array<int,array{source_type:string,source_id:int,credited_source_type?:?string,
@@ -44,7 +44,7 @@ final class FinancialDocumentRegistrar
             'number' => $data['number'],
             'status' => 'posted',
             'document_date' => $data['date'],
-            'counterparty_id' => $data['contact']->getKey(),
+            'counterparty_id' => ($data['contact'] ?? null)?->getKey(),
             'counterparty_name_snapshot' => $data['name'],
             'counterparty_address_snapshot' => $data['address'] ?? [],
             'counterparty_email_snapshot' => $data['email'] ?? null,

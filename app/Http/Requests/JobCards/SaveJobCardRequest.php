@@ -38,7 +38,7 @@ final class SaveJobCardRequest extends FormRequest
             'date_first_reg' => ['nullable', 'date_format:Y-m-d'],
             'previous_registration' => ['nullable', 'string', 'max:100'],
             'date' => ['required', 'date_format:Y-m-d\TH:i'],
-            'status' => ['required', 'in:active,awaiting approval'],
+            'status' => ['required', 'in:active'],
             'priority' => ['required', 'integer', 'between:0,2'],
             'job_card_pipeline_id' => ['nullable', 'integer', 'min:1'],
             'job_card_work_category_id' => ['nullable', 'integer', 'min:1'],

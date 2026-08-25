@@ -21,9 +21,16 @@ class JobCard extends LegacyModel
             'date' => 'datetime',
             'date_first_reg' => 'date',
             'archived' => 'boolean',
+            'closed_at' => 'datetime',
+            'closure_document_date' => 'date',
+            'closure_gross_total' => 'decimal:2',
+            'closure_net_total' => 'decimal:2',
+            'closure_parts_cost_net' => 'decimal:2',
+            'closure_vat_total' => 'decimal:2',
             'number' => 'integer',
             'priority' => 'integer',
             'total' => 'decimal:2',
+            'submitted_for_approval_at' => 'datetime',
         ];
     }
 
@@ -32,9 +39,19 @@ class JobCard extends LegacyModel
         return $this->hasMany(JobCardNoteCarriedOut::class, 'job_id', 'id');
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(JobCardCreditNote::class);
+    }
+
     public function contact(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'contact_id', 'id');
+    }
+
+    public function closedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by_user_id', 'id');
     }
 
     public function dealer(): BelongsTo
@@ -45,6 +62,11 @@ class JobCard extends LegacyModel
     public function extra(): HasOne
     {
         return $this->hasOne(JobCardExtra::class, 'id', 'id');
+    }
+
+    public function financialDocument(): BelongsTo
+    {
+        return $this->belongsTo(FinancialDocument::class, 'financial_document_id', 'id');
     }
 
     public function jobCardDocuments(): HasMany

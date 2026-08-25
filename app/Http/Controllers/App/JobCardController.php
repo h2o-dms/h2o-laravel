@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\JobCards\CloseJobCardRequest;
+use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\JobCards\CloseJobCard;
 use App\JobCards\JobCardData;
 use App\JobCards\JobCardDocumentData;
+use App\JobCards\JobCardLifecycle;
+use App\JobCards\PostJobCardCreditNote;
 use App\JobCards\SaveJobCard;
 use App\JobCards\TechnicianTimerManager;
 use App\Mail\JobCardEstimateMail;
@@ -76,8 +81,94 @@ final class JobCardController extends Controller
                 'document_upload_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.documents.store', $jobCard)
                     : null,
+                'submit_for_approval_url' => Gate::allows('submitForApproval', $jobCard)
+                    ? route('app.job-cards.submit-for-approval', $jobCard)
+                    : null,
+                'return_to_active_url' => Gate::allows('approve', $jobCard)
+                    ? route('app.job-cards.return-to-active', $jobCard)
+                    : null,
+                'close_url' => Gate::allows('approve', $jobCard)
+                    ? route('app.job-cards.close', $jobCard)
+                    : null,
+                'invoice_url' => $jobCard->financial_document_id
+                    ? route('app.financial-documents.show', $jobCard->financial_document_id)
+                    : null,
+                'credit_note_url' => Gate::allows('createCreditNote', $jobCard)
+                    ? route('app.job-cards.credit-notes.store', $jobCard)
+                    : null,
             ],
         ]);
+    }
+
+    public function submitForApproval(
+        int $jobCard,
+        JobCardLifecycle $lifecycle,
+        UserNotificationPublisher $notifications,
+    ): RedirectResponse {
+        $jobCard = $this->findJobCard($jobCard);
+        Gate::authorize('submitForApproval', $jobCard);
+        $jobCard = $lifecycle->submitForApproval($jobCard, request()->user());
+
+        User::query()
+            ->where('dealer_id', $jobCard->dealer_id)
+            ->where('status', 'active')
+            ->where(function (Builder $query): void {
+                $roles = ['service manager', 'administrator', 'super admin'];
+                $placeholders = implode(', ', array_fill(0, count($roles), '?'));
+                $query->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN ({$placeholders})", $roles)
+                    ->orWhereRaw("LOWER(TRIM(COALESCE(type, ''))) IN ({$placeholders})", $roles);
+            })
+            ->get()
+            ->each(fn (User $manager) => $notifications->publish(
+                $manager,
+                'job_card_approval_requested',
+                "Job card #{$jobCard->number} needs approval",
+                trim("{$jobCard->registration} {$jobCard->vehicle_make} {$jobCard->vehicle_model}"),
+                route('app.job-cards.show', $jobCard),
+                ['job_card_id' => (int) $jobCard->getKey()],
+                "job-card-approval:{$jobCard->getKey()}",
+            ));
+
+        return redirect()->route('app.job-cards.show', $jobCard)
+            ->with('status', "Job card #{$jobCard->number} sent for approval.");
+    }
+
+    public function returnToActive(int $jobCard, JobCardLifecycle $lifecycle): RedirectResponse
+    {
+        $jobCard = $this->findJobCard($jobCard);
+        Gate::authorize('approve', $jobCard);
+        $jobCard = $lifecycle->returnToActive($jobCard, request()->user());
+
+        return redirect()->route('app.job-cards.show', $jobCard)
+            ->with('status', "Job card #{$jobCard->number} returned to active.");
+    }
+
+    public function close(
+        CloseJobCardRequest $request,
+        int $jobCard,
+        CloseJobCard $close,
+    ): RedirectResponse {
+        $jobCard = $this->findJobCard($jobCard);
+        Gate::authorize('approve', $jobCard);
+        $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'));
+
+        return redirect()->route('app.job-cards.show', $jobCard)
+            ->with('status', $jobCard->financial_document_id
+                ? "Job card #{$jobCard->number} closed and invoiced."
+                : "Job card #{$jobCard->number} closed.");
+    }
+
+    public function creditNote(
+        CreateJobCardCreditNoteRequest $request,
+        int $jobCard,
+        PostJobCardCreditNote $post,
+    ): RedirectResponse {
+        $jobCard = $this->findJobCard($jobCard);
+        Gate::authorize('createCreditNote', $jobCard);
+        $credit = $post->handle($jobCard, $request->validated(), $request->user());
+
+        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+            ->with('status', "Credit note CN-{$credit->number} posted.");
     }
 
     public function sendToTechnician(
@@ -512,8 +603,8 @@ final class JobCardController extends Controller
     {
         return JobCard::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'contact', 'extra.technician:id,name', 'jobCardFaults',
-                'jobCardLines' => fn ($query) => $query->orderBy('order')->orderBy('id'),
+                'contact', 'creditNotes.financialDocument', 'extra.technician:id,name', 'financialDocument', 'jobCardFaults',
+                'jobCardLines' => fn ($query) => $query->with('creditNoteLines')->orderBy('order')->orderBy('id'),
                 'pipeline', 'vehicle', 'vehicleDetail', 'warrantyPartner', 'workCategory',
                 'scheduleEntries' => fn ($query) => $query
                     ->where('status', 'active')->orderBy('start')->with('user:id,name'),

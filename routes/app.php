@@ -100,6 +100,14 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('jobCard')->name('job-cards.show');
     Route::patch('/service/job-cards/{jobCard}/send-to-technician', [JobCardController::class, 'sendToTechnician'])
         ->whereNumber('jobCard')->name('job-cards.send-to-technician');
+    Route::patch('/service/job-cards/{jobCard}/submit-for-approval', [JobCardController::class, 'submitForApproval'])
+        ->whereNumber('jobCard')->name('job-cards.submit-for-approval');
+    Route::patch('/service/job-cards/{jobCard}/return-to-active', [JobCardController::class, 'returnToActive'])
+        ->whereNumber('jobCard')->name('job-cards.return-to-active');
+    Route::post('/service/job-cards/{jobCard}/close', [JobCardController::class, 'close'])
+        ->whereNumber('jobCard')->name('job-cards.close');
+    Route::post('/service/job-cards/{jobCard}/credit-notes', [JobCardController::class, 'creditNote'])
+        ->whereNumber('jobCard')->name('job-cards.credit-notes.store');
     Route::get('/service/job-cards/{jobCard}/print', [JobCardController::class, 'print'])
         ->whereNumber('jobCard')->name('job-cards.print');
     Route::get('/service/job-cards/{jobCard}/estimate', [JobCardController::class, 'printEstimate'])

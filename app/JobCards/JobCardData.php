@@ -54,6 +54,7 @@ final class JobCardData
             'next_service_odometer_type' => self::odometerType($jobCard->extra?->next_service_odometer_type),
             'faults' => $jobCard->jobCardFaults->pluck('description')->values()->all(),
             'lines' => $jobCard->jobCardLines->map(fn (JobCardLine $line): array => [
+                'id' => (int) $line->getKey(),
                 'item_type' => $line->item_type,
                 'item_id' => (int) $line->item_id,
                 'item_code' => $line->code,
@@ -64,6 +65,7 @@ final class JobCardData
                 'discount_rate' => (string) $line->discount,
                 'vat_rate' => (string) $line->vat,
                 'line_total_net' => (string) $line->total,
+                'credited_quantity' => number_format((float) $line->creditNoteLines->sum('quantity'), 3, '.', ''),
             ])->values()->all(),
             'schedules' => $jobCard->scheduleEntries->map(fn (ScheduleEntry $entry): array => [
                 'id' => (int) $entry->getKey(),
@@ -100,6 +102,22 @@ final class JobCardData
             'created_date' => $jobCard->created_date?->toIso8601String(),
             'is_closed' => strtolower(trim((string) $jobCard->status)) === 'closed',
             'instructions_text' => self::plainText($jobCard->extra?->instructions),
+            'submitted_for_approval_at' => $jobCard->submitted_for_approval_at?->toIso8601String(),
+            'closed_at' => $jobCard->closed_at?->toIso8601String(),
+            'closure_document_date' => $jobCard->closure_document_date?->toDateString(),
+            'closure_net_total' => $jobCard->closure_net_total,
+            'closure_vat_total' => $jobCard->closure_vat_total,
+            'closure_gross_total' => $jobCard->closure_gross_total,
+            'closure_parts_cost_net' => $jobCard->closure_parts_cost_net,
+            'invoice_number' => $jobCard->financialDocument?->label(),
+            'credit_notes' => $jobCard->creditNotes->map(fn ($credit): array => [
+                'id' => (int) $credit->getKey(),
+                'document' => $credit->financialDocument?->label(),
+                'gross_total' => $credit->gross_total,
+                'url' => $credit->financial_document_id
+                    ? route('app.financial-documents.show', $credit->financial_document_id)
+                    : null,
+            ])->values()->all(),
         ]);
     }
 

@@ -38,6 +38,28 @@ final class JobCardPolicy
     {
         return $this->create($user)
             && $this->view($user, $jobCard)
-            && in_array(strtolower(trim((string) $jobCard->status)), ['active', 'awaiting approval'], true);
+            && strtolower(trim((string) $jobCard->status)) === 'active';
+    }
+
+    public function submitForApproval(User $user, JobCard $jobCard): bool
+    {
+        return $this->create($user)
+            && $this->view($user, $jobCard)
+            && strtolower(trim((string) $jobCard->status)) === 'active';
+    }
+
+    public function approve(User $user, JobCard $jobCard): bool
+    {
+        return $user->hasOperationalPermission('service manager')
+            && $this->view($user, $jobCard)
+            && strtolower(trim((string) $jobCard->status)) === 'awaiting approval';
+    }
+
+    public function createCreditNote(User $user, JobCard $jobCard): bool
+    {
+        return $user->hasOperationalPermission('service manager')
+            && $this->view($user, $jobCard)
+            && strtolower(trim((string) $jobCard->status)) === 'closed'
+            && (int) $jobCard->financial_document_id > 0;
     }
 }

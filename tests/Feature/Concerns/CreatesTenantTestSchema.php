@@ -1075,6 +1075,35 @@ trait CreatesTenantTestSchema
             $table->unique(['source_line_type', 'source_line_id']);
         });
 
+        Schema::create('job_card_credit_notes', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('job_card_id');
+            $table->foreignId('financial_document_id')->nullable();
+            $table->unsignedBigInteger('number');
+            $table->date('document_date');
+            $table->string('reason', 1000);
+            $table->decimal('net_total', 14, 2);
+            $table->decimal('vat_total', 14, 2);
+            $table->decimal('gross_total', 14, 2);
+            $table->timestamp('posted_at');
+            $table->foreignId('posted_by_user_id');
+            $table->timestamps();
+        });
+
+        Schema::create('job_card_credit_note_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_credit_note_id');
+            $table->foreignId('job_card_line_id');
+            $table->decimal('quantity', 12, 3);
+            $table->decimal('net_amount', 14, 2);
+            $table->decimal('vat_amount', 14, 2);
+            $table->decimal('gross_amount', 14, 2);
+            $table->boolean('return_to_stock')->default(false);
+            $table->foreignId('inventory_movement_id')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('overheads_transactions', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('financial_document_id')->nullable();
