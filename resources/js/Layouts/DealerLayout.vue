@@ -57,6 +57,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_contacts,
     },
     {
+        label: 'My Job Cards',
+        href: '/app/technician/job-cards',
+        icon: ClipboardList,
+        visible: auth.value.can.view_technician_job_cards,
+    },
+    {
         label: 'Job Cards',
         href: '/app/service/job-cards',
         icon: ClipboardList,

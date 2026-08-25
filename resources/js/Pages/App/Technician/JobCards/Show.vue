@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, Car, CirclePlus, Save, Trash2, Wrench } from '@lucide/vue';
+import DealerLayout from '../../../../Layouts/DealerLayout.vue';
+
+interface TechnicianJobCard { id: number; number: number; status: string; registration: string; vehicle_make: string; vehicle_model: string; vehicle_trim: string; vehicle_vin: string; instructions: string | null; faults: string[]; vehicle_detail: Record<string, string | null>; work_carried_out: string[]; work_outstanding: string[] }
+const props = defineProps<{ job_card: TechnicianJobCard; action: string }>();
+const fields = [
+    ['mileage', 'Mileage'], ['odometer_type', 'Odometer unit'], ['tyre_size', 'Tyre size'], ['nut_location', 'Wheel nut location'],
+    ['lf', 'Front left tyre'], ['rf', 'Front right tyre'], ['lr', 'Rear left tyre'], ['rr', 'Rear right tyre'], ['spare', 'Spare tyre'],
+    ['fb', 'Front brakes'], ['rb', 'Rear brakes'], ['oil_type', 'Oil type'], ['oil_amount', 'Oil amount'], ['gear_oil', 'Gear oil'], ['coolant_amount', 'Coolant'], ['ad_blue_amount', 'AdBlue'],
+] as const;
+const form = useForm({
+    vehicle_detail: { ...props.job_card.vehicle_detail },
+    work_carried_out: props.job_card.work_carried_out.length ? [...props.job_card.work_carried_out] : [''],
+    work_outstanding: props.job_card.work_outstanding.length ? [...props.job_card.work_outstanding] : [''],
+});
+const submit = (): void => form.transform((data) => ({ ...data, work_carried_out: data.work_carried_out.map((note) => note.trim()).filter(Boolean), work_outstanding: data.work_outstanding.map((note) => note.trim()).filter(Boolean) })).put(props.action);
+</script>
+
+<template>
+    <Head :title="`Workshop Job #${job_card.number}`" />
+    <DealerLayout>
+        <Link href="/app/technician/job-cards" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800"><ArrowLeft :size="17" /> Back to my job cards</Link>
+        <header class="mt-4 flex flex-wrap items-start justify-between gap-4"><div><div class="text-xs font-bold uppercase text-h2o-700">Workshop</div><h1 class="mt-1 text-2xl font-bold">Job #{{ job_card.number }}</h1><div class="mt-2 flex items-center gap-2 text-lg font-bold"><Car :size="19" class="text-h2o-800" /> {{ job_card.registration }}</div><p class="text-sm text-slate-600">{{ [job_card.vehicle_make, job_card.vehicle_model, job_card.vehicle_trim].filter(Boolean).join(' ') }}</p><p v-if="job_card.vehicle_vin" class="mt-1 text-xs text-slate-500">VIN {{ job_card.vehicle_vin }}</p></div><span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold capitalize text-emerald-800">{{ job_card.status }}</span></header>
+        <section class="mt-6 grid gap-5 lg:grid-cols-2"><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold">Customer instructions</h2><p class="mt-3 whitespace-pre-wrap text-sm">{{ job_card.instructions || 'No instructions recorded.' }}</p></div><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold">Reported faults</h2><ul v-if="job_card.faults.length" class="mt-3 list-disc space-y-2 pl-5 text-sm"><li v-for="(fault,index) in job_card.faults" :key="index">{{ fault }}</li></ul><p v-else class="mt-3 text-sm text-slate-500">No faults recorded.</p></div></section>
+        <form class="mt-5 space-y-5" @submit.prevent="submit"><section class="rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b px-5 py-4"><Wrench :size="19" class="text-h2o-800" /><div><h2 class="font-bold">Vehicle inspection and service details</h2><p class="text-xs text-slate-500">Only workshop fields are editable here.</p></div></div><div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4"><label v-for="([key,label]) in fields" :key="key" class="block"><span class="h2o-label">{{ label }}</span><select v-if="key === 'odometer_type'" v-model="form.vehicle_detail[key]" class="h2o-field mt-1 w-full"><option value="km">KM</option><option value="miles">Miles</option></select><input v-else v-model="form.vehicle_detail[key]" maxlength="100" class="h2o-field mt-1 w-full"></label></div></section>
+            <section class="grid gap-5 lg:grid-cols-2"><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex items-center justify-between"><h2 class="font-bold">Work carried out</h2><button type="button" class="grid size-9 place-items-center rounded-md border border-slate-200" title="Add note" @click="form.work_carried_out.push('')"><CirclePlus :size="17" /></button></div><div class="mt-4 space-y-3"><div v-for="(_,index) in form.work_carried_out" :key="index" class="flex gap-2"><textarea v-model="form.work_carried_out[index]" rows="3" maxlength="1000" class="h2o-field min-w-0 flex-1"></textarea><button type="button" class="grid size-10 place-items-center text-red-600" title="Remove note" @click="form.work_carried_out.splice(index,1)"><Trash2 :size="17" /></button></div></div></div><div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex items-center justify-between"><h2 class="font-bold">Work outstanding</h2><button type="button" class="grid size-9 place-items-center rounded-md border border-slate-200" title="Add note" @click="form.work_outstanding.push('')"><CirclePlus :size="17" /></button></div><div class="mt-4 space-y-3"><div v-for="(_,index) in form.work_outstanding" :key="index" class="flex gap-2"><textarea v-model="form.work_outstanding[index]" rows="3" maxlength="2000" class="h2o-field min-w-0 flex-1"></textarea><button type="button" class="grid size-10 place-items-center text-red-600" title="Remove note" @click="form.work_outstanding.splice(index,1)"><Trash2 :size="17" /></button></div></div></div></section>
+            <button type="submit" class="h2o-button-primary" :disabled="form.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : 'Save workshop update' }}</button>
+        </form>
+    </DealerLayout>
+</template>

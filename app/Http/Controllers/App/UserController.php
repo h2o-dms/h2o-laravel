@@ -62,6 +62,7 @@ final class UserController extends Controller
             'managed_user' => null,
             'action' => route('app.users.store'),
             'lock_access_fields' => false,
+            'hours_url' => null,
             'actions' => [],
         ]);
     }
@@ -107,6 +108,9 @@ final class UserController extends Controller
             'managed_user' => UserData::forForm($managedUser),
             'action' => route('app.users.update', $managedUser),
             'lock_access_fields' => $actor->is($managedUser),
+            'hours_url' => $managedUser->operationalRole() === DealerUserRole::Technician->value
+                ? route('app.users.hours.show', $managedUser)
+                : null,
             'actions' => [
                 'can_update' => Gate::allows('update', $managedUser),
                 'archive_url' => Gate::allows('archive', $managedUser)

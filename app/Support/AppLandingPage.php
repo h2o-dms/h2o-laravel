@@ -8,6 +8,7 @@ use App\Models\Part;
 use App\Models\Quote;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Users\DealerUserRole;
 
 final class AppLandingPage
 {
@@ -15,6 +16,7 @@ final class AppLandingPage
     public static function options(User $user): array
     {
         return collect([
+            ['label' => 'My Job Cards', 'value' => route('app.technician.job-cards.index'), 'allowed' => $user->operationalRole() === DealerUserRole::Technician->value],
             ['label' => 'Dashboard', 'value' => route('app.dashboard'), 'allowed' => true],
             ['label' => 'Current Stock', 'value' => route('app.vehicles.index'), 'allowed' => $user->can('viewAny', Vehicle::class)],
             ['label' => 'Contacts', 'value' => route('app.contacts.index'), 'allowed' => $user->can('viewAny', Contact::class)],
@@ -29,6 +31,10 @@ final class AppLandingPage
 
     public static function url(User $user): string
     {
+        if ($user->operationalRole() === DealerUserRole::Technician->value) {
+            return route('app.technician.job-cards.index');
+        }
+
         $allowed = collect(self::options($user))->pluck('value');
         $landing = parse_url((string) $user->landing_page, PHP_URL_PATH) ?: '';
 

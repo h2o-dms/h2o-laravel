@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Dealer;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -18,6 +20,18 @@ class UserManagementTest extends TestCase
         parent::setUp();
 
         $this->createTenantTestSchema();
+        Schema::create('target_hours', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->foreignId('dealer_id');
+            $table->string('description')->nullable();
+            $table->dateTime('start');
+            $table->dateTime('end');
+            $table->string('color')->nullable();
+            $table->string('group_id')->nullable();
+            $table->string('type')->nullable();
+            $table->string('notes')->nullable();
+        });
     }
 
     public function test_only_dealer_administrators_can_access_user_management(): void
@@ -121,6 +135,36 @@ class UserManagementTest extends TestCase
         self::assertTrue(Hash::check('4826', $technician->getRawOriginal('pin')));
         self::assertSame(1, $technician->display_order);
         self::assertArrayNotHasKey('pin', $technician->toArray());
+    }
+
+    public function test_administrator_can_manage_weekly_technician_hours_with_dealer_scope(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $technician = $this->dealerUser($dealer, 'technician', ['type' => 'technician']);
+        $foreignTechnician = $this->dealerUser($otherDealer, 'technician', ['type' => 'technician']);
+        $hours = collect(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'])
+            ->mapWithKeys(fn (string $day): array => [$day => [
+                'available' => $day === 'mon' ? 8 : 0,
+                'unavailable' => $day === 'mon' ? 1 : 0,
+                'holiday' => 0,
+            ]])->all();
+
+        $this->actingAs($administrator)
+            ->putJson(route('app.users.hours.update', $technician), [
+                'week_start' => '2026-08-24',
+                'carry_over' => false,
+                'hours' => $hours,
+            ])
+            ->assertOk()
+            ->assertJsonPath('hours.mon.available', 8)
+            ->assertJsonPath('hours.mon.unavailable', 1);
+
+        $this->assertDatabaseCount('target_hours', 2);
+        $this->actingAs($administrator)
+            ->getJson(route('app.users.hours.show', $foreignTechnician))
+            ->assertNotFound();
     }
 
     public function test_administrator_cannot_manage_another_dealer_or_grant_super_admin_access(): void

@@ -28,6 +28,8 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Models\VehicleType;
+use App\Support\AppLandingPage;
+use App\Users\DealerUserRole;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Middleware;
@@ -154,6 +156,9 @@ class HandleInertiaRequests extends Middleware
                     'view_job_cards' => $area === 'app'
                         && $user
                         && $user->can('viewAny', JobCard::class),
+                    'view_technician_job_cards' => $area === 'app'
+                        && $user
+                        && $user->operationalRole() === DealerUserRole::Technician->value,
                     'view_scheduler' => $area === 'app'
                         && $user
                         && $user->can('viewAny', ScheduleEntry::class),
@@ -214,7 +219,7 @@ class HandleInertiaRequests extends Middleware
                 ],
                 'home_url' => $area === 'admin'
                     ? route('admin.dashboard')
-                    : route('app.dashboard'),
+                    : ($user ? AppLandingPage::url($user) : route('app.dashboard')),
                 'logout_url' => $area === 'admin'
                     ? route('admin.logout')
                     : route('logout'),

@@ -36,6 +36,7 @@ export interface AuthProps {
         view_quotes: boolean;
         create_quotes: boolean;
         view_job_cards: boolean;
+        view_technician_job_cards: boolean;
         view_scheduler: boolean;
         view_vehicle_sales: boolean;
         create_vehicle_sales: boolean;

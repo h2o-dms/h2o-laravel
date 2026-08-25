@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -63,6 +64,7 @@ class JobCardWorkflowTest extends TestCase
 
         $jobCard = app(SaveJobCard::class)->handle($this->payload([
             'contact_id' => $contact->id,
+            'technician_id' => $technician->id,
             'lines' => [[
                 'item_type' => 'cost',
                 'item_id' => $cost->id,
@@ -104,6 +106,11 @@ class JobCardWorkflowTest extends TestCase
             'user_id' => $technician->id,
             'length' => 90,
             'status' => 'active',
+        ]);
+        $this->assertDatabaseHas('job_cards_extras', [
+            'id' => $jobCard->id,
+            'technician_id' => $technician->id,
+            'technician_name' => 'Workshop Tech',
         ]);
         $this->assertDatabaseHas('job_cards_logs', [
             'job_card_id' => $jobCard->id,
@@ -233,6 +240,55 @@ class JobCardWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_sent_job_card_is_available_in_the_assigned_technician_workspace(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $advisor = User::factory()->forDealer($dealer)->create([
+            'name' => 'Service Advisor',
+            'permissions' => 'service advisor',
+            'type' => 'service advisor',
+        ]);
+        $technician = User::factory()->forDealer($dealer)->create([
+            'name' => 'Workshop Technician',
+            'permissions' => 'technician',
+            'type' => 'technician',
+        ]);
+        $jobCard = app(SaveJobCard::class)->handle($this->payload([
+            'technician_id' => $technician->id,
+        ]), $advisor);
+        $this->actingAs($advisor)
+            ->patch(route('app.job-cards.send-to-technician', $jobCard))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('job_cards_extras', [
+            'id' => $jobCard->id,
+            'sent_to_technician' => true,
+        ]);
+        $this->assertDatabaseHas('user_notifications', [
+            'user_id' => $technician->id,
+            'type' => 'job_card_assigned',
+        ]);
+
+        $this->actingAs($technician)
+            ->get(route('app.technician.job-cards.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Technician/JobCards/Index')
+                ->has('job_cards', 1)
+                ->where('job_cards.0.id', $jobCard->id));
+
+        $this->actingAs($technician)
+            ->put(route('app.technician.job-cards.update', $jobCard), [
+                'vehicle_detail' => ['mileage' => '12345', 'odometer_type' => 'km'],
+                'work_carried_out' => ['Oil and filter changed'],
+                'work_outstanding' => ['Front tyres recommended'],
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('job_cards_vehicle_details', ['job_card_id' => $jobCard->id, 'mileage' => '12345']);
+        $this->assertDatabaseHas('job_cards_notes_carried_out', ['job_id' => $jobCard->id, 'description' => 'Oil and filter changed']);
+        $this->assertDatabaseHas('job_cards_notes_outstanding', ['job_id' => $jobCard->id, 'description' => 'Front tyres recommended']);
+    }
+
     /** @param array<string, mixed> $overrides */
     private function payload(array $overrides = []): array
     {
@@ -259,6 +315,7 @@ class JobCardWorkflowTest extends TestCase
             'instructions' => 'Inspect vehicle',
             'job_description' => 'Routine service',
             'advisor_notes' => null,
+            'technician_id' => null,
             'odometer' => 10000,
             'odometer_type' => 'km',
             'next_service' => null,
@@ -316,11 +373,23 @@ class JobCardWorkflowTest extends TestCase
             $table->text('job_description')->nullable();
             $table->text('advisor_notes')->nullable();
             $table->text('files')->default('[]');
+            $table->boolean('sent_to_technician')->default(false);
+            $table->timestamp('send_to_technician_date')->nullable();
         });
         Schema::create('job_cards_faults', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('job_card_id');
             $table->text('description');
+        });
+        Schema::create('job_cards_notes_carried_out', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_id');
+            $table->string('description', 1000);
+        });
+        Schema::create('job_cards_notes_outstanding', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_id');
+            $table->string('description', 2000)->nullable();
         });
         Schema::create('job_cards_logs', function (Blueprint $table): void {
             $table->id();

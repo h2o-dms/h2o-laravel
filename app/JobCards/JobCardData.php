@@ -41,6 +41,12 @@ final class JobCardData
             'instructions' => $jobCard->extra?->instructions,
             'job_description' => $jobCard->extra?->job_description,
             'advisor_notes' => $jobCard->extra?->advisor_notes,
+            'technician_id' => $jobCard->extra?->technician_id
+                ? (int) $jobCard->extra->technician_id
+                : null,
+            'technician_name' => $jobCard->extra?->technician?->name ?: $jobCard->extra?->technician_name,
+            'sent_to_technician' => (bool) $jobCard->extra?->sent_to_technician,
+            'sent_to_technician_at' => $jobCard->extra?->send_to_technician_date?->toIso8601String(),
             'odometer' => $jobCard->extra?->odometer,
             'odometer_type' => self::odometerType($jobCard->extra?->odometer_type),
             'next_service' => $jobCard->extra?->next_service?->setTimezone($timezone)->toDateString(),

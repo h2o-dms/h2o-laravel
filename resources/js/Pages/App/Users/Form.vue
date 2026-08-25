@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, KeyRound, RotateCcw, Save, ShieldCheck, UserRound } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { Archive, ArrowLeft, CalendarClock, ChevronLeft, ChevronRight, KeyRound, LoaderCircle, RotateCcw, Save, ShieldCheck, UserRound } from '@lucide/vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 interface RoleOption {
@@ -39,6 +39,7 @@ const props = defineProps<{
     roles: RoleOption[];
     colours: string[];
     action: string;
+    hours_url: string | null;
     lock_access_fields: boolean;
     actions: {
         can_update?: boolean;
@@ -67,6 +68,43 @@ const form = useForm<UserFormData>({
 const title = computed(() => props.mode === 'edit' ? `Edit ${props.managed_user?.first_name}` : 'New user');
 const isTechnician = computed(() => form.operational_role === 'technician');
 const canSave = computed(() => props.mode === 'create' || props.actions.can_update);
+type HourType = 'available' | 'unavailable' | 'holiday';
+type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+const dayKeys: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const hourTypes: HourType[] = ['available', 'unavailable', 'holiday'];
+const dayLabels: Record<DayKey, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const hours = reactive<Record<DayKey, Record<HourType, number>>>(Object.fromEntries(dayKeys.map((day) => [day, { available: 0, unavailable: 0, holiday: 0 }])) as Record<DayKey, Record<HourType, number>>);
+const weekStart = ref(''); const weekEnd = ref(''); const hoursLoading = ref(false); const hoursSaving = ref(false); const hoursMessage = ref(''); const hoursError = ref(''); const carryOver = ref(false);
+const dayTotal = (day: DayKey): number => Math.max(0, Number(hours[day].available) - Number(hours[day].unavailable) - Number(hours[day].holiday));
+const weekTotal = computed(() => dayKeys.reduce((total, day) => total + dayTotal(day), 0));
+const formatWeekDate = (value: string): string => value ? new Intl.DateTimeFormat('en-IE', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`)) : '';
+const shiftDate = (value: string, days: number): string => { const date = new Date(`${value}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); };
+const loadHours = async (requestedWeek?: string): Promise<void> => {
+    if (!props.hours_url) return;
+    hoursLoading.value = true; hoursError.value = ''; hoursMessage.value = '';
+    try {
+        const query = requestedWeek ? `?week_start=${encodeURIComponent(requestedWeek)}` : '';
+        const response = await fetch(`${props.hours_url}${query}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || 'Unable to load technician hours.');
+        weekStart.value = payload.week_start; weekEnd.value = payload.week_end;
+        dayKeys.forEach((day) => hourTypes.forEach((type) => { hours[day][type] = Number(payload.hours?.[day]?.[type] || 0); }));
+    } catch (caught) { hoursError.value = caught instanceof Error ? caught.message : 'Unable to load technician hours.'; }
+    finally { hoursLoading.value = false; }
+};
+const saveHours = async (): Promise<void> => {
+    if (!props.hours_url) return;
+    hoursSaving.value = true; hoursError.value = ''; hoursMessage.value = '';
+    try {
+        const token = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content || '';
+        const response = await fetch(props.hours_url, { method: 'PUT', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': token }, body: JSON.stringify({ week_start: weekStart.value, carry_over: carryOver.value, hours }) });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || Object.values(payload.errors || {}).flat().join(' ') || 'Unable to save technician hours.');
+        hoursMessage.value = payload.message; carryOver.value = false;
+    } catch (caught) { hoursError.value = caught instanceof Error ? caught.message : 'Unable to save technician hours.'; }
+    finally { hoursSaving.value = false; }
+};
+onMounted(() => { if (props.hours_url) void loadHours(); });
 
 watch(isTechnician, (technician) => {
     if (!technician) {
@@ -221,6 +259,16 @@ const resetPassword = (): void => {
                         <input v-model="form.clear_pin" type="checkbox" :disabled="!canSave" class="size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
                         Clear existing PIN
                     </label>
+                </div>
+            </section>
+
+            <section v-if="isTechnician && mode === 'edit' && hours_url" class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+                <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4 sm:px-6"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><CalendarClock :size="19" /></div><div><h2 class="font-bold text-slate-900">Hours available</h2><p class="text-xs text-slate-500">Available, unavailable and holiday capacity for workshop planning.</p></div></div>
+                <div class="p-5 sm:p-6"><div class="flex items-center justify-between gap-3"><button type="button" class="grid size-9 place-items-center rounded-md border border-slate-200 hover:bg-slate-50" title="Previous week" :disabled="hoursLoading || !weekStart" @click="loadHours(shiftDate(weekStart, -7))"><ChevronLeft :size="18" /></button><div class="text-center"><div class="font-bold">{{ formatWeekDate(weekStart) }} - {{ formatWeekDate(weekEnd) }}</div><div class="text-xs text-slate-500">{{ weekTotal.toFixed(2) }} net hours</div></div><button type="button" class="grid size-9 place-items-center rounded-md border border-slate-200 hover:bg-slate-50" title="Next week" :disabled="hoursLoading || !weekStart" @click="loadHours(shiftDate(weekStart, 7))"><ChevronRight :size="18" /></button></div>
+                    <div v-if="hoursLoading" class="grid min-h-48 place-items-center"><LoaderCircle class="animate-spin text-h2o-800" :size="24" /></div>
+                    <div v-else class="mt-5 overflow-x-auto"><table class="min-w-[760px] w-full border-collapse text-sm"><thead><tr class="border-b bg-slate-50 text-left text-xs uppercase text-slate-500"><th class="px-3 py-3">Day</th><th v-for="type in hourTypes" :key="type" class="px-3 py-3 capitalize">{{ type }}</th><th class="px-3 py-3 text-right">Net hours</th></tr></thead><tbody><tr v-for="day in dayKeys" :key="day" class="border-b last:border-0"><th class="px-3 py-3 text-left font-semibold">{{ dayLabels[day] }}</th><td v-for="type in hourTypes" :key="type" class="px-3 py-2"><input v-model.number="hours[day][type]" type="number" min="0" max="12" step="0.25" class="h2o-field w-28" :aria-label="`${dayLabels[day]} ${type}`"></td><td class="px-3 py-3 text-right font-bold">{{ dayTotal(day).toFixed(2) }}</td></tr></tbody></table></div>
+                    <div class="mt-5 flex flex-wrap items-center justify-between gap-3"><label class="flex items-center gap-2 text-sm font-semibold text-slate-700"><input v-model="carryOver" type="checkbox" class="size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">Carry Available hours to future weeks until year end</label><button type="button" class="h2o-button-primary" :disabled="hoursSaving || hoursLoading" @click="saveHours"><LoaderCircle v-if="hoursSaving" :size="17" class="animate-spin" /><Save v-else :size="17" /> {{ hoursSaving ? 'Saving...' : 'Save hours' }}</button></div>
+                    <p v-if="hoursMessage" class="mt-3 text-sm font-semibold text-emerald-700">{{ hoursMessage }}</p><p v-if="hoursError" class="mt-3 text-sm font-semibold text-red-700">{{ hoursError }}</p>
                 </div>
             </section>
 

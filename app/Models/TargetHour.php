@@ -8,6 +8,14 @@ class TargetHour extends LegacyModel
 {
     protected $table = 'target_hours';
 
+    protected function casts(): array
+    {
+        return [
+            'start' => 'datetime',
+            'end' => 'datetime',
+        ];
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');

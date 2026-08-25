@@ -77,8 +77,8 @@ final class SaveJobCard
             $jobCard->save();
 
             $extraPayload = [
-                'technician_id' => (int) ($data['schedules'][0]['user_id'] ?? 0),
-                'technician_name' => null,
+                'technician_id' => (int) ($data['technician_id'] ?? 0),
+                'technician_name' => $this->technician($data['technician_id'] ?? null, $dealerId)?->name,
                 'odometer' => $data['odometer'] ?? null,
                 'odometer_type' => $data['odometer_type'] ?? null,
                 'instructions' => $this->nullableString($data['instructions'] ?? null),
@@ -92,6 +92,11 @@ final class SaveJobCard
                 'job_description' => $this->nullableString($data['job_description'] ?? null),
                 'advisor_notes' => $this->nullableString($data['advisor_notes'] ?? null),
             ];
+
+            if ($existing && ($existing['technician_id'] ?? null) !== ($data['technician_id'] ?? null)) {
+                $extraPayload['sent_to_technician'] = false;
+                $extraPayload['send_to_technician_date'] = null;
+            }
 
             if (! $jobCard->extra()->exists()) {
                 $extraPayload['files'] = '[]';
@@ -131,6 +136,31 @@ final class SaveJobCard
     private function vehicle(mixed $id, int $dealerId): ?Vehicle
     {
         return $id ? Vehicle::query()->forDealer($dealerId)->with('extra')->findOrFail($id) : null;
+    }
+
+    private function technician(mixed $id, int $dealerId): ?User
+    {
+        if (! $id) {
+            return null;
+        }
+
+        $technician = User::query()
+            ->forDealer($dealerId)
+            ->where('status', 'active')
+            ->whereKey($id)
+            ->whereRaw(
+                "LOWER(TRIM(CASE WHEN TRIM(COALESCE(type, '')) != '' THEN type ELSE permissions END)) = ?",
+                ['technician'],
+            )
+            ->first();
+
+        if (! $technician) {
+            throw ValidationException::withMessages([
+                'technician_id' => 'The selected technician is not available for this dealer.',
+            ]);
+        }
+
+        return $technician;
     }
 
     /** @param array<string, mixed> $data */

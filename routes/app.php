@@ -36,6 +36,8 @@ use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
 use App\Http\Controllers\App\SoldStockController;
 use App\Http\Controllers\App\StockListController;
+use App\Http\Controllers\App\TechnicianHoursController;
+use App\Http\Controllers\App\TechnicianJobCardController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\UserNotificationController;
 use App\Http\Controllers\App\VatRateController;
@@ -94,6 +96,21 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
         ->whereNumber('jobCard')->name('job-cards.update');
     Route::get('/service/job-cards/{jobCard}', [JobCardController::class, 'show'])
         ->whereNumber('jobCard')->name('job-cards.show');
+    Route::patch('/service/job-cards/{jobCard}/send-to-technician', [JobCardController::class, 'sendToTechnician'])
+        ->whereNumber('jobCard')->name('job-cards.send-to-technician');
+    Route::get('/service/job-cards/{jobCard}/print', [JobCardController::class, 'print'])
+        ->whereNumber('jobCard')->name('job-cards.print');
+    Route::get('/service/job-cards/{jobCard}/estimate', [JobCardController::class, 'printEstimate'])
+        ->whereNumber('jobCard')->name('job-cards.print-estimate');
+    Route::post('/service/job-cards/{jobCard}/email-estimate', [JobCardController::class, 'emailEstimate'])
+        ->whereNumber('jobCard')->name('job-cards.email-estimate');
+
+    Route::get('/technician/job-cards', [TechnicianJobCardController::class, 'index'])
+        ->name('technician.job-cards.index');
+    Route::get('/technician/job-cards/{jobCard}', [TechnicianJobCardController::class, 'show'])
+        ->whereNumber('jobCard')->name('technician.job-cards.show');
+    Route::put('/technician/job-cards/{jobCard}', [TechnicianJobCardController::class, 'update'])
+        ->whereNumber('jobCard')->name('technician.job-cards.update');
 
     Route::get('/sold-stock', SoldStockController::class)->name('sold-stock.index');
     Route::get('/vehicle-sales/customer-matches', [VehicleSaleController::class, 'customerMatches'])
@@ -358,6 +375,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::put('/manage/users/{user}', [UserController::class, 'update'])
         ->whereNumber('user')
         ->name('users.update');
+    Route::get('/manage/users/{user}/hours', [TechnicianHoursController::class, 'show'])
+        ->whereNumber('user')
+        ->name('users.hours.show');
+    Route::put('/manage/users/{user}/hours', [TechnicianHoursController::class, 'update'])
+        ->whereNumber('user')
+        ->name('users.hours.update');
     Route::patch('/manage/users/{user}/archive', [UserController::class, 'archive'])
         ->whereNumber('user')
         ->name('users.archive');

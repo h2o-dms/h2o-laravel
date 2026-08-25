@@ -4,8 +4,10 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
+use App\Integrations\DealerIntegrationSettings;
 use App\JobCards\JobCardData;
 use App\JobCards\SaveJobCard;
+use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\JobCard;
@@ -15,12 +17,16 @@ use App\Models\Part;
 use App\Models\PaymentPartner;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Notifications\UserNotificationPublisher;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -53,8 +59,91 @@ final class JobCardController extends Controller
                 'edit_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.edit', $jobCard)
                     : null,
+                'send_to_technician_url' => Gate::allows('update', $jobCard)
+                    ? route('app.job-cards.send-to-technician', $jobCard)
+                    : null,
+                'print_url' => route('app.job-cards.print', $jobCard),
+                'print_estimate_url' => route('app.job-cards.print-estimate', $jobCard),
+                'email_estimate_url' => Gate::allows('update', $jobCard)
+                    ? route('app.job-cards.email-estimate', $jobCard)
+                    : null,
             ],
         ]);
+    }
+
+    public function sendToTechnician(int $jobCard, UserNotificationPublisher $notifications): RedirectResponse
+    {
+        $jobCard = $this->findJobCard($jobCard, true);
+        Gate::authorize('update', $jobCard);
+        $technicianIds = collect([$jobCard->extra?->technician_id])
+            ->merge($jobCard->scheduleEntries->pluck('user_id'))
+            ->filter(fn (mixed $id): bool => (int) $id > 0)
+            ->map(fn (mixed $id): int => (int) $id)
+            ->unique();
+
+        if ($technicianIds->isEmpty()) {
+            throw ValidationException::withMessages([
+                'technician_id' => 'Assign at least one technician before sending this job card.',
+            ]);
+        }
+
+        $jobCard->extra()->updateOrCreate(['id' => $jobCard->getKey()], [
+            'sent_to_technician' => true,
+            'send_to_technician_date' => now('UTC'),
+        ]);
+
+        User::query()
+            ->where('dealer_id', $jobCard->dealer_id)
+            ->where('status', 'active')
+            ->whereIn('id', $technicianIds)
+            ->get()
+            ->each(fn (User $technician) => $notifications->publish(
+                $technician,
+                'job_card_assigned',
+                "Job card #{$jobCard->number} assigned",
+                trim("{$jobCard->registration} {$jobCard->vehicle_make} {$jobCard->vehicle_model}"),
+                route('app.technician.job-cards.show', $jobCard),
+                ['job_card_id' => (int) $jobCard->getKey()],
+            ));
+
+        return back()->with('status', 'Job card sent to the assigned technician(s).');
+    }
+
+    public function print(int $jobCard): View
+    {
+        return $this->printView($jobCard, false);
+    }
+
+    public function printEstimate(int $jobCard): View
+    {
+        return $this->printView($jobCard, true);
+    }
+
+    public function emailEstimate(Request $request, int $jobCard): RedirectResponse
+    {
+        $jobCard = $this->findJobCard($jobCard, true);
+        Gate::authorize('update', $jobCard);
+        $data = $request->validate([
+            'recipient' => ['required', 'email:rfc', 'max:255'],
+            'subject' => ['required', 'string', 'max:255'],
+            'message' => ['nullable', 'string', 'max:10000'],
+        ]);
+
+        Mail::to($data['recipient'])->send(new JobCardEstimateMail(
+            $jobCard,
+            $data['subject'],
+            $data['message'] ?? null,
+        ));
+        $jobCard->jobCardLogs()->create([
+            'user' => $request->user()->name,
+            'event' => 'Estimate Email To '.$data['recipient'],
+            'date' => now('UTC'),
+            'new_data' => json_encode(['recipient' => $data['recipient'], 'subject' => $data['subject']], JSON_THROW_ON_ERROR),
+            'updated_data' => '{}',
+            'dealer_id' => $jobCard->dealer_id,
+        ]);
+
+        return back()->with('status', 'Estimate emailed successfully.');
     }
 
     public function edit(int $jobCard, DealerContext $dealerContext): Response
@@ -410,7 +499,7 @@ final class JobCardController extends Controller
     {
         return JobCard::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'contact', 'extra', 'jobCardFaults',
+                'contact', 'extra.technician:id,name', 'jobCardFaults',
                 'jobCardLines' => fn ($query) => $query->orderBy('order')->orderBy('id'),
                 'pipeline', 'vehicle', 'vehicleDetail', 'warrantyPartner', 'workCategory',
                 'scheduleEntries' => fn ($query) => $query
@@ -421,6 +510,8 @@ final class JobCardController extends Controller
 
     private function formResponse(?JobCard $jobCard, int $dealerId): Response
     {
+        $integrationSettings = app(DealerIntegrationSettings::class);
+
         return Inertia::render('App/JobCards/Form', [
             'mode' => $jobCard ? 'edit' : 'create',
             'job_card' => $jobCard ? JobCardData::forForm($jobCard) : null,
@@ -430,6 +521,10 @@ final class JobCardController extends Controller
             'contact_matches_url' => route('app.job-cards.contact-matches'),
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
+            'motorcheck' => [
+                'enabled' => $integrationSettings->motorcheckAvailable($dealerId),
+                'lookup_url' => route('app.vehicles.motorcheck-lookup'),
+            ],
             'job_date' => now(config('h2o.display_timezone'))->format('Y-m-d\TH:i'),
             'pipelines' => JobCardPipeline::query()->forDealer($dealerId)
                 ->where('status', 'active')->orderByDesc('is_default')->orderBy('name')
@@ -446,6 +541,18 @@ final class JobCardController extends Controller
                                 ->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']);
                         });
                 })->orderBy('display_order')->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    private function printView(int $id, bool $estimate): View
+    {
+        $jobCard = $this->findJobCard($id, true);
+        Gate::authorize('view', $jobCard);
+
+        return view('job-cards.print', [
+            'jobCard' => $jobCard,
+            'dealer' => $jobCard->dealer,
+            'estimate' => $estimate,
         ]);
     }
 
