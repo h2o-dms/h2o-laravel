@@ -1,0 +1,109 @@
+<?php
+
+namespace App\JobCards;
+
+use App\Models\JobCard;
+use App\Models\JobCardLine;
+use App\Models\ScheduleEntry;
+
+final class JobCardData
+{
+    /** @return array<string, mixed> */
+    public static function forForm(JobCard $jobCard): array
+    {
+        $timezone = config('h2o.display_timezone');
+
+        return [
+            'id' => (int) $jobCard->getKey(),
+            'number' => (int) $jobCard->number,
+            'contact_id' => $jobCard->contact_id ? (int) $jobCard->contact_id : null,
+            'contact_name' => $jobCard->contact?->name ?: $jobCard->contact_name,
+            'contact_email' => $jobCard->contact?->email ?: $jobCard->contact_email,
+            'contact_phone' => $jobCard->contact?->mobile ?: $jobCard->contact?->phone_number ?: $jobCard->contact_phone,
+            'vehicle_id' => $jobCard->vehicle_id ? (int) $jobCard->vehicle_id : null,
+            'registration' => $jobCard->registration,
+            'vehicle_make' => $jobCard->vehicle_make,
+            'vehicle_model' => $jobCard->vehicle_model,
+            'vehicle_trim' => $jobCard->vehicle_trim,
+            'vehicle_vin' => $jobCard->vehicle_vin,
+            'vehicle_engine' => $jobCard->vehicle_engine,
+            'vehicle_fuel' => $jobCard->vehicle_fuel,
+            'date_first_reg' => $jobCard->date_first_reg,
+            'previous_registration' => $jobCard->previous_registration,
+            'date' => $jobCard->date?->clone()->setTimezone($timezone)->format('Y-m-d\TH:i'),
+            'status' => strtolower(trim((string) $jobCard->status)),
+            'priority' => (int) $jobCard->priority,
+            'job_card_pipeline_id' => $jobCard->job_card_pipeline_id ? (int) $jobCard->job_card_pipeline_id : null,
+            'job_card_work_category_id' => $jobCard->job_card_work_category_id ? (int) $jobCard->job_card_work_category_id : null,
+            'warranty_partner_id' => $jobCard->warranty_partner_id ? (int) $jobCard->warranty_partner_id : null,
+            'reference' => $jobCard->extra?->reference,
+            'claim_number' => $jobCard->extra?->claim_number,
+            'instructions' => $jobCard->extra?->instructions,
+            'job_description' => $jobCard->extra?->job_description,
+            'advisor_notes' => $jobCard->extra?->advisor_notes,
+            'odometer' => $jobCard->extra?->odometer,
+            'odometer_type' => self::odometerType($jobCard->extra?->odometer_type),
+            'next_service' => $jobCard->extra?->next_service?->setTimezone($timezone)->toDateString(),
+            'next_service_odometer' => $jobCard->extra?->next_service_odometer,
+            'next_service_odometer_type' => self::odometerType($jobCard->extra?->next_service_odometer_type),
+            'faults' => $jobCard->jobCardFaults->pluck('description')->values()->all(),
+            'lines' => $jobCard->jobCardLines->map(fn (JobCardLine $line): array => [
+                'item_type' => $line->item_type,
+                'item_id' => (int) $line->item_id,
+                'item_code' => $line->code,
+                'description' => $line->description,
+                'additional_description' => $line->additional_description,
+                'quantity' => (string) $line->qty,
+                'unit_price_net' => (string) $line->price,
+                'discount_rate' => (string) $line->discount,
+                'vat_rate' => (string) $line->vat,
+                'line_total_net' => (string) $line->total,
+            ])->values()->all(),
+            'schedules' => $jobCard->scheduleEntries->map(fn (ScheduleEntry $entry): array => [
+                'id' => (int) $entry->getKey(),
+                'user_id' => (int) $entry->user_id,
+                'technician_name' => $entry->user?->name,
+                'start' => $entry->start?->clone()->setTimezone($timezone)->format('Y-m-d\TH:i'),
+                'length' => (int) $entry->length,
+                'details' => $entry->details,
+            ])->values()->all(),
+            'vehicle_detail' => collect([
+                'mileage', 'odometer_type', 'tyre_size', 'lf', 'rf', 'lr', 'rr', 'spare',
+                'nut_location', 'fb', 'rb', 'oil_type', 'oil_amount', 'gear_oil',
+                'coolant_amount', 'ad_blue_amount',
+            ])->mapWithKeys(fn (string $field): array => [
+                $field => $field === 'odometer_type'
+                    ? self::odometerType($jobCard->vehicleDetail?->{$field})
+                    : $jobCard->vehicleDetail?->{$field},
+            ])->all(),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function forShow(JobCard $jobCard): array
+    {
+        return array_merge(self::forForm($jobCard), [
+            'total_net' => (string) $jobCard->total,
+            'total_vat' => number_format($jobCard->jobCardLines->sum(
+                fn (JobCardLine $line): float => (float) $line->total * (float) $line->vat / 100,
+            ), 2, '.', ''),
+            'pipeline' => $jobCard->pipeline?->name,
+            'work_category' => $jobCard->workCategory?->name,
+            'warranty_partner' => $jobCard->warrantyPartner?->name,
+            'created_by' => $jobCard->created_by,
+            'created_date' => $jobCard->created_date?->toIso8601String(),
+            'is_closed' => strtolower(trim((string) $jobCard->status)) === 'closed',
+        ]);
+    }
+
+    private static function odometerType(mixed $value): ?string
+    {
+        $value = strtolower(trim((string) $value));
+
+        return match ($value) {
+            'km', 'kilometres', 'kilometers' => 'km',
+            'm', 'mi', 'mile', 'miles' => 'miles',
+            default => null,
+        };
+    }
+}

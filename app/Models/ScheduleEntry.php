@@ -9,6 +9,15 @@ class ScheduleEntry extends LegacyModel
 {
     protected $table = 'schedules';
 
+    protected function casts(): array
+    {
+        return [
+            'created_date' => 'datetime',
+            'length' => 'integer',
+            'start' => 'datetime',
+        ];
+    }
+
     public function completedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'completed_by_id', 'id');

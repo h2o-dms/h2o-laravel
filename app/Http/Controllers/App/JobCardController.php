@@ -3,12 +3,22 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\JobCards\SaveJobCardRequest;
+use App\JobCards\JobCardData;
+use App\JobCards\SaveJobCard;
+use App\Models\Contact;
+use App\Models\Cost;
 use App\Models\JobCard;
 use App\Models\JobCardPipeline;
 use App\Models\JobCardWorkCategory;
+use App\Models\Part;
+use App\Models\PaymentPartner;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -16,6 +26,136 @@ use Inertia\Response;
 
 final class JobCardController extends Controller
 {
+    public function create(DealerContext $dealerContext): Response
+    {
+        Gate::authorize('create', JobCard::class);
+
+        return $this->formResponse(null, $dealerContext->id());
+    }
+
+    public function store(SaveJobCardRequest $request, SaveJobCard $save): RedirectResponse
+    {
+        Gate::authorize('create', JobCard::class);
+        $jobCard = $save->handle($request->validated(), $request->user());
+
+        return redirect()->route('app.job-cards.show', $jobCard)
+            ->with('status', "Job card #{$jobCard->number} created.");
+    }
+
+    public function show(int $jobCard): Response
+    {
+        $jobCard = $this->findJobCard($jobCard, true);
+        Gate::authorize('view', $jobCard);
+
+        return Inertia::render('App/JobCards/Show', [
+            'job_card' => JobCardData::forShow($jobCard),
+            'actions' => [
+                'edit_url' => Gate::allows('update', $jobCard)
+                    ? route('app.job-cards.edit', $jobCard)
+                    : null,
+            ],
+        ]);
+    }
+
+    public function edit(int $jobCard, DealerContext $dealerContext): Response
+    {
+        $jobCard = $this->findJobCard($jobCard, true);
+        Gate::authorize('update', $jobCard);
+
+        return $this->formResponse($jobCard, $dealerContext->id());
+    }
+
+    public function update(
+        SaveJobCardRequest $request,
+        int $jobCard,
+        SaveJobCard $save,
+    ): RedirectResponse {
+        $jobCard = $this->findJobCard($jobCard);
+        Gate::authorize('update', $jobCard);
+        $jobCard = $save->handle($request->validated(), $request->user(), $jobCard);
+
+        return redirect()->route('app.job-cards.show', $jobCard)
+            ->with('status', "Job card #{$jobCard->number} updated.");
+    }
+
+    public function contactMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', JobCard::class);
+        $search = trim((string) $request->query('search'));
+
+        if (mb_strlen($search) < 2) {
+            return response()->json(['contacts' => []]);
+        }
+
+        $contacts = Contact::query()->forCurrentDealer()->where('status', 'active')
+            ->where(function (Builder $query) use ($search): void {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('mobile', 'like', "%{$search}%")
+                    ->orWhere('phone_number', 'like', "%{$search}%");
+            })
+            ->orderBy('name')->limit(12)->get()
+            ->map(fn (Contact $contact): array => [
+                'id' => (int) $contact->getKey(),
+                'name' => $this->contactName($contact),
+                'email' => $contact->email,
+                'phone' => $contact->mobile ?: $contact->phone_number,
+            ]);
+
+        return response()->json(['contacts' => $contacts]);
+    }
+
+    public function vehicleMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', JobCard::class);
+        $search = trim((string) $request->query('search'));
+
+        if (mb_strlen($search) < 2) {
+            return response()->json(['vehicles' => []]);
+        }
+
+        $vehicles = Vehicle::query()->forCurrentDealer()->with('extra')
+            ->where('status', '!=', 'deleted')
+            ->where(function (Builder $query) use ($search): void {
+                $query->where('registration', 'like', "%{$search}%")
+                    ->orWhere('chassis', 'like', "%{$search}%")
+                    ->orWhere('make_name', 'like', "%{$search}%")
+                    ->orWhere('model_name', 'like', "%{$search}%");
+            })
+            ->orderByDesc('id')->limit(12)->get()
+            ->map(fn (Vehicle $vehicle): array => [
+                'id' => (int) $vehicle->getKey(),
+                'registration' => $vehicle->registration,
+                'make' => $vehicle->make_name,
+                'model' => $vehicle->model_name,
+                'trim' => $vehicle->trim,
+                'vin' => $vehicle->chassis,
+                'engine' => $vehicle->extra?->engine,
+                'fuel' => $vehicle->extra?->fuel,
+                'date_first_reg' => $vehicle->extra?->first_reg,
+                'status' => $vehicle->status,
+            ]);
+
+        return response()->json(['vehicles' => $vehicles]);
+    }
+
+    public function itemMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', JobCard::class);
+        $validated = $request->validate([
+            'type' => ['required', 'in:part,cost'],
+            'search' => ['required', 'string', 'min:2', 'max:255'],
+        ]);
+        $search = trim($validated['search']);
+        $items = $validated['type'] === 'part'
+            ? $this->partMatches($search)
+            : $this->costMatches($search);
+
+        return response()->json(['items' => $items]);
+    }
+
     public function index(Request $request, DealerContext $dealerContext): Response
     {
         Gate::authorize('viewAny', JobCard::class);
@@ -45,7 +185,8 @@ final class JobCardController extends Controller
 
         $workCategories = JobCardWorkCategory::query()
             ->select(['id', 'name'])
-            ->where('status', '!=', 'deleted')
+            ->canonical()
+            ->where('status', 'active')
             ->orderBy('name')
             ->orderBy('id')
             ->get();
@@ -194,7 +335,7 @@ final class JobCardController extends Controller
                     'active', 'back order' => 'Active',
                     'awaiting approval' => 'Awaiting approval',
                     'closed' => 'Closed',
-                    default => 'Unknown',
+                    default => ucfirst(trim((string) $jobCard->status)) ?: 'Unknown',
                 };
                 $vehicleParts = array_values(array_filter([
                     trim((string) ($jobCard->vehicle_make ?: $jobCard->vehicle?->make_name)),
@@ -219,6 +360,10 @@ final class JobCardController extends Controller
                         ->sort()
                         ->values()
                         ->all(),
+                    'detail_url' => route('app.job-cards.show', $jobCard),
+                    'edit_url' => Gate::allows('update', $jobCard)
+                        ? route('app.job-cards.edit', $jobCard)
+                        : null,
                 ];
             });
 
@@ -253,6 +398,96 @@ final class JobCardController extends Controller
                     'name' => $technician->name,
                 ])->values(),
             ],
+            'actions' => [
+                'create_url' => Gate::allows('create', JobCard::class)
+                    ? route('app.job-cards.create')
+                    : null,
+            ],
         ]);
+    }
+
+    private function findJobCard(int $id, bool $withDetails = false): JobCard
+    {
+        return JobCard::query()->forCurrentDealer()
+            ->when($withDetails, fn (Builder $query): Builder => $query->with([
+                'contact', 'extra', 'jobCardFaults',
+                'jobCardLines' => fn ($query) => $query->orderBy('order')->orderBy('id'),
+                'pipeline', 'vehicle', 'vehicleDetail', 'warrantyPartner', 'workCategory',
+                'scheduleEntries' => fn ($query) => $query
+                    ->where('status', 'active')->orderBy('start')->with('user:id,name'),
+            ]))
+            ->findOrFail($id);
+    }
+
+    private function formResponse(?JobCard $jobCard, int $dealerId): Response
+    {
+        return Inertia::render('App/JobCards/Form', [
+            'mode' => $jobCard ? 'edit' : 'create',
+            'job_card' => $jobCard ? JobCardData::forForm($jobCard) : null,
+            'action' => $jobCard
+                ? route('app.job-cards.update', $jobCard)
+                : route('app.job-cards.store'),
+            'contact_matches_url' => route('app.job-cards.contact-matches'),
+            'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
+            'item_matches_url' => route('app.job-cards.item-matches'),
+            'job_date' => now(config('h2o.display_timezone'))->format('Y-m-d\TH:i'),
+            'pipelines' => JobCardPipeline::query()->forDealer($dealerId)
+                ->where('status', 'active')->orderByDesc('is_default')->orderBy('name')
+                ->get(['id', 'name', 'is_default']),
+            'work_categories' => JobCardWorkCategory::query()->canonical()->where('status', 'active')
+                ->orderBy('name')->get(['id', 'name', 'mandatory']),
+            'warranty_partners' => PaymentPartner::query()->forDealer($dealerId)
+                ->warrantyProviders()->orderBy('name')->get(['id', 'name']),
+            'technicians' => User::query()->forDealer($dealerId)->where('status', 'active')
+                ->where(function (Builder $query): void {
+                    $query->whereRaw("LOWER(TRIM(COALESCE(type, ''))) = ?", ['technician'])
+                        ->orWhere(function (Builder $query): void {
+                            $query->whereRaw("TRIM(COALESCE(type, '')) = ''")
+                                ->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']);
+                        });
+                })->orderBy('display_order')->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function partMatches(string $search): array
+    {
+        return Part::query()->forCurrentDealer()->where('status', 'active')->with('extra')
+            ->where(fn (Builder $query) => $query->where('code', 'like', "%{$search}%")
+                ->orWhere('name', 'like', "%{$search}%"))
+            ->orderBy('code')->limit(12)->get()
+            ->map(fn (Part $part): array => [
+                'id' => (int) $part->getKey(),
+                'code' => $part->code,
+                'description' => $part->name,
+                'unit_price_net' => $part->extra?->price ?? '0.00',
+                'vat_rate' => $part->extra?->service_vat ?? '23.00',
+                'meta' => "Stock {$part->stock}",
+            ])->all();
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function costMatches(string $search): array
+    {
+        return Cost::query()->forCurrentDealer()->where('status', 'active')
+            ->where(fn (Builder $query) => $query->where('name', 'like', "%{$search}%")
+                ->orWhere('description', 'like', "%{$search}%")
+                ->orWhere('category', 'like', "%{$search}%"))
+            ->orderBy('category')->orderBy('name')->limit(12)->get()
+            ->map(fn (Cost $cost): array => [
+                'id' => (int) $cost->getKey(),
+                'code' => $cost->name,
+                'description' => $cost->name,
+                'unit_price_net' => $cost->default_amount,
+                'vat_rate' => $cost->vat_rate,
+                'meta' => $cost->category,
+            ])->all();
+    }
+
+    private function contactName(Contact $contact): string
+    {
+        return trim((string) $contact->name)
+            ?: trim(implode(' ', array_filter([$contact->first_name, $contact->last_name])))
+            ?: "Contact #{$contact->getKey()}";
     }
 }

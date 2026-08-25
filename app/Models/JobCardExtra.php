@@ -11,7 +11,12 @@ class JobCardExtra extends LegacyModel
     protected function casts(): array
     {
         return [
+            'collection' => 'datetime',
+            'final_check_date' => 'datetime',
+            'next_service' => 'datetime',
             'sent_to_technician' => 'boolean',
+            'send_to_technician_date' => 'datetime',
+            'xero_tracking' => 'array',
         ];
     }
 

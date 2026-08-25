@@ -10,6 +10,7 @@ use App\Models\CustomField;
 use App\Models\EmailTemplate;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
+use App\Models\JobCard;
 use App\Models\JobCardPipeline;
 use App\Models\Keyboard;
 use App\Models\Lead;
@@ -148,6 +149,9 @@ class HandleInertiaRequests extends Middleware
                     'create_quotes' => $area === 'app'
                         && $user
                         && $user->can('create', Quote::class),
+                    'view_job_cards' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', JobCard::class),
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),

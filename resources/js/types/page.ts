@@ -35,6 +35,7 @@ export interface AuthProps {
         create_overheads: boolean;
         view_quotes: boolean;
         create_quotes: boolean;
+        view_job_cards: boolean;
         view_vehicles: boolean;
         create_vehicles: boolean;
         manage_views: boolean;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CalendarClock, CarFront, CircleCheck, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
@@ -49,6 +49,12 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/contacts',
         icon: UsersRound,
         visible: auth.value.can.view_contacts,
+    },
+    {
+        label: 'Job Cards',
+        href: '/app/service/job-cards',
+        icon: ClipboardList,
+        visible: auth.value.can.view_job_cards,
     },
     {
         label: 'Lead Manager',

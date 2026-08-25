@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class JobCard extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'job_cards';
 
     protected function casts(): array
@@ -16,7 +19,9 @@ class JobCard extends LegacyModel
         return [
             'created_date' => 'datetime',
             'date' => 'datetime',
+            'archived' => 'boolean',
             'number' => 'integer',
+            'priority' => 'integer',
             'total' => 'decimal:2',
         ];
     }

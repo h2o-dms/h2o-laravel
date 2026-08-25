@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ClipboardList, RotateCcw, Search } from '@lucide/vue';
+import { ClipboardList, Pencil, Plus, RotateCcw, Search } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 interface SelectOption {
@@ -17,7 +17,7 @@ interface StatusOption {
 interface JobCardRow {
     id: number;
     number: number | null;
-    status: 'Active' | 'Awaiting approval' | 'Closed';
+    status: string;
     date: string | null;
     pipeline: string | null;
     work_category: string | null;
@@ -25,6 +25,8 @@ interface JobCardRow {
     registration: string | null;
     vehicle: string | null;
     technicians: string[];
+    detail_url: string;
+    edit_url: string | null;
 }
 
 interface PaginationLink {
@@ -64,6 +66,7 @@ const props = defineProps<{
         work_categories: SelectOption[];
         technicians: SelectOption[];
     };
+    actions: { create_url: string | null };
 }>();
 
 const form = useForm<JobCardFilters>({ ...props.filters });
@@ -111,7 +114,7 @@ const statusClass = (status: JobCardRow['status']): string => ({
     Active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
     'Awaiting approval': 'border-amber-200 bg-amber-50 text-amber-800',
     Closed: 'border-slate-200 bg-slate-100 text-slate-700',
-}[status]);
+}[status] || 'border-slate-200 bg-slate-100 text-slate-700');
 
 const paginationLabel = (label: string): string => label
     .replace('&laquo; Previous', 'Previous')
@@ -124,10 +127,9 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
     <Head title="Job Cards" />
 
     <DealerLayout>
-        <header>
-            <div class="mb-1 text-xs font-bold uppercase text-h2o-700">Service</div>
-            <h1 class="text-2xl font-bold text-slate-950">Job Cards</h1>
-            <p class="mt-1 text-sm text-slate-500">Imported workshop jobs for the current dealer.</p>
+        <header class="flex flex-wrap items-end justify-between gap-4">
+            <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Service</div><h1 class="text-2xl font-bold text-slate-950">Job Cards</h1><p class="mt-1 text-sm text-slate-500">Workshop jobs, estimates and technician assignments.</p></div>
+            <Link v-if="actions.create_url" :href="actions.create_url" class="h2o-button-primary"><Plus :size="18" /> New job card</Link>
         </header>
 
         <section class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm" aria-labelledby="job-cards-heading">
@@ -218,7 +220,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                     </thead>
                     <tbody class="divide-y divide-slate-100 bg-white">
                         <tr v-for="jobCard in job_cards.data" :key="jobCard.id">
-                            <td class="whitespace-nowrap px-5 py-4 font-bold text-slate-950">{{ jobCard.number === null ? 'Unnumbered' : `#${jobCard.number}` }}</td>
+                            <td class="whitespace-nowrap px-5 py-4"><Link :href="jobCard.detail_url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ jobCard.number === null ? 'Unnumbered' : `#${jobCard.number}` }}</Link></td>
                             <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ formatDate(jobCard.date) }}</td>
                             <td class="whitespace-nowrap px-5 py-4">
                                 <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass(jobCard.status)">{{ jobCard.status }}</span>
@@ -229,7 +231,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                                 <div class="font-semibold text-slate-800">{{ jobCard.contact || 'No contact' }}</div>
                                 <div class="mt-0.5 text-xs text-slate-500">{{ jobCard.registration || 'No registration' }}<template v-if="jobCard.vehicle"> · {{ jobCard.vehicle }}</template></div>
                             </td>
-                            <td class="px-5 py-4 text-slate-600">{{ techniciansLabel(jobCard.technicians) }}</td>
+                            <td class="px-5 py-4"><div class="flex items-center justify-between gap-3"><span class="text-slate-600">{{ techniciansLabel(jobCard.technicians) }}</span><Link v-if="jobCard.edit_url" :href="jobCard.edit_url" class="grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-h2o-800" title="Edit job card"><Pencil :size="16" /></Link></div></td>
                         </tr>
                     </tbody>
                 </table>
@@ -239,7 +241,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                 <article v-for="jobCard in job_cards.data" :key="jobCard.id" class="px-4 py-4">
                     <div class="flex items-start justify-between gap-3">
                         <div>
-                            <div class="font-bold text-slate-950">{{ jobCard.number === null ? 'Unnumbered job' : `Job #${jobCard.number}` }}</div>
+                            <Link :href="jobCard.detail_url" class="font-bold text-h2o-800">{{ jobCard.number === null ? 'Unnumbered job' : `Job #${jobCard.number}` }}</Link>
                             <div class="mt-0.5 text-xs text-slate-500">{{ formatDate(jobCard.date) }}</div>
                         </div>
                         <span class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass(jobCard.status)">{{ jobCard.status }}</span>

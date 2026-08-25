@@ -69,6 +69,20 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::delete('/chat/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->whereNumber('conversation')->name('conversations.leave');
     Route::get('/chat/attachments/{attachment}', [ConversationAttachmentController::class, 'show'])->whereNumber('attachment')->name('conversation-attachments.show');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
+    Route::get('/service/job-cards/create', [JobCardController::class, 'create'])->name('job-cards.create');
+    Route::get('/service/job-cards/contact-matches', [JobCardController::class, 'contactMatches'])
+        ->name('job-cards.contact-matches');
+    Route::get('/service/job-cards/vehicle-matches', [JobCardController::class, 'vehicleMatches'])
+        ->name('job-cards.vehicle-matches');
+    Route::get('/service/job-cards/item-matches', [JobCardController::class, 'itemMatches'])
+        ->name('job-cards.item-matches');
+    Route::post('/service/job-cards', [JobCardController::class, 'store'])->name('job-cards.store');
+    Route::get('/service/job-cards/{jobCard}/edit', [JobCardController::class, 'edit'])
+        ->whereNumber('jobCard')->name('job-cards.edit');
+    Route::put('/service/job-cards/{jobCard}', [JobCardController::class, 'update'])
+        ->whereNumber('jobCard')->name('job-cards.update');
+    Route::get('/service/job-cards/{jobCard}', [JobCardController::class, 'show'])
+        ->whereNumber('jobCard')->name('job-cards.show');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');

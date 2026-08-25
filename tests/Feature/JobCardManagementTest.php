@@ -236,8 +236,8 @@ class JobCardManagementTest extends TestCase
         $inactivePipeline = $this->pipeline($dealer, ['name' => 'B Inactive pipeline', 'status' => 'inactive']);
         $this->pipeline($dealer, ['name' => 'C Deleted pipeline', 'status' => 'deleted']);
         $foreignPipeline = $this->pipeline($otherDealer, ['name' => 'D Foreign pipeline']);
-        $category = $this->workCategory(['name' => 'A Global category']);
-        $inactiveCategory = $this->workCategory(['name' => 'B Inactive global category', 'status' => 'inactive', 'legacy_dealer_id' => $otherDealer->id]);
+        $category = $this->workCategory(['name' => 'Internal Work']);
+        $this->workCategory(['name' => 'Manufacturer Warranty', 'status' => 'inactive', 'legacy_dealer_id' => $otherDealer->id]);
         $deletedCategory = $this->workCategory(['name' => 'C Deleted global category', 'status' => 'deleted']);
         $technician = $this->dealerUser($dealer, 'technician', ['name' => 'A Current Technician']);
         $this->dealerUser($dealer, 'technician', ['name' => 'B Inactive Technician', 'status' => 'inactive']);
@@ -254,9 +254,8 @@ class JobCardManagementTest extends TestCase
                 ->has('filter_options.pipelines', 2)
                 ->where('filter_options.pipelines.0.id', $pipeline->id)
                 ->where('filter_options.pipelines.1.id', $inactivePipeline->id)
-                ->has('filter_options.work_categories', 2)
+                ->has('filter_options.work_categories', 1)
                 ->where('filter_options.work_categories.0.id', $category->id)
-                ->where('filter_options.work_categories.1.id', $inactiveCategory->id)
                 ->has('filter_options.technicians', 1)
                 ->where('filter_options.technicians.0.id', $technician->id));
 
@@ -316,7 +315,7 @@ class JobCardManagementTest extends TestCase
         $dealer = Dealer::factory()->create();
         $otherDealer = Dealer::factory()->create();
         $pipeline = $this->pipeline($dealer, ['name' => 'Workshop']);
-        $category = $this->workCategory(['name' => 'Retail service']);
+        $category = $this->workCategory(['name' => 'Retail Work']);
         $alpha = $this->dealerUser($dealer, 'technician', ['name' => 'Alpha Technician']);
         $beta = $this->dealerUser($dealer, 'technician', ['name' => 'Beta Technician']);
         $foreign = $this->dealerUser($otherDealer, 'technician', ['name' => 'Foreign Technician']);
@@ -352,7 +351,7 @@ class JobCardManagementTest extends TestCase
                     ->where('status', 'Awaiting approval')
                     ->where('date', '2026-08-04')
                     ->where('pipeline', 'Workshop')
-                    ->where('work_category', 'Retail service')
+                    ->where('work_category', 'Retail Work')
                     ->where('contact', 'Payload Customer')
                     ->where('registration', '26-D-8080')
                     ->where('vehicle', 'Ford Focus Zetec')
@@ -360,8 +359,8 @@ class JobCardManagementTest extends TestCase
                     ->where('technicians.0', 'Alpha Technician')
                     ->where('technicians.1', 'Beta Technician')
                     ->missing('url')
-                    ->missing('detail_url')
-                    ->missing('edit_url')));
+                    ->where('detail_url', route('app.job-cards.show', $jobCard))
+                    ->where('edit_url', null)));
     }
 
     /** @param array<string, mixed> $query */
