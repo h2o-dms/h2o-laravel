@@ -37,7 +37,7 @@ final class TechnicianJobCardController extends Controller
                     $jobCard->vehicle_model,
                     $jobCard->vehicle_trim,
                 ]))),
-                'instructions' => $jobCard->extra?->instructions,
+                'instructions' => JobCardData::plainText($jobCard->extra?->instructions),
                 'next_appointment' => $jobCard->scheduleEntries->first()?->start?->toIso8601String(),
                 'url' => route('app.technician.job-cards.show', $jobCard),
             ]);

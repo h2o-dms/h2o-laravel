@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\JobCards\SaveJobCardRequest;
+use App\JobCards\JobCardData;
 use App\JobCards\SaveJobCard;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -250,7 +251,7 @@ class JobCardWorkflowTest extends TestCase
         ]);
         $technician = User::factory()->forDealer($dealer)->create([
             'name' => 'Workshop Technician',
-            'permissions' => 'technician',
+            'permissions' => 'administrator',
             'type' => 'technician',
         ]);
         $jobCard = app(SaveJobCard::class)->handle($this->payload([
@@ -277,6 +278,10 @@ class JobCardWorkflowTest extends TestCase
                 ->where('job_cards.0.id', $jobCard->id));
 
         $this->actingAs($technician)
+            ->get(route('app.vehicles.index'))
+            ->assertForbidden();
+
+        $this->actingAs($technician)
             ->put(route('app.technician.job-cards.update', $jobCard), [
                 'vehicle_detail' => ['mileage' => '12345', 'odometer_type' => 'km'],
                 'work_carried_out' => ['Oil and filter changed'],
@@ -287,6 +292,14 @@ class JobCardWorkflowTest extends TestCase
         $this->assertDatabaseHas('job_cards_vehicle_details', ['job_card_id' => $jobCard->id, 'mileage' => '12345']);
         $this->assertDatabaseHas('job_cards_notes_carried_out', ['job_id' => $jobCard->id, 'description' => 'Oil and filter changed']);
         $this->assertDatabaseHas('job_cards_notes_outstanding', ['job_id' => $jobCard->id, 'description' => 'Front tyres recommended']);
+    }
+
+    public function test_customer_instruction_html_is_normalized_to_safe_plain_text(): void
+    {
+        self::assertSame(
+            "Call customer\nVehicle ready & washed",
+            JobCardData::plainText('Call customer<br><script>alert(1)</script><div>Vehicle ready &amp; washed</div>'),
+        );
     }
 
     /** @param array<string, mixed> $overrides */

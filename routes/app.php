@@ -50,7 +50,7 @@ use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name('app.')->group(function (): void {
+Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('/impersonation/stop', [AdminImpersonationController::class, 'destroy'])
         ->name('impersonation.stop');

@@ -125,6 +125,20 @@ final class BackofficeManagementTest extends TestCase
         $this->actingAs($admin, 'admin')->get(route('admin.mail-settings.edit'))->assertForbidden();
     }
 
+    public function test_impersonating_a_technician_lands_in_the_restricted_workspace(): void
+    {
+        $admin = $this->admin();
+        $dealer = Dealer::factory()->create();
+        $technician = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'administrator',
+            'type' => 'technician',
+        ]);
+
+        $this->actingAs($admin, 'admin')
+            ->post(route('admin.dealers.impersonate', [$dealer, $technician]))
+            ->assertRedirect(route('app.technician.job-cards.index'));
+    }
+
     /** @param array<int, string> $permissions */
     private function admin(array $permissions = ['*']): User
     {

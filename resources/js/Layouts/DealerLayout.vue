@@ -18,6 +18,7 @@ const auth = computed(() => page.props.auth);
 const dealer = computed(() => page.props.dealer);
 const mobileNavigationOpen = ref(false);
 const passwordCopied = ref(false);
+const isTechnician = computed(() => auth.value.user?.operational_role === 'technician');
 
 const navigation = computed<NavigationItem[]>(() => [
     {
@@ -201,6 +202,8 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_integrations,
     },
 ]);
+const visibleNavigation = computed(() => navigation.value.filter((item) => item.visible
+    && (!isTechnician.value || item.href === '/app/technician/job-cards')));
 
 const isActive = (href: string): boolean => href === '/app'
     ? page.url === '/app' || page.url.startsWith('/app?')
@@ -208,7 +211,7 @@ const isActive = (href: string): boolean => href === '/app'
 
 const currentPage = computed(() => page.url.startsWith('/app/profile')
     ? 'My Profile'
-    : navigation.value.find((item) => isActive(item.href))?.label ?? 'H2O');
+    : visibleNavigation.value.find((item) => isActive(item.href))?.label ?? 'H2O');
 const initials = computed(() => auth.value.user?.name
     .split(/\s+/)
     .filter(Boolean)
@@ -280,7 +283,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
             <nav class="flex-1 overflow-y-auto px-3 py-5" style="scrollbar-width: none">
                 <div class="px-3 pb-2 text-[11px] font-bold uppercase text-h2o-200">Workspace</div>
                 <Link
-                    v-for="item in navigation.filter((navigationItem) => navigationItem.visible)"
+                    v-for="item in visibleNavigation"
                     :key="item.href"
                     :href="item.href"
                     class="mb-1 flex h-11 items-center gap-3 rounded-md px-3 text-sm font-semibold transition"
@@ -342,11 +345,11 @@ const copyTemporaryPassword = async (): Promise<void> => {
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
-                    <Link v-if="auth.can.use_chat" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Open chat">
+                    <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Open chat">
                         <MessageCircle :size="19" />
                         <span v-if="page.props.communications.chat_unread_count" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-h2o-800 px-1 text-[10px] font-bold text-white">{{ page.props.communications.chat_unread_count > 99 ? '99+' : page.props.communications.chat_unread_count }}</span>
                     </Link>
-                    <NotificationCenter />
+                    <NotificationCenter v-if="!isTechnician" />
                     <div class="text-right">
                         <div class="text-sm font-semibold text-slate-800">{{ auth.user?.name }}</div>
                         <div class="text-xs text-slate-500">{{ dealer?.name }}</div>

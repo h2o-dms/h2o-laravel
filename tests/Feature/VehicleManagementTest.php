@@ -37,11 +37,15 @@ class VehicleManagementTest extends TestCase
     {
         $dealer = Dealer::factory()->create();
 
-        foreach (['accounts', 'parts advisor', 'sales executive', 'sales manager', 'service manager', 'technician', 'administrator', 'super admin'] as $accessLevel) {
+        foreach (['accounts', 'parts advisor', 'sales executive', 'sales manager', 'service manager', 'administrator', 'super admin'] as $accessLevel) {
             $this->actingAs($this->dealerUser($dealer, $accessLevel))
                 ->get(route('app.vehicles.index'))
                 ->assertOk();
         }
+
+        $this->actingAs($this->dealerUser($dealer, 'technician'))
+            ->get(route('app.vehicles.index'))
+            ->assertForbidden();
 
         $this->actingAs($this->dealerUser($dealer, 'technician'))
             ->get(route('app.vehicles.create'))
@@ -436,12 +440,7 @@ class VehicleManagementTest extends TestCase
 
         $this->actingAs($this->dealerUser($dealer, 'technician'))
             ->get(route('app.vehicles.show', $vehicle))
-            ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('vehicle.permissions.can_view_purchase_accounting', false)
-                ->where('vehicle.permissions.can_view_invoice', false)
-                ->where('vehicle.purchase', null)
-                ->where('vehicle.accounting', null)
-                ->where('vehicle.invoice', null));
+            ->assertForbidden();
     }
 
     public function test_vehicle_detail_exposes_notes_documents_job_cards_and_viewing_leads(): void

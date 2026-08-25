@@ -6,6 +6,7 @@ use App\Admin\AdminAuditLogger;
 use App\Http\Controllers\Controller;
 use App\Models\Dealer;
 use App\Models\User;
+use App\Support\AppLandingPage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +34,7 @@ final class ImpersonationController extends Controller
             'target_email' => $target->email,
         ]);
 
-        return redirect()->route('app.dashboard')
+        return redirect()->to(AppLandingPage::url($target))
             ->with('status', "You are now viewing H2O as {$target->name}.");
     }
 

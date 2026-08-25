@@ -44,11 +44,15 @@ class UserManagementTest extends TestCase
                 ->assertOk();
         }
 
-        foreach (['accounts', 'sales manager', 'service manager', 'technician'] as $accessLevel) {
+        foreach (['accounts', 'sales manager', 'service manager'] as $accessLevel) {
             $this->actingAs($this->dealerUser($dealer, $accessLevel))
                 ->get(route('app.users.index'))
                 ->assertForbidden();
         }
+
+        $this->actingAs($this->dealerUser($dealer, 'technician'))
+            ->get(route('app.users.index'))
+            ->assertForbidden();
     }
 
     public function test_user_index_is_dealer_scoped_and_supports_system_views(): void

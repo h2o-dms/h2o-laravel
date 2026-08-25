@@ -99,7 +99,25 @@ final class JobCardData
             'created_by' => $jobCard->created_by,
             'created_date' => $jobCard->created_date?->toIso8601String(),
             'is_closed' => strtolower(trim((string) $jobCard->status)) === 'closed',
+            'instructions_text' => self::plainText($jobCard->extra?->instructions),
         ]);
+    }
+
+    public static function plainText(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        $value = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', '', $value) ?? $value;
+        $value = preg_replace('/<\s*br\s*\/?>/i', "\n", $value) ?? $value;
+        $value = preg_replace('/<\/(?:p|div|li)>/i', "\n", $value) ?? $value;
+        $value = html_entity_decode(strip_tags($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $value = preg_replace("/\n{3,}/", "\n\n", $value) ?? $value;
+
+        return trim($value) ?: null;
     }
 
     private static function odometerType(mixed $value): ?string

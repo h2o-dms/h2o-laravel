@@ -553,6 +553,7 @@ final class JobCardController extends Controller
             'jobCard' => $jobCard,
             'dealer' => $jobCard->dealer,
             'estimate' => $estimate,
+            'instructionsText' => JobCardData::plainText($jobCard->extra?->instructions),
         ]);
     }
 

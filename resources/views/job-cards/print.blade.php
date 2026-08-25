@@ -32,7 +32,7 @@
             <h2>Reported faults and instructions</h2>
             <div class="box notes">@foreach ($jobCard->jobCardFaults as $fault)• {{ $fault->description }}
 @endforeach
-{{ $jobCard->extra?->instructions }}</div>
+{{ $instructionsText }}</div>
         @endunless
         <h2>{{ $estimate ? 'Estimate lines' : 'Parts and labour' }}</h2>
         <table><thead><tr><th>Description</th><th class="number">Qty</th>@if($estimate)<th class="number">Unit</th><th class="number">VAT</th><th class="number">Net</th>@endif</tr></thead><tbody>
