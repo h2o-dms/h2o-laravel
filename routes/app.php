@@ -33,6 +33,8 @@ use App\Http\Controllers\App\QuoteDocumentController;
 use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\ReminderController;
 use App\Http\Controllers\App\SavedViewController;
+use App\Http\Controllers\App\SchedulerController;
+use App\Http\Controllers\App\SoldStockController;
 use App\Http\Controllers\App\StockListController;
 use App\Http\Controllers\App\UserController;
 use App\Http\Controllers\App\UserNotificationController;
@@ -42,6 +44,7 @@ use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\VehicleNoteController;
+use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
@@ -69,6 +72,14 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::delete('/chat/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->whereNumber('conversation')->name('conversations.leave');
     Route::get('/chat/attachments/{attachment}', [ConversationAttachmentController::class, 'show'])->whereNumber('attachment')->name('conversation-attachments.show');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
+    Route::get('/service/scheduler', [SchedulerController::class, 'index'])->name('scheduler.index');
+    Route::get('/service/scheduler/job-matches', [SchedulerController::class, 'jobMatches'])
+        ->name('scheduler.job-matches');
+    Route::post('/service/scheduler', [SchedulerController::class, 'store'])->name('scheduler.store');
+    Route::put('/service/scheduler/{scheduleEntry}', [SchedulerController::class, 'update'])
+        ->whereNumber('scheduleEntry')->name('scheduler.update');
+    Route::delete('/service/scheduler/{scheduleEntry}', [SchedulerController::class, 'destroy'])
+        ->whereNumber('scheduleEntry')->name('scheduler.destroy');
     Route::get('/service/job-cards/create', [JobCardController::class, 'create'])->name('job-cards.create');
     Route::get('/service/job-cards/contact-matches', [JobCardController::class, 'contactMatches'])
         ->name('job-cards.contact-matches');
@@ -83,6 +94,22 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
         ->whereNumber('jobCard')->name('job-cards.update');
     Route::get('/service/job-cards/{jobCard}', [JobCardController::class, 'show'])
         ->whereNumber('jobCard')->name('job-cards.show');
+
+    Route::get('/sold-stock', SoldStockController::class)->name('sold-stock.index');
+    Route::get('/vehicle-sales/customer-matches', [VehicleSaleController::class, 'customerMatches'])
+        ->name('vehicle-sales.customer-matches');
+    Route::get('/vehicle-sales/trade-vehicle-matches', [VehicleSaleController::class, 'tradeVehicleMatches'])
+        ->name('vehicle-sales.trade-vehicle-matches');
+    Route::get('/vehicles/{vehicle}/sale', [VehicleSaleController::class, 'create'])
+        ->whereNumber('vehicle')->name('vehicle-sales.create');
+    Route::post('/vehicles/{vehicle}/sale', [VehicleSaleController::class, 'store'])
+        ->whereNumber('vehicle')->name('vehicle-sales.store');
+    Route::get('/vehicle-sales/{sale}/edit', [VehicleSaleController::class, 'edit'])
+        ->whereNumber('sale')->name('vehicle-sales.edit');
+    Route::put('/vehicle-sales/{sale}', [VehicleSaleController::class, 'update'])
+        ->whereNumber('sale')->name('vehicle-sales.update');
+    Route::get('/vehicle-sales/{sale}', [VehicleSaleController::class, 'show'])
+        ->whereNumber('sale')->name('vehicle-sales.show');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');

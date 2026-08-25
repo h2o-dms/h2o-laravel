@@ -60,35 +60,32 @@ class JobCardManagementTest extends TestCase
                 ->where('job_cards.total', 1));
     }
 
-    public function test_index_returns_canonical_statuses_and_maps_back_order_into_active_filter(): void
+    public function test_index_returns_only_operational_statuses(): void
     {
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'service manager');
         $active = $this->jobCard($dealer, ['number' => 1101, 'status' => 'active', 'date' => '2026-05-04 09:00:00']);
-        $backOrder = $this->jobCard($dealer, ['number' => 1102, 'status' => 'back order', 'date' => '2026-05-03 09:00:00']);
+        $this->jobCard($dealer, ['number' => 1102, 'status' => 'archived', 'date' => '2026-05-03 09:00:00']);
         $awaitingApproval = $this->jobCard($dealer, ['number' => 1103, 'status' => 'awaiting approval', 'date' => '2026-05-02 09:00:00']);
         $closed = $this->jobCard($dealer, ['number' => 1104, 'status' => 'closed', 'date' => '2026-05-01 09:00:00']);
 
         $this->actingAs($user)
             ->get(route('app.job-cards.index'))
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->has('job_cards.data', 4)
+                ->has('job_cards.data', 3)
                 ->where('job_cards.data.0.id', $active->id)
                 ->where('job_cards.data.0.status', 'Active')
-                ->where('job_cards.data.1.id', $backOrder->id)
-                ->where('job_cards.data.1.status', 'Active')
-                ->where('job_cards.data.2.id', $awaitingApproval->id)
-                ->where('job_cards.data.2.status', 'Awaiting approval')
-                ->where('job_cards.data.3.id', $closed->id)
-                ->where('job_cards.data.3.status', 'Closed'));
+                ->where('job_cards.data.1.id', $awaitingApproval->id)
+                ->where('job_cards.data.1.status', 'Awaiting approval')
+                ->where('job_cards.data.2.id', $closed->id)
+                ->where('job_cards.data.2.status', 'Closed'));
 
         $this->actingAs($user)
             ->get(route('app.job-cards.index', ['job_status' => 'active']))
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('filters.job_status', 'active')
-                ->has('job_cards.data', 2)
-                ->where('job_cards.data.0.id', $active->id)
-                ->where('job_cards.data.1.id', $backOrder->id));
+                ->has('job_cards.data', 1)
+                ->where('job_cards.data.0.id', $active->id));
 
         $this->actingAs($user)
             ->get(route('app.job-cards.index', ['job_status' => 'awaiting_approval']))
@@ -101,7 +98,6 @@ class JobCardManagementTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->has('job_cards.data', 1)
                 ->where('job_cards.data.0.id', $closed->id));
-        self::assertSame('back order', $backOrder->fresh()->status);
     }
 
     public function test_each_listing_filter_operates_independently(): void
@@ -110,8 +106,8 @@ class JobCardManagementTest extends TestCase
         $user = $this->dealerUser($dealer, 'service advisor');
         $pipeline = $this->pipeline($dealer, ['name' => 'In workshop']);
         $otherPipeline = $this->pipeline($dealer, ['name' => 'Booked']);
-        $category = $this->workCategory(['name' => 'Retail service']);
-        $otherCategory = $this->workCategory(['name' => 'Warranty']);
+        $category = $this->workCategory(['name' => 'Retail Work']);
+        $otherCategory = $this->workCategory(['name' => 'Manufacturer Warranty']);
         $technician = $this->dealerUser($dealer, 'technician', ['name' => 'Alex Technician']);
         $otherTechnician = $this->dealerUser($dealer, 'technician', ['name' => 'Morgan Technician']);
         $matching = $this->jobCard($dealer, [
@@ -187,12 +183,12 @@ class JobCardManagementTest extends TestCase
         $user = $this->dealerUser($dealer, 'accounts');
         $pipeline = $this->pipeline($dealer, ['name' => 'Combined pipeline']);
         $otherPipeline = $this->pipeline($dealer, ['name' => 'Other pipeline']);
-        $category = $this->workCategory(['name' => 'Combined category']);
+        $category = $this->workCategory(['name' => 'Internal Work']);
         $technician = $this->dealerUser($dealer, 'technician', ['name' => 'Combined Technician']);
         $matching = $this->jobCard($dealer, [
             'number' => 5151,
             'contact_name' => 'Combined Match',
-            'status' => 'back order',
+            'status' => 'active',
             'job_card_pipeline_id' => $pipeline->id,
             'job_card_work_category_id' => $category->id,
             'date' => '2026-06-15 08:00:00',
@@ -201,7 +197,7 @@ class JobCardManagementTest extends TestCase
         $this->jobCard($dealer, [
             'number' => 5152,
             'contact_name' => 'Combined Match',
-            'status' => 'back order',
+            'status' => 'active',
             'job_card_pipeline_id' => $otherPipeline->id,
             'job_card_work_category_id' => $category->id,
             'date' => '2026-06-15 08:00:00',

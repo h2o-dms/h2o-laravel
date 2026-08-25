@@ -1690,7 +1690,6 @@ SQL,
     private function normalizeDomainValues(PDO $pdo, string $targetDatabase): array
     {
         $rules = [
-            ['table' => 'job_cards', 'column' => 'status', 'from' => 'back order', 'to' => 'active'],
             ['table' => 'sales', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
             ['table' => 'vehicles', 'column' => 'status', 'from' => 'booked', 'to' => 'awaiting invoice'],
             ['table' => 'vehicles', 'column' => 'type', 'from' => 'used', 'to' => 'used vehicle'],
@@ -1698,6 +1697,36 @@ SQL,
             ['table' => 'contacts', 'column' => 'status', 'from' => 'supplier', 'to' => 'active'],
         ];
         $updates = [];
+
+        $jobStatusStatement = $pdo->prepare(sprintf(
+            'UPDATE %s SET legacy_status = status, status = ?, archived = 1 WHERE LOWER(TRIM(status)) NOT IN (?, ?, ?)',
+            $this->qualified($targetDatabase, 'job_cards'),
+        ));
+        $jobStatusStatement->execute(['archived', 'active', 'awaiting approval', 'closed']);
+
+        if ($jobStatusStatement->rowCount() > 0) {
+            $updates[] = [
+                'table' => 'job_cards',
+                'column' => 'status',
+                'from' => 'unsupported status',
+                'to' => 'archived',
+                'affected_rows' => $jobStatusStatement->rowCount(),
+            ];
+        }
+
+        $canonicalJobStatuses = [
+            'active' => 'active',
+            'awaiting approval' => 'awaiting approval',
+            'closed' => 'closed',
+        ];
+
+        foreach ($canonicalJobStatuses as $from => $to) {
+            $statement = $pdo->prepare(sprintf(
+                'UPDATE %s SET status = ?, archived = 0 WHERE LOWER(TRIM(status)) = ?',
+                $this->qualified($targetDatabase, 'job_cards'),
+            ));
+            $statement->execute([$to, $from]);
+        }
 
         foreach ($rules as $rule) {
             $statement = $pdo->prepare(sprintf(

@@ -248,7 +248,7 @@ final class JobCardController extends Controller
                 'vehicle_vin',
             ])
             ->where('dealer_id', $dealerId)
-            ->where('status', '!=', 'deleted')
+            ->whereIn('status', ['active', 'awaiting approval', 'closed'])
             ->with([
                 'pipeline' => fn ($query) => $query
                     ->select(['id', 'dealer_id', 'name'])
@@ -304,7 +304,7 @@ final class JobCardController extends Controller
                 });
             })
             ->when($jobStatus === 'active', fn (Builder $query) => $query
-                ->whereIn('status', ['active', 'back order']))
+                ->where('status', 'active'))
             ->when($jobStatus === 'awaiting_approval', fn (Builder $query) => $query
                 ->where('status', 'awaiting approval'))
             ->when($jobStatus === 'closed', fn (Builder $query) => $query
@@ -332,7 +332,7 @@ final class JobCardController extends Controller
             ->withQueryString()
             ->through(function (JobCard $jobCard): array {
                 $status = match (strtolower(trim((string) $jobCard->status))) {
-                    'active', 'back order' => 'Active',
+                    'active' => 'Active',
                     'awaiting approval' => 'Awaiting approval',
                     'closed' => 'Closed',
                     default => ucfirst(trim((string) $jobCard->status)) ?: 'Unknown',

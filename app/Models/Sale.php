@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Sale extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'sales';
 
     protected function casts(): array
@@ -21,6 +24,7 @@ class Sale extends LegacyModel
             'discount' => 'decimal:2',
             'expected_date' => 'datetime',
             'finance_subsidy' => 'decimal:2',
+            'finance_details' => 'array',
             'gross_net_profit' => 'decimal:2',
             'gross_profit' => 'decimal:2',
             'net_invoice' => 'decimal:2',
@@ -71,6 +75,11 @@ class Sale extends LegacyModel
     public function salesperson(): BelongsTo
     {
         return $this->belongsTo(User::class, 'salesperson_id', 'id');
+    }
+
+    public function paymentPartner(): BelongsTo
+    {
+        return $this->belongsTo(PaymentPartner::class, 'payment_partner_id', 'id');
     }
 
     public function vehicle(): BelongsTo

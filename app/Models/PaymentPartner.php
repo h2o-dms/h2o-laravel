@@ -50,6 +50,11 @@ class PaymentPartner extends LegacyModel
         return $this->hasMany(JobCard::class, 'warranty_partner_id', 'id');
     }
 
+    public function vehicleSales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'payment_partner_id', 'id');
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id', 'id');

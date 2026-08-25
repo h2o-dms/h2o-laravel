@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Contacts\ContactData;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
+use App\Models\Contact;
+use App\Models\PaymentPartner;
+use App\Models\Sale;
+use App\Models\User;
+use App\Models\VatType;
+use App\Models\Vehicle;
+use App\Sales\SaveVehicleSale;
+use App\Sales\VehicleSaleData;
+use App\Sales\VehicleSaleStatus;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class VehicleSaleController extends Controller
+{
+    public function create(int $vehicle): Response
+    {
+        Gate::authorize('create', Sale::class);
+        $vehicle = Vehicle::query()->forCurrentDealer()
+            ->where('status', 'stock')
+            ->whereDoesntHave('sales', fn (Builder $query): Builder => $query
+                ->whereNotIn('status', ['deleted', 'credited']))
+            ->findOrFail($vehicle);
+
+        return $this->formResponse($vehicle, null);
+    }
+
+    public function store(
+        SaveVehicleSaleRequest $request,
+        int $vehicle,
+        SaveVehicleSale $save,
+    ): RedirectResponse {
+        $vehicle = Vehicle::query()->forCurrentDealer()->where('status', 'stock')->findOrFail($vehicle);
+        $sale = $save->handle($vehicle, $request->validated(), $request->user());
+
+        return redirect()->route('app.vehicle-sales.show', $sale)
+            ->with('status', 'Vehicle sale saved and financial values recalculated.');
+    }
+
+    public function show(int $sale): Response
+    {
+        $sale = $this->findSale($sale, true);
+        Gate::authorize('view', $sale);
+
+        return Inertia::render('App/VehicleSales/Show', [
+            'sale' => VehicleSaleData::forShow($sale),
+            'actions' => [
+                'edit_url' => Gate::allows('update', $sale) ? route('app.vehicle-sales.edit', $sale) : null,
+            ],
+        ]);
+    }
+
+    public function edit(int $sale): Response
+    {
+        $sale = $this->findSale($sale, true);
+        Gate::authorize('update', $sale);
+
+        return $this->formResponse($sale->vehicle, $sale);
+    }
+
+    public function update(
+        SaveVehicleSaleRequest $request,
+        int $sale,
+        SaveVehicleSale $save,
+    ): RedirectResponse {
+        $sale = $this->findSale($sale, true);
+        Gate::authorize('update', $sale);
+        $sale = $save->handle($sale->vehicle, $request->validated(), $request->user(), $sale);
+
+        return redirect()->route('app.vehicle-sales.show', $sale)
+            ->with('status', 'Vehicle sale updated and financial values recalculated.');
+    }
+
+    public function customerMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Sale::class);
+        $search = trim((string) $request->query('search'));
+
+        if (mb_strlen($search) < 2) {
+            return response()->json(['customers' => []]);
+        }
+
+        $customers = Contact::query()->forCurrentDealer()
+            ->whereIn('status', ['active', 'contact'])
+            ->whereIn('type', ['customer', 'both'])
+            ->where(function (Builder $query) use ($search): void {
+                $term = "%{$search}%";
+                $query->where('name', 'like', $term)->orWhere('first_name', 'like', $term)
+                    ->orWhere('last_name', 'like', $term)->orWhere('email', 'like', $term)
+                    ->orWhere('mobile', 'like', $term)->orWhere('phone_number', 'like', $term);
+            })->orderBy('name')->limit(12)->get()
+            ->map(fn (Contact $contact): array => [
+                'id' => (int) $contact->getKey(),
+                'name' => ContactData::forIndex($contact)['display_name'],
+                'email' => $contact->email,
+                'phone' => $contact->mobile ?: $contact->phone_number,
+            ]);
+
+        return response()->json(['customers' => $customers]);
+    }
+
+    public function tradeVehicleMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', Sale::class);
+        $search = trim((string) $request->query('search'));
+
+        if (mb_strlen($search) < 2) {
+            return response()->json(['vehicles' => []]);
+        }
+
+        $vehicles = Vehicle::query()->forCurrentDealer()->where('status', 'stock')
+            ->when($request->integer('exclude') > 0, fn (Builder $query): Builder => $query->where('id', '!=', $request->integer('exclude')))
+            ->where(function (Builder $query) use ($search): void {
+                $term = "%{$search}%";
+                $query->where('registration', 'like', $term)->orWhere('stock_number', 'like', $term)
+                    ->orWhere('make_name', 'like', $term)->orWhere('model_name', 'like', $term);
+            })->orderByDesc('id')->limit(12)->get()
+            ->map(fn (Vehicle $vehicle): array => [
+                'id' => (int) $vehicle->getKey(),
+                'registration' => $vehicle->registration,
+                'stock_number' => $vehicle->stock_number,
+                'vehicle' => trim(implode(' ', array_filter([$vehicle->make_name, $vehicle->model_name, $vehicle->trim]))),
+                'purchase_price' => $vehicle->purchase_price,
+            ]);
+
+        return response()->json(['vehicles' => $vehicles]);
+    }
+
+    private function findSale(int $id, bool $withDetails = false): Sale
+    {
+        return Sale::query()->forCurrentDealer()
+            ->when($withDetails, fn (Builder $query): Builder => $query->with([
+                'charges', 'customer', 'extra.tradeVehicle', 'extra.vatType', 'financial',
+                'paymentPartner', 'salesperson', 'vehicle',
+            ]))->findOrFail($id);
+    }
+
+    private function formResponse(Vehicle $vehicle, ?Sale $sale): Response
+    {
+        $dealerId = (int) auth()->user()->dealer_id;
+        $sale?->loadMissing(['charges', 'customer', 'extra', 'paymentPartner']);
+
+        return Inertia::render('App/VehicleSales/Form', [
+            'mode' => $sale ? 'edit' : 'create',
+            'vehicle' => [
+                'id' => (int) $vehicle->getKey(),
+                'registration' => $vehicle->registration,
+                'stock_number' => $vehicle->stock_number,
+                'display_name' => trim(implode(' ', array_filter([$vehicle->make_name, $vehicle->model_name, $vehicle->trim]))),
+                'sticker_price' => $vehicle->sticker_price,
+                'purchase_price' => $vehicle->purchase_price,
+            ],
+            'sale' => $sale ? [
+                'id' => (int) $sale->getKey(),
+                'customer_id' => $sale->customer_id,
+                'customer_name' => $sale->customer ? ContactData::forIndex($sale->customer)['display_name'] : $sale->customer_name,
+                'salesperson_id' => $sale->salesperson_id,
+                'vat_type_id' => $sale->extra?->vat_type_id,
+                'status' => $sale->status,
+                'sale_date' => $sale->date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
+                'expected_date' => $sale->expected_date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
+                'retail_price' => $sale->retail_price,
+                'discount' => $sale->discount,
+                'finance_subsidy' => $sale->finance_subsidy,
+                'odometer' => $sale->extra?->odometer,
+                'odometer_type' => $sale->extra?->odometer_type,
+                'warranty_expiry' => $sale->extra?->warranty_expiry?->toDateString(),
+                'key_terms' => $sale->key_terms,
+                'payment_partner_id' => $sale->payment_partner_id,
+                'finance_details' => $sale->finance_details ?? [],
+                'trade_vehicle_id' => $sale->extra?->trade_vehicle_id,
+                'trade_vehicle_label' => $sale->extra?->tradeVehicle?->registration,
+                'charges' => $sale->charges->where('status', 'active')->map(fn ($charge): array => [
+                    'description' => $charge->description,
+                    'net_amount' => $charge->net_amount,
+                    'vat_type_id' => $charge->vat_type_id,
+                    'vat_rate' => $charge->vat_rate,
+                ])->values()->all(),
+            ] : null,
+            'statuses' => VehicleSaleStatus::options(),
+            'salespeople' => User::query()->forDealer($dealerId)->where('status', 'active')
+                ->where(function (Builder $query): void {
+                    $query->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN (?, ?, ?, ?, ?)", [
+                        'sales executive', 'sales manager', 'salesperson', 'administrator', 'super admin',
+                    ])->orWhereRaw("LOWER(TRIM(COALESCE(type, ''))) IN (?, ?, ?)", [
+                        'sales executive', 'sales manager', 'salesperson',
+                    ]);
+                })->orderBy('name')->get(['id', 'name']),
+            'vat_types' => VatType::query()->forDealer($dealerId)->where('status', 'active')->where('type', 'sales')
+                ->orderBy('name')->get(['id', 'name', 'rate', 'scheme']),
+            'payment_partners' => PaymentPartner::query()->forDealer($dealerId)->salesFinance()->orderBy('name')->get(['id', 'name']),
+            'action' => $sale ? route('app.vehicle-sales.update', $sale) : route('app.vehicle-sales.store', $vehicle),
+            'customer_matches_url' => route('app.vehicle-sales.customer-matches'),
+            'trade_vehicle_matches_url' => route('app.vehicle-sales.trade-vehicle-matches', ['exclude' => $vehicle->getKey()]),
+        ]);
+    }
+}

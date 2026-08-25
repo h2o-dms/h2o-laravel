@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Http\Controllers\App;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Scheduler\SaveScheduleEntryRequest;
+use App\Models\JobCard;
+use App\Models\ScheduleEntry;
+use App\Models\User;
+use App\Scheduler\SaveScheduleEntry;
+use App\Tenancy\DealerContext;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+
+final class SchedulerController extends Controller
+{
+    public function index(Request $request, DealerContext $dealerContext): Response
+    {
+        Gate::authorize('viewAny', ScheduleEntry::class);
+        $validated = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d'],
+            'view' => ['nullable', 'in:day,week,month'],
+        ]);
+        $timezone = config('h2o.display_timezone');
+        $date = isset($validated['date'])
+            ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'], $timezone)->startOfDay()
+            : CarbonImmutable::now($timezone)->startOfDay();
+        $view = $validated['view'] ?? 'day';
+        [$rangeStart, $rangeEnd] = match ($view) {
+            'week' => [$date->startOfWeek(), $date->endOfWeek()],
+            'month' => [$date->startOfMonth(), $date->endOfMonth()],
+            default => [$date, $date->endOfDay()],
+        };
+        $dealerId = $dealerContext->id();
+        $technicians = $this->technicians($dealerId);
+        $events = ScheduleEntry::query()->forDealer($dealerId)
+            ->whereIn('status', ['active', 'complete'])
+            ->whereBetween('start', [$rangeStart->utc(), $rangeEnd->utc()])
+            ->whereIn('user_id', $technicians->pluck('id'))
+            ->with([
+                'user:id,name,colour,border',
+                'jobCard:id,dealer_id,number,status,registration,contact_name,vehicle_make,vehicle_model,vehicle_trim',
+                'jobCard.extra:id,instructions,job_description',
+                'jobCard.jobCardFaults:id,job_card_id,description',
+            ])->orderBy('start')->orderBy('id')->get()
+            ->map(fn (ScheduleEntry $entry): array => $this->eventData($entry, $timezone));
+
+        return Inertia::render('App/Scheduler/Index', [
+            'date' => $date->toDateString(),
+            'view' => $view,
+            'range' => [
+                'start' => $rangeStart->toDateString(),
+                'end' => $rangeEnd->toDateString(),
+                'label' => $this->rangeLabel($view, $rangeStart, $rangeEnd),
+            ],
+            'technicians' => $technicians->map(fn (User $user): array => [
+                'id' => (int) $user->getKey(),
+                'name' => $user->name,
+                'colour' => $user->colour ?: '#0f766e',
+                'border' => $user->border ?: '#115e59',
+            ])->values(),
+            'events' => $events->values(),
+            'can_manage' => Gate::allows('create', ScheduleEntry::class),
+            'actions' => [
+                'store_url' => route('app.scheduler.store'),
+                'job_matches_url' => route('app.scheduler.job-matches'),
+            ],
+        ]);
+    }
+
+    public function jobMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', ScheduleEntry::class);
+        $search = trim((string) $request->query('search'));
+
+        if (mb_strlen($search) < 2) {
+            return response()->json(['job_cards' => []]);
+        }
+
+        $jobs = JobCard::query()->forCurrentDealer()
+            ->whereIn('status', ['active', 'awaiting approval'])
+            ->where(function (Builder $query) use ($search): void {
+                $query->where('number', 'like', "%{$search}%")
+                    ->orWhere('registration', 'like', "%{$search}%")
+                    ->orWhere('contact_name', 'like', "%{$search}%")
+                    ->orWhere('vehicle_make', 'like', "%{$search}%")
+                    ->orWhere('vehicle_model', 'like', "%{$search}%");
+            })->orderByDesc('date')->limit(15)->get()
+            ->map(fn (JobCard $job): array => [
+                'id' => (int) $job->getKey(),
+                'number' => (int) $job->number,
+                'registration' => $job->registration,
+                'contact' => $job->contact_name,
+                'vehicle' => trim("{$job->vehicle_make} {$job->vehicle_model} {$job->vehicle_trim}"),
+            ]);
+
+        return response()->json(['job_cards' => $jobs]);
+    }
+
+    public function store(SaveScheduleEntryRequest $request, SaveScheduleEntry $save): RedirectResponse
+    {
+        Gate::authorize('create', ScheduleEntry::class);
+        $entry = $save->handle($request->validated(), $request->user());
+
+        return back()->with('status', "Appointment #{$entry->getKey()} created.");
+    }
+
+    public function update(
+        SaveScheduleEntryRequest $request,
+        int $scheduleEntry,
+        SaveScheduleEntry $save,
+    ): RedirectResponse {
+        $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
+        Gate::authorize('update', $entry);
+        $save->handle($request->validated(), $request->user(), $entry);
+
+        return back()->with('status', 'Appointment updated.');
+    }
+
+    public function destroy(int $scheduleEntry): RedirectResponse
+    {
+        $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
+        Gate::authorize('delete', $entry);
+        $entry->update(['status' => 'deleted']);
+
+        return back()->with('status', 'Appointment archived.');
+    }
+
+    /** @return Collection<int, User> */
+    private function technicians(int $dealerId)
+    {
+        return User::query()->forDealer($dealerId)->where('status', 'active')
+            ->where(function (Builder $query): void {
+                $query->whereRaw("LOWER(TRIM(COALESCE(type, ''))) = ?", ['technician'])
+                    ->orWhereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']);
+            })->orderBy('display_order')->orderBy('name')->get();
+    }
+
+    /** @return array<string, mixed> */
+    private function eventData(ScheduleEntry $entry, string $timezone): array
+    {
+        $start = $entry->start?->clone()->setTimezone($timezone);
+        $job = $entry->jobCard;
+        $vehicle = trim(implode(' ', array_filter([
+            $job?->vehicle_make,
+            $job?->vehicle_model,
+            $job?->vehicle_trim,
+        ])));
+
+        return [
+            'id' => (int) $entry->getKey(),
+            'technician_id' => (int) $entry->user_id,
+            'job_card_id' => (int) $entry->job_id,
+            'start' => $start?->format('Y-m-d\TH:i'),
+            'date' => $start?->toDateString(),
+            'start_time' => $start?->format('H:i'),
+            'end_time' => $start?->addMinutes((int) $entry->length)->format('H:i'),
+            'length' => (int) $entry->length,
+            'status' => $entry->status,
+            'details' => $entry->details,
+            'job' => [
+                'number' => (int) $job?->number,
+                'status' => $job?->status,
+                'registration' => $job?->registration,
+                'contact' => $job?->contact_name,
+                'vehicle' => $vehicle,
+                'instructions' => $job?->extra?->instructions,
+                'description' => $job?->extra?->job_description,
+                'faults' => $job?->jobCardFaults->pluck('description')->values()->all() ?? [],
+                'url' => $job ? route('app.job-cards.show', $job) : null,
+            ],
+            'update_url' => route('app.scheduler.update', $entry),
+            'delete_url' => route('app.scheduler.destroy', $entry),
+        ];
+    }
+
+    private function rangeLabel(string $view, CarbonImmutable $start, CarbonImmutable $end): string
+    {
+        return match ($view) {
+            'week' => $start->format('j M').' - '.$end->format('j M Y'),
+            'month' => $start->format('F Y'),
+            default => $start->format('l j F Y'),
+        };
+    }
+}

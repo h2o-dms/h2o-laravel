@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, Download, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
@@ -245,6 +245,7 @@ const props = defineProps<{
     vehicle: VehicleDetail;
     actions: {
         edit_url: string | null;
+        sell_url: string | null;
         archive_url: string | null;
         cost_create_url: string | null;
         note_store_url: string | null;
@@ -537,6 +538,10 @@ const hideBrokenImage = (event: Event): void => {
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                <Link v-if="actions.sell_url" :href="actions.sell_url" class="h2o-button-primary">
+                    <CircleDollarSign :size="17" />
+                    Sell vehicle
+                </Link>
                 <button v-if="actions.archive_url" type="button" class="h2o-button-secondary" @click="openArchiveDialog">
                     <Archive :size="17" />
                     Archive

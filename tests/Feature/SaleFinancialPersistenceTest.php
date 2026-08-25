@@ -28,6 +28,12 @@ class SaleFinancialPersistenceTest extends TestCase
         Schema::create('sales', function (Blueprint $table): void {
             $table->increments('id');
             $table->integer('dealer_id')->nullable();
+            foreach ([
+                'vat', 'costs', 'costs_vat', 'parts', 'parts_vat', 'net_invoice',
+                'gross_profit', 'gross_net_profit', 'net_profit', 'finance_subsidy',
+            ] as $column) {
+                $table->decimal($column, 14, 2)->default(0);
+            }
         });
 
         $migration = require database_path('migrations/2026_08_20_000000_create_sale_financial_tables.php');
@@ -69,5 +75,12 @@ class SaleFinancialPersistenceTest extends TestCase
             'calculation_version' => SaleFinancialCalculator::VERSION,
         ]);
         $this->assertSame('2439.02', $sale->financial()->sole()->actual_net_profit);
+        $this->assertDatabaseHas('sales', [
+            'id' => $saleId,
+            'vat' => 560.98,
+            'net_profit' => 2439.02,
+            'gross_profit' => 3000.00,
+            'gross_net_profit' => 2439.02,
+        ]);
     }
 }

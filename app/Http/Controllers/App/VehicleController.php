@@ -190,6 +190,11 @@ class VehicleController extends Controller
                 'edit_url' => $canUpdate
                     ? route('app.vehicles.edit', $vehicle)
                     : null,
+                'sell_url' => Gate::allows('create', Sale::class)
+                    && $vehicle->status === VehicleStatus::Stock->value
+                    && ! $vehicle->currentSale
+                        ? route('app.vehicle-sales.create', $vehicle)
+                        : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
                     : null,

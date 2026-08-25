@@ -45,6 +45,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_vehicles,
     },
     {
+        label: 'Sold Stock',
+        href: '/app/sold-stock',
+        icon: CircleCheck,
+        visible: auth.value.can.view_vehicle_sales,
+    },
+    {
         label: 'Contacts',
         href: '/app/contacts',
         icon: UsersRound,
@@ -55,6 +61,12 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/service/job-cards',
         icon: ClipboardList,
         visible: auth.value.can.view_job_cards,
+    },
+    {
+        label: 'Scheduler',
+        href: '/app/service/scheduler',
+        icon: CalendarClock,
+        visible: auth.value.can.view_scheduler,
     },
     {
         label: 'Lead Manager',

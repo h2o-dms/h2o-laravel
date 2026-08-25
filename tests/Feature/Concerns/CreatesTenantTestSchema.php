@@ -652,6 +652,8 @@ trait CreatesTenantTestSchema
             $table->decimal('gross_profit', 10, 2)->default(0);
             $table->decimal('costs_vat', 10, 2)->default(0);
             $table->foreignId('customer_id')->nullable();
+            $table->foreignId('payment_partner_id')->nullable();
+            $table->json('finance_details')->nullable();
             $table->string('customer_name')->default('');
             $table->decimal('parts', 10, 2)->default(0);
             $table->decimal('parts_vat', 10, 2)->default(0);

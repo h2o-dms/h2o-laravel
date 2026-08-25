@@ -21,7 +21,9 @@ use App\Models\PartSale;
 use App\Models\PaymentPartner;
 use App\Models\Quote;
 use App\Models\Reminder;
+use App\Models\Sale;
 use App\Models\SavedView;
+use App\Models\ScheduleEntry;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
@@ -152,6 +154,15 @@ class HandleInertiaRequests extends Middleware
                     'view_job_cards' => $area === 'app'
                         && $user
                         && $user->can('viewAny', JobCard::class),
+                    'view_scheduler' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', ScheduleEntry::class),
+                    'view_vehicle_sales' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Sale::class),
+                    'create_vehicle_sales' => $area === 'app'
+                        && $user
+                        && $user->can('create', Sale::class),
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),

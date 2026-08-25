@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Sales;
+
+use App\Models\Sale;
+
+final class VehicleSaleData
+{
+    /** @return array<string, mixed> */
+    public static function forIndex(Sale $sale): array
+    {
+        $vehicle = $sale->vehicle;
+        $financial = $sale->financial;
+
+        return [
+            'id' => (int) $sale->getKey(),
+            'vehicle' => trim(implode(' ', array_filter([$vehicle?->make_name, $vehicle?->model_name, $vehicle?->trim]))) ?: "Vehicle #{$sale->vehicle_id}",
+            'stock_number' => $vehicle?->stock_number,
+            'registration' => $vehicle?->registration,
+            'make' => $vehicle?->make_name,
+            'model' => $vehicle?->model_name,
+            'date_sold' => $sale->date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
+            'customer' => $sale->customer_name,
+            'invoice_price' => self::money($financial?->invoice_gross ?? ((float) $sale->retail_price - (float) $sale->discount)),
+            'vat' => self::money($financial?->invoice_vat ?? $sale->vat),
+            'discount' => self::money($sale->discount),
+            'net_profit' => self::money($financial?->actual_net_profit ?? $sale->net_profit),
+            'gross_profit' => self::money($financial?->accounting_gross_profit ?? $sale->gross_profit),
+            'salesperson' => $sale->salesperson?->name ?: $sale->salesperson_name,
+            'payment_method' => $sale->paymentPartner?->name ?: $sale->extra?->payment_method,
+            'days_in_stock' => (int) ($sale->days ?? 0),
+            'status' => $sale->status,
+            'url' => route('app.vehicle-sales.show', $sale),
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    public static function forShow(Sale $sale): array
+    {
+        return [
+            ...self::forIndex($sale),
+            'vehicle_id' => (int) $sale->vehicle_id,
+            'vehicle_url' => route('app.vehicles.show', $sale->vehicle_id),
+            'customer_id' => $sale->customer_id ? (int) $sale->customer_id : null,
+            'customer_url' => $sale->customer_id ? route('app.contacts.show', $sale->customer_id) : null,
+            'expected_date' => $sale->expected_date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
+            'retail_price' => self::money($sale->retail_price),
+            'finance_subsidy' => self::money($sale->finance_subsidy),
+            'profit_including_finance_subsidy' => self::money($sale->financial?->profit_including_finance_subsidy),
+            'key_terms' => $sale->key_terms,
+            'vat_type' => $sale->extra?->vatType?->name,
+            'vat_scheme' => $sale->financial?->vat_scheme ?: $sale->extra?->vat_scheme,
+            'odometer' => $sale->extra?->odometer,
+            'odometer_type' => $sale->extra?->odometer_type,
+            'warranty_expiry' => $sale->extra?->warranty_expiry?->toDateString(),
+            'payment_partner' => $sale->paymentPartner?->name,
+            'finance_details' => $sale->finance_details ?? [],
+            'trade_vehicle' => $sale->extra?->tradeVehicle ? [
+                'id' => (int) $sale->extra->tradeVehicle->getKey(),
+                'registration' => $sale->extra->tradeVehicle->registration,
+                'url' => route('app.vehicles.show', $sale->extra->tradeVehicle),
+            ] : null,
+            'charges' => $sale->charges->where('status', 'active')->map(fn ($charge): array => [
+                'id' => (int) $charge->getKey(),
+                'description' => $charge->description,
+                'net_amount' => self::money($charge->net_amount),
+                'vat_rate' => self::money($charge->vat_rate),
+                'vat_amount' => self::money($charge->vat_amount),
+                'gross_amount' => self::money($charge->gross_amount),
+            ])->values()->all(),
+            'financial' => $sale->financial ? collect($sale->financial->toArray())
+                ->except(['input_hash', 'created_at', 'updated_at'])->all() : null,
+            'locked' => $sale->financial?->invoice_locked_at !== null || filled($sale->xero_id),
+        ];
+    }
+
+    private static function money(mixed $value): float
+    {
+        return round(is_numeric($value) ? (float) $value : 0, 2);
+    }
+}
