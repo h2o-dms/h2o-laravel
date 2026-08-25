@@ -73,6 +73,30 @@ trait CreatesTenantTestSchema
             $table->foreignId('password_reset_by_user_id')->nullable();
         });
 
+        Schema::create('opening_times', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->integer('title')->nullable();
+            $table->dateTime('start')->nullable();
+            $table->dateTime('end')->nullable();
+            $table->string('notes', 100)->nullable();
+            $table->string('color', 100)->nullable();
+            $table->string('group_id', 20)->nullable();
+            $table->string('type', 100)->default('open');
+            $table->string('status', 100)->default('active');
+            $table->decimal('duration', 5, 2)->default(0);
+            $table->dateTime('date')->nullable();
+            $table->string('repeat')->default('none');
+        });
+
+        Schema::create('breaks', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->unsignedTinyInteger('day');
+            $table->time('start_time');
+            $table->time('end_time');
+        });
+
         Schema::create('mail_settings', function (Blueprint $table): void {
             $table->id();
             $table->boolean('enabled')->default(false);

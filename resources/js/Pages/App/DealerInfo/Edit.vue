@@ -4,6 +4,7 @@ import { Building2, FileText, Image, Plus, Save, Trash2, Upload } from '@lucide/
 import { ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import WorkshopDetails from './Partials/WorkshopDetails.vue';
 
 interface Address {
     line_1: string;
@@ -61,10 +62,24 @@ interface AssetActions {
     invoice_details_delete_url: string;
 }
 
+interface DayHours {
+    open: number;
+    closed: number;
+}
+
+type WorkshopDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+interface WorkshopData {
+    opening_weeks: Record<string, Record<WorkshopDay, DayHours>>;
+    breaks: { id: number; day: number; start_time: string; end_time: string }[];
+}
+
 const props = defineProps<{
     dealer_info: DealerInfo;
     action: string;
     asset_actions: AssetActions;
+    workshop: WorkshopData;
+    workshop_actions: { hours_update_url: string; breaks_update_url: string };
     can_manage_system_fields: boolean;
 }>();
 
@@ -267,6 +282,8 @@ const deleteAsset = (): void => {
                     </div>
                 </div>
             </section>
+
+            <WorkshopDetails :workshop="workshop" :actions="workshop_actions" />
 
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-200 px-5 py-4"><h2 class="font-bold text-slate-900">Parts depreciation</h2></div>

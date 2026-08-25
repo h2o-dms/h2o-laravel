@@ -11,6 +11,7 @@ use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealerInfoAssetController;
 use App\Http\Controllers\App\DealerInfoController;
+use App\Http\Controllers\App\DealerWorkshopController;
 use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
 use App\Http\Controllers\App\IntegrationController;
@@ -433,6 +434,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'invoiceDetails'])->name('dealer-info.invoice-details');
     Route::post('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'storeInvoiceDetails'])->name('dealer-info.invoice-details.store');
     Route::delete('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'destroyInvoiceDetails'])->name('dealer-info.invoice-details.destroy');
+    Route::put('/manage/dealer-info/workshop/hours', [DealerWorkshopController::class, 'updateHours'])->name('dealer-info.workshop.hours.update');
+    Route::put('/manage/dealer-info/workshop/breaks', [DealerWorkshopController::class, 'updateBreaks'])->name('dealer-info.workshop.breaks.update');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

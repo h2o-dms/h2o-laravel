@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\DealerInfo\DealerAssetStorage;
+use App\DealerInfo\DealerWorkshopManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DealerInfo\UpdateDealerInfoRequest;
 use App\Models\Dealer;
@@ -14,8 +15,11 @@ use Inertia\Response;
 
 final class DealerInfoController extends Controller
 {
-    public function edit(DealerContext $dealerContext, DealerAssetStorage $assets): Response
-    {
+    public function edit(
+        DealerContext $dealerContext,
+        DealerAssetStorage $assets,
+        DealerWorkshopManager $workshop,
+    ): Response {
         $dealer = Dealer::query()->with('subscription.plan')->findOrFail($dealerContext->id());
         Gate::authorize('view', $dealer);
 
@@ -27,6 +31,14 @@ final class DealerInfoController extends Controller
                 'logo_delete_url' => route('app.dealer-info.logo.destroy'),
                 'invoice_details_store_url' => route('app.dealer-info.invoice-details.store'),
                 'invoice_details_delete_url' => route('app.dealer-info.invoice-details.destroy'),
+            ],
+            'workshop' => [
+                'opening_weeks' => $workshop->openingWeeks($dealer),
+                'breaks' => $workshop->breaks($dealer),
+            ],
+            'workshop_actions' => [
+                'hours_update_url' => route('app.dealer-info.workshop.hours.update'),
+                'breaks_update_url' => route('app.dealer-info.workshop.breaks.update'),
             ],
             'can_manage_system_fields' => request()->user()->isSuperAdmin(),
         ]);

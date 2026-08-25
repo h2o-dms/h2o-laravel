@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\BreakPeriod;
 use App\Models\Dealer;
+use App\Models\OpeningTime;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
@@ -137,7 +139,7 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->actingAs($accounts)->get(route('app.dealer-info.invoice-details'))->assertOk();
     }
 
-    public function test_users_without_dealer_info_access_cannot_manage_assets(): void
+    public function test_users_without_dealer_info_access_cannot_manage_assets_or_workshop_settings(): void
     {
         Storage::fake('local');
 
@@ -150,6 +152,121 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->actingAs($salesExecutive)->post(route('app.dealer-info.invoice-details.store'), [
             'file' => UploadedFile::fake()->create('invoice-details.pdf', 20, 'application/pdf'),
         ])->assertForbidden();
+        $this->actingAs($salesExecutive)->put(route('app.dealer-info.workshop.hours.update'), [
+            'week_start' => '2026-08-24',
+            'hours' => $this->workshopHours(),
+            'carry_over' => false,
+        ])->assertForbidden();
+        $this->actingAs($salesExecutive)->put(route('app.dealer-info.workshop.breaks.update'), [
+            'breaks' => [],
+        ])->assertForbidden();
+    }
+
+    public function test_dealer_info_includes_transplanted_workshop_hours_and_breaks(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        OpeningTime::query()->create([
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 08:30:00',
+            'type' => 'Open',
+            'status' => 'active',
+        ]);
+        OpeningTime::query()->create([
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 01:00:00',
+            'type' => 'Closed',
+            'status' => 'active',
+        ]);
+        BreakPeriod::query()->create([
+            'dealer_id' => $dealer->id,
+            'day' => 1,
+            'start_time' => '11:00',
+            'end_time' => '11:15',
+        ]);
+
+        $this->actingAs($accounts)->get(route('app.dealer-info.edit'))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('workshop.opening_weeks.2026-08-24.mon.open', 8.5)
+                ->where('workshop.opening_weeks.2026-08-24.mon.closed', 1)
+                ->where('workshop.breaks.0.day', 1)
+                ->where('workshop.breaks.0.start_time', '11:00'));
+    }
+
+    public function test_accounts_can_replace_a_workshop_week_and_carry_open_hours_forward(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        OpeningTime::query()->create([
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-31 00:00:00',
+            'end' => '2026-08-31 03:00:00',
+            'type' => 'Open',
+            'status' => 'active',
+        ]);
+        OpeningTime::query()->create([
+            'dealer_id' => $otherDealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 06:00:00',
+            'type' => 'Open',
+            'status' => 'active',
+        ]);
+
+        $this->actingAs($accounts)->put(route('app.dealer-info.workshop.hours.update'), [
+            'week_start' => '2026-08-24',
+            'hours' => $this->workshopHours(['mon' => ['open' => 8.5, 'closed' => 1]]),
+            'carry_over' => true,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('opening_times', [
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 08:30:00',
+            'type' => 'Open',
+        ]);
+        $this->assertDatabaseHas('opening_times', [
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 01:00:00',
+            'type' => 'Closed',
+        ]);
+        $this->assertDatabaseHas('opening_times', [
+            'dealer_id' => $dealer->id,
+            'start' => '2026-08-31 00:00:00',
+            'end' => '2026-08-31 08:30:00',
+            'type' => 'Open',
+        ]);
+        $this->assertDatabaseHas('opening_times', [
+            'dealer_id' => $otherDealer->id,
+            'start' => '2026-08-24 00:00:00',
+            'end' => '2026-08-24 06:00:00',
+        ]);
+    }
+
+    public function test_accounts_can_replace_technician_break_times(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        BreakPeriod::query()->create([
+            'dealer_id' => $dealer->id,
+            'day' => 1,
+            'start_time' => '10:00',
+            'end_time' => '10:15',
+        ]);
+
+        $this->actingAs($accounts)->put(route('app.dealer-info.workshop.breaks.update'), [
+            'breaks' => [
+                ['day' => 1, 'start_time' => '11:00', 'end_time' => '11:15'],
+                ['day' => 5, 'start_time' => '13:00', 'end_time' => '13:30'],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('breaks', ['dealer_id' => $dealer->id, 'start_time' => '10:00']);
+        $this->assertDatabaseHas('breaks', ['dealer_id' => $dealer->id, 'day' => 1, 'start_time' => '11:00', 'end_time' => '11:15']);
+        $this->assertDatabaseHas('breaks', ['dealer_id' => $dealer->id, 'day' => 5, 'start_time' => '13:00', 'end_time' => '13:30']);
     }
 
     public function test_user_can_update_own_profile_favourites_and_password(): void
@@ -199,6 +316,20 @@ class DealerAndProfileSettingsTest extends TestCase
             ],
             'tan' => '', 'active_period_start' => null, 'active_period_end' => null,
             'part_sale_tolerance' => 0, 'tech_profile_data' => false,
+        ], $overrides);
+    }
+
+    /** @param array<string, array{open: float|int, closed: float|int}> $overrides */
+    private function workshopHours(array $overrides = []): array
+    {
+        return array_replace_recursive([
+            'mon' => ['open' => 0, 'closed' => 0],
+            'tue' => ['open' => 0, 'closed' => 0],
+            'wed' => ['open' => 0, 'closed' => 0],
+            'thu' => ['open' => 0, 'closed' => 0],
+            'fri' => ['open' => 0, 'closed' => 0],
+            'sat' => ['open' => 0, 'closed' => 0],
+            'sun' => ['open' => 0, 'closed' => 0],
         ], $overrides);
     }
 }
