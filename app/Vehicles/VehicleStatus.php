@@ -5,6 +5,7 @@ namespace App\Vehicles;
 enum VehicleStatus: string
 {
     case Stock = 'stock';
+    case TradeIn = 'tradein';
     case AwaitingInvoice = 'awaiting invoice';
     case AwaitingApproval = 'awaiting approval';
     case Sold = 'sold';
@@ -14,6 +15,7 @@ enum VehicleStatus: string
     {
         return match ($this) {
             self::Stock => 'In stock',
+            self::TradeIn => 'Trade in',
             self::AwaitingInvoice => 'Awaiting invoice',
             self::AwaitingApproval => 'Awaiting approval',
             self::Sold => 'Sold',
@@ -29,6 +31,12 @@ enum VehicleStatus: string
             self::AwaitingInvoice->value,
             self::AwaitingApproval->value,
         ];
+    }
+
+    /** @return array<int, string> */
+    public static function inventoryCycleValues(): array
+    {
+        return [...self::activeValues(), self::TradeIn->value];
     }
 
     /** @return array<int, array{value:string,label:string}> */

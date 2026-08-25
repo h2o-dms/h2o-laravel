@@ -58,6 +58,13 @@ final class VehicleSaleData
             'trade_vehicle' => $sale->extra?->tradeVehicle ? [
                 'id' => (int) $sale->extra->tradeVehicle->getKey(),
                 'registration' => $sale->extra->tradeVehicle->registration,
+                'display_name' => trim(implode(' ', array_filter([
+                    $sale->extra->tradeVehicle->make_name,
+                    $sale->extra->tradeVehicle->model_name,
+                    $sale->extra->tradeVehicle->trim,
+                ]))),
+                'allowance' => self::money($sale->extra->tradeVehicle->purchase_price),
+                'status' => $sale->extra->tradeVehicle->status,
                 'url' => route('app.vehicles.show', $sale->extra->tradeVehicle),
             ] : null,
             'charges' => $sale->charges->where('status', 'active')->map(fn ($charge): array => [

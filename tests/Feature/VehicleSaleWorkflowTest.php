@@ -54,6 +54,71 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertFalse($actor->can('update', $sale));
     }
 
+    public function test_trade_in_is_created_outside_stock_and_promoted_when_sale_is_sold(): void
+    {
+        $actor = $this->records();
+        $payload = [...$this->payload(), 'has_trade_in' => true, 'trade_in_vehicle' => $this->tradeInPayload()];
+        $sale = app(SaveVehicleSale::class)->handle(Vehicle::query()->findOrFail(100), $payload, $actor);
+        $tradeIn = $sale->extra->tradeVehicle;
+
+        $this->assertNotNull($tradeIn);
+        $this->assertSame('tradein', $tradeIn->status);
+        $this->assertSame(20, $tradeIn->supplier_id);
+        $this->assertSame('yes', $tradeIn->extra->trade_in);
+        $this->assertSame(20, $tradeIn->extra->trade_in_contact_id);
+
+        $payload['status'] = 'sold';
+        $payload['trade_in_vehicle']['colour'] = 'Black';
+        $sale = app(SaveVehicleSale::class)->handle($sale->vehicle, $payload, $actor, $sale);
+
+        $this->assertSame('stock', $tradeIn->fresh()->status);
+        $this->assertSame('Black', $tradeIn->fresh('extra')->extra->colour);
+        $this->assertSame('2026-08-25', $tradeIn->fresh()->date_bought->setTimezone(config('h2o.display_timezone'))->toDateString());
+        $this->assertNotNull($sale->financial->invoice_locked_at);
+    }
+
+    public function test_removing_a_draft_trade_in_archives_and_unlinks_it(): void
+    {
+        $actor = $this->records();
+        $sale = app(SaveVehicleSale::class)->handle(Vehicle::query()->findOrFail(100), [
+            ...$this->payload(),
+            'has_trade_in' => true,
+            'trade_in_vehicle' => $this->tradeInPayload(),
+        ], $actor);
+        $tradeInId = $sale->extra->trade_vehicle_id;
+
+        $sale = app(SaveVehicleSale::class)->handle($sale->vehicle, [
+            ...$this->payload(),
+            'has_trade_in' => false,
+        ], $actor, $sale);
+
+        $this->assertNull($sale->extra->trade_vehicle_id);
+        $this->assertDatabaseHas('vehicles', [
+            'id' => $tradeInId,
+            'status' => 'archived',
+            'archive' => true,
+        ]);
+    }
+
+    public function test_sale_form_accepts_a_complete_trade_in_payload(): void
+    {
+        $actor = $this->records();
+
+        $response = $this->actingAs($actor)->post(route('app.vehicle-sales.store', 100), [
+            ...$this->payload(),
+            'has_trade_in' => true,
+            'trade_in_vehicle' => $this->tradeInPayload(),
+        ]);
+
+        $saleId = (int) DB::table('sales')->value('id');
+        $response->assertRedirectToRoute('app.vehicle-sales.show', $saleId);
+        $this->assertDatabaseHas('vehicles', [
+            'registration' => '231 D 2000',
+            'chassis' => 'TRADEINVIN2000',
+            'status' => 'tradein',
+        ]);
+    }
+
     private function records(): User
     {
         DB::table('dealers')->insert([
@@ -71,6 +136,13 @@ final class VehicleSaleWorkflowTest extends TestCase
         DB::table('vat_types')->insert([
             'id' => 30, 'dealer_id' => 1, 'name' => 'Margin', 'rate' => 0, 'status' => 'active',
             'scheme' => 'margin', 'type' => 'sales',
+        ]);
+        DB::table('vat_types')->insert([
+            'id' => 31, 'dealer_id' => 1, 'name' => 'Purchase Margin', 'rate' => 0, 'status' => 'active',
+            'scheme' => 'margin', 'type' => 'purchases', 'parts' => false,
+        ]);
+        DB::table('vehicle_types')->insert([
+            'id' => 40, 'dealer_id' => 1, 'name' => 'Used vehicle', 'type' => 'used vehicle', 'status' => 'active',
         ]);
         DB::table('vehicles')->insert([
             'id' => 100, 'dealer_id' => 1, 'registration' => '251-D-1', 'make_name' => 'Test',
@@ -105,13 +177,56 @@ final class VehicleSaleWorkflowTest extends TestCase
             'key_terms' => null,
             'payment_partner_id' => null,
             'finance_details' => [],
-            'trade_vehicle_id' => null,
+            'has_trade_in' => false,
             'charges' => [[
                 'description' => 'Delivery charge',
                 'net_amount' => '100.00',
                 'vat_type_id' => null,
                 'vat_rate' => '23.00',
             ]],
+        ];
+    }
+
+    /** @return array<string, mixed> */
+    private function tradeInPayload(): array
+    {
+        return [
+            'registration' => '231 D 2000',
+            'chassis' => 'TRADEINVIN2000',
+            'model_id' => null,
+            'make_name' => 'Toyota',
+            'model_name' => 'Corolla',
+            'trim' => 'Luna',
+            'reg_book' => 'RB-2000',
+            'date_bought' => '2026-08-20',
+            'vat_type_id' => 31,
+            'vehicle_type_id' => 40,
+            'category_id' => null,
+            'purchase_price' => '8000.00',
+            'sticker_price' => '10000.00',
+            'ready_for_sale' => false,
+            'colour' => 'Silver',
+            'engine' => '1798',
+            'emissions' => '102',
+            'body' => 'Hatchback',
+            'year' => 231,
+            'first_reg' => '2023-02-01',
+            'nct_expiry' => '2027-02-01',
+            'fuel' => 'Hybrid',
+            'odometer' => 42000,
+            'odometer_type' => 'km',
+            'key_location' => null,
+            'key_position' => null,
+            'advertise' => false,
+            'imported' => false,
+            'import_data' => [],
+            'owners' => 1,
+            'doors' => 5,
+            'bhp' => 120,
+            'mpg' => 60,
+            'seats' => 5,
+            'transmission' => 'Automatic',
+            'custom_fields' => [],
         ];
     }
 }

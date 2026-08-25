@@ -214,7 +214,7 @@ class MotorcheckVehicleLookup
     {
         $vehicle = Vehicle::query()
             ->where('dealer_id', $dealerId)
-            ->whereIn('status', VehicleStatus::activeValues())
+            ->whereIn('status', VehicleStatus::inventoryCycleValues())
             ->when($excludeVehicleId, fn ($query) => $query->whereKeyNot($excludeVehicleId))
             ->get(['id', 'registration'])
             ->first(fn (Vehicle $vehicle): bool => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $vehicle->registration) ?? '') === $registration

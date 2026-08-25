@@ -3,6 +3,7 @@
 namespace App\Sales;
 
 use App\Models\Contact;
+use App\Models\Dealer;
 use App\Models\PaymentPartner;
 use App\Models\Sale;
 use App\Models\SaleCharge;
@@ -12,6 +13,7 @@ use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\Financials\BuildVehicleSaleFinancialInput;
 use App\Sales\Financials\PersistSaleFinancialCalculation;
+use App\Vehicles\VehicleStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +24,7 @@ final class SaveVehicleSale
     public function __construct(
         private readonly BuildVehicleSaleFinancialInput $buildFinancialInput,
         private readonly PersistSaleFinancialCalculation $persistFinancials,
+        private readonly SaveTradeInVehicle $saveTradeInVehicle,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -29,6 +32,7 @@ final class SaveVehicleSale
     {
         return DB::transaction(function () use ($vehicle, $data, $actor, $sale): Sale {
             $dealerId = (int) $actor->dealer_id;
+            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($dealerId)->lockForUpdate()->findOrFail($vehicle->getKey());
             $customer = Contact::query()->forDealer($dealerId)
                 ->whereIn('status', ['active', 'contact'])->whereIn('type', ['customer', 'both'])
@@ -64,15 +68,30 @@ final class SaveVehicleSale
                 ]);
             }
 
-            if (! empty($data['trade_vehicle_id'])) {
-                $tradeVehicle = Vehicle::query()->forDealer($dealerId)->where('status', 'stock')
-                    ->findOrFail($data['trade_vehicle_id']);
+            $existingTradeVehicleId = $sale
+                ? (int) SaleExtra::query()->whereKey($sale->getKey())->lockForUpdate()->value('trade_vehicle_id')
+                : 0;
+            $existingTradeVehicle = $existingTradeVehicleId > 0
+                ? Vehicle::query()->forDealer($dealerId)->with('extra')->lockForUpdate()->findOrFail($existingTradeVehicleId)
+                : null;
+            $tradeVehicle = null;
 
-                if ((int) $tradeVehicle->getKey() === (int) $vehicle->getKey()) {
-                    throw ValidationException::withMessages([
-                        'trade_vehicle_id' => 'The sold vehicle cannot also be its own trade-in.',
-                    ]);
-                }
+            if (! empty($data['has_trade_in'])) {
+                $tradeVehicle = $this->saveTradeInVehicle->handle(
+                    $data['trade_in_vehicle'],
+                    $customer,
+                    $actor,
+                    $existingTradeVehicle,
+                );
+            } elseif ($existingTradeVehicle?->status === VehicleStatus::TradeIn->value
+                && $existingTradeVehicle->extra?->trade_in === 'yes') {
+                $existingTradeVehicle->update([
+                    'status' => VehicleStatus::Archived->value,
+                    'archive' => true,
+                    'archive_reason' => 'Removed from vehicle sale before completion.',
+                    'archive_by' => $actor->name.' - '.$actor->getKey(),
+                ]);
+                $existingTradeVehicle->extra?->update(['advertise' => 'no']);
             }
 
             $sale ??= new Sale(['dealer_id' => $dealerId, 'vehicle_id' => $vehicle->getKey()]);
@@ -116,8 +135,8 @@ final class SaveVehicleSale
                 'warranty_expiry' => $data['warranty_expiry'] ?? null,
                 'payment_method' => $paymentPartner?->name,
                 'odometer_type' => $data['odometer_type'],
-                'trade_in' => ! empty($data['trade_vehicle_id']) ? 'yes' : 'no',
-                'trade_vehicle_id' => $data['trade_vehicle_id'] ?? null,
+                'trade_in' => $tradeVehicle ? 'yes' : 'no',
+                'trade_vehicle_id' => $tradeVehicle?->getKey(),
                 'custom_fields' => [],
                 'invoiced_method' => $sale->finance_details ?? [],
                 'deposit_payments' => [],
@@ -153,6 +172,13 @@ final class SaveVehicleSale
 
             if ($data['status'] === VehicleSaleStatus::Sold->value) {
                 $financial->update(['invoice_locked_at' => $financial->invoice_locked_at ?? now('UTC')]);
+                $tradeVehicle?->update([
+                    'status' => VehicleStatus::Stock->value,
+                    'date_bought' => $sale->date,
+                    'archive' => false,
+                    'archive_reason' => null,
+                    'archive_by' => null,
+                ]);
             }
 
             $vehicle->update(['status' => $data['status'], 'archive' => 0]);

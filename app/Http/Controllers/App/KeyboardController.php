@@ -158,7 +158,7 @@ final class KeyboardController extends Controller
             ->where('key_position', '>', 0)
             ->whereHas('vehicle', fn ($query) => $query
                 ->where('dealer_id', $dealerId)
-                ->whereIn('status', VehicleStatus::activeValues()))
+                ->whereIn('status', VehicleStatus::inventoryCycleValues()))
             ->get(['key_location', 'key_position'])
             ->groupBy('key_location')
             ->map(fn (Collection $positions): Collection => $positions

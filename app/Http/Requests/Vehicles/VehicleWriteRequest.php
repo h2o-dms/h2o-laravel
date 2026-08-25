@@ -36,7 +36,7 @@ abstract class VehicleWriteRequest extends FormRequest
         $vehicleId = (int) ($this->route('vehicle') ?: 0);
         $activeVehicleRule = fn ($query) => $query
             ->where('dealer_id', $dealerId)
-            ->whereIn('status', VehicleStatus::activeValues());
+            ->whereIn('status', VehicleStatus::inventoryCycleValues());
 
         return [
             'registration' => [
@@ -157,7 +157,7 @@ abstract class VehicleWriteRequest extends FormRequest
             $vehicleId = (int) ($this->route('vehicle') ?: 0);
             $inUse = Vehicle::query()
                 ->forCurrentDealer()
-                ->whereIn('status', VehicleStatus::activeValues())
+                ->whereIn('status', VehicleStatus::inventoryCycleValues())
                 ->when($vehicleId > 0, fn ($query) => $query->whereKeyNot($vehicleId))
                 ->whereHas('extra', fn ($query) => $query
                     ->where('key_location', $keyboardId)

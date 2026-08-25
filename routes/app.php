@@ -98,8 +98,6 @@ Route::middleware(['auth', 'app.access', 'dealer.context'])->prefix('app')->name
     Route::get('/sold-stock', SoldStockController::class)->name('sold-stock.index');
     Route::get('/vehicle-sales/customer-matches', [VehicleSaleController::class, 'customerMatches'])
         ->name('vehicle-sales.customer-matches');
-    Route::get('/vehicle-sales/trade-vehicle-matches', [VehicleSaleController::class, 'tradeVehicleMatches'])
-        ->name('vehicle-sales.trade-vehicle-matches');
     Route::get('/vehicles/{vehicle}/sale', [VehicleSaleController::class, 'create'])
         ->whereNumber('vehicle')->name('vehicle-sales.create');
     Route::post('/vehicles/{vehicle}/sale', [VehicleSaleController::class, 'store'])
