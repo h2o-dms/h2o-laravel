@@ -97,6 +97,11 @@ class Vehicle extends LegacyModel
         return $this->hasMany(Sale::class, 'vehicle_id', 'id');
     }
 
+    public function salesperson(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'salesperson_id', 'id');
+    }
+
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'supplier_id', 'id');

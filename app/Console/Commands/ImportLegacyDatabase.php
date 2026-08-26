@@ -79,11 +79,16 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_job_cards_pipelines.pipelineCategory' => 'job_status',
         'sys_dealer_job_cards_pipelines.pipelineDefault' => 'is_default',
         'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
+        'sys_dealer_lead_emails.emailDate' => 'received_at',
+        'sys_dealer_lead_emails.emailFrom' => 'from_address',
+        'sys_dealer_lead_emails.emailReplyTo' => 'reply_to_address',
         'sys_dealer_quotes.quoteAPR' => 'apr_id',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',
         'sys_dealer_parts_sales.saleQuote' => 'is_quote',
+        'sys_dealer_schedule_timelog.timeEvent' => 'job_card_id',
+        'sys_dealer_vehicles.vehicleSalesperson' => 'salesperson_id',
     ];
 
     /** @var array<string, string> */
@@ -1066,6 +1071,8 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');
         $paths[] = $this->requiredMigrationPath('*_add_sale_costs_to_sales_extras_table.php');
         $paths[] = $this->requiredMigrationPath('*_add_internal_warranty_flag_to_costs_table.php');
+        $paths[] = $this->requiredMigrationPath('*_normalize_legacy_job_card_statuses.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');
 
         return $paths;
     }
@@ -1172,11 +1179,12 @@ class ImportLegacyDatabase extends Command
             $newColumns = array_values($table['columns']);
 
             $pdo->exec(sprintf(
-                'INSERT INTO %s (%s) SELECT %s FROM %s',
+                'INSERT INTO %s (%s) SELECT %s FROM %s%s',
                 $this->qualified($targetDatabase, $targetTable),
                 implode(', ', array_map([$this, 'identifier'], $newColumns)),
                 implode(', ', array_map([$this, 'identifier'], $oldColumns)),
                 $this->qualified($sourceDatabase, $sourceTable),
+                $this->sourceRowFilter($sourceTable),
             ));
 
             $this->resetAutoIncrement($pdo, $targetDatabase, $targetTable, $table);
@@ -1203,7 +1211,11 @@ class ImportLegacyDatabase extends Command
                 $sourceCount = (int) ($table['rows'] ?? 0);
             } else {
                 $sourceCount = (int) $pdo
-                    ->query('SELECT COUNT(*) AS aggregate FROM '.$this->qualified($sourceDatabase, $table['source_table']))
+                    ->query(
+                        'SELECT COUNT(*) AS aggregate FROM '
+                        .$this->qualified($sourceDatabase, $table['source_table'])
+                        .$this->sourceRowFilter((string) $table['source_table']),
+                    )
                     ->fetch()['aggregate'];
             }
 
@@ -1241,6 +1253,16 @@ class ImportLegacyDatabase extends Command
         }
 
         $this->info('Row counts validated successfully.');
+    }
+
+    private function sourceRowFilter(string $sourceTable): string
+    {
+        if ($sourceTable !== 'sys_options') {
+            return '';
+        }
+
+        // Credentials are supplied through environment configuration, never transplanted as plaintext options.
+        return " WHERE LOWER(TRIM(`optionTitle`)) NOT IN ('imap secret')";
     }
 
     private function createMergedUsersTable(PDO $pdo, string $targetDatabase): void

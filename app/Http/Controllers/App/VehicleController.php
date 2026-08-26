@@ -360,6 +360,7 @@ class VehicleController extends Controller
                 'category',
                 'vehicleType',
                 'supplier',
+                'salesperson',
                 'vatType',
             ])
             ->findOrFail($vehicle);

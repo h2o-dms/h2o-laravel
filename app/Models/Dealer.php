@@ -159,6 +159,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(LeadDocument::class, 'dealer_id', 'id');
     }
 
+    public function leadEmails(): HasMany
+    {
+        return $this->hasMany(LeadEmail::class, 'dealer_id', 'id');
+    }
+
     public function leads(): HasMany
     {
         return $this->hasMany(Lead::class, 'dealer_id', 'id');

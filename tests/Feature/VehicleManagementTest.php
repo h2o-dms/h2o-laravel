@@ -81,6 +81,7 @@ class VehicleManagementTest extends TestCase
     {
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'sales executive');
+        $salesperson = $this->dealerUser($dealer, 'sales manager');
         $supplier = Contact::factory()->forDealer($dealer)->create(['type' => 'supplier', 'status' => 'active']);
         $options = $this->vehicleOptions($dealer);
         $this->vehicle($dealer, ['stock_number' => 410]);
@@ -89,6 +90,7 @@ class VehicleManagementTest extends TestCase
             'registration' => ' 261 d 1234 ',
             'chassis' => ' vin 123 456 ',
             'purchase_price' => 1230,
+            'salesperson_id' => $salesperson->id,
         ]));
 
         $vehicle = Vehicle::query()->where('registration', '261 D 1234')->sole();
@@ -98,6 +100,7 @@ class VehicleManagementTest extends TestCase
         $this->assertSame(411, $vehicle->stock_number);
         $this->assertSame('VIN123456', $vehicle->chassis);
         $this->assertSame('stock', $vehicle->status);
+        $this->assertSame($salesperson->id, $vehicle->salesperson_id);
         $this->assertSame('230.00', $vehicle->vat);
         $this->assertDatabaseHas('vehicle_extras', [
             'id' => $vehicle->id,
@@ -139,15 +142,19 @@ class VehicleManagementTest extends TestCase
         $otherDealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'sales executive');
         $supplier = Contact::factory()->forDealer($otherDealer)->create(['type' => 'supplier', 'status' => 'active']);
+        $salesperson = $this->dealerUser($otherDealer, 'sales executive');
         $options = $this->vehicleOptions($otherDealer);
 
         $this->actingAs($user)
-            ->post(route('app.vehicles.store'), $this->payload($supplier, $options))
+            ->post(route('app.vehicles.store'), $this->payload($supplier, $options, [
+                'salesperson_id' => $salesperson->id,
+            ]))
             ->assertSessionHasErrors([
                 'supplier_id',
                 'vat_type_id',
                 'vehicle_type_id',
                 'category_id',
+                'salesperson_id',
                 'key_location',
             ]);
 

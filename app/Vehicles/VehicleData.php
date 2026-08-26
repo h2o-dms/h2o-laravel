@@ -38,6 +38,7 @@ class VehicleData
             'vat' => (float) $vehicle->vat,
             'total_cost' => (float) $vehicle->total_cost,
             'supplier' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
+            'salesperson' => $vehicle->salesperson?->name,
             'days_in_stock' => $vehicle->date_bought
                 ? (int) $vehicle->date_bought->copy()->startOfDay()->diffInDays(now()->startOfDay())
                 : null,
@@ -67,6 +68,7 @@ class VehicleData
             'vat_type_id' => $vehicle->vat_type_id,
             'vehicle_type_id' => $vehicle->type_id,
             'category_id' => $vehicle->category_id,
+            'salesperson_id' => $vehicle->salesperson_id,
             'purchase_price' => (float) ($vehicle->purchase_price ?? 0),
             'sticker_price' => (float) ($vehicle->sticker_price ?? 0),
             'ready_for_sale' => ($vehicle->ready_for_sale ?? 'no') === 'yes',

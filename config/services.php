@@ -46,4 +46,8 @@ return [
         'timeout' => (int) env('MOTORCHECK_TIMEOUT', 15),
     ],
 
+    'lead_email_ingest' => [
+        'secret' => env('LEAD_EMAIL_INGEST_SECRET'),
+    ],
+
 ];

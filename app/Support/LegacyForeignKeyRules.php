@@ -26,6 +26,8 @@ final class LegacyForeignKeyRules
             'lead_documents.created_by_id' => 'users',
             'lead_documents.dealer_id' => 'dealers',
             'lead_documents.lead_id' => 'leads',
+            'lead_emails.dealer_id' => 'dealers',
+            'lead_emails.lead_id' => 'leads',
             'schedules.job_id' => 'job_cards',
             'schedules.completed_by_id' => 'users',
             'schedule_time_logs.job_card_id' => 'job_cards',
@@ -40,6 +42,7 @@ final class LegacyForeignKeyRules
             'targets.field_id' => 'target_fields',
             'targets.user_id' => 'users',
             'vehicles.model_id' => 'models',
+            'vehicles.salesperson_id' => 'users',
             'vehicles.supplier_id' => 'contacts',
             'vehicles.type_id' => 'vehicle_types',
             'vehicle_extras.trade_in_contact_id' => 'contacts',
@@ -126,6 +129,8 @@ final class LegacyForeignKeyRules
             'lead_documents.created_by_id' => 'nullify_invalid_references',
             'lead_documents.dealer_id' => 'delete_orphan_rows',
             'lead_documents.lead_id' => 'delete_orphan_rows',
+            'lead_emails.dealer_id' => 'delete_orphan_rows',
+            'lead_emails.lead_id' => 'nullify_invalid_references',
             'parts_purchases_lines.part_id' => 'nullify_invalid_references',
             'quote_templates.dealer_id' => 'delete_orphan_rows',
             'quotes.apr_id' => 'nullify_invalid_references',
@@ -143,6 +148,7 @@ final class LegacyForeignKeyRules
             'targets.field_id' => 'delete_orphan_rows',
             'targets.user_id' => 'nullify_invalid_references',
             'vehicles.dealer_id' => 'delete_orphan_rows',
+            'vehicles.salesperson_id' => 'nullify_invalid_references',
             'views.dealer_id' => 'delete_orphan_rows',
         ];
     }

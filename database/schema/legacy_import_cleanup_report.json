@@ -1,20 +1,27 @@
 {
-    "generated_at": "2026-08-06T10:15:27.956125Z",
-    "target_database": "h2o",
+    "generated_at": "2026-08-26T08:38:27.899291Z",
+    "target_database": "h2o_import_verify",
     "domain_value_normalizations": [
+        {
+            "table": "job_cards",
+            "column": "status",
+            "from": "unsupported status",
+            "to": "archived",
+            "affected_rows": 6113
+        },
         {
             "table": "sales",
             "column": "status",
             "from": "booked",
             "to": "awaiting invoice",
-            "affected_rows": 87
+            "affected_rows": 88
         },
         {
             "table": "vehicles",
             "column": "status",
             "from": "booked",
             "to": "awaiting invoice",
-            "affected_rows": 57
+            "affected_rows": 58
         },
         {
             "table": "vehicles",
@@ -122,7 +129,7 @@
         {
             "table": "sales_extras",
             "column": "trade_vehicle_id",
-            "affected_rows": 12926
+            "affected_rows": 12927
         },
         {
             "table": "sales_extras",
@@ -244,6 +251,12 @@
             "affected_rows": 46
         },
         {
+            "table": "vehicles",
+            "column": "date_bought",
+            "data_type": "datetime",
+            "affected_rows": 122
+        },
+        {
             "table": "vehicle_extras",
             "column": "first_reg",
             "data_type": "datetime",
@@ -260,12 +273,6 @@
             "column": "last_check",
             "data_type": "date",
             "affected_rows": 10
-        },
-        {
-            "table": "vehicles",
-            "column": "date_bought",
-            "data_type": "datetime",
-            "affected_rows": 122
         }
     ],
     "nullified_invalid_references": [
@@ -293,7 +300,7 @@
             "table": "error_logs",
             "column": "dealer_id",
             "references": "dealers",
-            "affected_rows": 631
+            "affected_rows": 633
         },
         {
             "table": "job_cards_extras",
@@ -336,6 +343,37 @@
             "column": "dealer_id",
             "references": "dealers",
             "affected_rows": 30
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "job_card_id",
+            "references": "job_cards",
+            "affected_rows": 2
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "user_id",
+            "references": "users",
+            "affected_rows": 314
+        },
+        {
+            "table": "schedule_time_logs",
+            "column": "updated_by_id",
+            "references": "users",
+            "affected_rows": 1069
         }
-    ]
+    ],
+    "polymorphic_line_type_inferences": [
+        {
+            "type": "cost",
+            "rule": "legacy code or description matches same-dealer cost metadata",
+            "affected_rows": 199
+        },
+        {
+            "type": "cost",
+            "rule": "item exists only as a same-dealer cost",
+            "affected_rows": 6
+        }
+    ],
+    "unresolved_polymorphic_lines": []
 }

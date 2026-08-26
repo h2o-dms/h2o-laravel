@@ -320,6 +320,11 @@ class User extends Authenticatable
         return $this->hasMany(Sale::class, 'salesperson_id', 'id');
     }
 
+    public function assignedVehicles(): HasMany
+    {
+        return $this->hasMany(Vehicle::class, 'salesperson_id', 'id');
+    }
+
     public function savedViews(): HasMany
     {
         return $this->hasMany(SavedView::class, 'owner_id', 'id');

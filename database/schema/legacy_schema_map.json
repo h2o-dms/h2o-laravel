@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-06T10:12:38.801306Z",
+    "generated_at": "2026-08-26T08:34:09.224051Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -51,7 +51,6 @@
                 "dealerCreatedDate": "created_date",
                 "dealerDefaultPayment": "default_payment",
                 "dealerInvoice": "invoice",
-                "dealerQuote": "quote",
                 "dealerSIMI": "simi",
                 "dealerSubscription": "subscription_id",
                 "dealerPriceCheck": "price_check",
@@ -68,7 +67,8 @@
                 "dealerPartsDepreciation": "parts_depreciation",
                 "dealerSalesSheet": "sales_sheet",
                 "dealerTAN": "tan",
-                "dealerTechProfileData": "tech_profile_data"
+                "dealerTechProfileData": "tech_profile_data",
+                "dealerQuote": "quote"
             },
             "auto_increment_column": "dealerId"
         },
@@ -668,6 +668,25 @@
             "auto_increment_column": "docId"
         },
         {
+            "source_table": "sys_dealer_lead_emails",
+            "target_table": "lead_emails",
+            "rows": 0,
+            "primary_key": "emailId",
+            "columns": {
+                "emailId": "id",
+                "emailDealer": "dealer_id",
+                "emailMessageId": "message_id",
+                "emailFrom": "from_address",
+                "emailReplyTo": "reply_to_address",
+                "emailSubject": "subject",
+                "emailBody": "body",
+                "emailLeadId": "lead_id",
+                "emailDate": "received_at",
+                "emailStatus": "status"
+            },
+            "auto_increment_column": "emailId"
+        },
+        {
             "source_table": "sys_dealer_lead_vehicles",
             "target_table": "lead_vehicles",
             "rows": 25,
@@ -819,7 +838,7 @@
         {
             "source_table": "sys_dealer_pagecheck",
             "target_table": "page_checks",
-            "rows": 80,
+            "rows": 69,
             "primary_key": "id",
             "columns": {
                 "id": "id",
@@ -1097,7 +1116,7 @@
         {
             "source_table": "sys_dealer_sales",
             "target_table": "sales",
-            "rows": 15221,
+            "rows": 15222,
             "primary_key": "saleId",
             "columns": {
                 "saleId": "id",
@@ -1131,7 +1150,7 @@
         {
             "source_table": "sys_dealer_sales_extras",
             "target_table": "sales_extras",
-            "rows": 16103,
+            "rows": 16104,
             "primary_key": "extraId",
             "columns": {
                 "extraId": "id",
@@ -1206,25 +1225,6 @@
             "auto_increment_column": "subsId"
         },
         {
-            "source_table": "sys_dealer_target_hours",
-            "target_table": "target_hours",
-            "rows": 3940,
-            "primary_key": "targetId",
-            "columns": {
-                "targetId": "id",
-                "targetUser": "user_id",
-                "targetDealer": "dealer_id",
-                "targetDescription": "description",
-                "targetStart": "start",
-                "targetEnd": "end",
-                "targetColor": "color",
-                "targetGroupId": "group_id",
-                "targetType": "type",
-                "targetNotes": "notes"
-            },
-            "auto_increment_column": "targetId"
-        },
-        {
             "source_table": "sys_dealer_targets",
             "target_table": "targets",
             "rows": 0,
@@ -1244,7 +1244,7 @@
         {
             "source_table": "sys_dealer_targets_fields",
             "target_table": "target_fields",
-            "rows": 0,
+            "rows": 6,
             "primary_key": "fieldId",
             "columns": {
                 "fieldId": "id",
@@ -1255,6 +1255,25 @@
                 "fieldStatus": "status"
             },
             "auto_increment_column": "fieldId"
+        },
+        {
+            "source_table": "sys_dealer_target_hours",
+            "target_table": "target_hours",
+            "rows": 3940,
+            "primary_key": "targetId",
+            "columns": {
+                "targetId": "id",
+                "targetUser": "user_id",
+                "targetDealer": "dealer_id",
+                "targetDescription": "description",
+                "targetStart": "start",
+                "targetEnd": "end",
+                "targetColor": "color",
+                "targetGroupId": "group_id",
+                "targetType": "type",
+                "targetNotes": "notes"
+            },
+            "auto_increment_column": "targetId"
         },
         {
             "source_table": "sys_dealer_vat_types",
@@ -1310,7 +1329,8 @@
                 "vehicleArchive": "archive",
                 "vehicleArchiveReason": "archive_reason",
                 "vehicleArchiveBy": "archive_by",
-                "vehicleTypeId": "type_id"
+                "vehicleTypeId": "type_id",
+                "vehicleSalesperson": "salesperson_id"
             },
             "auto_increment_column": "vehicleId"
         },
@@ -1481,7 +1501,7 @@
         {
             "source_table": "sys_error_logs",
             "target_table": "error_logs",
-            "rows": 2675,
+            "rows": 2686,
             "primary_key": "errId",
             "columns": {
                 "errId": "id",
@@ -1587,7 +1607,7 @@
         {
             "source_table": "sys_options",
             "target_table": "options",
-            "rows": 35,
+            "rows": 36,
             "primary_key": "optionId",
             "columns": {
                 "optionId": "id",

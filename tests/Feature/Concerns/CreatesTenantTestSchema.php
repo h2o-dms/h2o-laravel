@@ -231,6 +231,7 @@ trait CreatesTenantTestSchema
         Schema::create('vehicles', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');
+            $table->foreignId('salesperson_id')->nullable();
             $table->foreignId('model_id')->nullable();
             $table->string('registration');
             $table->string('chassis')->default('');
@@ -397,6 +398,19 @@ trait CreatesTenantTestSchema
             $table->id();
             $table->string('title')->unique();
             $table->text('value')->nullable();
+        });
+
+        Schema::create('lead_emails', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('message_id')->nullable()->unique();
+            $table->string('from_address')->nullable();
+            $table->string('reply_to_address')->nullable();
+            $table->string('subject')->nullable();
+            $table->text('body')->nullable();
+            $table->foreignId('lead_id')->nullable();
+            $table->timestamp('received_at')->nullable();
+            $table->string('status', 15)->default('imported');
         });
 
         Schema::create('integrations', function (Blueprint $table): void {

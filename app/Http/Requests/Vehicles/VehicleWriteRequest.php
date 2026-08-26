@@ -27,6 +27,7 @@ abstract class VehicleWriteRequest extends FormRequest
             'model_name' => trim((string) $this->input('model_name')),
             'trim' => trim((string) $this->input('trim')),
             'supplier_name' => trim((string) $this->input('supplier_name')),
+            'salesperson_id' => $this->integer('salesperson_id') ?: null,
         ]);
     }
 
@@ -86,6 +87,20 @@ abstract class VehicleWriteRequest extends FormRequest
                 'nullable',
                 'integer',
                 Rule::exists('categories', 'id')->where('dealer_id', $dealerId),
+            ],
+            'salesperson_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where(fn ($query) => $query
+                    ->where('dealer_id', $dealerId)
+                    ->where('status', 'active')
+                    ->where(function ($users): void {
+                        $users->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN (?, ?, ?, ?, ?)", [
+                            'sales executive', 'sales manager', 'salesperson', 'administrator', 'super admin',
+                        ])->orWhereRaw("LOWER(TRIM(COALESCE(type, ''))) IN (?, ?, ?)", [
+                            'sales executive', 'sales manager', 'salesperson',
+                        ]);
+                    })),
             ],
             'purchase_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'sticker_price' => ['nullable', 'numeric', 'min:0', 'max:99999999.99'],
@@ -186,6 +201,7 @@ abstract class VehicleWriteRequest extends FormRequest
             'supplier_name',
             'vat_type_id',
             'category_id',
+            'salesperson_id',
             'purchase_price',
             'sticker_price',
         ]) + [

@@ -5,9 +5,11 @@ namespace App\Vehicles;
 use App\Models\Category;
 use App\Models\Keyboard;
 use App\Models\Option;
+use App\Models\User;
 use App\Models\VatType;
 use App\Models\VehicleModel;
 use App\Models\VehicleType;
+use Illuminate\Database\Eloquent\Builder;
 
 class VehicleOptions
 {
@@ -65,6 +67,22 @@ class VehicleOptions
                     'id' => (int) $keyboard->getKey(),
                     'name' => $keyboard->name,
                     'positions' => (int) $keyboard->positions,
+                ]),
+            'salespeople' => User::query()
+                ->forDealer($dealerId)
+                ->where('status', 'active')
+                ->where(function (Builder $query): void {
+                    $query->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN (?, ?, ?, ?, ?)", [
+                        'sales executive', 'sales manager', 'salesperson', 'administrator', 'super admin',
+                    ])->orWhereRaw("LOWER(TRIM(COALESCE(type, ''))) IN (?, ?, ?)", [
+                        'sales executive', 'sales manager', 'salesperson',
+                    ]);
+                })
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (User $user): array => [
+                    'id' => (int) $user->getKey(),
+                    'name' => $user->name,
                 ]),
             'fuel_types' => $this->namedOptionValues('fuel types'),
             'body_types' => $this->namedOptionValues('body types'),
