@@ -15,6 +15,7 @@ class Dealer extends LegacyModel
             'address' => 'array',
             'closed_pipeline_enabled' => 'boolean',
             'created_date' => 'datetime',
+            'dashboard_settings' => 'array',
             'invoice' => 'array',
             'multi_address' => 'array',
             'parts_depreciation' => 'array',

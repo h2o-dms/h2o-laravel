@@ -22,6 +22,7 @@ trait CreatesTenantTestSchema
             $table->string('status')->default('active');
             $table->json('invoice')->nullable();
             $table->json('quote')->nullable();
+            $table->string('dashboard_settings', 2000)->default('{}');
             $table->string('currency', 3)->nullable();
             $table->integer('part_sale_tolerance')->default(0);
             $table->unsignedBigInteger('subscription_id')->nullable();

@@ -68,6 +68,7 @@ class ImportLegacyDatabase extends Command
     /** @var array<string, string> */
     private array $legacyColumnOverrides = [
         'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
+        'sys_dealer.dealerDashboardSettings' => 'dashboard_settings',
         'sys_dealer_conversations_users.userId' => 'user_id',
         'sys_dealer_costs.costInternalWarranty' => 'is_internal_warranty',
         'sys_dealer_job_cards.jobClosedPipeline' => 'job_card_work_category_id',
@@ -1076,6 +1077,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_job_card_statuses.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_part_sale_credit_links.php');
+        $paths[] = $this->requiredMigrationPath('*_add_dashboard_settings_to_dealers.php');
 
         return $paths;
     }

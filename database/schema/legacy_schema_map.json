@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-27T11:48:27.037716Z",
+    "generated_at": "2026-08-27T13:19:13.387487Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -68,7 +68,8 @@
                 "dealerSalesSheet": "sales_sheet",
                 "dealerTAN": "tan",
                 "dealerTechProfileData": "tech_profile_data",
-                "dealerQuote": "quote"
+                "dealerQuote": "quote",
+                "dealerDashboardSettings": "dashboard_settings"
             },
             "auto_increment_column": "dealerId"
         },
