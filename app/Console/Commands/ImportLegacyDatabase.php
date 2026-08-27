@@ -87,6 +87,8 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',
         'sys_dealer_parts_sales.saleQuote' => 'is_quote',
+        'sys_dealer_parts_sales.saleCreditedFrom' => 'legacy_credited_sale_id',
+        'sys_dealer_parts_sales.saleType' => 'legacy_document_type',
         'sys_dealer_schedule_timelog.timeEvent' => 'job_card_id',
         'sys_dealer_vehicles.vehicleSalesperson' => 'salesperson_id',
     ];
@@ -1073,6 +1075,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_internal_warranty_flag_to_costs_table.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_job_card_statuses.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_legacy_part_sale_credit_links.php');
 
         return $paths;
     }

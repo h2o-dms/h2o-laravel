@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-26T08:34:09.224051Z",
+    "generated_at": "2026-08-27T11:48:27.037716Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -949,7 +949,9 @@
                 "saleReference": "reference",
                 "saleXeroTracking": "xero_tracking",
                 "saleQuote": "is_quote",
-                "saleXeroCode": "xero_code"
+                "saleXeroCode": "xero_code",
+                "saleType": "legacy_document_type",
+                "saleCreditedFrom": "legacy_credited_sale_id"
             },
             "auto_increment_column": "saleId"
         },

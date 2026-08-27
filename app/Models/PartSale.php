@@ -24,6 +24,7 @@ class PartSale extends LegacyModel
             'customer_address_snapshot' => 'array',
             'legacy_header_total' => 'decimal:2',
             'legacy_header_vat' => 'decimal:2',
+            'legacy_credited_sale_id' => 'integer',
             'net_total' => 'decimal:2',
             'number' => 'integer',
             'posted_at' => 'datetime',

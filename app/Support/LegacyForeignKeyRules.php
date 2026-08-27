@@ -82,6 +82,7 @@ final class LegacyForeignKeyRules
             'opening_times.group_id',
             'overheads_transactions.xero_id',
             'parts_purchases.xero_id',
+            'parts_sales.legacy_credited_sale_id',
             'parts_sales.xero_id',
             'quotes_lines.link_id',
             'quotes_lines.item_id',

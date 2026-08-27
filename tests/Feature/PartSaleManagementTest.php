@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Parts\PartMovementType;
 use App\Parts\Sales\PartSaleDocumentType;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -25,6 +26,43 @@ class PartSaleManagementTest extends TestCase
         parent::setUp();
 
         $this->createTenantTestSchema();
+    }
+
+    public function test_legacy_credit_links_are_imported_only_within_the_same_dealer(): void
+    {
+        $prepare = require database_path('migrations/2026_08_27_000000_prepare_legacy_part_sale_credit_links.php');
+        $prepare->up();
+
+        $dealer = Dealer::factory()->create();
+        $customer = Contact::factory()->forDealer($dealer)->create();
+        $source = $this->postedSale($dealer, $customer);
+        $credit = $this->postedSale($dealer, $customer);
+
+        $otherDealer = Dealer::factory()->create();
+        $otherCustomer = Contact::factory()->forDealer($otherDealer)->create();
+        $crossDealerCredit = $this->postedSale($otherDealer, $otherCustomer);
+
+        DB::table('parts_sales')->where('id', $credit->id)->update([
+            'legacy_document_type' => 'credit',
+            'legacy_credited_sale_id' => $source->id,
+        ]);
+        DB::table('parts_sales')->where('id', $crossDealerCredit->id)->update([
+            'legacy_document_type' => 'credit_note',
+            'legacy_credited_sale_id' => $source->id,
+        ]);
+
+        $import = require database_path('migrations/2026_08_27_001000_import_legacy_part_sale_credit_links.php');
+        $import->up();
+
+        $credit->refresh();
+        $crossDealerCredit->refresh();
+
+        self::assertSame(PartSaleDocumentType::CreditNote, $credit->document_type);
+        self::assertSame($source->id, $credit->credited_sale_id);
+        self::assertSame($source->id, $credit->legacy_credited_sale_id);
+        self::assertSame(PartSaleDocumentType::CreditNote, $crossDealerCredit->document_type);
+        self::assertNull($crossDealerCredit->credited_sale_id);
+        self::assertSame($source->id, $crossDealerCredit->legacy_credited_sale_id);
     }
 
     public function test_parts_sales_access_matches_legacy_operational_roles(): void
