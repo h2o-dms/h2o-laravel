@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { CarFront, Check, CircleAlert, CircleOff, ExternalLink, Landmark, Save, ShieldCheck } from '@lucide/vue';
+import { CarFront, Check, CircleAlert, CircleOff, ExternalLink, Inbox, Landmark, Save, ShieldCheck } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
-type IntegrationKey = 'xero' | 'motorcheck';
+type IntegrationKey = 'xero' | 'motorcheck' | 'imap';
 type IntegrationState = 'connected' | 'attention' | 'inactive';
 
 interface MotorcheckIntegration {
@@ -15,6 +15,18 @@ interface MotorcheckIntegration {
     username: string;
     has_password: boolean;
     update_url: string;
+}
+
+interface ImapIntegration {
+    state: IntegrationState;
+    enabled: boolean;
+    host: string;
+    port: number;
+    mailbox: string;
+    username: string;
+    has_password: boolean;
+    update_url: string;
+    test_url: string;
 }
 
 interface XeroAccountCode {
@@ -40,6 +52,7 @@ interface XeroIntegration {
 const props = defineProps<{
     integrations: {
         motorcheck: MotorcheckIntegration;
+        imap: ImapIntegration;
         xero: XeroIntegration;
     };
 }>();
@@ -63,6 +76,14 @@ const providers = computed<ProviderDefinition[]>(() => [
         state: props.integrations.xero.state,
     },
     {
+        key: 'imap',
+        name: 'Email Leads',
+        category: 'Lead inbox',
+        description: 'Import leads sent by DoneDeal, Carzone, HappyDealer and other email sources.',
+        icon: Inbox,
+        state: props.integrations.imap.state,
+    },
+    {
         key: 'motorcheck',
         name: 'Motorcheck',
         category: 'Vehicle data',
@@ -75,6 +96,7 @@ const providers = computed<ProviderDefinition[]>(() => [
 const selectedProvider = ref<IntegrationKey>('xero');
 const disconnectingXero = ref(false);
 const disconnectDialogOpen = ref(false);
+const imapTesting = ref(false);
 const motorcheckForm = useForm({
     status: props.integrations.motorcheck.enabled ? 'active' : 'inactive',
     username: props.integrations.motorcheck.username,
@@ -84,6 +106,14 @@ const xeroForm = useForm<{ account_codes: Record<string, string> }>({
     account_codes: Object.fromEntries(
         props.integrations.xero.account_codes.map((accountCode) => [accountCode.key, accountCode.value]),
     ),
+});
+const imapForm = useForm({
+    status: props.integrations.imap.enabled ? 'active' : 'inactive',
+    host: props.integrations.imap.host,
+    port: props.integrations.imap.port,
+    mailbox: props.integrations.imap.mailbox,
+    username: props.integrations.imap.username,
+    password: '',
 });
 
 const statePresentation: Record<IntegrationState, { label: string; classes: string; icon: Component }> = {
@@ -118,6 +148,23 @@ const saveMotorcheck = (): void => {
 const saveXero = (): void => {
     xeroForm.put(props.integrations.xero.update_url, {
         preserveScroll: true,
+    });
+};
+
+const saveImap = (): void => {
+    imapForm.put(props.integrations.imap.update_url, {
+        preserveScroll: true,
+        onSuccess: () => imapForm.reset('password'),
+    });
+};
+
+const testImap = (): void => {
+    imapTesting.value = true;
+    router.post(props.integrations.imap.test_url, {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            imapTesting.value = false;
+        },
     });
 };
 
@@ -170,7 +217,7 @@ const disconnectXero = (): void => {
             </div>
         </section>
 
-        <section class="mt-6 grid gap-3 md:grid-cols-2" aria-label="Available integrations">
+        <section class="mt-6 grid gap-3 md:grid-cols-3" aria-label="Available integrations">
             <button
                 v-for="provider in providers"
                 :key="provider.key"
@@ -255,6 +302,78 @@ const disconnectXero = (): void => {
                             {{ motorcheckForm.processing ? 'Saving...' : 'Save Motorcheck' }}
                         </button>
                         <span v-if="integrations.motorcheck.has_password" class="text-xs text-slate-500">A password is stored for this dealer.</span>
+                    </div>
+                </div>
+            </form>
+
+            <form v-else-if="selectedProvider === 'imap'" class="p-5 sm:p-6" @submit.prevent="saveImap">
+                <div class="max-w-4xl">
+                    <div>
+                        <label class="text-sm font-semibold text-slate-800">Status</label>
+                        <div class="mt-2 inline-flex rounded-md border border-slate-300 bg-slate-50 p-1">
+                            <button
+                                v-for="option in [{ value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]"
+                                :key="option.value"
+                                type="button"
+                                class="rounded px-4 py-2 text-sm font-semibold transition"
+                                :class="imapForm.status === option.value ? 'bg-white text-h2o-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'"
+                                @click="imapForm.status = option.value"
+                            >
+                                {{ option.label }}
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-800">
+                            IMAP host
+                            <input v-model="imapForm.host" class="h2o-field" type="text" placeholder="imap.mailbox.org" :disabled="imapForm.status === 'inactive'">
+                            <span v-if="imapForm.errors.host" class="text-xs font-normal text-red-700">{{ imapForm.errors.host }}</span>
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-800">
+                            IMAP port
+                            <input v-model="imapForm.port" class="h2o-field" type="number" min="1" max="65535" :disabled="imapForm.status === 'inactive'">
+                            <span v-if="imapForm.errors.port" class="text-xs font-normal text-red-700">{{ imapForm.errors.port }}</span>
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-800">
+                            Mailbox
+                            <input v-model="imapForm.mailbox" class="h2o-field" type="text" placeholder="INBOX" :disabled="imapForm.status === 'inactive'">
+                            <span v-if="imapForm.errors.mailbox" class="text-xs font-normal text-red-700">{{ imapForm.errors.mailbox }}</span>
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-800">
+                            Username / email
+                            <input v-model="imapForm.username" class="h2o-field" type="text" autocomplete="off" :disabled="imapForm.status === 'inactive'">
+                            <span v-if="imapForm.errors.username" class="text-xs font-normal text-red-700">{{ imapForm.errors.username }}</span>
+                        </label>
+                        <label class="grid gap-1.5 text-sm font-semibold text-slate-800 sm:col-span-2">
+                            Password
+                            <input
+                                v-model="imapForm.password"
+                                class="h2o-field"
+                                type="password"
+                                autocomplete="new-password"
+                                :disabled="imapForm.status === 'inactive'"
+                                :placeholder="integrations.imap.has_password ? 'Leave blank to keep current password' : 'Enter inbox password'"
+                            >
+                            <span v-if="imapForm.errors.password" class="text-xs font-normal text-red-700">{{ imapForm.errors.password }}</span>
+                        </label>
+                    </div>
+
+                    <div class="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-200 pt-5">
+                        <button type="submit" class="h2o-button-primary" :disabled="imapForm.processing">
+                            <Save :size="17" />
+                            {{ imapForm.processing ? 'Saving...' : 'Save lead inbox' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="h2o-button-secondary"
+                            :disabled="imapTesting || !integrations.imap.has_password || !integrations.imap.enabled"
+                            @click="testImap"
+                        >
+                            <Inbox :size="17" />
+                            {{ imapTesting ? 'Testing...' : 'Test connection' }}
+                        </button>
+                        <span class="text-xs text-slate-500">SSL with certificate validation is required.</span>
                     </div>
                 </div>
             </form>

@@ -404,7 +404,8 @@ trait CreatesTenantTestSchema
         Schema::create('lead_emails', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');
-            $table->string('message_id')->nullable()->unique();
+            $table->string('message_id')->nullable();
+            $table->string('provider', 35)->nullable();
             $table->string('from_address')->nullable();
             $table->string('reply_to_address')->nullable();
             $table->string('subject')->nullable();
@@ -412,6 +413,10 @@ trait CreatesTenantTestSchema
             $table->foreignId('lead_id')->nullable();
             $table->timestamp('received_at')->nullable();
             $table->string('status', 15)->default('imported');
+            $table->unsignedSmallInteger('attempts')->default(0);
+            $table->text('failure_reason')->nullable();
+            $table->timestamp('processed_at')->nullable();
+            $table->unique(['dealer_id', 'message_id']);
         });
 
         Schema::create('integrations', function (Blueprint $table): void {

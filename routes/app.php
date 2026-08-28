@@ -535,6 +535,10 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->name('integrations.index');
     Route::put('/manage/integrations/motorcheck', [IntegrationController::class, 'updateMotorcheck'])
         ->name('integrations.motorcheck.update');
+    Route::put('/manage/integrations/imap', [IntegrationController::class, 'updateImap'])
+        ->name('integrations.imap.update');
+    Route::post('/manage/integrations/imap/test', [IntegrationController::class, 'testImap'])
+        ->name('integrations.imap.test');
     Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
         ->name('integrations.xero.update');
     Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])

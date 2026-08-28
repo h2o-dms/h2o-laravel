@@ -49,6 +49,9 @@ class IntegrationManagementTest extends TestCase
         $this->setting($dealer, 'intXeroTenant', '12345678-1234-1234-1234-123456789abc');
         $this->setting($dealer, 'intXeroRefreshToken', 'refresh-secret');
         $this->setting($dealer, 'intXeroUsedSalesCode', '200');
+        $this->setting($dealer, 'intImapHost', 'imap.example.ie');
+        $this->setting($dealer, 'intImapUsername', 'leads@example.ie');
+        $this->setting($dealer, 'intImapPassword', 'legacy-inbox-secret');
 
         $this->actingAs($user)
             ->get(route('app.integrations.index'))
@@ -63,6 +66,10 @@ class IntegrationManagementTest extends TestCase
                 ->where('integrations.xero.account_mappings', 1)
                 ->where('integrations.xero.account_codes.0.label', 'Used Car Sales')
                 ->where('integrations.xero.account_codes.0.value', '200')
+                ->where('integrations.imap.state', 'inactive')
+                ->where('integrations.imap.username', 'leads@example.ie')
+                ->where('integrations.imap.has_password', true)
+                ->missing('integrations.imap.password')
                 ->missing('integrations.email')
                 ->missing('integrations.parts')
                 ->missing('integrations.xero.refresh_token'));

@@ -16,6 +16,8 @@ class LeadEmail extends LegacyModel
         return [
             'dealer_id' => 'integer',
             'lead_id' => 'integer',
+            'attempts' => 'integer',
+            'processed_at' => 'datetime',
             'received_at' => 'datetime',
         ];
     }

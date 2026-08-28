@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Auth\LegacyUserProvider;
+use App\Leads\InboundEmail\LeadMailboxClient;
+use App\Leads\InboundEmail\WebklexLeadMailboxClient;
 use App\Mail\CentralMailSettings;
 use App\Models\AppliedCost;
 use App\Models\Category;
@@ -70,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(DealerContext::class);
+        $this->app->bind(LeadMailboxClient::class, WebklexLeadMailboxClient::class);
     }
 
     /**

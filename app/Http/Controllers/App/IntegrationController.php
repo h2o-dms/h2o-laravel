@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Integrations\UpdateImapIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateMotorcheckIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateXeroIntegrationRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\XeroOAuthClient;
+use App\Leads\InboundEmail\LeadMailboxClient;
 use App\Models\Integration;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
@@ -43,6 +45,40 @@ class IntegrationController extends Controller
         $settings->updateMotorcheck($dealerContext->id(), $request->validated());
 
         return back()->with('status', 'Motorcheck settings updated.');
+    }
+
+    public function updateImap(
+        UpdateImapIntegrationRequest $request,
+        DealerIntegrationSettings $settings,
+        DealerContext $dealerContext,
+    ): RedirectResponse {
+        $settings->updateImap($dealerContext->id(), $request->validated());
+
+        return back()->with('status', 'Lead email inbox settings updated.');
+    }
+
+    public function testImap(
+        Request $request,
+        DealerIntegrationSettings $settings,
+        LeadMailboxClient $mailbox,
+        DealerContext $dealerContext,
+    ): RedirectResponse {
+        Gate::authorize('updateAny', Integration::class);
+        $account = $settings->imapAccount($dealerContext->id());
+
+        if (! $account) {
+            return back()->with('error', 'Save a complete, active IMAP configuration before testing it.');
+        }
+
+        try {
+            $mailbox->test($account);
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return back()->with('error', 'H2O could not connect to this inbox. Check the host, port and credentials.');
+        }
+
+        return back()->with('status', 'IMAP connection successful.');
     }
 
     public function disconnectXero(

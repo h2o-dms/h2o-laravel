@@ -2,6 +2,7 @@
 
 namespace App\Integrations;
 
+use App\Leads\InboundEmail\ImapAccount;
 use App\Models\Integration;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
@@ -21,6 +22,15 @@ class DealerIntegrationSettings
         'refresh_token' => 'intXeroRefreshToken',
     ];
 
+    private const IMAP_KEYS = [
+        'status' => 'intImapStatus',
+        'host' => 'intImapHost',
+        'port' => 'intImapPort',
+        'mailbox' => 'intImapMailbox',
+        'username' => 'intImapUsername',
+        'password' => 'intImapPassword',
+    ];
+
     /**
      * @return array<string, mixed>
      */
@@ -36,6 +46,9 @@ class DealerIntegrationSettings
         $xeroEnabled = $values->get(self::XERO_KEYS['status']) === 'active';
         $xeroHasTenant = filled($values->get(self::XERO_KEYS['tenant']));
         $xeroHasToken = filled($values->get(self::XERO_KEYS['refresh_token']));
+        $imapHasUsername = filled($values->get(self::IMAP_KEYS['username']));
+        $imapHasPassword = filled($values->get(self::IMAP_KEYS['password']));
+        $imapEnabled = $values->get(self::IMAP_KEYS['status']) === 'active';
         $accountCodes = collect(XeroAccountCodes::DEFINITIONS)
             ->map(fn (array $definition, string $key): array => [
                 'key' => $key,
@@ -71,7 +84,88 @@ class DealerIntegrationSettings
                 'disconnect_url' => route('app.integrations.xero.disconnect'),
                 'update_url' => route('app.integrations.xero.update'),
             ],
+            'imap' => [
+                'state' => $imapEnabled
+                    ? ($imapHasUsername && $imapHasPassword && filled($values->get(self::IMAP_KEYS['host'])) ? 'connected' : 'attention')
+                    : 'inactive',
+                'enabled' => $imapEnabled,
+                'host' => (string) ($values->get(self::IMAP_KEYS['host']) ?? ''),
+                'port' => (int) ($values->get(self::IMAP_KEYS['port']) ?: 993),
+                'mailbox' => (string) ($values->get(self::IMAP_KEYS['mailbox']) ?: 'INBOX'),
+                'username' => (string) ($values->get(self::IMAP_KEYS['username']) ?? ''),
+                'has_password' => $imapHasPassword,
+                'update_url' => route('app.integrations.imap.update'),
+                'test_url' => route('app.integrations.imap.test'),
+            ],
         ];
+    }
+
+    /**
+     * @param  array{status:string,host:string,port:int|string,mailbox:string,username:string,password?:string|null}  $settings
+     */
+    public function updateImap(int $dealerId, array $settings): void
+    {
+        DB::transaction(function () use ($dealerId, $settings): void {
+            foreach (['status', 'host', 'port', 'mailbox', 'username'] as $key) {
+                $this->set($dealerId, self::IMAP_KEYS[$key], trim((string) $settings[$key]));
+            }
+
+            if (filled($settings['password'] ?? null)) {
+                $this->set($dealerId, self::IMAP_KEYS['password'], $this->encryptSecret((string) $settings['password']));
+            }
+        });
+    }
+
+    public function hasImapPassword(int $dealerId): bool
+    {
+        return Integration::query()
+            ->forDealer($dealerId)
+            ->where('name', self::IMAP_KEYS['password'])
+            ->whereNotNull('value')
+            ->where('value', '<>', '')
+            ->exists();
+    }
+
+    public function imapAccount(int $dealerId): ?ImapAccount
+    {
+        $values = Integration::query()
+            ->forDealer($dealerId)
+            ->whereIn('name', array_values(self::IMAP_KEYS))
+            ->pluck('value', 'name');
+
+        if ($values->get(self::IMAP_KEYS['status']) !== 'active') {
+            return null;
+        }
+
+        $host = trim((string) $values->get(self::IMAP_KEYS['host']));
+        $username = trim((string) $values->get(self::IMAP_KEYS['username']));
+        $password = $this->decryptSecret((string) $values->get(self::IMAP_KEYS['password']));
+
+        if ($host === '' || $username === '' || $password === null || $password === '') {
+            return null;
+        }
+
+        return new ImapAccount(
+            dealerId: $dealerId,
+            host: $host,
+            port: (int) ($values->get(self::IMAP_KEYS['port']) ?: 993),
+            mailbox: trim((string) ($values->get(self::IMAP_KEYS['mailbox']) ?: 'INBOX')),
+            username: $username,
+            password: $password,
+        );
+    }
+
+    /** @return array<int, int> */
+    public function configuredImapDealerIds(): array
+    {
+        return Integration::query()
+            ->where('name', self::IMAP_KEYS['status'])
+            ->where('value', 'active')
+            ->distinct()
+            ->orderBy('dealer_id')
+            ->pluck('dealer_id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
     }
 
     /**
@@ -87,7 +181,7 @@ class DealerIntegrationSettings
                 $this->set(
                     $dealerId,
                     self::MOTORCHECK_KEYS['password'],
-                    'encrypted:'.Crypt::encryptString((string) $settings['password']),
+                    $this->encryptSecret((string) $settings['password']),
                 );
             }
         });
@@ -134,12 +228,10 @@ class DealerIntegrationSettings
             return null;
         }
 
-        if (str_starts_with($password, 'encrypted:')) {
-            try {
-                $password = Crypt::decryptString(substr($password, 10));
-            } catch (DecryptException) {
-                return null;
-            }
+        $password = $this->decryptSecret($password);
+
+        if ($password === null) {
+            return null;
         }
 
         return compact('username', 'password');
@@ -177,7 +269,7 @@ class DealerIntegrationSettings
             $this->set(
                 $dealerId,
                 self::XERO_KEYS['refresh_token'],
-                'encrypted:'.Crypt::encryptString($refreshToken),
+                $this->encryptSecret($refreshToken),
             );
             $this->set($dealerId, self::XERO_KEYS['status'], 'active');
         });
@@ -189,5 +281,23 @@ class DealerIntegrationSettings
             ['dealer_id' => $dealerId, 'name' => $name],
             ['value' => $value],
         );
+    }
+
+    private function encryptSecret(string $value): string
+    {
+        return 'encrypted:'.Crypt::encryptString($value);
+    }
+
+    private function decryptSecret(string $value): ?string
+    {
+        if (! str_starts_with($value, 'encrypted:')) {
+            return $value;
+        }
+
+        try {
+            return Crypt::decryptString(substr($value, 10));
+        } catch (DecryptException) {
+            return null;
+        }
     }
 }
