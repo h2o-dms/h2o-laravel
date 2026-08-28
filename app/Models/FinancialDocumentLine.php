@@ -36,4 +36,9 @@ class FinancialDocumentLine extends LegacyModel
     {
         return $this->belongsTo(FinancialDocument::class, 'financial_document_id', 'id');
     }
+
+    public function vehicleSaleCreditNoteLines(): HasMany
+    {
+        return $this->hasMany(VehicleSaleCreditNoteLine::class);
+    }
 }

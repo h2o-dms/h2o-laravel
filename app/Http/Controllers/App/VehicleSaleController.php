@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Contacts\ContactData;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\VehicleSales\CreateVehicleSaleCreditNoteRequest;
 use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
@@ -13,6 +14,7 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
 use App\Sales\VehicleSaleData;
 use App\Sales\VehicleSaleStatus;
@@ -64,8 +66,30 @@ final class VehicleSaleController extends Controller
                 'invoice_url' => $sale->financial_document_id
                     ? route('app.financial-documents.show', $sale->financial_document_id)
                     : null,
+                'credit_note_url' => Gate::allows('createCreditNote', $sale)
+                    && $sale->financialDocument?->lines->sum(
+                        fn ($line): float => max(
+                            0,
+                            (float) $line->gross_amount - (float) $line->vehicleSaleCreditNoteLines->sum('gross_amount'),
+                        ),
+                    ) > 0
+                        ? route('app.vehicle-sales.credit-notes.store', $sale)
+                        : null,
             ],
         ]);
+    }
+
+    public function creditNote(
+        CreateVehicleSaleCreditNoteRequest $request,
+        int $sale,
+        PostVehicleSaleCreditNote $post,
+    ): RedirectResponse {
+        $sale = $this->findSale($sale, true);
+        Gate::authorize('createCreditNote', $sale);
+        $credit = $post->handle($sale, $request->validated(), $request->user());
+
+        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+            ->with('status', "Vehicle credit note CN-{$credit->number} posted.");
     }
 
     public function edit(int $sale): Response
@@ -121,7 +145,8 @@ final class VehicleSaleController extends Controller
     {
         return Sale::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'charges', 'customer', 'extra.tradeVehicle', 'extra.vatType', 'financial', 'financialDocument',
+                'charges', 'creditNotes.financialDocument', 'customer', 'extra.tradeVehicle',
+                'extra.vatType', 'financial', 'financialDocument.lines.vehicleSaleCreditNoteLines',
                 'paymentPartner', 'salesperson', 'vehicle',
             ]))->findOrFail($id);
     }

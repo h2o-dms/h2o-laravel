@@ -42,6 +42,11 @@ class Sale extends LegacyModel
         return $this->hasMany(SaleCharge::class, 'sale_id', 'id');
     }
 
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(VehicleSaleCreditNote::class);
+    }
+
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Contact::class, 'customer_id', 'id');

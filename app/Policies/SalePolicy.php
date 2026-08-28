@@ -38,4 +38,12 @@ final class SalePolicy
             && blank($sale->xero_id)
             && $sale->financial?->invoice_locked_at === null;
     }
+
+    public function createCreditNote(User $user, Sale $sale): bool
+    {
+        return $user->hasOperationalPermission(['accounts', 'sales manager'])
+            && $this->view($user, $sale)
+            && $sale->status === 'sold'
+            && (int) $sale->financial_document_id > 0;
+    }
 }

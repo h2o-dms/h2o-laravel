@@ -104,6 +104,99 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertDatabaseCount('financial_documents', 1);
     }
 
+    public function test_customer_credit_notes_can_be_partial_and_cannot_exceed_the_invoice(): void
+    {
+        $actor = $this->records();
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [...$this->payload(), 'status' => 'sold'],
+            $actor,
+        );
+        $vehicleLine = $sale->financialDocument->lines
+            ->firstWhere('source_line_type', 'vehicle_sale_vehicle');
+
+        $this->actingAs($actor)->post(route('app.vehicle-sales.credit-notes.store', $sale), [
+            'document_date' => '2026-08-26',
+            'reason' => 'Partial customer adjustment',
+            'lines' => [[
+                'financial_document_line_id' => $vehicleLine->getKey(),
+                'gross_amount' => '100.00',
+            ]],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('vehicle_sale_credit_notes', [
+            'sale_id' => $sale->getKey(),
+            'net_total' => '96.26',
+            'vat_total' => '3.74',
+            'gross_total' => '100.00',
+            'is_full_credit' => false,
+        ]);
+        $creditDocument = DB::table('financial_documents')
+            ->where('source_type', 'vehicle_sale_credit_note')
+            ->first();
+        $this->assertNotNull($creditDocument);
+        $this->assertSame($sale->financial_document_id, $creditDocument->credited_document_id);
+        $this->assertSame('sold', $sale->fresh()->status);
+        $this->assertSame('sold', $sale->vehicle->fresh()->status);
+
+        $this->actingAs($actor)->post(route('app.vehicle-sales.credit-notes.store', $sale), [
+            'document_date' => '2026-08-26',
+            'reason' => 'Invalid excess credit',
+            'lines' => [[
+                'financial_document_line_id' => $vehicleLine->getKey(),
+                'gross_amount' => '14900.01',
+            ]],
+        ])->assertSessionHasErrors('lines.0.gross_amount');
+
+        $this->assertDatabaseCount('vehicle_sale_credit_notes', 1);
+        $this->assertDatabaseCount('financial_documents', 2);
+    }
+
+    public function test_multiple_customer_credits_can_fully_credit_the_invoice(): void
+    {
+        $actor = $this->records();
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [...$this->payload(), 'status' => 'sold'],
+            $actor,
+        );
+        $vehicleLine = $sale->financialDocument->lines->firstWhere('source_line_type', 'vehicle_sale_vehicle');
+        $chargeLine = $sale->financialDocument->lines->firstWhere('source_line_type', 'vehicle_sale_charge');
+        $route = route('app.vehicle-sales.credit-notes.store', $sale);
+
+        $this->actingAs($actor)->post($route, [
+            'document_date' => '2026-08-26',
+            'reason' => 'Initial adjustment',
+            'lines' => [[
+                'financial_document_line_id' => $vehicleLine->getKey(),
+                'gross_amount' => '100.00',
+            ]],
+        ])->assertSessionHasNoErrors();
+        $this->actingAs($actor)->post($route, [
+            'document_date' => '2026-08-27',
+            'reason' => 'Complete cancellation value',
+            'lines' => [
+                ['financial_document_line_id' => $vehicleLine->getKey(), 'gross_amount' => '14900.00'],
+                ['financial_document_line_id' => $chargeLine->getKey(), 'gross_amount' => '123.00'],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('vehicle_sale_credit_notes', [
+            'sale_id' => $sale->getKey(),
+            'gross_total' => '15023.00',
+            'is_full_credit' => true,
+        ]);
+        $this->assertDatabaseCount('vehicle_sale_credit_notes', 2);
+        $this->assertDatabaseCount('financial_documents', 3);
+
+        $this->actingAs($actor)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('sale.remaining_credit_gross', 0)
+                ->where('actions.credit_note_url', null)
+                ->has('sale.credit_notes', 2));
+    }
+
     public function test_trade_in_is_created_outside_stock_and_promoted_when_sale_is_sold(): void
     {
         $actor = $this->records();

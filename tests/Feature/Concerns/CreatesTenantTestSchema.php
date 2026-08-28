@@ -1096,6 +1096,33 @@ trait CreatesTenantTestSchema
             $table->unique(['source_line_type', 'source_line_id']);
         });
 
+        Schema::create('vehicle_sale_credit_notes', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('sale_id');
+            $table->foreignId('financial_document_id')->nullable();
+            $table->unsignedBigInteger('number');
+            $table->date('document_date');
+            $table->string('reason', 1000);
+            $table->decimal('net_total', 14, 2);
+            $table->decimal('vat_total', 14, 2);
+            $table->decimal('gross_total', 14, 2);
+            $table->boolean('is_full_credit')->default(false);
+            $table->timestamp('posted_at');
+            $table->foreignId('posted_by_user_id');
+            $table->timestamps();
+        });
+
+        Schema::create('vehicle_sale_credit_note_lines', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('vehicle_sale_credit_note_id');
+            $table->foreignId('financial_document_line_id');
+            $table->decimal('net_amount', 14, 2);
+            $table->decimal('vat_amount', 14, 2);
+            $table->decimal('gross_amount', 14, 2);
+            $table->timestamps();
+        });
+
         Schema::create('job_card_credit_notes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

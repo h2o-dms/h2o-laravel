@@ -82,6 +82,36 @@ final class VehicleSaleData
                 'label' => $sale->financialDocument->label(),
                 'url' => route('app.financial-documents.show', $sale->financialDocument),
             ] : null,
+            'invoice_lines' => $sale->financialDocument?->lines->map(function ($line): array {
+                $credited = round((float) $line->vehicleSaleCreditNoteLines->sum('gross_amount'), 2);
+
+                return [
+                    'id' => (int) $line->getKey(),
+                    'description' => $line->description_snapshot,
+                    'code' => $line->code_snapshot,
+                    'net_amount' => self::money($line->net_amount),
+                    'vat_amount' => self::money($line->vat_amount),
+                    'gross_amount' => self::money($line->gross_amount),
+                    'credited_gross' => $credited,
+                    'remaining_gross' => max(0, round((float) $line->gross_amount - $credited, 2)),
+                ];
+            })->values()->all() ?? [],
+            'credit_notes' => $sale->creditNotes->map(fn ($credit): array => [
+                'id' => (int) $credit->getKey(),
+                'document' => $credit->financialDocument?->label(),
+                'document_date' => $credit->document_date?->toDateString(),
+                'reason' => $credit->reason,
+                'gross_total' => self::money($credit->gross_total),
+                'is_full_credit' => (bool) $credit->is_full_credit,
+                'url' => $credit->financial_document_id
+                    ? route('app.financial-documents.show', $credit->financial_document_id)
+                    : null,
+            ])->values()->all(),
+            'remaining_credit_gross' => max(0, round(
+                (float) ($sale->financialDocument?->gross_total ?? 0)
+                - (float) $sale->creditNotes->sum('gross_total'),
+                2,
+            )),
             'locked' => $sale->financial?->invoice_locked_at !== null || filled($sale->xero_id),
         ];
     }
