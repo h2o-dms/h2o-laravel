@@ -25,6 +25,7 @@ final class SaveVehicleSale
         private readonly BuildVehicleSaleFinancialInput $buildFinancialInput,
         private readonly PersistSaleFinancialCalculation $persistFinancials,
         private readonly SaveTradeInVehicle $saveTradeInVehicle,
+        private readonly PostVehicleSaleInvoice $postInvoice,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -171,6 +172,7 @@ final class SaveVehicleSale
             );
 
             if ($data['status'] === VehicleSaleStatus::Sold->value) {
+                $this->postInvoice->handle($sale, $actor);
                 $financial->update(['invoice_locked_at' => $financial->invoice_locked_at ?? now('UTC')]);
                 $tradeVehicle?->update([
                     'status' => VehicleStatus::Stock->value,
@@ -183,7 +185,10 @@ final class SaveVehicleSale
 
             $vehicle->update(['status' => $data['status'], 'archive' => 0]);
 
-            return $sale->fresh(['charges', 'customer', 'extra.vatType', 'financial', 'paymentPartner', 'salesperson', 'vehicle']);
+            return $sale->fresh([
+                'charges', 'customer', 'extra.vatType', 'financial', 'financialDocument',
+                'paymentPartner', 'salesperson', 'vehicle',
+            ]);
         }, 3);
     }
 

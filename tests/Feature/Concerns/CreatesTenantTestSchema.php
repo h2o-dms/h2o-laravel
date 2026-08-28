@@ -659,6 +659,7 @@ trait CreatesTenantTestSchema
 
         Schema::create('sales', function (Blueprint $table): void {
             $table->id();
+            $table->foreignId('financial_document_id')->nullable();
             $table->foreignId('vehicle_id');
             $table->timestamp('date')->nullable();
             $table->timestamp('expected_date')->nullable();

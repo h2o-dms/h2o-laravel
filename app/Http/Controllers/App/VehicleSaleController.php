@@ -61,6 +61,9 @@ final class VehicleSaleController extends Controller
             'sale' => VehicleSaleData::forShow($sale),
             'actions' => [
                 'edit_url' => Gate::allows('update', $sale) ? route('app.vehicle-sales.edit', $sale) : null,
+                'invoice_url' => $sale->financial_document_id
+                    ? route('app.financial-documents.show', $sale->financial_document_id)
+                    : null,
             ],
         ]);
     }
@@ -118,7 +121,7 @@ final class VehicleSaleController extends Controller
     {
         return Sale::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'charges', 'customer', 'extra.tradeVehicle', 'extra.vatType', 'financial',
+                'charges', 'customer', 'extra.tradeVehicle', 'extra.vatType', 'financial', 'financialDocument',
                 'paymentPartner', 'salesperson', 'vehicle',
             ]))->findOrFail($id);
     }

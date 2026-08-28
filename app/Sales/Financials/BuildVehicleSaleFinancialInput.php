@@ -13,6 +13,8 @@ final class BuildVehicleSaleFinancialInput
 {
     public function handle(Sale $sale, Vehicle $vehicle, VatType $vatType): SaleFinancialInput
     {
+        $sale->loadMissing(['charges', 'extra']);
+        $vehicle->loadMissing(['appliedCosts', 'jobCards.workCategory']);
         $costs = $vehicle->appliedCosts->where('status', 'active');
         $categories = $costs->groupBy(fn ($cost): string => $cost->is_internal_warranty_snapshot
             ? CostCategory::Warranty->value
@@ -34,6 +36,10 @@ final class BuildVehicleSaleFinancialInput
         $charges = $sale->charges->where('status', 'active');
         $scheme = VatScheme::tryFrom(strtolower((string) $sale->extra?->vat_scheme))
             ?? VatScheme::Margin;
+        $internalWorkParts = $vehicle->jobCards
+            ->filter(fn ($jobCard): bool => strtolower(trim((string) $jobCard->status)) === 'closed'
+                && trim((string) $jobCard->workCategory?->name) === 'Internal Work')
+            ->sum(fn ($jobCard): float => (float) ($jobCard->closure_parts_cost_net ?? 0));
 
         return new SaleFinancialInput(
             vatScheme: $scheme,
@@ -50,7 +56,7 @@ final class BuildVehicleSaleFinancialInput
             administrationCost: $this->breakdown($categories->get(CostCategory::Administration->value, collect())),
             reconditioningCost: $this->breakdown($categories->get(CostCategory::Reconditioning->value, collect())),
             aftersalesCost: $this->breakdown($categories->get(CostCategory::ServiceAftersales->value, collect())),
-            partsCost: MoneyBreakdown::zero(),
+            partsCost: $this->amounts($internalWorkParts, 0),
             otherCost: $this->breakdown($otherCosts),
             financeSubsidy: (string) $sale->finance_subsidy,
             vatTypeId: (int) $vatType->getKey(),

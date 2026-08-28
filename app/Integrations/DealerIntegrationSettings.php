@@ -262,6 +262,22 @@ class DealerIntegrationSettings
         });
     }
 
+    public function xeroAccountCode(int $dealerId, string $key): ?string
+    {
+        $definition = XeroAccountCodes::DEFINITIONS[$key] ?? null;
+
+        if ($definition === null) {
+            return null;
+        }
+
+        $value = Integration::query()
+            ->forDealer($dealerId)
+            ->where('name', $definition['legacy_name'])
+            ->value('value');
+
+        return filled($value) ? trim((string) $value) : null;
+    }
+
     public function connectXero(int $dealerId, string $tenantId, string $refreshToken): void
     {
         DB::transaction(function () use ($dealerId, $refreshToken, $tenantId): void {

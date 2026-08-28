@@ -77,6 +77,11 @@ final class VehicleSaleData
             ])->values()->all(),
             'financial' => $sale->financial ? collect($sale->financial->toArray())
                 ->except(['input_hash', 'created_at', 'updated_at'])->all() : null,
+            'invoice' => $sale->financialDocument ? [
+                'id' => (int) $sale->financialDocument->getKey(),
+                'label' => $sale->financialDocument->label(),
+                'url' => route('app.financial-documents.show', $sale->financialDocument),
+            ] : null,
             'locked' => $sale->financial?->invoice_locked_at !== null || filled($sale->xero_id),
         ];
     }

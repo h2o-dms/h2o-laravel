@@ -9,7 +9,11 @@ use App\Models\JobCard;
 use App\Models\JobCardWorkCategory;
 use App\Models\Part;
 use App\Models\PartExtra;
+use App\Models\Sale;
+use App\Models\SaleExtra;
 use App\Models\User;
+use App\Models\VatType;
+use App\Models\Vehicle;
 use App\Parts\PartMovementType;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -170,6 +174,68 @@ class JobCardClosureTest extends TestCase
         self::assertSame('2.000', $part->refresh()->stock);
         self::assertSame('12.50', $jobCard->closure_parts_cost_net);
         $this->assertDatabaseCount('financial_documents', 0);
+    }
+
+    public function test_internal_work_parts_update_vehicle_sale_profit_at_acquisition_cost(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $manager = $this->user($dealer, 'service manager');
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'registration' => '261-D-9000',
+            'make_name' => 'Ford',
+            'model_name' => 'Focus',
+            'purchase_price' => '12000.00',
+            'vat' => '0.00',
+        ]);
+        $vatType = VatType::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => 'Margin',
+            'rate' => '0.00',
+            'scheme' => 'margin',
+            'type' => 'sales',
+            'status' => 'active',
+        ]);
+        $sale = Sale::query()->create([
+            'dealer_id' => $dealer->id,
+            'vehicle_id' => $vehicle->id,
+            'date' => '2026-08-25 00:00:00',
+            'status' => 'sold',
+            'retail_price' => '15000.00',
+            'discount' => '0.00',
+            'customer_name' => 'Customer',
+        ]);
+        SaleExtra::query()->create([
+            'id' => $sale->id,
+            'vat_type_id' => $vatType->id,
+            'vat_scheme' => 'margin',
+        ]);
+        $part = $this->part($dealer, '5.000', '12.50');
+        $jobCard = $this->jobCard($dealer, 'Internal Work');
+        $jobCard->update(['vehicle_id' => $vehicle->id]);
+        $jobCard->jobCardLines()->create([
+            'item_type' => 'part', 'item_id' => $part->id, 'description' => $part->name,
+            'additional_description' => $part->name, 'qty' => '2.000', 'price' => '30.00',
+            'discount' => '0.00', 'vat' => '23.00', 'total' => '60.00',
+            'code' => $part->code, 'processed' => false, 'order' => 0,
+        ]);
+        $jobCard->update(['status' => 'awaiting approval', 'total' => '60.00']);
+
+        $this->actingAs($manager)
+            ->post(route('app.job-cards.close', $jobCard), ['document_date' => '2026-08-25'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('sale_financials', [
+            'sale_id' => $sale->id,
+            'parts_cost_net' => '25.00',
+            'parts_cost_vat' => '0.00',
+            'actual_net_profit' => '2414.02',
+        ]);
+        $this->assertDatabaseHas('sales', [
+            'id' => $sale->id,
+            'parts' => '25.00',
+            'net_profit' => '2414.02',
+        ]);
     }
 
     public function test_credit_note_preserves_invoice_values_and_returns_stock_only_when_requested(): void

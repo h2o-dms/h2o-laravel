@@ -283,6 +283,7 @@ class ImportLegacyDatabase extends Command
                     $source['database'],
                     $target['database'],
                 );
+                $this->recalculateSaleFinancials();
             }
 
             $this->info('Legacy database import completed.');
@@ -292,6 +293,16 @@ class ImportLegacyDatabase extends Command
             $this->error($exception->getMessage());
 
             return self::FAILURE;
+        }
+    }
+
+    private function recalculateSaleFinancials(): void
+    {
+        $exitCode = Artisan::call('sales:recalculate-financials', ['--no-interaction' => true]);
+        $this->output->write(Artisan::output());
+
+        if ($exitCode !== self::SUCCESS) {
+            throw new RuntimeException('Imported vehicle sale financial recalculation failed.');
         }
     }
 

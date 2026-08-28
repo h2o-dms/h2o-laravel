@@ -9,6 +9,14 @@ use Illuminate\Support\Facades\DB;
 
 final class PersistSaleFinancialCalculation
 {
+    private const LOCKED_INVOICE_COLUMNS = [
+        'vat_type_id', 'currency', 'jurisdiction', 'vat_scheme', 'sale_vat_rate',
+        'margin_vat_rate', 'vehicle_retail_gross', 'sale_charges_net',
+        'sale_charges_vat', 'sale_charges_gross', 'invoice_net', 'invoice_vat',
+        'invoice_gross', 'taxable_vehicle_gross', 'taxable_margin',
+        'vehicle_output_vat', 'margin_vat',
+    ];
+
     public function __construct(
         private readonly SaleFinancialCalculator $calculator,
     ) {}
@@ -22,6 +30,15 @@ final class PersistSaleFinancialCalculation
         $values = $this->calculator->calculate($input)->toDatabase();
 
         return DB::transaction(function () use ($sale, $values): SaleFinancial {
+            $existing = SaleFinancial::query()
+                ->whereKey($sale->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if ($existing?->invoice_locked_at !== null) {
+                $values = array_replace($values, $existing->only(self::LOCKED_INVOICE_COLUMNS));
+            }
+
             $financial = SaleFinancial::query()->updateOrCreate(
                 ['sale_id' => $sale->getKey()],
                 [

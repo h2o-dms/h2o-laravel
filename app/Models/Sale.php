@@ -25,6 +25,7 @@ class Sale extends LegacyModel
             'expected_date' => 'datetime',
             'finance_subsidy' => 'decimal:2',
             'finance_details' => 'array',
+            'financial_document_id' => 'integer',
             'gross_net_profit' => 'decimal:2',
             'gross_profit' => 'decimal:2',
             'net_invoice' => 'decimal:2',
@@ -59,6 +60,11 @@ class Sale extends LegacyModel
     public function financial(): HasOne
     {
         return $this->hasOne(SaleFinancial::class, 'sale_id', 'id');
+    }
+
+    public function financialDocument(): BelongsTo
+    {
+        return $this->belongsTo(FinancialDocument::class, 'financial_document_id', 'id');
     }
 
     public function reminders(): MorphMany

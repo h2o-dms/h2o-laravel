@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Costs\CostCategory;
+use App\Models\Cost;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\SaveVehicleSale;
@@ -51,7 +53,55 @@ final class VehicleSaleWorkflowTest extends TestCase
         $sale = app(SaveVehicleSale::class)->handle(Vehicle::query()->findOrFail(100), $payload, $actor);
 
         $this->assertNotNull($sale->financial->invoice_locked_at);
+        $this->assertNotNull($sale->financial_document_id);
+        $this->assertSame('15123.00', $sale->financialDocument->gross_total);
+        $this->assertSame('vehicle_sale', $sale->financialDocument->source_type);
+        $this->assertCount(2, $sale->financialDocument->lines);
         $this->assertFalse($actor->can('update', $sale));
+    }
+
+    public function test_cost_changes_recalculate_profit_without_changing_the_locked_invoice(): void
+    {
+        $actor = $this->records();
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [...$this->payload(), 'status' => 'sold'],
+            $actor,
+        );
+        $documentId = $sale->financial_document_id;
+        $invoiceHash = [
+            $sale->financial->invoice_net,
+            $sale->financial->invoice_vat,
+            $sale->financial->invoice_gross,
+        ];
+        $cost = Cost::query()->create([
+            'dealer_id' => 1,
+            'category' => CostCategory::Reconditioning->label(),
+            'category_key' => CostCategory::Reconditioning,
+            'status' => 'active',
+            'name' => 'Post-sale preparation',
+            'description' => 'Late preparation invoice',
+            'default_amount' => '50.00',
+            'vat_rate' => '23.00',
+        ]);
+
+        $this->actingAs($actor)->post(route('app.vehicles.costs.store', 100), [
+            'cost_id' => $cost->getKey(),
+            'net_amount' => '50.00',
+            'date_applied' => '2026-08-26',
+            'description' => 'Late preparation invoice',
+        ])->assertSessionHasNoErrors();
+
+        $sale->refresh()->load(['financial', 'financialDocument']);
+        $this->assertSame($invoiceHash, [
+            $sale->financial->invoice_net,
+            $sale->financial->invoice_vat,
+            $sale->financial->invoice_gross,
+        ]);
+        $this->assertSame('2389.02', $sale->financial->actual_net_profit);
+        $this->assertSame($documentId, $sale->financial_document_id);
+        $this->assertSame('15123.00', $sale->financialDocument->gross_total);
+        $this->assertDatabaseCount('financial_documents', 1);
     }
 
     public function test_trade_in_is_created_outside_stock_and_promoted_when_sale_is_sold(): void

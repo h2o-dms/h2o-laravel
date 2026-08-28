@@ -21,6 +21,7 @@ use App\Parts\PartInventoryLedger;
 use App\Parts\PartMovementType;
 use App\Sales\Financials\DecimalMoney;
 use App\Sales\Financials\MoneyBreakdown;
+use App\Sales\Financials\RecalculateVehicleSaleFinancials;
 use Carbon\CarbonImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -37,6 +38,7 @@ final class CloseJobCard
         private readonly DealerDocumentNumber $numbers,
         private readonly FinancialDocumentRegistrar $documents,
         private readonly SaveAppliedVehicleCost $appliedCosts,
+        private readonly RecalculateVehicleSaleFinancials $recalculateSaleFinancials,
     ) {}
 
     public function handle(JobCard $jobCard, User $actor, string $documentDate): JobCard
@@ -44,7 +46,7 @@ final class CloseJobCard
         return DB::transaction(function () use ($jobCard, $actor, $documentDate): JobCard {
             $jobCard = JobCard::query()
                 ->where('dealer_id', $actor->dealer_id)
-                ->with(['contact', 'dealer', 'jobCardLines', 'workCategory', 'warrantyPartner'])
+                ->with(['contact', 'dealer', 'jobCardLines', 'vehicle', 'workCategory', 'warrantyPartner'])
                 ->lockForUpdate()
                 ->findOrFail($jobCard->getKey());
 
@@ -121,7 +123,8 @@ final class CloseJobCard
                             "lines.{$line->getKey()}.quantity" => $exception->getMessage(),
                         ]);
                     }
-                } elseif ($category === 'Internal Work' && $jobCard->vehicle_id) {
+                } elseif (in_array($category, ['Internal Work', 'Internal Warranty'], true)
+                    && $jobCard->vehicle_id) {
                     $cost = Cost::query()
                         ->forDealer((int) $dealer->getKey())
                         ->lockForUpdate()
@@ -133,6 +136,7 @@ final class CloseJobCard
                         DecimalMoney::decimal($amounts['net']),
                         $documentDate,
                         $line->additional_description ?: $line->description,
+                        internalWarranty: $category === 'Internal Warranty',
                     );
                     $appliedCostId = $appliedCost->getKey();
                 }
@@ -224,6 +228,10 @@ final class CloseJobCard
                 'updated_data' => '{}',
                 'dealer_id' => $dealer->getKey(),
             ]);
+
+            if ($jobCard->vehicle) {
+                $this->recalculateSaleFinancials->handle($jobCard->vehicle);
+            }
 
             return $jobCard->fresh(['financialDocument']);
         }, 3);

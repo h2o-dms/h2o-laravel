@@ -12,6 +12,7 @@ use App\Http\Requests\Costs\UpdateAppliedCostRequest;
 use App\Models\AppliedCost;
 use App\Models\Cost;
 use App\Models\Vehicle;
+use App\Sales\Financials\RecalculateVehicleSaleFinancials;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +34,7 @@ final class AppliedCostController extends Controller
         StoreAppliedCostRequest $request,
         int $vehicle,
         SaveAppliedVehicleCost $save,
+        RecalculateVehicleSaleFinancials $recalculate,
     ): RedirectResponse {
         $vehicle = $this->findVehicle($vehicle);
 
@@ -46,6 +48,7 @@ final class AppliedCostController extends Controller
             dateApplied: $request->validated('date_applied'),
             description: $request->validated('description'),
         );
+        $recalculate->handle($vehicle);
 
         return redirect()
             ->route('app.vehicles.show', $vehicle)
@@ -67,6 +70,7 @@ final class AppliedCostController extends Controller
         int $vehicle,
         int $appliedCost,
         SaveAppliedVehicleCost $save,
+        RecalculateVehicleSaleFinancials $recalculate,
     ): RedirectResponse {
         $vehicle = $this->findVehicle($vehicle);
         $appliedCost = $this->findAppliedCost($vehicle, $appliedCost);
@@ -82,6 +86,7 @@ final class AppliedCostController extends Controller
             description: $request->validated('description'),
             appliedCost: $appliedCost,
         );
+        $recalculate->handle($vehicle);
 
         return redirect()
             ->route('app.vehicles.show', $vehicle)
@@ -92,6 +97,7 @@ final class AppliedCostController extends Controller
         ReverseAppliedCostRequest $request,
         int $vehicle,
         int $appliedCost,
+        RecalculateVehicleSaleFinancials $recalculate,
     ): RedirectResponse {
         $vehicle = $this->findVehicle($vehicle);
         $appliedCost = $this->findAppliedCost($vehicle, $appliedCost);
@@ -113,6 +119,7 @@ final class AppliedCostController extends Controller
                 'updated_by_user_id' => $request->user()->getKey(),
             ]);
         }, 3);
+        $recalculate->handle($vehicle);
 
         return redirect()
             ->route('app.vehicles.show', $vehicle)
