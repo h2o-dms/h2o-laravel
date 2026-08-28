@@ -9,6 +9,9 @@ enum LeadSource: string
     case Phone = 'phone';
     case Email = 'email';
     case Referral = 'referral';
+    case DoneDeal = 'donedeal';
+    case Carzone = 'carzone';
+    case HappyDealer = 'happydealer';
 
     public function label(): string
     {
@@ -18,6 +21,9 @@ enum LeadSource: string
             self::Phone => 'Phone',
             self::Email => 'Email',
             self::Referral => 'Referral',
+            self::DoneDeal => 'DoneDeal',
+            self::Carzone => 'Carzone',
+            self::HappyDealer => 'HappyDealer',
         };
     }
 

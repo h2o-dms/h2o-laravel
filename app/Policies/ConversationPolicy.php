@@ -27,7 +27,7 @@ class ConversationPolicy
 
     public function sendMessage(User $user, Conversation $conversation): bool
     {
-        return $this->view($user, $conversation);
+        return $conversation->type !== 'system' && $this->view($user, $conversation);
     }
 
     public function leave(User $user, Conversation $conversation): bool

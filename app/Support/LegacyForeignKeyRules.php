@@ -120,6 +120,8 @@ final class LegacyForeignKeyRules
         return [
             'api_logs.dealer_id' => 'delete_orphan_rows',
             'automations.dealer_id' => 'delete_orphan_rows',
+            'conversation_messages.author_id' => 'nullify_invalid_references',
+            'conversation_user.user_id' => 'delete_orphan_rows',
             'dealers.subscription_id' => 'nullify_invalid_references',
             'email_templates.dealer_id' => 'delete_orphan_rows',
             'error_logs.dealer_id' => 'delete_orphan_rows',

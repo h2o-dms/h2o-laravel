@@ -1078,6 +1078,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_part_sale_credit_links.php');
         $paths[] = $this->requiredMigrationPath('*_add_dashboard_settings_to_dealers.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_system_conversations.php');
 
         return $paths;
     }
@@ -1748,6 +1749,57 @@ SQL,
             ['table' => 'contacts', 'column' => 'status', 'from' => 'supplier', 'to' => 'active'],
         ];
         $updates = [];
+
+        $systemMessages = $pdo->prepare(sprintf(
+            'UPDATE %s SET author_id = NULL WHERE author_id = 0',
+            $this->qualified($targetDatabase, 'conversation_messages'),
+        ));
+        $systemMessages->execute();
+
+        $systemMemberships = $pdo->prepare(sprintf(
+            'DELETE FROM %s WHERE user_id = 0',
+            $this->qualified($targetDatabase, 'conversation_user'),
+        ));
+        $systemMemberships->execute();
+
+        $systemConversations = $pdo->prepare(sprintf(
+            'UPDATE %1$s conversation
+             SET conversation.type = ?
+             WHERE EXISTS (
+                 SELECT 1 FROM %2$s message
+                 WHERE message.conversation_id = conversation.id
+                   AND message.author_id IS NULL
+             )',
+            $this->qualified($targetDatabase, 'conversations'),
+            $this->qualified($targetDatabase, 'conversation_messages'),
+        ));
+        $systemConversations->execute(['system']);
+
+        if ($systemMessages->rowCount() > 0 || $systemMemberships->rowCount() > 0 || $systemConversations->rowCount() > 0) {
+            $updates[] = [
+                'table' => 'conversations',
+                'column' => 'type',
+                'from' => 'legacy system participant',
+                'to' => 'system',
+                'affected_rows' => $systemConversations->rowCount(),
+            ];
+        }
+
+        $creditedVehicles = $pdo->prepare(sprintf(
+            "UPDATE %s SET status = ?, archive = 1 WHERE LOWER(TRIM(status)) = 'credited'",
+            $this->qualified($targetDatabase, 'vehicles'),
+        ));
+        $creditedVehicles->execute(['archived']);
+
+        if ($creditedVehicles->rowCount() > 0) {
+            $updates[] = [
+                'table' => 'vehicles',
+                'column' => 'status',
+                'from' => 'credited',
+                'to' => 'archived',
+                'affected_rows' => $creditedVehicles->rowCount(),
+            ];
+        }
 
         $jobStatusStatement = $pdo->prepare(sprintf(
             'UPDATE %s SET legacy_status = status, status = ?, archived = 1 WHERE LOWER(TRIM(status)) NOT IN (?, ?, ?)',

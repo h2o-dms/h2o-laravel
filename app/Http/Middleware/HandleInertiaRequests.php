@@ -269,7 +269,9 @@ class HandleInertiaRequests extends Middleware
                 $lastRead = $conversation->memberships()->where('user_id', $user->getKey())->value('last_read_at');
 
                 return $conversation->messages()
-                    ->where('author_id', '!=', $user->getKey())
+                    ->where(fn ($query) => $query
+                        ->whereNull('author_id')
+                        ->orWhere('author_id', '!=', $user->getKey()))
                     ->when($lastRead, fn ($query) => $query->where('created_at', '>', $lastRead))
                     ->count();
             });

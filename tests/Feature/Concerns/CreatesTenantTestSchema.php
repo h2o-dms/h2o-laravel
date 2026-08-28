@@ -616,7 +616,7 @@ trait CreatesTenantTestSchema
 
         Schema::create('conversation_messages', function (Blueprint $table): void {
             $table->id();
-            $table->foreignId('author_id');
+            $table->foreignId('author_id')->nullable();
             $table->foreignId('conversation_id');
             $table->text('content');
             $table->string('type')->default('text');

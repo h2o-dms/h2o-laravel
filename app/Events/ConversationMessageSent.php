@@ -40,7 +40,7 @@ class ConversationMessageSent implements ShouldBroadcastNow
             'conversation_id' => $this->message->conversation_id,
             'author' => [
                 'id' => $this->message->author_id,
-                'name' => $this->message->author?->name,
+                'name' => $this->message->author?->name ?? 'System',
             ],
             'content' => $this->message->content,
             'type' => $this->message->type,

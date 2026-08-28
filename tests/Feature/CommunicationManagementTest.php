@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Communications\ConversationManager;
 use App\Models\Conversation;
 use App\Models\Dealer;
 use App\Models\Reminder;
@@ -111,6 +112,32 @@ class CommunicationManagementTest extends TestCase
         ])->assertCreated();
         $this->actingAs($second)->getJson(route('app.conversations.messages', $conversation))
             ->assertOk()->assertJsonPath('messages.0.content', 'Vehicle is ready.');
+    }
+
+    public function test_system_conversation_is_read_only_and_uses_no_fake_user(): void
+    {
+        Event::fake();
+        $dealer = Dealer::factory()->create();
+        $recipient = User::factory()->forDealer($dealer)->create();
+
+        $message = app(ConversationManager::class)->sendSystem(
+            $recipient,
+            json_encode(['type' => 'lead', 'id' => 42, 'text' => 'You have been assigned a lead.']),
+        );
+
+        $this->assertNull($message->author_id);
+        $this->assertSame('system', $message->conversation->type);
+        $this->assertTrue($message->conversation->participants->contains($recipient));
+        $this->assertDatabaseMissing('conversation_user', ['user_id' => 0]);
+
+        $this->actingAs($recipient)
+            ->getJson(route('app.conversations.messages', $message->conversation))
+            ->assertOk()
+            ->assertJsonPath('messages.0.author.name', 'System');
+
+        $this->actingAs($recipient)
+            ->postJson(route('app.conversation-messages.store', $message->conversation), ['content' => 'Reply'])
+            ->assertForbidden();
     }
 
     public function test_due_reminders_create_one_notification_and_queue_email_delivery(): void

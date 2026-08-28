@@ -106,7 +106,9 @@ final class ConversationController extends Controller
     {
         $membership = $conversation->memberships->firstWhere('user_id', $user->getKey());
         $unread = $conversation->messages()
-            ->where('author_id', '!=', $user->getKey())
+            ->where(fn (Builder $query) => $query
+                ->whereNull('author_id')
+                ->orWhere('author_id', '!=', $user->getKey()))
             ->when($membership?->last_read_at, fn (Builder $query, $readAt) => $query->where('created_at', '>', $readAt))
             ->count();
         $other = $conversation->participants->first(fn (User $participant) => $participant->isNot($user));
@@ -120,6 +122,7 @@ final class ConversationController extends Controller
             'updated_at' => $conversation->updated_at?->toIso8601String(),
             'latest_message' => $conversation->latestMessage ? $this->messageData($conversation->latestMessage) : null,
             'can_leave' => $conversation->type === 'group',
+            'can_send' => $conversation->type !== 'system',
         ];
     }
 
@@ -130,7 +133,7 @@ final class ConversationController extends Controller
         return [
             'id' => $message->getKey(),
             'conversation_id' => $message->conversation_id,
-            'author' => ['id' => $message->author_id, 'name' => $message->author?->name],
+            'author' => ['id' => $message->author_id, 'name' => $message->author?->name ?? 'System'],
             'content' => $message->content,
             'type' => $message->type,
             'created_at' => $message->created_at?->toIso8601String(),

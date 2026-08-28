@@ -8,9 +8,10 @@ import { HttpError, http } from '../../../http';
 import type { AppPageProps } from '../../../types/page';
 
 interface UserOption { id: number; name: string }
+interface MessageAuthor { id: number | null; name: string }
 interface Attachment { id: number; name: string; mime_type: string | null; size: number | null; url: string }
-interface Message { id: number; conversation_id: number; author: UserOption; content: string; type: 'text' | 'file' | 'image' | 'tag'; created_at: string; attachment: Attachment | null }
-interface Conversation { id: number; type: 'direct' | 'group'; title: string; participants: UserOption[]; unread_count: number; updated_at: string | null; latest_message: Message | null; can_leave: boolean }
+interface Message { id: number; conversation_id: number; author: MessageAuthor; content: string; type: 'text' | 'file' | 'image' | 'tag'; created_at: string; attachment: Attachment | null }
+interface Conversation { id: number; type: 'direct' | 'group' | 'system'; title: string; participants: UserOption[]; unread_count: number; updated_at: string | null; latest_message: Message | null; can_leave: boolean; can_send: boolean }
 
 const props = defineProps<{ conversations: Conversation[]; users: UserOption[] }>();
 const page = usePage<AppPageProps>();
@@ -142,7 +143,8 @@ const fileSize = (size: number | null): string => size === null ? '' : size < 10
                         </div>
                     </div>
                 </div>
-                <form class="border-t border-slate-200 bg-white p-3 sm:p-4" @submit.prevent="sendMessage"><div v-if="error" class="mb-2 text-sm font-semibold text-red-600">{{ error }}</div><div v-if="file" class="mb-2 flex items-center justify-between rounded-md bg-slate-100 px-3 py-2 text-sm"><span class="truncate">{{ file.name }}</span><button type="button" title="Remove attachment" @click="file = null"><X :size="16" /></button></div><div class="flex items-end gap-2"><label class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border border-slate-300 text-slate-600 hover:bg-slate-50" title="Attach file"><Paperclip :size="18" /><input type="file" class="sr-only" @change="onFile"></label><textarea v-model="messageText" rows="1" class="h2o-field min-h-10 flex-1 resize-y" placeholder="Write a message" @keydown.enter.exact.prevent="sendMessage" /><button type="submit" class="h2o-button-primary size-10 px-0" :disabled="sending" title="Send"><Send :size="18" /></button></div></form>
+                <form v-if="selected.can_send" class="border-t border-slate-200 bg-white p-3 sm:p-4" @submit.prevent="sendMessage"><div v-if="error" class="mb-2 text-sm font-semibold text-red-600">{{ error }}</div><div v-if="file" class="mb-2 flex items-center justify-between rounded-md bg-slate-100 px-3 py-2 text-sm"><span class="truncate">{{ file.name }}</span><button type="button" title="Remove attachment" @click="file = null"><X :size="16" /></button></div><div class="flex items-end gap-2"><label class="grid size-10 shrink-0 cursor-pointer place-items-center rounded-md border border-slate-300 text-slate-600 hover:bg-slate-50" title="Attach file"><Paperclip :size="18" /><input type="file" class="sr-only" @change="onFile"></label><textarea v-model="messageText" rows="1" class="h2o-field min-h-10 flex-1 resize-y" placeholder="Write a message" @keydown.enter.exact.prevent="sendMessage" /><button type="submit" class="h2o-button-primary size-10 px-0" :disabled="sending" title="Send"><Send :size="18" /></button></div></form>
+                <div v-else class="border-t border-slate-200 bg-slate-50 px-4 py-3 text-center text-xs font-semibold text-slate-500">System conversations are read-only.</div>
             </div>
             <div v-else class="hidden place-items-center text-center text-slate-500 lg:grid"><div><MessageCircle class="mx-auto text-slate-300" :size="42" /><div class="mt-3 font-semibold">Select a conversation</div></div></div>
         </section>

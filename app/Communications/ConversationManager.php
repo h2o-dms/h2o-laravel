@@ -100,6 +100,41 @@ class ConversationManager
         return $message;
     }
 
+    public function sendSystem(User $recipient, string $content, string $type = 'tag'): ConversationMessage
+    {
+        $message = DB::transaction(function () use ($content, $recipient, $type): ConversationMessage {
+            $conversation = Conversation::query()->firstOrCreate([
+                'dealer_id' => $recipient->dealer_id,
+                'direct_key' => 'system:'.$recipient->getKey(),
+            ], [
+                'title' => 'System',
+                'type' => 'system',
+                'created_by_user_id' => null,
+                'status' => 'active',
+                'created_at' => now('UTC'),
+                'updated_at' => now('UTC'),
+            ]);
+
+            $conversation->participants()->syncWithoutDetaching([$recipient->getKey()]);
+
+            $message = ConversationMessage::query()->create([
+                'author_id' => null,
+                'conversation_id' => $conversation->getKey(),
+                'content' => trim($content),
+                'type' => $type,
+                'created_at' => now('UTC'),
+            ]);
+
+            $conversation->forceFill(['updated_at' => now('UTC')])->save();
+
+            return $message->fresh(['author', 'attachment', 'conversation.participants']);
+        });
+
+        event(new ConversationMessageSent($message));
+
+        return $message;
+    }
+
     public function deleteAttachment(ConversationAttachment $attachment): void
     {
         Storage::disk($attachment->disk)->delete($attachment->storage_key);
