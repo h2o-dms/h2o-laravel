@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Calculator, CarFront, CreditCard, FileMinus2, FileText, Pencil, ReceiptText, X } from '@lucide/vue';
+import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText, Pencil, ReceiptText, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -8,6 +8,7 @@ import type { AppPageProps } from '../../../types/page';
 interface Charge { id: number; description: string; net_amount: number; vat_rate: number; vat_amount: number; gross_amount: number }
 interface InvoiceLine { id: number; description: string; code: string | null; net_amount: number; vat_amount: number; gross_amount: number; credited_gross: number; remaining_gross: number }
 interface CreditNote { id: number; document: string | null; document_date: string | null; reason: string; gross_total: number; is_full_credit: boolean; url: string | null }
+interface Cancellation { cancelled_at: string; cancelled_by: string | null; reason: string }
 interface Sale {
     id: number; vehicle: string; registration: string | null; stock_number: number | null; status: string;
     date_sold: string; expected_date: string | null; customer: string; customer_url: string | null;
@@ -19,15 +20,16 @@ interface Sale {
     trade_vehicle: { registration: string; display_name: string; allowance: number; status: string; url: string } | null;
     key_terms: string | null; charges: Charge[]; financial: Record<string, unknown> | null;
     invoice: { id: number; label: string; url: string } | null; invoice_lines: InvoiceLine[];
-    credit_notes: CreditNote[]; remaining_credit_gross: number; locked: boolean;
+    credit_notes: CreditNote[]; remaining_credit_gross: number; cancellation: Cancellation | null; locked: boolean;
 }
 
 const props = defineProps<{
     sale: Sale;
-    actions: { edit_url: string | null; invoice_url: string | null; credit_note_url: string | null };
+    actions: { edit_url: string | null; invoice_url: string | null; credit_note_url: string | null; cancel_url: string | null };
 }>();
 const page = usePage<AppPageProps>();
 const creditOpen = ref(false);
+const cancellationOpen = ref(false);
 const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(new Date());
 const creditForm = useForm({
     document_date: localDate,
@@ -38,10 +40,16 @@ const creditForm = useForm({
     })),
 });
 const creditTotal = computed(() => creditForm.lines.reduce((total, line) => total + Number(line.gross_amount || 0), 0));
+const cancellationForm = useForm({ reason: '' });
 const money = (value: number): string => new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
 }).format(value || 0);
+const dateTime = (value: string): string => new Intl.DateTimeFormat('en-IE', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Europe/Dublin',
+}).format(new Date(value));
 const financialRows = [
     ['Invoice net', 'invoice_net'], ['Invoice VAT', 'invoice_vat'], ['Invoice gross', 'invoice_gross'],
     ['Purchase net', 'purchase_net'], ['Purchase VAT', 'purchase_vat'], ['Total costs net', 'total_cost_net'],
@@ -66,6 +74,12 @@ const submitCredit = (): void => {
         }))
         .post(props.actions.credit_note_url, { preserveScroll: true });
 };
+
+const submitCancellation = (): void => {
+    if (!props.actions.cancel_url) return;
+
+    cancellationForm.post(props.actions.cancel_url, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -88,6 +102,9 @@ const submitCredit = (): void => {
                 <button v-if="actions.credit_note_url" type="button" class="h2o-button-secondary" @click="creditOpen = true">
                     <FileMinus2 :size="17" /> Create credit note
                 </button>
+                <button v-if="actions.cancel_url" type="button" class="h2o-button-secondary border-red-300 text-red-700 hover:bg-red-50" @click="cancellationOpen = true">
+                    <Ban :size="17" /> Cancel sale
+                </button>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
                     <Pencil :size="17" /> Edit sale
                 </Link>
@@ -96,6 +113,11 @@ const submitCredit = (): void => {
 
         <div v-if="sale.locked" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900">
             This invoice snapshot is locked. Corrections must be issued through a vehicle credit note.
+        </div>
+        <div v-if="sale.cancellation" class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950">
+            <div class="font-bold">Sale cancelled by {{ sale.cancellation.cancelled_by || 'Unknown user' }}</div>
+            <div class="mt-0.5 text-xs text-red-800">{{ dateTime(sale.cancellation.cancelled_at) }}</div>
+            <div class="mt-1.5">{{ sale.cancellation.reason }}</div>
         </div>
 
         <div class="mt-5 grid gap-5 xl:grid-cols-3">
@@ -180,6 +202,27 @@ const submitCredit = (): void => {
                     <div v-for="(message, key) in creditForm.errors" :key="key"><span v-if="String(key).startsWith('lines.')" class="h2o-error block">{{ message }}</span></div>
                 </div>
                 <div class="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t bg-slate-50 px-5 py-4"><div><div class="text-xs font-bold uppercase text-slate-500">Credit total</div><div class="text-lg font-bold">{{ money(creditTotal) }}</div></div><div class="flex gap-2"><button type="button" class="h2o-button-secondary" @click="fillRemaining">Credit all remaining</button><button type="button" class="h2o-button-secondary" @click="creditOpen = false">Cancel</button><button type="submit" class="h2o-button-primary" :disabled="creditForm.processing || creditTotal <= 0"><FileMinus2 :size="17" /> {{ creditForm.processing ? 'Posting...' : 'Post credit note' }}</button></div></div>
+            </form>
+        </div>
+
+        <div v-if="cancellationOpen" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" @click.self="cancellationOpen = false">
+            <form class="w-full max-w-xl rounded-lg bg-white shadow-2xl" @submit.prevent="submitCancellation">
+                <div class="flex items-center justify-between border-b px-5 py-4">
+                    <div><h2 class="font-bold text-slate-950">Cancel vehicle sale</h2><p class="text-xs text-slate-500">The vehicle returns to stock and its trade-in is archived.</p></div>
+                    <button type="button" class="grid size-9 place-items-center rounded-md hover:bg-slate-100" title="Close" @click="cancellationOpen = false"><X :size="18" /></button>
+                </div>
+                <div class="p-5">
+                    <label class="h2o-label">Cancellation reason</label>
+                    <textarea v-model="cancellationForm.reason" required maxlength="1000" rows="4" class="h2o-field mt-1 w-full"></textarea>
+                    <span v-if="cancellationForm.errors.reason" class="h2o-error">{{ cancellationForm.errors.reason }}</span>
+                    <span v-if="cancellationForm.errors.sale" class="h2o-error">{{ cancellationForm.errors.sale }}</span>
+                </div>
+                <div class="flex justify-end gap-2 border-t bg-slate-50 px-5 py-4">
+                    <button type="button" class="h2o-button-secondary" @click="cancellationOpen = false">Keep sale</button>
+                    <button type="submit" class="h2o-button-primary bg-red-700 hover:bg-red-800" :disabled="cancellationForm.processing">
+                        <Ban :size="17" /> {{ cancellationForm.processing ? 'Cancelling...' : 'Confirm cancellation' }}
+                    </button>
+                </div>
             </form>
         </div>
     </DealerLayout>

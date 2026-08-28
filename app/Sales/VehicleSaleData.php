@@ -112,6 +112,11 @@ final class VehicleSaleData
                 - (float) $sale->creditNotes->sum('gross_total'),
                 2,
             )),
+            'cancellation' => $sale->cancelled_at ? [
+                'cancelled_at' => $sale->cancelled_at->setTimezone(config('h2o.display_timezone'))->toIso8601String(),
+                'cancelled_by' => $sale->cancelledBy?->name,
+                'reason' => $sale->cancellation_reason,
+            ] : null,
             'locked' => $sale->financial?->invoice_locked_at !== null || filled($sale->xero_id),
         ];
     }

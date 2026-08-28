@@ -12,7 +12,7 @@ interface PageLink { url:string|null; label:string; active:boolean }
 interface SalesPage { data:SaleRow[]; current_page:number; from:number|null; last_page:number; links:PageLink[]; to:number|null; total:number }
 interface Filters { search:string|null; status:string|null; date_from:string|null; date_to:string|null; sort:'newest'|'oldest'|'price_asc'|'price_desc'; per_page:number }
 interface Option { value:string; label:string }
-const props = defineProps<{ sales:SalesPage; filters:Filters; statuses:Option[]; summary:{total:number;sold:number;awaiting_invoice:number;awaiting_approval:number;gross_sales:number}; list_view:ListViewConfig }>();
+const props = defineProps<{ sales:SalesPage; filters:Filters; statuses:Option[]; summary:{total:number;sold:number;awaiting_invoice:number;awaiting_approval:number;cancelled:number;gross_sales:number}; list_view:ListViewConfig }>();
 const page = usePage<AppPageProps>();
 const form = useForm({ search:props.filters.search || '', status:props.filters.status || '', date_from:props.filters.date_from || '', date_to:props.filters.date_to || '', sort:props.filters.sort, per_page:props.filters.per_page });
 const money = (value:number):string => new Intl.NumberFormat('en-IE',{style:'currency',currency:page.props.dealer?.currency||'EUR'}).format(value);
@@ -26,8 +26,8 @@ const row = (value:object):SaleRow => value as SaleRow;
     <Head title="Sold Stock" />
     <DealerLayout>
         <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Sales</div><h1 class="text-2xl font-bold text-slate-950">Sold Stock</h1><p class="mt-1 text-sm text-slate-500">Vehicle sales, approvals and invoices awaiting completion.</p></div>
-        <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <div v-for="item in [{label:'All sales',value:summary.total},{label:'Sold',value:summary.sold},{label:'Awaiting invoice',value:summary.awaiting_invoice},{label:'Awaiting approval',value:summary.awaiting_approval}]" :key="item.label" class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"><div class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</div><div class="mt-1 text-xl font-bold text-slate-950">{{ item.value }}</div></div>
+        <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+            <div v-for="item in [{label:'All sales',value:summary.total},{label:'Sold',value:summary.sold},{label:'Awaiting invoice',value:summary.awaiting_invoice},{label:'Awaiting approval',value:summary.awaiting_approval},{label:'Cancelled',value:summary.cancelled}]" :key="item.label" class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"><div class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</div><div class="mt-1 text-xl font-bold text-slate-950">{{ item.value }}</div></div>
             <div class="rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm"><div class="flex items-center gap-2 text-xs font-bold uppercase text-slate-500"><CircleDollarSign :size="15" /> Sold gross</div><div class="mt-1 text-xl font-bold text-slate-950">{{ money(summary.gross_sales) }}</div></div>
         </div>
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

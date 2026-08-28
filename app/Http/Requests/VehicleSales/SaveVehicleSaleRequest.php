@@ -68,7 +68,7 @@ final class SaveVehicleSaleRequest extends FormRequest
                 }))],
             'vat_type_id' => ['required', 'integer', Rule::exists('vat_types', 'id')->where(fn ($query) => $query
                 ->where('dealer_id', $dealerId)->where('status', 'active')->where('type', 'sales'))],
-            'status' => ['required', Rule::in(VehicleSaleStatus::values())],
+            'status' => ['required', Rule::in(VehicleSaleStatus::editableValues())],
             'sale_date' => ['required', 'date_format:Y-m-d'],
             'expected_date' => ['nullable', 'date_format:Y-m-d'],
             'retail_price' => ['required', 'numeric', 'min:0', 'max:99999999.99'],

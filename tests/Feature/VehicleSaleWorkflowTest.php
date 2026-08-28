@@ -197,6 +197,101 @@ final class VehicleSaleWorkflowTest extends TestCase
                 ->has('sale.credit_notes', 2));
     }
 
+    public function test_fully_credited_sale_can_be_cancelled_and_returns_the_same_vehicle_to_stock(): void
+    {
+        $accounts = $this->records();
+        $manager = User::query()->findOrFail(12);
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [
+                ...$this->payload(),
+                'status' => 'sold',
+                'has_trade_in' => true,
+                'trade_in_vehicle' => $this->tradeInPayload(),
+            ],
+            $accounts,
+        );
+        $tradeVehicleId = $sale->extra->trade_vehicle_id;
+
+        $this->actingAs($accounts)->post(route('app.vehicle-sales.credit-notes.store', $sale), [
+            'document_date' => '2026-08-27',
+            'reason' => 'Customer cancellation credit',
+            'lines' => $sale->financialDocument->lines->map(fn ($line): array => [
+                'financial_document_line_id' => $line->getKey(),
+                'gross_amount' => $line->gross_amount,
+            ])->all(),
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($manager)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('sale.remaining_credit_gross', 0)
+                ->where('actions.cancel_url', route('app.vehicle-sales.cancel', $sale)));
+
+        $this->actingAs($accounts)->post(route('app.vehicle-sales.cancel', $sale), [
+            'reason' => 'Accounts cannot change inventory state.',
+        ])->assertForbidden();
+
+        $this->actingAs($manager)->post(route('app.vehicle-sales.cancel', $sale), [
+            'reason' => 'Customer withdrew after invoicing.',
+        ])->assertSessionHasNoErrors()->assertRedirectToRoute('app.vehicle-sales.show', $sale);
+
+        $this->assertDatabaseHas('sales', [
+            'id' => $sale->getKey(),
+            'status' => 'cancelled',
+            'cancelled_by_user_id' => $manager->getKey(),
+            'cancellation_reason' => 'Customer withdrew after invoicing.',
+        ]);
+        $this->assertDatabaseHas('vehicles', [
+            'id' => 100,
+            'status' => 'stock',
+            'archive' => false,
+        ]);
+        $this->assertDatabaseHas('vehicles', [
+            'id' => $tradeVehicleId,
+            'status' => 'archived',
+            'archive' => true,
+        ]);
+        $this->assertDatabaseHas('vehicle_extras', [
+            'id' => $tradeVehicleId,
+            'advertise' => 'no',
+        ]);
+        $this->assertDatabaseCount('financial_documents', 2);
+
+        $this->actingAs($manager)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->where('sale.status', 'cancelled')
+                ->where('sale.cancellation.cancelled_by', 'Sales Manager')
+                ->where('actions.cancel_url', null));
+
+        $replacement = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            $this->payload(),
+            $accounts,
+        );
+        $this->assertNotSame($sale->getKey(), $replacement->getKey());
+        $this->assertSame(100, (int) $replacement->vehicle_id);
+    }
+
+    public function test_sale_cannot_be_cancelled_until_the_invoice_is_fully_credited(): void
+    {
+        $this->records();
+        $manager = User::query()->findOrFail(12);
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [...$this->payload(), 'status' => 'sold'],
+            $manager,
+        );
+
+        $this->actingAs($manager)->post(route('app.vehicle-sales.cancel', $sale), [
+            'reason' => 'Attempt before crediting.',
+        ])->assertSessionHasErrors('sale');
+
+        $this->assertSame('sold', $sale->fresh()->status);
+        $this->assertSame('sold', $sale->vehicle->fresh()->status);
+    }
+
     public function test_trade_in_is_created_outside_stock_and_promoted_when_sale_is_sold(): void
     {
         $actor = $this->records();
@@ -270,6 +365,7 @@ final class VehicleSaleWorkflowTest extends TestCase
         DB::table('users')->insert([
             ['id' => 10, 'name' => 'Accounts User', 'email' => 'accounts@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'accounts', 'type' => 'accounts', 'dealer_id' => 1],
             ['id' => 11, 'name' => 'Sales Executive', 'email' => 'sales@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'sales executive', 'type' => 'sales executive', 'dealer_id' => 1],
+            ['id' => 12, 'name' => 'Sales Manager', 'email' => 'manager@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'sales manager', 'type' => 'sales manager', 'dealer_id' => 1],
         ]);
         DB::table('contacts')->insert([
             'id' => 20, 'kind' => 'person', 'first_name' => 'Jane', 'last_name' => 'Buyer',

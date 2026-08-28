@@ -52,7 +52,7 @@ final class SaveVehicleSale
                 ? PaymentPartner::query()->forDealer($dealerId)->salesFinance()->findOrFail($data['payment_partner_id'])
                 : null;
 
-            if ($sale === null && $vehicle->sales()->whereNotIn('status', ['deleted', 'credited'])->exists()) {
+            if ($sale === null && $vehicle->sales()->whereNotIn('status', ['cancelled', 'deleted', 'credited'])->exists()) {
                 throw ValidationException::withMessages([
                     'vehicle' => 'This vehicle already has an active sale record.',
                 ]);

@@ -660,6 +660,9 @@ trait CreatesTenantTestSchema
         Schema::create('sales', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('financial_document_id')->nullable();
+            $table->timestamp('cancelled_at')->nullable();
+            $table->foreignId('cancelled_by_user_id')->nullable();
+            $table->string('cancellation_reason', 1000)->nullable();
             $table->foreignId('vehicle_id');
             $table->timestamp('date')->nullable();
             $table->timestamp('expected_date')->nullable();

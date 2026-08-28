@@ -143,6 +143,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('sale')->name('vehicle-sales.update');
     Route::post('/vehicle-sales/{sale}/credit-notes', [VehicleSaleController::class, 'creditNote'])
         ->whereNumber('sale')->name('vehicle-sales.credit-notes.store');
+    Route::post('/vehicle-sales/{sale}/cancel', [VehicleSaleController::class, 'cancel'])
+        ->whereNumber('sale')->name('vehicle-sales.cancel');
     Route::get('/vehicle-sales/{sale}', [VehicleSaleController::class, 'show'])
         ->whereNumber('sale')->name('vehicle-sales.show');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');

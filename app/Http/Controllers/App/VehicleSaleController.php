@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Contacts\ContactData;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\VehicleSales\CancelVehicleSaleRequest;
 use App\Http\Requests\VehicleSales\CreateVehicleSaleCreditNoteRequest;
 use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
 use App\Integrations\DealerIntegrationSettings;
@@ -14,6 +15,7 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Sales\CancelVehicleSale;
 use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
 use App\Sales\VehicleSaleData;
@@ -36,7 +38,7 @@ final class VehicleSaleController extends Controller
         $vehicle = Vehicle::query()->forCurrentDealer()
             ->where('status', 'stock')
             ->whereDoesntHave('sales', fn (Builder $query): Builder => $query
-                ->whereNotIn('status', ['deleted', 'credited']))
+                ->whereNotIn('status', ['cancelled', 'deleted', 'credited']))
             ->findOrFail($vehicle);
 
         return $this->formResponse($vehicle, null);
@@ -58,6 +60,11 @@ final class VehicleSaleController extends Controller
     {
         $sale = $this->findSale($sale, true);
         Gate::authorize('view', $sale);
+        $remainingCredit = max(0, round(
+            (float) ($sale->financialDocument?->gross_total ?? 0)
+            - (float) $sale->creditNotes->sum('gross_total'),
+            2,
+        ));
 
         return Inertia::render('App/VehicleSales/Show', [
             'sale' => VehicleSaleData::forShow($sale),
@@ -67,16 +74,27 @@ final class VehicleSaleController extends Controller
                     ? route('app.financial-documents.show', $sale->financial_document_id)
                     : null,
                 'credit_note_url' => Gate::allows('createCreditNote', $sale)
-                    && $sale->financialDocument?->lines->sum(
-                        fn ($line): float => max(
-                            0,
-                            (float) $line->gross_amount - (float) $line->vehicleSaleCreditNoteLines->sum('gross_amount'),
-                        ),
-                    ) > 0
+                    && $remainingCredit > 0
                         ? route('app.vehicle-sales.credit-notes.store', $sale)
                         : null,
+                'cancel_url' => Gate::allows('cancel', $sale) && $remainingCredit <= 0
+                    ? route('app.vehicle-sales.cancel', $sale)
+                    : null,
             ],
         ]);
+    }
+
+    public function cancel(
+        CancelVehicleSaleRequest $request,
+        int $sale,
+        CancelVehicleSale $cancel,
+    ): RedirectResponse {
+        $sale = $this->findSale($sale, true);
+        Gate::authorize('cancel', $sale);
+        $sale = $cancel->handle($sale, $request->validated('reason'), $request->user());
+
+        return redirect()->route('app.vehicle-sales.show', $sale)
+            ->with('status', 'Vehicle sale cancelled. The vehicle is back in stock.');
     }
 
     public function creditNote(
@@ -145,7 +163,7 @@ final class VehicleSaleController extends Controller
     {
         return Sale::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'charges', 'creditNotes.financialDocument', 'customer', 'extra.tradeVehicle',
+                'cancelledBy', 'charges', 'creditNotes.financialDocument', 'customer', 'extra.tradeVehicle',
                 'extra.vatType', 'financial', 'financialDocument.lines.vehicleSaleCreditNoteLines',
                 'paymentPartner', 'salesperson', 'vehicle',
             ]))->findOrFail($id);
@@ -206,7 +224,7 @@ final class VehicleSaleController extends Controller
                     'vat_rate' => $charge->vat_rate,
                 ])->values()->all(),
             ] : null,
-            'statuses' => VehicleSaleStatus::options(),
+            'statuses' => VehicleSaleStatus::editableOptions(),
             'salespeople' => User::query()->forDealer($dealerId)->where('status', 'active')
                 ->where(function (Builder $query): void {
                     $query->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN (?, ?, ?, ?, ?)", [

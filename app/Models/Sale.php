@@ -17,6 +17,7 @@ class Sale extends LegacyModel
     protected function casts(): array
     {
         return [
+            'cancelled_at' => 'datetime',
             'costs' => 'decimal:2',
             'costs_vat' => 'decimal:2',
             'date' => 'datetime',
@@ -40,6 +41,11 @@ class Sale extends LegacyModel
     public function charges(): HasMany
     {
         return $this->hasMany(SaleCharge::class, 'sale_id', 'id');
+    }
+
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by_user_id', 'id');
     }
 
     public function creditNotes(): HasMany

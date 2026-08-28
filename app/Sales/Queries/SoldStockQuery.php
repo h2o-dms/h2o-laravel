@@ -51,6 +51,7 @@ final class SoldStockQuery
             'sold' => (clone $query)->where('status', VehicleSaleStatus::Sold->value)->count(),
             'awaiting_invoice' => (clone $query)->where('status', VehicleSaleStatus::AwaitingInvoice->value)->count(),
             'awaiting_approval' => (clone $query)->where('status', VehicleSaleStatus::AwaitingApproval->value)->count(),
+            'cancelled' => (clone $query)->where('status', VehicleSaleStatus::Cancelled->value)->count(),
             'gross_sales' => round((float) (clone $query)->where('status', 'sold')->sum('retail_price'), 2),
         ];
     }

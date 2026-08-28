@@ -46,4 +46,12 @@ final class SalePolicy
             && $sale->status === 'sold'
             && (int) $sale->financial_document_id > 0;
     }
+
+    public function cancel(User $user, Sale $sale): bool
+    {
+        return $user->hasOperationalPermission('sales manager')
+            && $this->view($user, $sale)
+            && $sale->status === 'sold'
+            && (int) $sale->financial_document_id > 0;
+    }
 }

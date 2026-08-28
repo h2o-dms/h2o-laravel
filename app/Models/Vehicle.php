@@ -42,7 +42,7 @@ class Vehicle extends LegacyModel
     {
         return $this->hasOne(Sale::class, 'vehicle_id', 'id')->ofMany(
             ['id' => 'max'],
-            fn ($query) => $query->whereNotIn('status', ['deleted', 'credited']),
+            fn ($query) => $query->whereNotIn('status', ['cancelled', 'deleted', 'credited']),
         );
     }
 
