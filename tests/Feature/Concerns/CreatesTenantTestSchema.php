@@ -1126,6 +1126,27 @@ trait CreatesTenantTestSchema
             $table->timestamps();
         });
 
+        Schema::create('vehicle_supplier_credit_notes', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('vehicle_id');
+            $table->foreignId('financial_document_id')->nullable();
+            $table->foreignId('supplier_id');
+            $table->foreignId('vat_type_id');
+            $table->unsignedBigInteger('number');
+            $table->date('document_date');
+            $table->string('supplier_reference')->nullable();
+            $table->string('reason', 1000);
+            $table->decimal('vat_rate', 5, 2);
+            $table->decimal('net_total', 14, 2);
+            $table->decimal('vat_total', 14, 2);
+            $table->decimal('gross_total', 14, 2);
+            $table->timestamp('posted_at');
+            $table->foreignId('posted_by_user_id');
+            $table->timestamps();
+            $table->unique('vehicle_id');
+        });
+
         Schema::create('job_card_credit_notes', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

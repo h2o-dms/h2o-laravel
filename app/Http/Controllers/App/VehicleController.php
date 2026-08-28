@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
+use App\Http\Requests\Vehicles\CreateVehicleSupplierCreditNoteRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
@@ -20,6 +21,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleExtra;
 use App\Models\VehicleType;
 use App\Tenancy\DealerContext;
+use App\Vehicles\PostVehicleSupplierCreditNote;
 use App\Vehicles\Queries\VehicleIndexQuery;
 use App\Vehicles\VehicleData;
 use App\Vehicles\VehicleOptions;
@@ -161,7 +163,7 @@ class VehicleController extends Controller
             $currentSale = Sale::query()
                 ->where('dealer_id', $vehicle->dealer_id)
                 ->where('vehicle_id', $vehicle->id)
-                ->whereNotIn('status', ['deleted', 'credited'])
+                ->whereNotIn('status', ['cancelled', 'deleted', 'credited'])
                 ->with([
                     'customer',
                     'salesperson',
@@ -197,6 +199,9 @@ class VehicleController extends Controller
                         : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
+                    : null,
+                'supplier_credit_note_url' => Gate::allows('createSupplierCreditNote', $vehicle)
+                    ? route('app.vehicles.supplier-credit-note', $vehicle)
                     : null,
                 'cost_create_url' => Gate::allows('create', [AppliedCost::class, $vehicle])
                     ? route('app.vehicles.costs.create', $vehicle)
@@ -314,6 +319,19 @@ class VehicleController extends Controller
             ->with('status', 'Vehicle archived successfully.');
     }
 
+    public function supplierCreditNote(
+        CreateVehicleSupplierCreditNoteRequest $request,
+        int $vehicle,
+        PostVehicleSupplierCreditNote $post,
+    ): RedirectResponse {
+        $vehicle = $this->findVehicle($vehicle);
+        Gate::authorize('createSupplierCreditNote', $vehicle);
+        $credit = $post->handle($vehicle, $request->validated(), $request->user());
+
+        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+            ->with('status', "Vehicle returned to supplier on SCN-{$credit->number}.");
+    }
+
     public function supplierMatches(Request $request): JsonResponse
     {
         Gate::authorize('create', Vehicle::class);
@@ -360,6 +378,7 @@ class VehicleController extends Controller
                 'category',
                 'vehicleType',
                 'supplier',
+                'supplierCreditNote.financialDocument',
                 'salesperson',
                 'vatType',
             ])

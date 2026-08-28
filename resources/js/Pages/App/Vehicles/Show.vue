@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
@@ -58,6 +58,14 @@ interface VehicleDetail {
         reason: string | null;
         by: string | null;
     };
+    supplier_credit_note: {
+        document: string | null;
+        document_date: string | null;
+        supplier_reference: string | null;
+        reason: string;
+        gross_total: number;
+        url: string | null;
+    } | null;
     purchase: PurchaseDetails | null;
     accounting: AccountingDetails | null;
     invoice: InvoiceDetails | null;
@@ -247,6 +255,7 @@ const props = defineProps<{
         edit_url: string | null;
         sell_url: string | null;
         archive_url: string | null;
+        supplier_credit_note_url: string | null;
         cost_create_url: string | null;
         note_store_url: string | null;
         document_store_url: string | null;
@@ -256,6 +265,12 @@ const props = defineProps<{
 const page = usePage<AppPageProps>();
 const archiveDialogOpen = ref(false);
 const archiveForm = useForm({ reason: '' });
+const supplierCreditDialogOpen = ref(false);
+const supplierCreditForm = useForm({
+    document_date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(new Date()),
+    supplier_reference: '',
+    reason: '',
+});
 const selectedAppliedCost = ref<AppliedCost | null>(null);
 const reverseCostForm = useForm({ reason: '' });
 const noteForm = useForm({ content: '' });
@@ -345,6 +360,32 @@ const archiveVehicle = (): void => {
         onSuccess: () => {
             archiveDialogOpen.value = false;
             archiveForm.reset();
+        },
+    });
+};
+
+const openSupplierCreditDialog = (): void => {
+    supplierCreditForm.reset();
+    supplierCreditForm.clearErrors();
+    supplierCreditDialogOpen.value = true;
+};
+
+const closeSupplierCreditDialog = (): void => {
+    if (!supplierCreditForm.processing) {
+        supplierCreditDialogOpen.value = false;
+    }
+};
+
+const postSupplierCreditNote = (): void => {
+    if (!props.actions.supplier_credit_note_url) {
+        return;
+    }
+
+    supplierCreditForm.post(props.actions.supplier_credit_note_url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            supplierCreditDialogOpen.value = false;
+            supplierCreditForm.reset();
         },
     });
 };
@@ -546,6 +587,10 @@ const hideBrokenImage = (event: Event): void => {
                     <Archive :size="17" />
                     Archive
                 </button>
+                <button v-if="actions.supplier_credit_note_url" type="button" class="h2o-button-secondary" @click="openSupplierCreditDialog">
+                    <FileMinus2 :size="17" />
+                    Return to supplier
+                </button>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
                     <Pencil :size="17" />
                     Edit vehicle
@@ -557,6 +602,17 @@ const hideBrokenImage = (event: Event): void => {
             <div class="font-bold">This vehicle is archived.</div>
             <div v-if="vehicle.archive.reason" class="mt-1">{{ vehicle.archive.reason }}</div>
             <div v-if="vehicle.archive.by" class="mt-1 text-xs text-amber-800">Archived by {{ vehicle.archive.by }}</div>
+        </div>
+
+        <div v-if="vehicle.supplier_credit_note" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <div class="font-bold">Returned to supplier on {{ vehicle.supplier_credit_note.document || 'supplier credit note' }}</div>
+                    <div class="mt-1 text-xs text-sky-800">{{ formatDate(vehicle.supplier_credit_note.document_date) }}<template v-if="vehicle.supplier_credit_note.supplier_reference"> | Ref {{ vehicle.supplier_credit_note.supplier_reference }}</template></div>
+                    <div class="mt-1">{{ vehicle.supplier_credit_note.reason }}</div>
+                </div>
+                <Link v-if="vehicle.supplier_credit_note.url" :href="vehicle.supplier_credit_note.url" class="h2o-button-secondary">Open {{ vehicle.supplier_credit_note.document }}</Link>
+            </div>
         </div>
 
         <div class="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -1130,6 +1186,36 @@ const hideBrokenImage = (event: Event): void => {
                 class="h2o-field mt-1 w-full resize-y"
             />
             <span v-if="archiveForm.errors.reason" class="h2o-error">{{ archiveForm.errors.reason }}</span>
+        </ConfirmDialog>
+
+        <ConfirmDialog
+            :open="supplierCreditDialogOpen"
+            title="Return new vehicle to supplier"
+            description="This posts an immutable supplier credit note and removes the vehicle from current stock."
+            confirm-label="Post supplier credit note"
+            :processing="supplierCreditForm.processing"
+            danger
+            @close="closeSupplierCreditDialog"
+            @confirm="postSupplierCreditNote"
+        >
+            <div class="space-y-4">
+                <div>
+                    <label for="supplier-credit-date" class="h2o-label">Document date *</label>
+                    <input id="supplier-credit-date" v-model="supplierCreditForm.document_date" type="date" required class="h2o-field mt-1 w-full">
+                    <span v-if="supplierCreditForm.errors.document_date" class="h2o-error">{{ supplierCreditForm.errors.document_date }}</span>
+                </div>
+                <div>
+                    <label for="supplier-credit-reference" class="h2o-label">Supplier reference</label>
+                    <input id="supplier-credit-reference" v-model="supplierCreditForm.supplier_reference" maxlength="255" class="h2o-field mt-1 w-full">
+                    <span v-if="supplierCreditForm.errors.supplier_reference" class="h2o-error">{{ supplierCreditForm.errors.supplier_reference }}</span>
+                </div>
+                <div>
+                    <label for="supplier-credit-reason" class="h2o-label">Reason *</label>
+                    <textarea id="supplier-credit-reason" v-model="supplierCreditForm.reason" rows="3" maxlength="1000" required class="h2o-field mt-1 w-full resize-y"></textarea>
+                    <span v-if="supplierCreditForm.errors.reason" class="h2o-error">{{ supplierCreditForm.errors.reason }}</span>
+                    <span v-if="supplierCreditForm.errors.vehicle" class="h2o-error">{{ supplierCreditForm.errors.vehicle }}</span>
+                </div>
+            </div>
         </ConfirmDialog>
 
         <ConfirmDialog

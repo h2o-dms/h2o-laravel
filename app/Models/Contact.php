@@ -104,4 +104,9 @@ class Contact extends LegacyModel
     {
         return $this->hasMany(VehicleExtra::class, 'trade_in_contact_id', 'id');
     }
+
+    public function vehicleSupplierCreditNotes(): HasMany
+    {
+        return $this->hasMany(VehicleSupplierCreditNote::class, 'supplier_id', 'id');
+    }
 }

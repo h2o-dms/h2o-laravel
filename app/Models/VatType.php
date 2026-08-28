@@ -74,6 +74,11 @@ class VatType extends LegacyModel
         return $this->hasMany(Vehicle::class, 'vat_type_id', 'id');
     }
 
+    public function vehicleSupplierCreditNotes(): HasMany
+    {
+        return $this->hasMany(VehicleSupplierCreditNote::class, 'vat_type_id', 'id');
+    }
+
     public function updatedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'updated_by_user_id', 'id');

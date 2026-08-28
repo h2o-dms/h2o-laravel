@@ -155,6 +155,16 @@ class VehicleData
                 'reason' => $vehicle->archive_reason,
                 'by' => $vehicle->archive_by,
             ],
+            'supplier_credit_note' => $canViewPurchaseAccounting && $vehicle->supplierCreditNote ? [
+                'document' => $vehicle->supplierCreditNote->financialDocument?->label(),
+                'document_date' => $vehicle->supplierCreditNote->document_date?->toDateString(),
+                'supplier_reference' => $vehicle->supplierCreditNote->supplier_reference,
+                'reason' => $vehicle->supplierCreditNote->reason,
+                'gross_total' => (float) $vehicle->supplierCreditNote->gross_total,
+                'url' => $vehicle->supplierCreditNote->financial_document_id
+                    ? route('app.financial-documents.show', $vehicle->supplierCreditNote->financial_document_id)
+                    : null,
+            ] : null,
             'purchase' => $canViewPurchaseAccounting
                 ? VehicleFinancialData::purchase($vehicle)
                 : null,

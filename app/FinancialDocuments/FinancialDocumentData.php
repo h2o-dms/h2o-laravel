@@ -6,6 +6,7 @@ use App\Models\FinancialDocument;
 use App\Models\FinancialDocumentLine;
 use App\Models\JobCardCreditNote;
 use App\Models\VehicleSaleCreditNote;
+use App\Models\VehicleSupplierCreditNote;
 
 final class FinancialDocumentData
 {
@@ -95,6 +96,7 @@ final class FinancialDocumentData
             'job_card_credit_note' => 'Job card',
             'vehicle_sale' => 'Vehicle sale',
             'vehicle_sale_credit_note' => 'Vehicle sale',
+            'vehicle_supplier_credit_note' => 'Vehicle supplier return',
             default => ucfirst(str_replace('_', ' ', $source)),
         };
     }
@@ -114,6 +116,10 @@ final class FinancialDocumentData
             'vehicle_sale_credit_note' => route(
                 'app.vehicle-sales.show',
                 VehicleSaleCreditNote::query()->whereKey($document->source_id)->value('sale_id'),
+            ),
+            'vehicle_supplier_credit_note' => route(
+                'app.vehicles.show',
+                VehicleSupplierCreditNote::query()->whereKey($document->source_id)->value('vehicle_id'),
             ),
             default => null,
         };

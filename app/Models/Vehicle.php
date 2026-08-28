@@ -97,6 +97,11 @@ class Vehicle extends LegacyModel
         return $this->hasMany(Sale::class, 'vehicle_id', 'id');
     }
 
+    public function supplierCreditNote(): HasOne
+    {
+        return $this->hasOne(VehicleSupplierCreditNote::class);
+    }
+
     public function salesperson(): BelongsTo
     {
         return $this->belongsTo(User::class, 'salesperson_id', 'id');
@@ -130,5 +135,13 @@ class Vehicle extends LegacyModel
     public function vehicleType(): BelongsTo
     {
         return $this->belongsTo(VehicleType::class, 'type_id', 'id');
+    }
+
+    public function isNewVehicle(): bool
+    {
+        $types = collect([$this->type, $this->vehicleType?->type])
+            ->map(fn (mixed $type): string => strtolower(trim((string) $type)));
+
+        return $types->contains(fn (string $type): bool => in_array($type, ['new', 'new vehicle'], true));
     }
 }

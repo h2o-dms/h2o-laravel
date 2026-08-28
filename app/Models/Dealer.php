@@ -310,6 +310,11 @@ class Dealer extends LegacyModel
         return $this->hasMany(VehicleLog::class, 'dealer_id', 'id');
     }
 
+    public function vehicleSupplierCreditNotes(): HasMany
+    {
+        return $this->hasMany(VehicleSupplierCreditNote::class, 'dealer_id', 'id');
+    }
+
     public function vehicleTypes(): HasMany
     {
         return $this->hasMany(VehicleType::class, 'dealer_id', 'id');

@@ -370,6 +370,11 @@ class User extends Authenticatable
         return $this->hasMany(VehicleLog::class, 'user_id', 'id');
     }
 
+    public function postedVehicleSupplierCreditNotes(): HasMany
+    {
+        return $this->hasMany(VehicleSupplierCreditNote::class, 'posted_by_user_id', 'id');
+    }
+
     public function vehicleTypeLogs(): HasMany
     {
         return $this->hasMany(VehicleTypeLog::class, 'user_id', 'id');

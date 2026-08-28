@@ -281,6 +281,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::patch('/vehicles/{vehicle}/archive', [VehicleController::class, 'archive'])
         ->whereNumber('vehicle')
         ->name('vehicles.archive');
+    Route::post('/vehicles/{vehicle}/supplier-credit-note', [VehicleController::class, 'supplierCreditNote'])
+        ->whereNumber('vehicle')
+        ->name('vehicles.supplier-credit-note');
     Route::get('/vehicles/{vehicle}', [VehicleController::class, 'show'])
         ->whereNumber('vehicle')
         ->name('vehicles.show');

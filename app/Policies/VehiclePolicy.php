@@ -85,4 +85,18 @@ class VehiclePolicy
             && ! $vehicle->archive
             && $user->hasOperationalPermission(self::ARCHIVE_ACCESS_LEVELS);
     }
+
+    public function createSupplierCreditNote(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle)
+            && $user->hasOperationalPermission(self::FINANCIAL_ACCESS_LEVELS)
+            && $vehicle->status === VehicleStatus::Stock->value
+            && ! $vehicle->archive
+            && $vehicle->isNewVehicle()
+            && (int) $vehicle->supplier_id > 0
+            && (int) $vehicle->vat_type_id > 0
+            && $vehicle->extra?->trade_in !== 'yes'
+            && ! $vehicle->sales()->whereNotIn('status', ['cancelled', 'credited', 'deleted'])->exists()
+            && ! $vehicle->supplierCreditNote()->exists();
+    }
 }
