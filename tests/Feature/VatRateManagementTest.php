@@ -119,7 +119,7 @@ class VatRateManagementTest extends TestCase
             ->assertSessionHasErrors('parts');
     }
 
-    public function test_unused_rate_can_be_edited_but_used_rate_is_immutable(): void
+    public function test_used_rate_locks_its_fiscal_core_but_allows_additive_scopes(): void
     {
         $dealer = Dealer::factory()->create();
         $administrator = $this->dealerUser($dealer, 'administrator');
@@ -142,17 +142,53 @@ class VatRateManagementTest extends TestCase
                 ...$this->validVatRateData(),
                 'name' => 'Should not change',
             ])
-            ->assertForbidden();
+            ->assertSessionHasErrors('rate');
 
         self::assertSame('Updated purchase VAT', $vatRate->refresh()->name);
+
+        $this->actingAs($administrator)
+            ->put(route('app.vat-rates.update', $vatRate), [
+                ...$this->validVatRateData(),
+                'name' => 'Used purchase VAT',
+                'rate' => '21.00',
+                'cost_categories' => [
+                    'reconditioning',
+                    'warranty',
+                    'administration',
+                ],
+            ])
+            ->assertSessionHasNoErrors();
+
+        self::assertSame('Used purchase VAT', $vatRate->refresh()->name);
+        self::assertSame(
+            ['reconditioning', 'warranty', 'administration'],
+            $vatRate->cost_categories,
+        );
     }
 
     public function test_replacement_archives_used_rate_and_preserves_historical_reference(): void
     {
         $dealer = Dealer::factory()->create();
         $administrator = $this->dealerUser($dealer, 'administrator');
-        $source = $this->vatRate($dealer, ['name' => 'Vehicle Sales VAT']);
+        $source = $this->vatRate($dealer, [
+            'name' => 'Vehicle Sales VAT',
+            'type' => 'sales',
+            'applies_to_vehicles' => true,
+            'cost_categories' => ['reconditioning', 'warranty'],
+        ]);
         $chargeId = DB::table('sale_charges')->insertGetId(['vat_type_id' => $source->id]);
+        $costId = DB::table('costs')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'name' => 'Retail preparation',
+            'description' => '',
+            'category' => 'Reconditioning',
+            'category_key' => 'reconditioning',
+            'status' => 'active',
+            'default_amount' => 100,
+            'vat_rate' => 23,
+            'sales_vat_type_id' => $source->id,
+            'is_internal_warranty' => false,
+        ]);
 
         $this->actingAs($administrator)
             ->post(route('app.vat-rates.store'), [
@@ -170,6 +206,7 @@ class VatRateManagementTest extends TestCase
         self::assertSame($source->id, $replacement->replacement_of_id);
         self::assertSame('21.00', $replacement->rate);
         self::assertSame($source->id, DB::table('sale_charges')->where('id', $chargeId)->value('vat_type_id'));
+        self::assertSame($replacement->id, DB::table('costs')->where('id', $costId)->value('sales_vat_type_id'));
 
         $this->actingAs($administrator)
             ->patch(route('app.vat-rates.restore', $source))

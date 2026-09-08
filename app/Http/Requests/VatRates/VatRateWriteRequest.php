@@ -71,6 +71,8 @@ abstract class VatRateWriteRequest extends FormRequest
             if ($this->duplicateActiveNameExists()) {
                 $validator->errors()->add('name', 'An active VAT rate with this name already exists for the dealer.');
             }
+
+            $this->validateReplacement($validator);
         });
     }
 
@@ -120,5 +122,44 @@ abstract class VatRateWriteRequest extends FormRequest
             ->when($this->managedVatRateId(), fn ($query, int $id) => $query->whereKeyNot($id))
             ->when($this->integer('replacement_of_id'), fn ($query, int $id) => $query->whereKeyNot($id))
             ->exists();
+    }
+
+    private function validateReplacement(Validator $validator): void
+    {
+        $sourceId = $this->integer('replacement_of_id');
+
+        if ($sourceId === 0) {
+            return;
+        }
+
+        $source = VatType::query()
+            ->forCurrentDealer()
+            ->where('status', '!=', 'deleted')
+            ->find($sourceId);
+
+        if ($source === null) {
+            return;
+        }
+
+        if ($this->input('type') !== $source->type) {
+            $validator->errors()->add('type', 'A replacement must keep the same VAT type.');
+        }
+
+        if ($this->input('scheme') !== $source->scheme) {
+            $validator->errors()->add('scheme', 'A replacement must keep the same VAT scheme.');
+        }
+
+        if ($source->parts
+            && (! $this->boolean('parts') || $this->input('parts_type') !== $source->parts_type)) {
+            $validator->errors()->add('parts', 'A replacement must preserve the existing Parts scope.');
+        }
+
+        if ($source->applies_to_vehicles && ! $this->boolean('applies_to_vehicles')) {
+            $validator->errors()->add('applies_to_vehicles', 'A replacement must preserve the Vehicles scope.');
+        }
+
+        if (array_diff($source->cost_categories ?? [], (array) $this->input('cost_categories', [])) !== []) {
+            $validator->errors()->add('cost_categories', 'A replacement must preserve existing cost category scopes.');
+        }
     }
 }

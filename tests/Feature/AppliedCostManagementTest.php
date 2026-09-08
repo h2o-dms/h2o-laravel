@@ -7,6 +7,7 @@ use App\Models\AppliedCost;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\User;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -46,12 +47,14 @@ class AppliedCostManagementTest extends TestCase
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'accounts');
         $vehicle = $this->vehicle($dealer);
+        $purchaseVat = $this->vatType($dealer, 'purchases', '13.50');
         $cost = $this->cost($dealer, [
             'name' => 'Valeting',
             'description' => 'Full vehicle valet',
             'default_amount' => '100.00',
             'is_internal_warranty' => true,
             'vat_rate' => '23.00',
+            'purchase_vat_type_id' => $purchaseVat->id,
             'xero_code' => '320',
         ]);
 
@@ -68,9 +71,10 @@ class AppliedCostManagementTest extends TestCase
         $appliedCost = AppliedCost::query()->sole();
 
         self::assertSame('125.50', $appliedCost->amount);
-        self::assertSame('28.87', $appliedCost->vat);
-        self::assertSame('154.37', $appliedCost->gross_amount);
-        self::assertSame('23.00', $appliedCost->vat_rate);
+        self::assertSame('16.94', $appliedCost->vat);
+        self::assertSame('142.44', $appliedCost->gross_amount);
+        self::assertSame('13.50', $appliedCost->vat_rate);
+        self::assertSame($purchaseVat->id, $appliedCost->vat_type_id);
         self::assertSame('Valeting', $appliedCost->cost_name_snapshot);
         self::assertSame('reconditioning', $appliedCost->cost_category_key_snapshot);
         self::assertSame('Reconditioning', $appliedCost->cost_category_snapshot);
@@ -89,7 +93,7 @@ class AppliedCostManagementTest extends TestCase
 
         self::assertSame('Valeting', $appliedCost->refresh()->cost_name_snapshot);
         self::assertTrue($appliedCost->is_internal_warranty_snapshot);
-        self::assertSame('23.00', $appliedCost->vat_rate);
+        self::assertSame('13.50', $appliedCost->vat_rate);
     }
 
     public function test_cost_from_another_dealer_cannot_be_applied(): void
@@ -241,6 +245,23 @@ class AppliedCostManagementTest extends TestCase
         return User::factory()->forDealer($dealer)->create([
             'permissions' => $accessLevel,
             'type' => $accessLevel,
+        ]);
+    }
+
+    private function vatType(Dealer $dealer, string $type, string $rate): VatType
+    {
+        return VatType::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => ucfirst($type).' VAT '.$rate,
+            'rate' => $rate,
+            'status' => 'active',
+            'scheme' => 'qualifying',
+            'type' => $type,
+            'parts' => false,
+            'parts_type' => null,
+            'cost_categories' => [CostCategory::Reconditioning->value],
+            'applies_to_vehicles' => false,
+            'include_in_tax_report' => true,
         ]);
     }
 }

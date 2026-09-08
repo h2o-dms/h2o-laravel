@@ -6,6 +6,7 @@ use App\Costs\CostCategory;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\User;
+use App\Models\VatType;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -80,6 +81,18 @@ class CostManagementTest extends TestCase
     {
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'accounts');
+        $purchaseVat = $this->vatType($dealer, 'purchases', [
+            CostCategory::TaxesAndCharges->value,
+            CostCategory::Administration->value,
+        ]);
+        $salesVat = $this->vatType($dealer, 'sales', [
+            CostCategory::TaxesAndCharges->value,
+            CostCategory::Administration->value,
+        ]);
+        $overheadVat = $this->vatType($dealer, 'overheads', [
+            CostCategory::TaxesAndCharges->value,
+            CostCategory::Administration->value,
+        ]);
 
         $this->actingAs($user)
             ->post(route('app.costs.store'), [
@@ -89,6 +102,9 @@ class CostManagementTest extends TestCase
                 'default_amount' => '125.50',
                 'is_internal_warranty' => true,
                 'vat_rate' => '23.00',
+                'purchase_vat_type_id' => $purchaseVat->id,
+                'sales_vat_type_id' => $salesVat->id,
+                'overhead_vat_type_id' => $overheadVat->id,
                 'xero_code' => '404',
             ])
             ->assertRedirectToRoute('app.costs.index')
@@ -101,6 +117,9 @@ class CostManagementTest extends TestCase
         self::assertSame('Taxes & Charges', $cost->category);
         self::assertTrue($cost->is_internal_warranty);
         self::assertSame('0.00', $cost->vat_rate);
+        self::assertSame($purchaseVat->id, $cost->purchase_vat_type_id);
+        self::assertSame($salesVat->id, $cost->sales_vat_type_id);
+        self::assertSame($overheadVat->id, $cost->overhead_vat_type_id);
         self::assertSame('404', $cost->xero_code);
 
         $this->actingAs($user)
@@ -111,6 +130,9 @@ class CostManagementTest extends TestCase
                 'default_amount' => '150.00',
                 'is_internal_warranty' => false,
                 'vat_rate' => '23.00',
+                'purchase_vat_type_id' => $purchaseVat->id,
+                'sales_vat_type_id' => $salesVat->id,
+                'overhead_vat_type_id' => $overheadVat->id,
                 'xero_code' => '999',
             ])
             ->assertRedirectToRoute('app.costs.index')
@@ -178,6 +200,24 @@ class CostManagementTest extends TestCase
         return User::factory()->forDealer($dealer)->create([
             'permissions' => $accessLevel,
             'type' => $accessLevel,
+        ]);
+    }
+
+    /** @param array<int, string> $categories */
+    private function vatType(Dealer $dealer, string $type, array $categories): VatType
+    {
+        return VatType::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => ucfirst($type).' VAT',
+            'rate' => '23.00',
+            'status' => 'active',
+            'scheme' => 'qualifying',
+            'type' => $type,
+            'parts' => false,
+            'parts_type' => null,
+            'cost_categories' => $categories,
+            'applies_to_vehicles' => false,
+            'include_in_tax_report' => true,
         ]);
     }
 }

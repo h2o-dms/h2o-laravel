@@ -64,6 +64,7 @@ final class SaveJobCardRequest extends FormRequest
             'lines.*.quantity' => ['required', 'numeric', 'gt:0', 'max:999.99'],
             'lines.*.unit_price_net' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'lines.*.discount_rate' => ['required', 'numeric', 'between:0,100'],
+            'lines.*.vat_type_id' => ['nullable', 'integer', 'min:1'],
             'lines.*.vat_rate' => ['required', 'numeric', 'between:0,100'],
             'schedules' => ['present', 'array', 'max:50'],
             'schedules.*.id' => ['nullable', 'integer', 'min:1'],

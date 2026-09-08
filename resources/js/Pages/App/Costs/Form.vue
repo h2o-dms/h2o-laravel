@@ -9,6 +9,15 @@ interface CostCategoryOption {
     label: string;
 }
 
+interface VatTypeOption {
+    id: number;
+    name: string;
+    type: 'purchases' | 'sales' | 'overheads';
+    rate: string;
+    cost_categories: string[];
+    status: 'active' | 'archived';
+}
+
 interface CostFormData {
     name: string;
     description: string;
@@ -16,6 +25,9 @@ interface CostFormData {
     default_amount: string;
     is_internal_warranty: boolean;
     vat_rate: string;
+    purchase_vat_type_id: number | null;
+    sales_vat_type_id: number | null;
+    overhead_vat_type_id: number | null;
     xero_code: string;
 }
 
@@ -28,6 +40,7 @@ const props = defineProps<{
     mode: 'create' | 'edit';
     cost: ExistingCost | null;
     categories: CostCategoryOption[];
+    vat_types: VatTypeOption[];
     action: string;
 }>();
 
@@ -38,12 +51,33 @@ const form = useForm<CostFormData>({
     default_amount: props.cost?.default_amount ?? '0.00',
     is_internal_warranty: props.cost?.is_internal_warranty ?? false,
     vat_rate: props.cost?.vat_rate ?? '0.00',
+    purchase_vat_type_id: props.cost?.purchase_vat_type_id ?? null,
+    sales_vat_type_id: props.cost?.sales_vat_type_id ?? null,
+    overhead_vat_type_id: props.cost?.overhead_vat_type_id ?? null,
     xero_code: props.cost?.xero_code ?? '',
 });
 
 const title = computed(() => props.mode === 'edit' ? 'Edit cost' : 'New cost');
 const accountMappingDisabled = computed(() => ['administration', 'quote_add_on'].includes(form.category));
 const vatDisabled = computed(() => form.category === 'taxes_and_charges');
+const vatTypesFor = (type: VatTypeOption['type'], selectedId: number | null): VatTypeOption[] => props.vat_types.filter((vatType) => (
+    vatType.type === type
+    && (vatType.cost_categories.includes(form.category) || vatType.id === Number(selectedId))
+));
+const purchaseVatTypes = computed(() => vatTypesFor('purchases', form.purchase_vat_type_id));
+const salesVatTypes = computed(() => vatTypesFor('sales', form.sales_vat_type_id));
+const overheadVatTypes = computed(() => vatTypesFor('overheads', form.overhead_vat_type_id));
+
+const syncFallbackVatRate = (): void => {
+    const selectedId = form.purchase_vat_type_id
+        ?? form.sales_vat_type_id
+        ?? form.overhead_vat_type_id;
+    const vatType = props.vat_types.find((candidate) => candidate.id === Number(selectedId));
+
+    if (vatType && !vatDisabled.value) {
+        form.vat_rate = vatType.rate;
+    }
+};
 
 watch(() => form.category, () => {
     if (vatDisabled.value) {
@@ -54,6 +88,11 @@ watch(() => form.category, () => {
         form.xero_code = '';
     }
 });
+
+watch(
+    () => [form.purchase_vat_type_id, form.sales_vat_type_id, form.overhead_vat_type_id],
+    syncFallbackVatRate,
+);
 
 const submit = (): void => {
     if (props.mode === 'edit') {
@@ -110,7 +149,7 @@ const submit = (): void => {
                     </div>
 
                     <div>
-                        <label for="cost-vat-rate" class="mb-1.5 block text-sm font-semibold text-slate-700">VAT rate (%)</label>
+                        <label for="cost-vat-rate" class="mb-1.5 block text-sm font-semibold text-slate-700">Fallback VAT rate (%)</label>
                         <input
                             id="cost-vat-rate"
                             v-model="form.vat_rate"
@@ -122,6 +161,7 @@ const submit = (): void => {
                             :disabled="vatDisabled"
                             class="h2o-field w-full disabled:bg-slate-100 disabled:text-slate-500"
                         >
+                        <p class="mt-1 text-xs text-slate-500">Used only for imported records without a contextual VAT default.</p>
                         <div v-if="form.errors.vat_rate" class="mt-1 text-sm text-red-600">{{ form.errors.vat_rate }}</div>
                     </div>
 
@@ -145,6 +185,46 @@ const submit = (): void => {
                             <span class="mt-0.5 block text-xs text-slate-500">Classify this item for internal warranty reporting and future profitability calculations.</span>
                         </span>
                     </label>
+
+                    <div class="sm:col-span-2 rounded-md border border-slate-200 bg-slate-50 p-4">
+                        <h3 class="text-sm font-bold text-slate-900">Contextual VAT defaults</h3>
+                        <p class="mt-1 text-xs text-slate-500">The transaction keeps its selected VAT and rate snapshot. These values only prefill each workflow.</p>
+
+                        <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                            <div>
+                                <label for="cost-purchase-vat" class="mb-1.5 block text-sm font-semibold text-slate-700">Purchase / vehicle cost</label>
+                                <select id="cost-purchase-vat" v-model="form.purchase_vat_type_id" class="h2o-field w-full">
+                                    <option :value="null">No default</option>
+                                    <option v-for="vatType in purchaseVatTypes" :key="vatType.id" :value="vatType.id">
+                                        {{ vatType.name }} · {{ vatType.rate }}%{{ vatType.status === 'archived' ? ' (Archived)' : '' }}
+                                    </option>
+                                </select>
+                                <div v-if="form.errors.purchase_vat_type_id" class="mt-1 text-sm text-red-600">{{ form.errors.purchase_vat_type_id }}</div>
+                            </div>
+
+                            <div>
+                                <label for="cost-sales-vat" class="mb-1.5 block text-sm font-semibold text-slate-700">Sales / customer billing</label>
+                                <select id="cost-sales-vat" v-model="form.sales_vat_type_id" class="h2o-field w-full">
+                                    <option :value="null">No default</option>
+                                    <option v-for="vatType in salesVatTypes" :key="vatType.id" :value="vatType.id">
+                                        {{ vatType.name }} · {{ vatType.rate }}%{{ vatType.status === 'archived' ? ' (Archived)' : '' }}
+                                    </option>
+                                </select>
+                                <div v-if="form.errors.sales_vat_type_id" class="mt-1 text-sm text-red-600">{{ form.errors.sales_vat_type_id }}</div>
+                            </div>
+
+                            <div>
+                                <label for="cost-overhead-vat" class="mb-1.5 block text-sm font-semibold text-slate-700">Overhead transaction</label>
+                                <select id="cost-overhead-vat" v-model="form.overhead_vat_type_id" class="h2o-field w-full">
+                                    <option :value="null">No default</option>
+                                    <option v-for="vatType in overheadVatTypes" :key="vatType.id" :value="vatType.id">
+                                        {{ vatType.name }} · {{ vatType.rate }}%{{ vatType.status === 'archived' ? ' (Archived)' : '' }}
+                                    </option>
+                                </select>
+                                <div v-if="form.errors.overhead_vat_type_id" class="mt-1 text-sm text-red-600">{{ form.errors.overhead_vat_type_id }}</div>
+                            </div>
+                        </div>
+                    </div>
 
                     <div class="sm:col-span-2">
                         <label for="cost-description" class="mb-1.5 block text-sm font-semibold text-slate-700">Description</label>

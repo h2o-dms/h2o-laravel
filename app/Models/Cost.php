@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Costs\CostCategory;
 use App\Models\Concerns\BelongsToDealer;
+use App\VatRates\VatRateType;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -44,8 +45,32 @@ class Cost extends LegacyModel
         return $this->hasMany(OverheadTransactionLine::class, 'overhead_id', 'id');
     }
 
-    public function vatType(): BelongsTo
+    public function purchaseVatType(): BelongsTo
     {
-        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+        return $this->belongsTo(VatType::class, 'purchase_vat_type_id', 'id');
+    }
+
+    public function salesVatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'sales_vat_type_id', 'id');
+    }
+
+    public function overheadVatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'overhead_vat_type_id', 'id');
+    }
+
+    public function vatTypeFor(VatRateType $type): ?VatType
+    {
+        return match ($type) {
+            VatRateType::Purchases => $this->purchaseVatType,
+            VatRateType::Sales => $this->salesVatType,
+            VatRateType::Overheads => $this->overheadVatType,
+        };
+    }
+
+    public function vatRateFor(VatRateType $type): string
+    {
+        return (string) ($this->vatTypeFor($type)?->rate ?? $this->vat_rate ?? '0.00');
     }
 }

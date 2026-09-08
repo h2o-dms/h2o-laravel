@@ -16,6 +16,7 @@ final class CostIndexQuery
         $query = Cost::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
+            ->with(['purchaseVatType', 'salesVatType', 'overheadVatType'])
             ->withCount('appliedCosts')
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
                 $term = '%'.trim($search).'%';

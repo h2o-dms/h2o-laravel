@@ -18,10 +18,20 @@ interface CostRow {
     default_amount: string;
     is_internal_warranty: boolean;
     vat_rate: string;
+    purchase_vat: VatSummary | null;
+    sales_vat: VatSummary | null;
+    overhead_vat: VatSummary | null;
     xero_code: string | null;
     status: 'active' | 'archived';
     usage_count: number;
     edit_url: string;
+}
+
+interface VatSummary {
+    id: number;
+    name: string;
+    rate: string;
+    status: string;
 }
 
 interface PaginationLink {
@@ -78,6 +88,12 @@ const formatMoney = (amount: string): string => new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
 }).format(Number(amount));
+
+const vatSummary = (cost: CostRow): string => [
+    cost.purchase_vat ? `Purchase ${cost.purchase_vat.rate}%` : null,
+    cost.sales_vat ? `Sales ${cost.sales_vat.rate}%` : null,
+    cost.overhead_vat ? `Overhead ${cost.overhead_vat.rate}%` : null,
+].filter(Boolean).join(' · ') || `Legacy ${cost.vat_rate}%`;
 
 const paginationLabel = (label: string): string => label
     .replace('&laquo; Previous', 'Previous')
@@ -178,7 +194,7 @@ const restoreCost = (cost: CostRow): void => {
                             <th class="px-5 py-3">Cost</th>
                             <th class="px-5 py-3">Category</th>
                             <th class="px-5 py-3 text-right">Default net</th>
-                            <th class="px-5 py-3 text-right">VAT</th>
+                            <th class="px-5 py-3">VAT defaults</th>
                             <th class="px-5 py-3">Xero code</th>
                             <th class="px-5 py-3 text-right">Used</th>
                             <th class="px-5 py-3 text-right">Actions</th>
@@ -197,7 +213,7 @@ const restoreCost = (cost: CostRow): void => {
                                 </span>
                             </td>
                             <td class="whitespace-nowrap px-5 py-4 text-right font-semibold text-slate-800">{{ formatMoney(cost.default_amount) }}</td>
-                            <td class="whitespace-nowrap px-5 py-4 text-right text-slate-600">{{ cost.vat_rate }}%</td>
+                            <td class="whitespace-nowrap px-5 py-4 text-xs text-slate-600">{{ vatSummary(cost) }}</td>
                             <td class="px-5 py-4 text-slate-600">{{ cost.xero_code || '-' }}</td>
                             <td class="px-5 py-4 text-right text-slate-600">{{ cost.usage_count }}</td>
                             <td class="px-5 py-4">
@@ -256,7 +272,7 @@ const restoreCost = (cost: CostRow): void => {
                         <div class="whitespace-nowrap font-bold text-slate-900">{{ formatMoney(cost.default_amount) }}</div>
                     </div>
                     <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
-                        <span>VAT {{ cost.vat_rate }}% | Used {{ cost.usage_count }} times</span>
+                        <span>{{ vatSummary(cost) }} | Used {{ cost.usage_count }} times</span>
                         <div class="flex gap-2">
                             <Link v-if="cost.status === 'active'" :href="cost.edit_url" class="h2o-button-secondary px-3 py-1.5">Edit</Link>
                             <button v-if="cost.status === 'active'" type="button" class="h2o-button-secondary px-3 py-1.5" @click="archiveCost(cost)">Archive</button>

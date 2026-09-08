@@ -25,9 +25,11 @@ final class AppliedCostData
             'description' => $appliedCost->description_line,
             'net_amount' => $appliedCost->amount,
             'vat_rate' => $appliedCost->vat_rate,
+            'vat_type_id' => $appliedCost->vat_type_id ? (int) $appliedCost->vat_type_id : null,
             'vat_amount' => $appliedCost->vat,
             'gross_amount' => $appliedCost->gross_amount,
             'date_applied' => $appliedCost->date_applied?->toDateString(),
+            'vat_type_id' => $appliedCost->vat_type_id ? (int) $appliedCost->vat_type_id : null,
             'applied_by' => $appliedCost->createdBy?->name ?: $appliedCost->applied_by,
             'status' => $appliedCost->status,
         ];

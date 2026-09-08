@@ -57,6 +57,11 @@ class AppliedCost extends LegacyModel
         return $this->belongsTo(User::class, 'updated_by_user_id', 'id');
     }
 
+    public function vatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+    }
+
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id', 'id');

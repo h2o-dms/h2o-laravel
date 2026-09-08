@@ -9,12 +9,12 @@ type LineType = 'stock' | 'part' | 'cost' | 'freetype';
 interface LeadMatch { id: number; name: string; email: string | null; phone: string | null }
 interface ItemMatch {
     id: number; code: string; description: string; additional_description: string;
-    unit_price_net: string; vat_rate: string; meta: string;
+    unit_price_net: string; vat_type_id: number | null; vat_rate: string; meta: string;
 }
 interface QuoteLine {
     key: string; item_search: string; item_type: LineType; item_id: number | null; item_code: string;
     description: string; additional_description: string; quantity: string; unit_price_net: string;
-    discount_rate: string; vat_rate: string;
+    discount_rate: string; vat_type_id: number | null; vat_rate: string;
 }
 interface StoredLine extends Omit<QuoteLine, 'key' | 'item_search'> {}
 interface QuoteFormData {
@@ -42,6 +42,7 @@ const makeLine = (line?: Partial<StoredLine>): QuoteLine => ({
     quantity: line?.quantity || '1.000',
     unit_price_net: line?.unit_price_net || '0.00',
     discount_rate: line?.discount_rate || '0.00',
+    vat_type_id: line?.vat_type_id || null,
     vat_rate: line?.vat_rate || props.default_vat_rate,
 });
 const form = useForm({
@@ -78,7 +79,7 @@ const lineLabel = (type: LineType): string => props.line_types.find((option) => 
 const changeLineType = (line: QuoteLine): void => {
     line.item_id = null; line.item_code = ''; line.description = ''; line.additional_description = '';
     line.item_search = line.item_type === 'freetype' ? 'Free Type' : '';
-    line.unit_price_net = '0.00'; line.discount_rate = '0.00'; line.vat_rate = props.default_vat_rate;
+    line.unit_price_net = '0.00'; line.discount_rate = '0.00'; line.vat_type_id = null; line.vat_rate = props.default_vat_rate;
     itemResults[line.key] = [];
 };
 const queueItemSearch = (line: QuoteLine): void => {
@@ -94,7 +95,7 @@ const queueItemSearch = (line: QuoteLine): void => {
 const chooseItem = (line: QuoteLine, item: ItemMatch): void => {
     line.item_id = item.id; line.item_code = item.code; line.item_search = item.description;
     line.description = item.description; line.additional_description = item.additional_description || '';
-    line.unit_price_net = item.unit_price_net; line.vat_rate = item.vat_rate; itemResults[line.key] = [];
+    line.unit_price_net = item.unit_price_net; line.vat_type_id = item.vat_type_id; line.vat_rate = item.vat_rate; itemResults[line.key] = [];
 };
 const addLine = (): void => { form.lines.push(makeLine()); };
 const removeLine = (index: number): void => { if (form.lines.length > 1) form.lines.splice(index, 1); };
@@ -115,7 +116,7 @@ const serializedLines = (): StoredLine[] => form.lines.map((line) => ({
     item_type: line.item_type, item_id: line.item_id, item_code: line.item_code,
     description: line.description, additional_description: line.additional_description,
     quantity: String(line.quantity), unit_price_net: String(line.unit_price_net),
-    discount_rate: String(line.discount_rate), vat_rate: String(line.vat_rate),
+    discount_rate: String(line.discount_rate), vat_type_id: line.vat_type_id, vat_rate: String(line.vat_rate),
 }));
 const submit = (): void => {
     form.transform((data) => ({ ...data, lines: serializedLines() }));
@@ -179,7 +180,7 @@ const deleteSelectedTemplate = (): void => {
                         <div><label :for="`quote-qty-${line.key}`" class="h2o-label">Qty</label><input :id="`quote-qty-${line.key}`" v-model="line.quantity" type="number" min="0.001" step="0.001" required class="h2o-field mt-1 w-full"></div>
                         <div><label :for="`quote-price-${line.key}`" class="h2o-label">Unit ex VAT</label><input :id="`quote-price-${line.key}`" v-model="line.unit_price_net" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"></div>
                         <div><label :for="`quote-discount-${line.key}`" class="h2o-label">Discount %</label><input :id="`quote-discount-${line.key}`" v-model="line.discount_rate" type="number" min="0" max="100" step="0.01" required class="h2o-field mt-1 w-full"></div>
-                        <div><label :for="`quote-vat-${line.key}`" class="h2o-label">VAT %</label><input :id="`quote-vat-${line.key}`" v-model="line.vat_rate" type="number" min="0" max="100" step="0.01" required class="h2o-field mt-1 w-full"></div>
+                        <div><label :for="`quote-vat-${line.key}`" class="h2o-label">VAT %</label><input :id="`quote-vat-${line.key}`" v-model="line.vat_rate" type="number" min="0" max="100" step="0.01" required class="h2o-field mt-1 w-full" @input="line.vat_type_id = null"><span v-if="error(`lines.${index}.vat_type_id`)" class="h2o-error">{{ error(`lines.${index}.vat_type_id`) }}</span></div>
                         <div><div class="h2o-label">Line total</div><div class="mt-2 font-bold text-slate-900">{{ money(lineNet(line) + lineVat(line)) }}</div><div class="text-xs text-slate-500">{{ money(lineNet(line)) }} net</div></div>
                         <button type="button" class="mt-6 grid size-10 place-items-center rounded-md text-red-600 hover:bg-red-50 disabled:opacity-30" title="Remove line" :disabled="form.lines.length === 1" @click="removeLine(index)"><Trash2 :size="18" /></button>
                     </div>

@@ -9,6 +9,7 @@ use App\Models\Lead;
 use App\Models\Part;
 use App\Models\Quote;
 use App\Models\User;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Parts\DecimalQuantity;
 use App\Sales\Financials\DecimalMoney;
@@ -32,6 +33,11 @@ final class SaveQuote
                     ->lockForUpdate()
                     ->findOrFail($quote->getKey());
             }
+            $existingVatTypeIds = $quote?->quoteLines()
+                ->pluck('vat_type_id')
+                ->filter()
+                ->map(fn (mixed $id): int => (int) $id)
+                ->all() ?? [];
             $lead = Lead::query()
                 ->forDealer($dealerId)
                 ->when(
@@ -93,7 +99,15 @@ final class SaveQuote
                 $quantity = DecimalQuantity::thousandths((string) $lineData['quantity']);
                 $unitPrice = DecimalMoney::cents((string) $lineData['unit_price_net']);
                 $discountRate = DecimalMoney::rateBasisPoints((string) ($lineData['discount_rate'] ?? '0'));
-                $vatRate = DecimalMoney::rateBasisPoints((string) ($lineData['vat_rate'] ?? '0'));
+                $vatType = $this->lineVatType(
+                    $lineData,
+                    $type,
+                    $item,
+                    $dealerId,
+                    $index,
+                    $existingVatTypeIds,
+                );
+                $vatRate = DecimalMoney::rateBasisPoints((string) ($vatType?->rate ?? $lineData['vat_rate'] ?? '0'));
                 $base = $this->multiplyMoneyByQuantity($unitPrice, $quantity);
                 $discount = DecimalMoney::percentage($base, $discountRate);
                 $net = $base - $discount;
@@ -119,6 +133,7 @@ final class SaveQuote
                     'discount_rate' => DecimalMoney::decimal($discountRate),
                     'discount_amount' => DecimalMoney::decimal($discount),
                     'vat_rate' => DecimalMoney::decimal($vatRate),
+                    'vat_type_id' => $vatType?->getKey(),
                     'net_amount' => DecimalMoney::decimal($net),
                     'vat_amount' => DecimalMoney::decimal($vat),
                     'gross_amount' => DecimalMoney::decimal($net + $vat),
@@ -162,6 +177,57 @@ final class SaveQuote
         }
 
         return $item;
+    }
+
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  array<int, int>  $existingVatTypeIds
+     */
+    private function lineVatType(
+        array $line,
+        QuoteLineType $type,
+        ?Model $item,
+        int $dealerId,
+        int $index,
+        array $existingVatTypeIds,
+    ): ?VatType {
+        $vatTypeId = (int) ($line['vat_type_id'] ?? 0);
+
+        if ($vatTypeId === 0 || $type === QuoteLineType::FreeType) {
+            return null;
+        }
+
+        $vatType = VatType::query()
+            ->forDealer($dealerId)
+            ->where('type', 'sales')
+            ->find($vatTypeId);
+        $defaultId = match ($type) {
+            QuoteLineType::Part => (int) ($item?->extra?->retail_vat_type_id ?? 0),
+            QuoteLineType::Cost => (int) ($item?->sales_vat_type_id ?? 0),
+            default => 0,
+        };
+        $isExisting = in_array($vatTypeId, $existingVatTypeIds, true);
+        $hasScope = match ($type) {
+            QuoteLineType::Part => (bool) $vatType?->parts && $vatType?->parts_type === 'retail',
+            QuoteLineType::Cost => in_array(
+                $item?->category_key?->value,
+                $vatType?->cost_categories ?? [],
+                true,
+            ),
+            QuoteLineType::Stock => (bool) $vatType?->applies_to_vehicles
+                && $vatType?->scheme === $item?->vatType?->scheme,
+            QuoteLineType::FreeType => true,
+        };
+
+        if ($vatType === null
+            || ($vatType->status !== 'active' && ! $isExisting && $defaultId !== $vatTypeId)
+            || (! $hasScope && ! $isExisting && $defaultId !== $vatTypeId)) {
+            throw ValidationException::withMessages([
+                "lines.{$index}.vat_type_id" => 'The selected VAT rate is not available for this quote line.',
+            ]);
+        }
+
+        return $vatType;
     }
 
     private function multiplyMoneyByQuantity(int $unitCents, int $quantityThousandths): int

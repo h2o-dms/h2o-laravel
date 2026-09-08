@@ -28,8 +28,7 @@ final class VatTypePolicy
     public function update(User $user, VatType $vatType): bool
     {
         return $this->view($user, $vatType)
-            && $vatType->status === 'active'
-            && ! $vatType->isInUse();
+            && $vatType->status === 'active';
     }
 
     public function archive(User $user, VatType $vatType): bool

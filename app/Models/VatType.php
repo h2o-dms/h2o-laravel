@@ -41,9 +41,24 @@ class VatType extends LegacyModel
         return $this->belongsTo(User::class, 'created_by_user_id', 'id');
     }
 
-    public function costs(): HasMany
+    public function purchaseCosts(): HasMany
     {
-        return $this->hasMany(Cost::class, 'vat_type_id', 'id');
+        return $this->hasMany(Cost::class, 'purchase_vat_type_id', 'id');
+    }
+
+    public function salesCosts(): HasMany
+    {
+        return $this->hasMany(Cost::class, 'sales_vat_type_id', 'id');
+    }
+
+    public function overheadCosts(): HasMany
+    {
+        return $this->hasMany(Cost::class, 'overhead_vat_type_id', 'id');
+    }
+
+    public function appliedCosts(): HasMany
+    {
+        return $this->hasMany(AppliedCost::class, 'vat_type_id', 'id');
     }
 
     public function replacementOf(): BelongsTo
@@ -124,7 +139,10 @@ class VatType extends LegacyModel
     public function isInUse(): bool
     {
         return $this->vehicles()->exists()
-            || $this->costs()->exists()
+            || $this->purchaseCosts()->exists()
+            || $this->salesCosts()->exists()
+            || $this->overheadCosts()->exists()
+            || $this->appliedCosts()->exists()
             || $this->partRetailExtras()->exists()
             || $this->partServiceExtras()->exists()
             || $this->partPurchaseLines()->exists()
@@ -145,7 +163,10 @@ class VatType extends LegacyModel
     public function usageCount(): int
     {
         return $this->vehicles()->count()
-            + $this->costs()->count()
+            + $this->purchaseCosts()->count()
+            + $this->salesCosts()->count()
+            + $this->overheadCosts()->count()
+            + $this->appliedCosts()->count()
             + $this->partRetailExtras()->count()
             + $this->partServiceExtras()->count()
             + $this->partPurchaseLines()->count()
@@ -161,7 +182,10 @@ class VatType extends LegacyModel
     public function loadedUsageCount(): int
     {
         return (int) ($this->vehicles_count ?? 0)
-            + (int) ($this->costs_count ?? 0)
+            + (int) ($this->purchase_costs_count ?? 0)
+            + (int) ($this->sales_costs_count ?? 0)
+            + (int) ($this->overhead_costs_count ?? 0)
+            + (int) ($this->applied_costs_count ?? 0)
             + (int) ($this->part_retail_extras_count ?? 0)
             + (int) ($this->part_service_extras_count ?? 0)
             + (int) ($this->part_purchase_lines_count ?? 0)

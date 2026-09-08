@@ -12,6 +12,7 @@ use App\Models\Part;
 use App\Models\PaymentPartner;
 use App\Models\ScheduleEntry;
 use App\Models\User;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
@@ -189,12 +190,15 @@ final class SaveJobCard
      */
     private function linePayloads(array $lines, int $dealerId, JobCard $jobCard): array
     {
-        $existingItems = $jobCard->jobCardLines()
-            ->get(['item_type', 'item_id'])
+        $existingLines = $jobCard->jobCardLines()->get(['item_type', 'item_id', 'vat_type_id']);
+        $existingItems = $existingLines
             ->map(fn ($line): string => "{$line->item_type}:{$line->item_id}")
             ->all();
+        $existingVatTypeIds = $existingLines->pluck('vat_type_id')->filter()->map(
+            fn (mixed $id): int => (int) $id,
+        )->all();
 
-        return collect($lines)->map(function (array $line, int $order) use ($dealerId, $existingItems): array {
+        return collect($lines)->map(function (array $line, int $order) use ($dealerId, $existingItems, $existingVatTypeIds): array {
             $itemKey = "{$line['item_type']}:{$line['item_id']}";
             $query = $line['item_type'] === 'part'
                 ? Part::query()->forDealer($dealerId)
@@ -217,6 +221,8 @@ final class SaveJobCard
             $discount = (float) $line['discount_rate'];
             $total = round($quantity * $price * (1 - $discount / 100), 2);
             $description = trim((string) $item->name);
+            $vatType = $this->lineVatType($line, $item, $dealerId, $order, $existingVatTypeIds);
+            $vatRate = $vatType?->rate ?? $line['vat_rate'];
 
             return [
                 'item_id' => (int) $item->getKey(),
@@ -224,7 +230,8 @@ final class SaveJobCard
                 'description' => $description,
                 'qty' => number_format($quantity, 2, '.', ''),
                 'price' => number_format($price, 2, '.', ''),
-                'vat' => number_format((float) $line['vat_rate'], 2, '.', ''),
+                'vat' => number_format((float) $vatRate, 2, '.', ''),
+                'vat_type_id' => $vatType?->getKey(),
                 'discount' => number_format($discount, 2, '.', ''),
                 'total' => number_format($total, 2, '.', ''),
                 'code' => $line['item_type'] === 'part' ? (string) $item->code : (string) $item->name,
@@ -233,6 +240,46 @@ final class SaveJobCard
                 'additional_description' => $this->nullableString($line['additional_description'] ?? null) ?? $description,
             ];
         })->all();
+    }
+
+    /**
+     * @param  array<string, mixed>  $line
+     * @param  array<int, int>  $existingVatTypeIds
+     */
+    private function lineVatType(
+        array $line,
+        Part|Cost $item,
+        int $dealerId,
+        int $order,
+        array $existingVatTypeIds,
+    ): ?VatType {
+        $vatTypeId = (int) ($line['vat_type_id'] ?? 0);
+
+        if ($vatTypeId === 0) {
+            return null;
+        }
+
+        $vatType = VatType::query()
+            ->forDealer($dealerId)
+            ->where('type', 'sales')
+            ->find($vatTypeId);
+        $defaultId = $item instanceof Part
+            ? (int) ($item->extra?->service_vat_type_id ?? 0)
+            : (int) ($item->sales_vat_type_id ?? 0);
+        $isExisting = in_array($vatTypeId, $existingVatTypeIds, true);
+        $hasScope = $item instanceof Part
+            ? (bool) $vatType?->parts && $vatType?->parts_type === 'service'
+            : in_array($item->category_key->value, $vatType?->cost_categories ?? [], true);
+
+        if ($vatType === null
+            || ($vatType->status !== 'active' && ! $isExisting && $defaultId !== $vatTypeId)
+            || (! $hasScope && ! $isExisting && $defaultId !== $vatTypeId)) {
+            throw ValidationException::withMessages([
+                "lines.{$order}.vat_type_id" => 'The selected VAT rate is not available for this job card line.',
+            ]);
+        }
+
+        return $vatType;
     }
 
     /** @param array<int, array<string, mixed>> $schedules */

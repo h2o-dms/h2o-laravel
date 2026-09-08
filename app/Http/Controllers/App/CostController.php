@@ -10,6 +10,7 @@ use App\Http\Requests\Costs\CostIndexRequest;
 use App\Http\Requests\Costs\StoreCostRequest;
 use App\Http\Requests\Costs\UpdateCostRequest;
 use App\Models\Cost;
+use App\Models\VatType;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -45,6 +46,7 @@ final class CostController extends Controller
             'mode' => 'create',
             'cost' => null,
             'categories' => CostCategory::options(),
+            'vat_types' => $this->vatTypeOptions(),
             'action' => route('app.costs.store'),
         ]);
     }
@@ -72,6 +74,7 @@ final class CostController extends Controller
             'mode' => 'edit',
             'cost' => CostData::forForm($cost),
             'categories' => CostCategory::options(),
+            'vat_types' => $this->vatTypeOptions($cost),
             'action' => route('app.costs.update', $cost),
         ]);
     }
@@ -120,6 +123,41 @@ final class CostController extends Controller
         return Cost::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
+            ->with(['purchaseVatType', 'salesVatType', 'overheadVatType'])
             ->findOrFail($cost);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function vatTypeOptions(?Cost $cost = null): array
+    {
+        $selectedIds = collect([
+            $cost?->purchase_vat_type_id,
+            $cost?->sales_vat_type_id,
+            $cost?->overhead_vat_type_id,
+        ])->filter()->map(fn (mixed $id): int => (int) $id)->all();
+
+        return VatType::query()
+            ->forCurrentDealer()
+            ->where('status', '!=', 'deleted')
+            ->where(function ($query) use ($selectedIds): void {
+                $query->where('status', 'active');
+
+                if ($selectedIds !== []) {
+                    $query->orWhereIn('id', $selectedIds);
+                }
+            })
+            ->orderBy('type')
+            ->orderBy('rate')
+            ->orderBy('name')
+            ->get()
+            ->map(fn (VatType $vatType): array => [
+                'id' => (int) $vatType->getKey(),
+                'name' => $vatType->name,
+                'type' => $vatType->type,
+                'rate' => $vatType->rate,
+                'cost_categories' => $vatType->cost_categories ?? [],
+                'status' => $vatType->status === 'active' ? 'active' : 'archived',
+            ])
+            ->all();
     }
 }

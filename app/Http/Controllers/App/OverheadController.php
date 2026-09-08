@@ -16,6 +16,7 @@ use App\Overheads\PostOverheadTransaction;
 use App\Overheads\Queries\OverheadTransactionIndexQuery;
 use App\Parts\DecimalQuantity;
 use App\Tenancy\DealerContext;
+use App\VatRates\VatRateType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -192,13 +193,17 @@ final class OverheadController extends Controller
                 ->forDealer($dealerId)
                 ->where('category_key', 'overhead')
                 ->where('status', 'active')
+                ->with('overheadVatType')
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Cost $cost): array => [
                     'id' => (int) $cost->getKey(),
                     'name' => $cost->name,
                     'default_amount' => $cost->default_amount,
-                    'vat_rate' => $cost->vat_rate,
+                    'vat_type_id' => $cost->overhead_vat_type_id
+                        ? (int) $cost->overhead_vat_type_id
+                        : null,
+                    'vat_rate' => $cost->vatRateFor(VatRateType::Overheads),
                     'xero_code' => $cost->xero_code,
                 ]),
             'vat_rates' => VatType::query()

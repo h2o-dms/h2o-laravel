@@ -103,6 +103,7 @@ final class QuoteData
             'unit_price_net' => $line->unit_price_net ?: $line->price,
             'discount_rate' => $line->discount_rate ?: $line->discount,
             'discount_amount' => $line->discount_amount,
+            'vat_type_id' => $line->vat_type_id ? (int) $line->vat_type_id : null,
             'vat_rate' => $line->vat_rate ?: $line->vat,
             'net_amount' => $line->net_amount ?: $line->total,
             'vat_amount' => $line->vat_amount,

@@ -18,7 +18,10 @@ final class VatRateIndexQuery
             ->where('status', '!=', 'deleted')
             ->withCount([
                 'vehicles',
-                'costs',
+                'purchaseCosts',
+                'salesCosts',
+                'overheadCosts',
+                'appliedCosts',
                 'partRetailExtras',
                 'partServiceExtras',
                 'partPurchaseLines',

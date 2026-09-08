@@ -71,6 +71,7 @@ const title = computed(() => props.replacement_source
     ? `Replace ${props.replacement_source.name}`
     : props.mode === 'edit' ? `Edit ${props.vat_rate?.name}` : 'New VAT rate');
 const canSave = computed(() => props.mode === 'create' || props.actions.can_update);
+const coreLocked = computed(() => props.mode === 'edit' && Boolean(props.vat_rate?.locked));
 const isMargin = computed(() => form.scheme === 'margin');
 const isOverhead = computed(() => form.type === 'overheads');
 const partsAvailable = computed(() => !isMargin.value && !isOverhead.value);
@@ -137,7 +138,7 @@ const restoreVatRate = (): void => {
             <div>
                 <div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage / VAT Rates</div>
                 <h1 class="text-2xl font-bold text-slate-950">{{ title }}</h1>
-                <p class="mt-1 text-sm text-slate-500">Rates become immutable after their first operational or financial reference.</p>
+            <p class="mt-1 text-sm text-slate-500">Used rates keep their fiscal core and existing scopes, while additional scopes may still be enabled.</p>
             </div>
             <span v-if="vat_rate && mode === 'edit'" class="rounded-full border px-3 py-1.5 text-xs font-bold uppercase" :class="vat_rate.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'">{{ vat_rate.status }}</span>
         </div>
@@ -148,7 +149,7 @@ const restoreVatRate = (): void => {
 
         <div v-else-if="vat_rate?.locked" class="mt-5 flex max-w-4xl items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <LockKeyhole :size="19" class="mt-0.5 shrink-0" />
-            <div><strong>This VAT rate is locked.</strong> It has {{ vat_rate.usage_count }} historical or operational references. Create a replacement to change its fiscal configuration.</div>
+            <div><strong>The fiscal core is locked.</strong> It has {{ vat_rate.usage_count }} historical or operational references. You may add scopes, but cannot change the rate, type or scheme, or remove an existing scope.</div>
         </div>
 
         <form class="mt-6 max-w-4xl" @submit.prevent="submit">
@@ -167,7 +168,7 @@ const restoreVatRate = (): void => {
 
                     <div>
                         <label for="vat-type" class="mb-1.5 block text-sm font-semibold text-slate-700">Type</label>
-                        <select id="vat-type" v-model="form.type" required :disabled="!canSave" class="h2o-field w-full disabled:bg-slate-100">
+                        <select id="vat-type" v-model="form.type" required :disabled="!canSave || coreLocked" class="h2o-field w-full disabled:bg-slate-100">
                             <option v-for="type in types" :key="type.value" :value="type.value">{{ type.label }}</option>
                         </select>
                         <div v-if="form.errors.type" class="mt-1 text-sm text-red-600">{{ form.errors.type }}</div>
@@ -175,7 +176,7 @@ const restoreVatRate = (): void => {
 
                     <div>
                         <label for="vat-scheme" class="mb-1.5 block text-sm font-semibold text-slate-700">Scheme</label>
-                        <select id="vat-scheme" v-model="form.scheme" required :disabled="!canSave || isOverhead" class="h2o-field w-full disabled:bg-slate-100">
+                        <select id="vat-scheme" v-model="form.scheme" required :disabled="!canSave || coreLocked || isOverhead" class="h2o-field w-full disabled:bg-slate-100">
                             <option v-for="scheme in schemes" :key="scheme.value" :value="scheme.value">{{ scheme.label }}</option>
                         </select>
                         <div v-if="form.errors.scheme" class="mt-1 text-sm text-red-600">{{ form.errors.scheme }}</div>
@@ -183,14 +184,14 @@ const restoreVatRate = (): void => {
 
                     <div>
                         <label for="vat-rate" class="mb-1.5 block text-sm font-semibold text-slate-700">VAT rate (%)</label>
-                        <input id="vat-rate" v-model="form.rate" type="number" min="0" max="100" step="0.01" required :disabled="!canSave || isMargin" class="h2o-field w-full disabled:bg-slate-100">
+                        <input id="vat-rate" v-model="form.rate" type="number" min="0" max="100" step="0.01" required :disabled="!canSave || coreLocked || isMargin" class="h2o-field w-full disabled:bg-slate-100">
                         <div v-if="isMargin" class="mt-1 text-xs text-slate-500">The applicable margin VAT rate will be snapshotted from the fiscal date when the sale closes.</div>
                         <div v-if="form.errors.rate" class="mt-1 text-sm text-red-600">{{ form.errors.rate }}</div>
                     </div>
 
                     <div class="rounded-md border border-slate-200 bg-slate-50 p-4">
                         <label class="flex items-start gap-3" :class="partsAvailable && canSave ? 'cursor-pointer' : 'opacity-60'">
-                            <input v-model="form.parts" type="checkbox" :disabled="!canSave || !partsAvailable" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
+                            <input v-model="form.parts" type="checkbox" :disabled="!canSave || !partsAvailable || (coreLocked && Boolean(vat_rate?.parts))" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
                             <span><span class="block text-sm font-bold text-slate-800">Used for parts</span><span class="mt-0.5 block text-xs text-slate-500">Makes this rate available to parts transactions.</span></span>
                         </label>
                         <div v-if="form.errors.parts" class="mt-1 text-sm text-red-600">{{ form.errors.parts }}</div>
@@ -200,10 +201,10 @@ const restoreVatRate = (): void => {
                         <span class="mb-2 block text-sm font-semibold text-slate-700">Parts context</span>
                         <div class="flex flex-wrap gap-3">
                             <label class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 has-[:checked]:border-h2o-500 has-[:checked]:bg-h2o-50 has-[:checked]:text-h2o-900">
-                                <input v-model="form.parts_type" type="radio" value="retail" :disabled="!canSave" class="text-h2o-800 focus:ring-h2o-500"> Retail / counter sales
+                                <input v-model="form.parts_type" type="radio" value="retail" :disabled="!canSave || (coreLocked && Boolean(vat_rate?.parts))" class="text-h2o-800 focus:ring-h2o-500"> Retail / counter sales
                             </label>
                             <label class="flex cursor-pointer items-center gap-2 rounded-md border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 has-[:checked]:border-h2o-500 has-[:checked]:bg-h2o-50 has-[:checked]:text-h2o-900">
-                                <input v-model="form.parts_type" type="radio" value="service" :disabled="!canSave" class="text-h2o-800 focus:ring-h2o-500"> Job cards
+                                <input v-model="form.parts_type" type="radio" value="service" :disabled="!canSave || (coreLocked && Boolean(vat_rate?.parts))" class="text-h2o-800 focus:ring-h2o-500"> Job cards
                             </label>
                         </div>
                         <div v-if="form.errors.parts_type" class="mt-1 text-sm text-red-600">{{ form.errors.parts_type }}</div>
@@ -211,7 +212,7 @@ const restoreVatRate = (): void => {
 
                     <div class="rounded-md border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
                         <label class="flex items-start gap-3" :class="canSave ? 'cursor-pointer' : 'opacity-60'">
-                            <input v-model="form.applies_to_vehicles" type="checkbox" :disabled="!canSave" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
+                            <input v-model="form.applies_to_vehicles" type="checkbox" :disabled="!canSave || (coreLocked && Boolean(vat_rate?.applies_to_vehicles))" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
                             <span><span class="block text-sm font-bold text-slate-800">Available for vehicles</span><span class="mt-0.5 block text-xs text-slate-500">Makes this VAT configuration selectable for vehicle purchases and sales.</span></span>
                         </label>
                         <div v-if="form.errors.applies_to_vehicles" class="mt-1 text-sm text-red-600">{{ form.errors.applies_to_vehicles }}</div>
@@ -221,7 +222,7 @@ const restoreVatRate = (): void => {
                         <span class="mb-2 block text-sm font-semibold text-slate-700">Available cost categories</span>
                         <div class="grid gap-2 sm:grid-cols-2">
                             <label v-for="category in cost_categories" :key="category.value" class="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 has-[:checked]:border-h2o-500 has-[:checked]:bg-h2o-50 has-[:checked]:text-h2o-900" :class="canSave ? 'cursor-pointer' : 'opacity-60'">
-                                <input v-model="form.cost_categories" type="checkbox" :value="category.value" :disabled="!canSave" class="size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
+                                <input v-model="form.cost_categories" type="checkbox" :value="category.value" :disabled="!canSave || (coreLocked && vat_rate?.cost_categories.includes(category.value))" class="size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
                                 {{ category.label }}
                             </label>
                         </div>

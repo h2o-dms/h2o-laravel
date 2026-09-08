@@ -19,6 +19,7 @@ use App\Quotes\Queries\QuoteIndexQuery;
 use App\Quotes\QuoteData;
 use App\Quotes\QuoteLineType;
 use App\Quotes\SaveQuote;
+use App\VatRates\VatRateType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -284,6 +285,7 @@ final class QuoteController extends Controller
                     'description' => $title,
                     'additional_description' => $detail,
                     'unit_price_net' => $vehicle->sticker_price,
+                    'vat_type_id' => null,
                     'vat_rate' => $vehicle->vatType?->rate ?? '0.00',
                     'meta' => $vehicle->status,
                 ];
@@ -297,7 +299,7 @@ final class QuoteController extends Controller
         return Part::query()
             ->forCurrentDealer()
             ->where('status', 'active')
-            ->with('extra')
+            ->with('extra.retailVatType')
             ->where(function (Builder $query) use ($search): void {
                 $query->where('code', 'like', "%{$search}%")
                     ->orWhere('name', 'like', "%{$search}%");
@@ -311,7 +313,12 @@ final class QuoteController extends Controller
                 'description' => $part->name,
                 'additional_description' => trim($part->code.' '.$part->name),
                 'unit_price_net' => $part->extra?->price ?? '0.00',
-                'vat_rate' => $part->extra?->retail_vat ?? '23.00',
+                'vat_type_id' => $part->extra?->retail_vat_type_id
+                    ? (int) $part->extra->retail_vat_type_id
+                    : null,
+                'vat_rate' => $part->extra?->retailVatType?->rate
+                    ?? $part->extra?->retail_vat
+                    ?? '23.00',
                 'meta' => 'Stock '.$part->stock,
             ])
             ->all();
@@ -323,6 +330,7 @@ final class QuoteController extends Controller
         return Cost::query()
             ->forCurrentDealer()
             ->where('status', 'active')
+            ->with('salesVatType')
             ->where(function (Builder $query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('description', 'like', "%{$search}%")
@@ -338,7 +346,8 @@ final class QuoteController extends Controller
                 'description' => $cost->name,
                 'additional_description' => $cost->description,
                 'unit_price_net' => $cost->default_amount,
-                'vat_rate' => $cost->vat_rate,
+                'vat_type_id' => $cost->sales_vat_type_id ? (int) $cost->sales_vat_type_id : null,
+                'vat_rate' => $cost->vatRateFor(VatRateType::Sales),
                 'meta' => $cost->category,
             ])
             ->all();
@@ -360,6 +369,7 @@ final class QuoteController extends Controller
                 'quantity' => (string) ($line['quantity'] ?? $line['lineQTY'] ?? '1.000'),
                 'unit_price_net' => (string) ($line['unit_price_net'] ?? $line['linePrice'] ?? '0.00'),
                 'discount_rate' => (string) ($line['discount_rate'] ?? $line['lineDiscount'] ?? '0.00'),
+                'vat_type_id' => (int) ($line['vat_type_id'] ?? $line['lineVatId'] ?? 0) ?: null,
                 'vat_rate' => (string) ($line['vat_rate'] ?? $line['lineVAT'] ?? '0.00'),
             ])
             ->values()

@@ -26,6 +26,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\UserNotificationPublisher;
 use App\Tenancy\DealerContext;
+use App\VatRates\VatRateType;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -664,7 +665,7 @@ final class JobCardController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function partMatches(string $search): array
     {
-        return Part::query()->forCurrentDealer()->where('status', 'active')->with('extra')
+        return Part::query()->forCurrentDealer()->where('status', 'active')->with('extra.serviceVatType')
             ->where(fn (Builder $query) => $query->where('code', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%"))
             ->orderBy('code')->limit(12)->get()
@@ -673,7 +674,12 @@ final class JobCardController extends Controller
                 'code' => $part->code,
                 'description' => $part->name,
                 'unit_price_net' => $part->extra?->price ?? '0.00',
-                'vat_rate' => $part->extra?->service_vat ?? '23.00',
+                'vat_type_id' => $part->extra?->service_vat_type_id
+                    ? (int) $part->extra->service_vat_type_id
+                    : null,
+                'vat_rate' => $part->extra?->serviceVatType?->rate
+                    ?? $part->extra?->service_vat
+                    ?? '23.00',
                 'meta' => "Stock {$part->stock}",
             ])->all();
     }
@@ -682,6 +688,7 @@ final class JobCardController extends Controller
     private function costMatches(string $search): array
     {
         return Cost::query()->forCurrentDealer()->where('status', 'active')
+            ->with('salesVatType')
             ->where(fn (Builder $query) => $query->where('name', 'like', "%{$search}%")
                 ->orWhere('description', 'like', "%{$search}%")
                 ->orWhere('category', 'like', "%{$search}%"))
@@ -691,7 +698,8 @@ final class JobCardController extends Controller
                 'code' => $cost->name,
                 'description' => $cost->name,
                 'unit_price_net' => $cost->default_amount,
-                'vat_rate' => $cost->vat_rate,
+                'vat_type_id' => $cost->sales_vat_type_id ? (int) $cost->sales_vat_type_id : null,
+                'vat_rate' => $cost->vatRateFor(VatRateType::Sales),
                 'meta' => $cost->category,
             ])->all();
     }

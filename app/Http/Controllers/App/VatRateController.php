@@ -8,6 +8,8 @@ use App\Http\Requests\VatRates\StoreVatRateRequest;
 use App\Http\Requests\VatRates\UpdateVatRateRequest;
 use App\Http\Requests\VatRates\VatRateIndexRequest;
 use App\ListViews\ListViewManager;
+use App\Models\Cost;
+use App\Models\PartExtra;
 use App\Models\VatType;
 use App\Tenancy\DealerContext;
 use App\VatRates\Queries\VatRateIndexQuery;
@@ -87,6 +89,10 @@ final class VatRateController extends Controller
                 'created_by_user_id' => $actor->getKey(),
                 'updated_by_user_id' => $actor->getKey(),
             ]);
+
+            if ($source !== null) {
+                $this->migrateConfigurationDefaults($source, $vatRate);
+            }
 
             if ($source !== null && $source->status === 'active') {
                 $source->update([
@@ -204,6 +210,28 @@ final class VatRateController extends Controller
                     ? route('app.vat-rates.replacement', $vatRate)
                     : null,
             ] : ['can_update' => true],
+        ]);
+    }
+
+    private function migrateConfigurationDefaults(VatType $source, VatType $replacement): void
+    {
+        foreach ([
+            'purchase_vat_type_id',
+            'sales_vat_type_id',
+            'overhead_vat_type_id',
+        ] as $column) {
+            Cost::query()->where($column, $source->getKey())->update([
+                $column => $replacement->getKey(),
+            ]);
+        }
+
+        PartExtra::query()->where('retail_vat_type_id', $source->getKey())->update([
+            'retail_vat_type_id' => $replacement->getKey(),
+            'retail_vat' => $replacement->rate,
+        ]);
+        PartExtra::query()->where('service_vat_type_id', $source->getKey())->update([
+            'service_vat_type_id' => $replacement->getKey(),
+            'service_vat' => $replacement->rate,
         ]);
     }
 }

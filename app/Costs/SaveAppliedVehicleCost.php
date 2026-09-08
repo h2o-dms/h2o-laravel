@@ -7,6 +7,7 @@ use App\Models\Cost;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\Financials\DecimalMoney;
+use App\VatRates\VatRateType;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -34,8 +35,11 @@ final class SaveAppliedVehicleCost
         ): AppliedCost {
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->getKey());
             $cost = Cost::query()->lockForUpdate()->findOrFail($cost->getKey());
+            $cost->loadMissing('purchaseVatType');
+            $vatType = $cost->vatTypeFor(VatRateType::Purchases);
+            $vatRate = $cost->vatRateFor(VatRateType::Purchases);
             $netCents = DecimalMoney::cents($netAmount);
-            $rateBasisPoints = DecimalMoney::rateBasisPoints($cost->vat_rate);
+            $rateBasisPoints = DecimalMoney::rateBasisPoints($vatRate);
             $vatCents = DecimalMoney::percentage($netCents, $rateBasisPoints);
             $now = now('UTC');
 
@@ -53,7 +57,8 @@ final class SaveAppliedVehicleCost
                     config('h2o.display_timezone'),
                 )->startOfDay()->utc(),
                 'applied_by' => $user->name,
-                'vat_rate' => $cost->vat_rate,
+                'vat_rate' => $vatRate,
+                'vat_type_id' => $vatType?->getKey(),
                 'description_line' => $description ?: null,
                 'cost_name_snapshot' => $cost->name,
                 'cost_category_key_snapshot' => $cost->category_key->value,

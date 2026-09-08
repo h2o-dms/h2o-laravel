@@ -63,6 +63,7 @@ final class JobCardData
                 'quantity' => (string) $line->qty,
                 'unit_price_net' => (string) $line->price,
                 'discount_rate' => (string) $line->discount,
+                'vat_type_id' => $line->vat_type_id ? (int) $line->vat_type_id : null,
                 'vat_rate' => (string) $line->vat,
                 'line_total_net' => (string) $line->total,
                 'credited_quantity' => number_format((float) $line->creditNoteLines->sum('quantity'), 3, '.', ''),

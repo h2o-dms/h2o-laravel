@@ -38,6 +38,7 @@ class StoreQuoteRequest extends FormRequest
             'lines.*.quantity' => ['required', 'decimal:0,3', 'gt:0', 'max:999999.999'],
             'lines.*.unit_price_net' => ['required', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
             'lines.*.discount_rate' => ['required', 'decimal:0,2', 'between:0,100'],
+            'lines.*.vat_type_id' => ['nullable', 'integer', 'min:1'],
             'lines.*.vat_rate' => ['required', 'decimal:0,2', 'between:0,100'],
         ];
     }

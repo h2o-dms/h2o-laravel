@@ -6,7 +6,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface Supplier { id: number; name: string; email: string | null; phone: string | null }
-interface CostOption { id: number; name: string; default_amount: string; vat_rate: string; xero_code: string | null }
+interface CostOption { id: number; name: string; default_amount: string; vat_type_id: number | null; vat_rate: string; xero_code: string | null }
 interface VatRate { id: number; name: string; rate: string }
 interface Line { key: number; overhead_id: number | null; overhead_name: string; description: string; quantity: string; max_quantity: string | null; unit_amount_net: string; vat_type_id: number | null; vat_rate: string; credited_transaction_line_id: number | null }
 interface Prefill { credited_transaction_id: number; document: string; supplier_id: number; supplier_name: string; reference: string; lines: Omit<Line, 'key'>[] }
@@ -36,7 +36,7 @@ watch(supplierQuery, (value) => {
     timer = setTimeout(async () => { const response = await fetch(`${props.supplier_matches_url}?search=${encodeURIComponent(value.trim())}`, { headers: { Accept: 'application/json' } }); const data = await response.json() as { suppliers: Supplier[] }; suppliers.value = data.suppliers; supplierOpen.value = true; }, 250);
 });
 const chooseSupplier = (supplier: Supplier): void => { form.supplier_id = supplier.id; supplierQuery.value = supplier.name; selectedSupplierName.value = supplier.name; supplierOpen.value = false; };
-const chooseCost = (line: Line): void => { const cost = props.overhead_options.find((option) => option.id === Number(line.overhead_id)); if (!cost) return; line.overhead_name = cost.name; line.unit_amount_net = cost.default_amount || '0.00'; const vat = props.vat_rates.find((rate) => Number(rate.rate) === Number(cost.vat_rate)) ?? props.vat_rates[0]; line.vat_type_id = vat?.id ?? null; line.vat_rate = vat?.rate ?? '0.00'; };
+const chooseCost = (line: Line): void => { const cost = props.overhead_options.find((option) => option.id === Number(line.overhead_id)); if (!cost) return; line.overhead_name = cost.name; line.unit_amount_net = cost.default_amount || '0.00'; const vat = props.vat_rates.find((rate) => rate.id === Number(cost.vat_type_id)) ?? props.vat_rates.find((rate) => Number(rate.rate) === Number(cost.vat_rate)) ?? props.vat_rates[0]; line.vat_type_id = vat?.id ?? null; line.vat_rate = vat?.rate ?? '0.00'; };
 const chooseVat = (line: Line): void => { line.vat_rate = props.vat_rates.find((vat) => vat.id === Number(line.vat_type_id))?.rate ?? '0.00'; };
 const addLine = (): void => { form.lines.push(blankLine()); };
 const removeLine = (index: number): void => { if (form.lines.length > 1) form.lines.splice(index, 1); };

@@ -13,6 +13,7 @@ use App\Models\AppliedCost;
 use App\Models\Cost;
 use App\Models\Vehicle;
 use App\Sales\Financials\RecalculateVehicleSaleFinancials;
+use App\VatRates\VatRateType;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -153,6 +154,7 @@ final class AppliedCostController extends Controller
                 CostCategory::Overhead->value,
                 CostCategory::QuoteAddOn->value,
             ])
+            ->with('purchaseVatType')
             ->orderBy('category')
             ->orderBy('name')
             ->get()
@@ -162,7 +164,7 @@ final class AppliedCostController extends Controller
                 'category' => $cost->category_key->label(),
                 'default_amount' => $cost->default_amount,
                 'is_internal_warranty' => $cost->is_internal_warranty,
-                'vat_rate' => $cost->vat_rate,
+                'vat_rate' => $cost->vatRateFor(VatRateType::Purchases),
             ])
             ->all();
     }

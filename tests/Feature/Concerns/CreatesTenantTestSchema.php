@@ -842,7 +842,9 @@ trait CreatesTenantTestSchema
             $table->text('description');
             $table->decimal('default_amount', 10, 2);
             $table->decimal('vat_rate', 5, 2);
-            $table->foreignId('vat_type_id')->nullable();
+            $table->foreignId('purchase_vat_type_id')->nullable();
+            $table->foreignId('sales_vat_type_id')->nullable();
+            $table->foreignId('overhead_vat_type_id')->nullable();
             $table->string('xero_code')->nullable();
             $table->boolean('is_internal_warranty')->default(false);
             $table->timestamps();
@@ -860,6 +862,7 @@ trait CreatesTenantTestSchema
             $table->timestamp('date_applied')->nullable();
             $table->string('applied_by')->default('');
             $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->foreignId('vat_type_id')->nullable();
             $table->string('description_line')->nullable();
             $table->string('cost_name_snapshot')->nullable();
             $table->string('cost_category_key_snapshot', 35)->default('other');
