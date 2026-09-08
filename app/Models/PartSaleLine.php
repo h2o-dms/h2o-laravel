@@ -53,4 +53,9 @@ class PartSaleLine extends LegacyModel
     {
         return $this->partSale();
     }
+
+    public function vatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+    }
 }

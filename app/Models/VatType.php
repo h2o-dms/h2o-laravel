@@ -18,6 +18,8 @@ class VatType extends LegacyModel
     {
         return [
             'archived_at' => 'datetime',
+            'applies_to_vehicles' => 'boolean',
+            'cost_categories' => 'array',
             'include_in_tax_report' => 'boolean',
             'parts' => 'boolean',
             'rate' => 'decimal:2',
@@ -37,6 +39,11 @@ class VatType extends LegacyModel
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_user_id', 'id');
+    }
+
+    public function costs(): HasMany
+    {
+        return $this->hasMany(Cost::class, 'vat_type_id', 'id');
     }
 
     public function replacementOf(): BelongsTo
@@ -69,6 +76,36 @@ class VatType extends LegacyModel
         return $this->hasMany(OverheadTransactionLine::class, 'vat_type_id', 'id');
     }
 
+    public function jobCardLines(): HasMany
+    {
+        return $this->hasMany(JobCardLine::class, 'vat_type_id', 'id');
+    }
+
+    public function partPurchaseLines(): HasMany
+    {
+        return $this->hasMany(PartPurchaseLine::class, 'vat_type_id', 'id');
+    }
+
+    public function partRetailExtras(): HasMany
+    {
+        return $this->hasMany(PartExtra::class, 'retail_vat_type_id', 'id');
+    }
+
+    public function partSaleLines(): HasMany
+    {
+        return $this->hasMany(PartSaleLine::class, 'vat_type_id', 'id');
+    }
+
+    public function partServiceExtras(): HasMany
+    {
+        return $this->hasMany(PartExtra::class, 'service_vat_type_id', 'id');
+    }
+
+    public function quoteLines(): HasMany
+    {
+        return $this->hasMany(QuoteLine::class, 'vat_type_id', 'id');
+    }
+
     public function vehicles(): HasMany
     {
         return $this->hasMany(Vehicle::class, 'vat_type_id', 'id');
@@ -87,6 +124,13 @@ class VatType extends LegacyModel
     public function isInUse(): bool
     {
         return $this->vehicles()->exists()
+            || $this->costs()->exists()
+            || $this->partRetailExtras()->exists()
+            || $this->partServiceExtras()->exists()
+            || $this->partPurchaseLines()->exists()
+            || $this->partSaleLines()->exists()
+            || $this->jobCardLines()->exists()
+            || $this->quoteLines()->exists()
             || $this->saleExtras()->exists()
             || $this->saleCharges()->exists()
             || $this->saleFinancials()->exists()
@@ -101,6 +145,13 @@ class VatType extends LegacyModel
     public function usageCount(): int
     {
         return $this->vehicles()->count()
+            + $this->costs()->count()
+            + $this->partRetailExtras()->count()
+            + $this->partServiceExtras()->count()
+            + $this->partPurchaseLines()->count()
+            + $this->partSaleLines()->count()
+            + $this->jobCardLines()->count()
+            + $this->quoteLines()->count()
             + $this->saleExtras()->count()
             + $this->saleCharges()->count()
             + $this->saleFinancials()->count()
@@ -110,6 +161,13 @@ class VatType extends LegacyModel
     public function loadedUsageCount(): int
     {
         return (int) ($this->vehicles_count ?? 0)
+            + (int) ($this->costs_count ?? 0)
+            + (int) ($this->part_retail_extras_count ?? 0)
+            + (int) ($this->part_service_extras_count ?? 0)
+            + (int) ($this->part_purchase_lines_count ?? 0)
+            + (int) ($this->part_sale_lines_count ?? 0)
+            + (int) ($this->job_card_lines_count ?? 0)
+            + (int) ($this->quote_lines_count ?? 0)
             + (int) ($this->sale_extras_count ?? 0)
             + (int) ($this->sale_charges_count ?? 0)
             + (int) ($this->sale_financials_count ?? 0)

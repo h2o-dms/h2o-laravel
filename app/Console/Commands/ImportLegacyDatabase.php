@@ -71,6 +71,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer.dealerDashboardSettings' => 'dashboard_settings',
         'sys_dealer_conversations_users.userId' => 'user_id',
         'sys_dealer_costs.costInternalWarranty' => 'is_internal_warranty',
+        'sys_dealer_costs.costVatId' => 'legacy_vat_type_id',
         'sys_dealer_job_cards.jobClosedPipeline' => 'job_card_work_category_id',
         'sys_dealer_job_cards.jobPipeline' => 'job_card_pipeline_id',
         'sys_dealer_job_cards.jobType' => 'legacy_type_id',
@@ -90,8 +91,21 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_parts_sales.saleQuote' => 'is_quote',
         'sys_dealer_parts_sales.saleCreditedFrom' => 'legacy_credited_sale_id',
         'sys_dealer_parts_sales.saleType' => 'legacy_document_type',
+        'sys_dealer_parts_extras.extraRetailVatId' => 'legacy_retail_vat_type_id',
+        'sys_dealer_parts_extras.extraServiceVatId' => 'legacy_service_vat_type_id',
+        'sys_dealer_parts_purchases_lines.lineVatId' => 'legacy_vat_type_id',
+        'sys_dealer_parts_purchases_lines.lineVatRatePercent' => 'legacy_vat_rate_percent',
+        'sys_dealer_parts_sales_lines.lineVatId' => 'legacy_vat_type_id',
+        'sys_dealer_parts_sales_lines.lineVatRatePercent' => 'legacy_vat_rate_percent',
+        'sys_dealer_job_cards_lines.lineVatId' => 'legacy_vat_type_id',
+        'sys_dealer_overheads_transactions_lines.lineVatId' => 'legacy_vat_type_id',
+        'sys_dealer_quotes_lines.lineVatId' => 'legacy_vat_type_id',
         'sys_dealer_schedule_timelog.timeEvent' => 'job_card_id',
         'sys_dealer_vehicles.vehicleSalesperson' => 'salesperson_id',
+        'sys_dealer_vehicle_extras.extraImages' => 'images',
+        'sys_dealer_vat_types.vatCostCategories' => 'cost_categories',
+        'sys_dealer_vat_types.vatReplacedBy' => 'legacy_replaced_by_id',
+        'sys_dealer_vat_types.vatVehicles' => 'applies_to_vehicles',
     ];
 
     /** @var array<string, string> */
@@ -1090,6 +1104,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_part_sale_credit_links.php');
         $paths[] = $this->requiredMigrationPath('*_add_dashboard_settings_to_dealers.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_system_conversations.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_legacy_vat_references_and_vehicle_images.php');
 
         return $paths;
     }

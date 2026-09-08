@@ -28,4 +28,9 @@ class QuoteLine extends LegacyModel
     {
         return $this->belongsTo(Quote::class, 'quote_id', 'id');
     }
+
+    public function vatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+    }
 }

@@ -266,6 +266,7 @@ trait CreatesTenantTestSchema
         Schema::create('vehicle_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
             $table->string('image')->nullable();
+            $table->json('images')->nullable();
             $table->integer('year')->nullable();
             $table->string('colour')->default('');
             $table->string('engine')->default('');
@@ -378,6 +379,8 @@ trait CreatesTenantTestSchema
             $table->string('type')->default('purchases');
             $table->boolean('parts')->default(false);
             $table->string('parts_type')->nullable();
+            $table->json('cost_categories')->nullable();
+            $table->boolean('applies_to_vehicles')->default(false);
             $table->boolean('include_in_tax_report')->default(true);
             $table->foreignId('replacement_of_id')->nullable();
             $table->foreignId('created_by_user_id')->nullable();
@@ -529,6 +532,7 @@ trait CreatesTenantTestSchema
             $table->decimal('discount_rate', 5, 2)->default(0);
             $table->decimal('discount_amount', 14, 2)->default(0);
             $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->foreignId('vat_type_id')->nullable();
             $table->decimal('net_amount', 14, 2)->default(0);
             $table->decimal('vat_amount', 14, 2)->default(0);
             $table->decimal('gross_amount', 14, 2)->default(0);
@@ -825,6 +829,7 @@ trait CreatesTenantTestSchema
             $table->foreignId('item_id')->nullable();
             $table->string('item_type');
             $table->decimal('qty', 10, 3)->default(0);
+            $table->foreignId('vat_type_id')->nullable();
         });
 
         Schema::create('costs', function (Blueprint $table): void {
@@ -837,6 +842,7 @@ trait CreatesTenantTestSchema
             $table->text('description');
             $table->decimal('default_amount', 10, 2);
             $table->decimal('vat_rate', 5, 2);
+            $table->foreignId('vat_type_id')->nullable();
             $table->string('xero_code')->nullable();
             $table->boolean('is_internal_warranty')->default(false);
             $table->timestamps();
@@ -891,6 +897,8 @@ trait CreatesTenantTestSchema
             $table->decimal('price', 10, 2)->default(0);
             $table->decimal('retail_vat', 5, 2)->default(23);
             $table->decimal('service_vat', 5, 2)->default(13.5);
+            $table->foreignId('retail_vat_type_id')->nullable();
+            $table->foreignId('service_vat_type_id')->nullable();
             $table->json('custom')->nullable();
             $table->string('xero_p_code')->nullable();
             $table->string('xero_s_code')->nullable();
@@ -975,6 +983,7 @@ trait CreatesTenantTestSchema
             $table->decimal('qty', 12, 3);
             $table->decimal('unit_cost_net', 14, 2);
             $table->decimal('vat_rate', 5, 2);
+            $table->foreignId('vat_type_id')->nullable();
             $table->decimal('net_amount', 14, 2);
             $table->decimal('vat_amount', 14, 2);
             $table->decimal('gross_amount', 14, 2);
@@ -1027,6 +1036,7 @@ trait CreatesTenantTestSchema
             $table->decimal('discount_rate', 5, 2)->default(0);
             $table->decimal('discount_amount', 14, 2)->default(0);
             $table->decimal('vat_rate', 5, 2)->default(0);
+            $table->foreignId('vat_type_id')->nullable();
             $table->decimal('net_amount', 14, 2)->default(0);
             $table->decimal('vat_amount', 14, 2)->default(0);
             $table->decimal('gross_amount', 14, 2)->default(0);

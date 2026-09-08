@@ -17,6 +17,8 @@ interface VatRate {
     rate: string;
     parts: boolean;
     parts_type: string | null;
+    cost_categories: string[];
+    applies_to_vehicles: boolean;
     include_in_tax_report: boolean;
     status: 'active' | 'archived';
     usage_count: number;
@@ -30,6 +32,8 @@ interface VatRateFormData {
     rate: string;
     parts: boolean;
     parts_type: string;
+    cost_categories: string[];
+    applies_to_vehicles: boolean;
     include_in_tax_report: boolean;
     replacement_of_id: number | null;
 }
@@ -40,6 +44,7 @@ const props = defineProps<{
     replacement_source: { id: number; name: string } | null;
     types: SelectOption[];
     schemes: SelectOption[];
+    cost_categories: SelectOption[];
     action: string;
     actions: {
         can_update?: boolean;
@@ -56,6 +61,8 @@ const form = useForm<VatRateFormData>({
     rate: props.vat_rate?.rate ?? '23.00',
     parts: props.vat_rate?.parts ?? false,
     parts_type: props.vat_rate?.parts_type ?? '',
+    cost_categories: props.vat_rate?.cost_categories ?? [],
+    applies_to_vehicles: props.vat_rate?.applies_to_vehicles ?? false,
     include_in_tax_report: props.vat_rate?.include_in_tax_report ?? true,
     replacement_of_id: props.replacement_source?.id ?? null,
 });
@@ -200,6 +207,25 @@ const restoreVatRate = (): void => {
                             </label>
                         </div>
                         <div v-if="form.errors.parts_type" class="mt-1 text-sm text-red-600">{{ form.errors.parts_type }}</div>
+                    </div>
+
+                    <div class="rounded-md border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
+                        <label class="flex items-start gap-3" :class="canSave ? 'cursor-pointer' : 'opacity-60'">
+                            <input v-model="form.applies_to_vehicles" type="checkbox" :disabled="!canSave" class="mt-0.5 size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
+                            <span><span class="block text-sm font-bold text-slate-800">Available for vehicles</span><span class="mt-0.5 block text-xs text-slate-500">Makes this VAT configuration selectable for vehicle purchases and sales.</span></span>
+                        </label>
+                        <div v-if="form.errors.applies_to_vehicles" class="mt-1 text-sm text-red-600">{{ form.errors.applies_to_vehicles }}</div>
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <span class="mb-2 block text-sm font-semibold text-slate-700">Available cost categories</span>
+                        <div class="grid gap-2 sm:grid-cols-2">
+                            <label v-for="category in cost_categories" :key="category.value" class="flex items-center gap-2 rounded-md border border-slate-200 px-3 py-2.5 text-sm font-semibold text-slate-700 has-[:checked]:border-h2o-500 has-[:checked]:bg-h2o-50 has-[:checked]:text-h2o-900" :class="canSave ? 'cursor-pointer' : 'opacity-60'">
+                                <input v-model="form.cost_categories" type="checkbox" :value="category.value" :disabled="!canSave" class="size-4 rounded border-slate-300 text-h2o-800 focus:ring-h2o-500">
+                                {{ category.label }}
+                            </label>
+                        </div>
+                        <div v-if="form.errors.cost_categories" class="mt-1 text-sm text-red-600">{{ form.errors.cost_categories }}</div>
                     </div>
 
                     <div class="sm:col-span-2 rounded-md border border-slate-200 bg-slate-50 p-4">

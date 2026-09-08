@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Costs\CostCategory;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VatRates\StoreVatRateRequest;
 use App\Http\Requests\VatRates\UpdateVatRateRequest;
@@ -187,6 +188,7 @@ final class VatRateController extends Controller
             ] : null,
             'types' => VatRateType::options(),
             'schemes' => VatRateScheme::options(),
+            'cost_categories' => CostCategory::options(),
             'action' => $vatRate
                 ? route('app.vat-rates.update', $vatRate)
                 : route('app.vat-rates.store'),

@@ -44,4 +44,9 @@ class JobCardLine extends LegacyModel
     {
         return $this->hasMany(JobCardCreditNoteLine::class);
     }
+
+    public function vatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+    }
 }

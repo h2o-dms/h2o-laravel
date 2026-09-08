@@ -43,4 +43,9 @@ class Cost extends LegacyModel
     {
         return $this->hasMany(OverheadTransactionLine::class, 'overhead_id', 'id');
     }
+
+    public function vatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'vat_type_id', 'id');
+    }
 }

@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-08-27T13:19:13.387487Z",
+    "generated_at": "2026-09-08T09:15:41.875986Z",
     "source_database": "cinch_local",
     "target_database": "h2o",
     "tables": [
@@ -289,6 +289,7 @@
                 "costDescription": "description",
                 "costDefaultAmount": "default_amount",
                 "costVATRate": "vat_rate",
+                "costVatId": "legacy_vat_type_id",
                 "costXeroCode": "xero_code",
                 "costInternalWarranty": "is_internal_warranty"
             },
@@ -324,6 +325,31 @@
                 "customRequired": "required"
             },
             "auto_increment_column": "customId"
+        },
+        {
+            "source_table": "sys_dealer_emails",
+            "target_table": "emails",
+            "rows": 0,
+            "primary_key": "emailId",
+            "columns": {
+                "emailId": "id",
+                "emailDealer": "dealer_id",
+                "emailPerson": "person",
+                "emailPersonType": "person_type",
+                "emailTo": "to",
+                "emailToName": "to_name",
+                "emailReplyTo": "reply_to",
+                "emailCC": "c_c",
+                "emailSubject": "subject",
+                "emailContent": "content",
+                "emailStatus": "status",
+                "emailSendAt": "send_at",
+                "emailSentAt": "sent_at",
+                "emailCreatedAt": "created_at",
+                "emailUnique": "unique",
+                "emailAttachment": "attachment"
+            },
+            "auto_increment_column": "emailId"
         },
         {
             "source_table": "sys_dealer_email_templates",
@@ -489,6 +515,7 @@
                 "lineQTY": "qty",
                 "linePrice": "price",
                 "lineVAT": "vat",
+                "lineVatId": "legacy_vat_type_id",
                 "lineDiscount": "discount",
                 "lineTotal": "total",
                 "lineJobcard": "job_card_id",
@@ -831,6 +858,7 @@
                 "lineOverhead": "overhead_id",
                 "lineAmount": "amount",
                 "lineVATRate": "vat_rate",
+                "lineVatId": "legacy_vat_type_id",
                 "lineTotal": "total",
                 "lineXeroCode": "xero_code"
             },
@@ -882,6 +910,8 @@
                 "extraPrice": "price",
                 "extraRetailVAT": "retail_vat",
                 "extraServiceVAT": "service_vat",
+                "extraRetailVatId": "legacy_retail_vat_type_id",
+                "extraServiceVatId": "legacy_service_vat_type_id",
                 "extraCustom": "custom",
                 "extraXeroPCode": "xero_p_code",
                 "extraXeroSCode": "xero_s_code",
@@ -928,7 +958,9 @@
                 "lineTotal": "total",
                 "lineAdditionalDescription": "additional_description",
                 "lineXeroCode": "xero_code",
-                "lineVAT": "vat"
+                "lineVAT": "vat",
+                "lineVatId": "legacy_vat_type_id",
+                "lineVatRatePercent": "legacy_vat_rate_percent"
             },
             "auto_increment_column": "lineId"
         },
@@ -968,6 +1000,8 @@
                 "lineQTY": "qty",
                 "linePrice": "price",
                 "lineVAT": "vat",
+                "lineVatId": "legacy_vat_type_id",
+                "lineVatRatePercent": "legacy_vat_rate_percent",
                 "lineTotal": "total",
                 "lineDescription": "description",
                 "linePartCode": "part_code",
@@ -1042,6 +1076,7 @@
                 "lineQTY": "qty",
                 "linePrice": "price",
                 "lineVAT": "vat",
+                "lineVatId": "legacy_vat_type_id",
                 "lineDiscount": "discount",
                 "lineTotal": "total",
                 "lineQuote": "quote_id",
@@ -1289,10 +1324,13 @@
                 "vatName": "name",
                 "vatRate": "rate",
                 "vatStatus": "status",
+                "vatReplacedBy": "legacy_replaced_by_id",
                 "vatScheme": "scheme",
                 "vatType": "type",
                 "vatParts": "parts",
                 "vatPartsType": "parts_type",
+                "vatCostCategories": "cost_categories",
+                "vatVehicles": "applies_to_vehicles",
                 "vatIncludeInTaxReport": "include_in_tax_report"
             },
             "auto_increment_column": "vatId"
@@ -1400,7 +1438,8 @@
                 "extraTransmission": "transmission",
                 "extraVehicleAPI": "vehicle_api",
                 "extraXeroTracking": "xero_tracking",
-                "extraExcitingFeatures": "exciting_features"
+                "extraExcitingFeatures": "exciting_features",
+                "extraImages": "images"
             },
             "auto_increment_column": "extraId"
         },

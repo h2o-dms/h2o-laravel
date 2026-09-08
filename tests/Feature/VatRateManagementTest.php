@@ -89,6 +89,8 @@ class VatRateManagementTest extends TestCase
         self::assertSame('Margin Vehicle Sales', $vatRate->name);
         self::assertSame('0.00', $vatRate->rate);
         self::assertFalse($vatRate->parts);
+        self::assertSame(['reconditioning', 'warranty'], $vatRate->cost_categories);
+        self::assertTrue($vatRate->applies_to_vehicles);
         self::assertTrue($vatRate->include_in_tax_report);
         self::assertSame($administrator->id, $vatRate->created_by_user_id);
     }
@@ -229,6 +231,8 @@ class VatRateManagementTest extends TestCase
             'type' => 'purchases',
             'parts' => false,
             'parts_type' => null,
+            'cost_categories' => [],
+            'applies_to_vehicles' => false,
             'include_in_tax_report' => true,
             ...$attributes,
         ]);
@@ -252,6 +256,8 @@ class VatRateManagementTest extends TestCase
             'rate' => '23.00',
             'parts' => false,
             'parts_type' => '',
+            'cost_categories' => ['reconditioning', 'warranty'],
+            'applies_to_vehicles' => true,
             'include_in_tax_report' => true,
             'replacement_of_id' => null,
         ];

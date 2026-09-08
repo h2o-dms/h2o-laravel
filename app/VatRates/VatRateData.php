@@ -22,6 +22,8 @@ final class VatRateData
             'rate' => $vatRate->rate,
             'parts' => (bool) $vatRate->parts,
             'parts_type' => $vatRate->parts_type,
+            'cost_categories' => $vatRate->cost_categories ?? [],
+            'applies_to_vehicles' => (bool) $vatRate->applies_to_vehicles,
             'parts_label' => $vatRate->parts
                 ? match ($vatRate->parts_type) {
                     'service' => 'Job Cards',
@@ -51,6 +53,8 @@ final class VatRateData
             'rate' => $vatRate->rate,
             'parts' => (bool) $vatRate->parts,
             'parts_type' => $vatRate->parts_type,
+            'cost_categories' => $vatRate->cost_categories ?? [],
+            'applies_to_vehicles' => (bool) $vatRate->applies_to_vehicles,
             'include_in_tax_report' => (bool) $vatRate->include_in_tax_report,
             'status' => $vatRate->status === 'active' ? 'active' : 'archived',
             'usage_count' => $usageCount,

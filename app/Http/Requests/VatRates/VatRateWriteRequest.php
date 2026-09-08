@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\VatRates;
 
+use App\Costs\CostCategory;
 use App\Models\VatType;
 use App\VatRates\VatRateScheme;
 use App\VatRates\VatRateType;
@@ -18,6 +19,10 @@ abstract class VatRateWriteRequest extends FormRequest
             'type' => mb_strtolower(trim((string) $this->input('type'))),
             'scheme' => mb_strtolower(trim((string) $this->input('scheme'))),
             'parts_type' => mb_strtolower(trim((string) $this->input('parts_type'))),
+            'cost_categories' => array_values(array_unique(array_filter(
+                (array) $this->input('cost_categories', []),
+                static fn (mixed $category): bool => is_string($category) && $category !== '',
+            ))),
         ]);
     }
 
@@ -32,6 +37,9 @@ abstract class VatRateWriteRequest extends FormRequest
             'rate' => ['required', 'decimal:0,2', 'min:0', 'max:100'],
             'parts' => ['required', 'boolean'],
             'parts_type' => ['nullable', 'required_if:parts,true,1', 'in:retail,service'],
+            'cost_categories' => ['present', 'array'],
+            'cost_categories.*' => [Rule::enum(CostCategory::class)],
+            'applies_to_vehicles' => ['required', 'boolean'],
             'include_in_tax_report' => ['required', 'boolean'],
             'replacement_of_id' => [
                 'nullable',
@@ -81,6 +89,8 @@ abstract class VatRateWriteRequest extends FormRequest
             'rate' => $data['scheme'] === VatRateScheme::Margin->value ? '0.00' : $data['rate'],
             'parts' => $parts,
             'parts_type' => $parts ? $data['parts_type'] : null,
+            'cost_categories' => array_values($data['cost_categories']),
+            'applies_to_vehicles' => (bool) $data['applies_to_vehicles'],
             'include_in_tax_report' => (bool) $data['include_in_tax_report'],
         ];
     }

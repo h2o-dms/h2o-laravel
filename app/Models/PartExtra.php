@@ -26,4 +26,14 @@ class PartExtra extends LegacyModel
     {
         return $this->belongsTo(Part::class, 'id', 'id');
     }
+
+    public function retailVatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'retail_vat_type_id', 'id');
+    }
+
+    public function serviceVatType(): BelongsTo
+    {
+        return $this->belongsTo(VatType::class, 'service_vat_type_id', 'id');
+    }
 }

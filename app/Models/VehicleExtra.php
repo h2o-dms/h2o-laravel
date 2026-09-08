@@ -17,6 +17,7 @@ class VehicleExtra extends LegacyModel
             'finance_option_api' => 'array',
             'first_reg' => 'datetime',
             'import_data' => 'array',
+            'images' => 'array',
             'last_check' => 'date',
             'nct_expiry' => 'datetime',
             'stock_provision' => 'decimal:2',
