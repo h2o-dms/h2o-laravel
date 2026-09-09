@@ -13,6 +13,7 @@ const corsOrigins = (process.env.VITE_CORS_ORIGINS ?? '')
     .filter(Boolean);
 
 export default defineConfig({
+    cacheDir: process.env.VITE_CACHE_DIR ?? 'node_modules/.vite',
     plugins: [
         laravel({
             input: ['resources/css/app.css', 'resources/js/app.ts'],

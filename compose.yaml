@@ -120,6 +120,7 @@ services:
     environment:
       VITE_HOST: 0.0.0.0
       VITE_PORT: 5173
+      VITE_CACHE_DIR: /tmp/vite-cache
       VITE_ORIGIN: http://${DOCKER_APP_HOST:-localhost}:${DOCKER_APP_PORT:-8081}
       VITE_CORS_ORIGINS: http://localhost:${DOCKER_APP_PORT:-8081},http://127.0.0.1:${DOCKER_APP_PORT:-8081},http://${DOCKER_APP_HOST:-localhost}:${DOCKER_APP_PORT:-8081}
       VITE_HMR_HOST: ${DOCKER_APP_HOST:-localhost}
