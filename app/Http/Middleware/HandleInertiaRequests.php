@@ -24,6 +24,7 @@ use App\Models\Reminder;
 use App\Models\Sale;
 use App\Models\SavedView;
 use App\Models\ScheduleEntry;
+use App\Models\Target;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
@@ -214,6 +215,9 @@ class HandleInertiaRequests extends Middleware
                         && $user
                         && $dealer
                         && $user->can('view', $dealer),
+                    'manage_targets' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Target::class),
                     'view_reminders' => $area === 'app' && $user && $user->can('viewAny', Reminder::class),
                     'use_chat' => $area === 'app' && $user && $user->can('viewAny', Conversation::class),
                 ],

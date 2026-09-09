@@ -37,6 +37,7 @@ use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
 use App\Http\Controllers\App\SoldStockController;
 use App\Http\Controllers\App\StockListController;
+use App\Http\Controllers\App\TargetController;
 use App\Http\Controllers\App\TechnicianHoursController;
 use App\Http\Controllers\App\TechnicianJobCardController;
 use App\Http\Controllers\App\TechnicianJobCardTimerController;
@@ -386,6 +387,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('overhead')
         ->whereNumber('document')
         ->name('overheads.documents.destroy');
+
+    Route::get('/manage/targets', [TargetController::class, 'index'])->name('targets.index');
+    Route::put('/manage/targets', [TargetController::class, 'update'])->name('targets.update');
 
     Route::get('/manage/users', [UserController::class, 'index'])->name('users.index');
     Route::get('/manage/users/create', [UserController::class, 'create'])->name('users.create');

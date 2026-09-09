@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Target extends LegacyModel
 {
+    use BelongsToDealer;
+
     protected $table = 'targets';
 
     protected $guarded = ['user_dimension_key'];
