@@ -41,6 +41,7 @@ const creditForm = useForm({
 });
 const creditTotal = computed(() => creditForm.lines.reduce((total, line) => total + Number(line.gross_amount || 0), 0));
 const cancellationForm = useForm({ reason: '' });
+const cancellationError = (key: string): string | undefined => (cancellationForm.errors as Record<string, string | undefined>)[key];
 const money = (value: number): string => new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
@@ -215,7 +216,7 @@ const submitCancellation = (): void => {
                     <label class="h2o-label">Cancellation reason</label>
                     <textarea v-model="cancellationForm.reason" required maxlength="1000" rows="4" class="h2o-field mt-1 w-full"></textarea>
                     <span v-if="cancellationForm.errors.reason" class="h2o-error">{{ cancellationForm.errors.reason }}</span>
-                    <span v-if="cancellationForm.errors.sale" class="h2o-error">{{ cancellationForm.errors.sale }}</span>
+                    <span v-if="cancellationError('sale')" class="h2o-error">{{ cancellationError('sale') }}</span>
                 </div>
                 <div class="flex justify-end gap-2 border-t bg-slate-50 px-5 py-4">
                     <button type="button" class="h2o-button-secondary" @click="cancellationOpen = false">Keep sale</button>

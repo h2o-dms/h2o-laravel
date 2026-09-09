@@ -271,6 +271,7 @@ const supplierCreditForm = useForm({
     supplier_reference: '',
     reason: '',
 });
+const supplierCreditError = (key: string): string | undefined => (supplierCreditForm.errors as Record<string, string | undefined>)[key];
 const selectedAppliedCost = ref<AppliedCost | null>(null);
 const reverseCostForm = useForm({ reason: '' });
 const noteForm = useForm({ content: '' });
@@ -1213,7 +1214,7 @@ const hideBrokenImage = (event: Event): void => {
                     <label for="supplier-credit-reason" class="h2o-label">Reason *</label>
                     <textarea id="supplier-credit-reason" v-model="supplierCreditForm.reason" rows="3" maxlength="1000" required class="h2o-field mt-1 w-full resize-y"></textarea>
                     <span v-if="supplierCreditForm.errors.reason" class="h2o-error">{{ supplierCreditForm.errors.reason }}</span>
-                    <span v-if="supplierCreditForm.errors.vehicle" class="h2o-error">{{ supplierCreditForm.errors.vehicle }}</span>
+                    <span v-if="supplierCreditError('vehicle')" class="h2o-error">{{ supplierCreditError('vehicle') }}</span>
                 </div>
             </div>
         </ConfirmDialog>
