@@ -1,0 +1,417 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Analytics\DateRange;
+use App\Analytics\ProfitLossStatement;
+use App\Automations\AutomationRunner;
+use App\Models\Automation;
+use App\Models\Contact;
+use App\Models\Cost;
+use App\Models\Dealer;
+use App\Models\JobCard;
+use App\Models\JobCardTemplate;
+use App\Models\Report;
+use App\Models\User;
+use App\Models\Vehicle;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Feature\Concerns\CreatesTenantTestSchema;
+use Tests\TestCase;
+
+class AnalyticsReportingAutomationTest extends TestCase
+{
+    use CreatesTenantTestSchema;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->createTenantTestSchema();
+        $this->createAnalyticsSchema();
+    }
+
+    public function test_report_can_be_created_and_run_for_the_current_dealer(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        Contact::query()->create([
+            'dealer_id' => $dealer->id,
+            'kind' => 'person',
+            'first_name' => 'Ava',
+            'last_name' => 'Murphy',
+            'email' => 'ava@example.test',
+            'phone_number' => '0710000000',
+            'mobile' => '0870000000',
+            'status' => 'contact',
+            'type' => 'customer',
+            'created_date' => '2026-01-10 10:00:00',
+        ]);
+
+        $this->actingAs($user)->post(route('app.reports.store'), [
+            'title' => 'Active customers',
+            'description' => 'Customer contact details.',
+            'section' => 'contacts',
+            'status' => 'active',
+            'fields' => ['first_name', 'last_name', 'email'],
+            'rules' => [],
+            'share' => [],
+        ])->assertSessionHasNoErrors();
+
+        $report = Report::query()->sole();
+
+        $this->actingAs($user)->get(route('app.reports.show', $report))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Reports/Show')
+                ->where('report.title', 'Active customers')
+                ->where('result.rows.total', 1)
+                ->where('result.rows.data.0.first_name', 'Ava')
+                ->where('result.rows.data.0.email', 'ava@example.test'));
+    }
+
+    public function test_shared_report_permissions_and_financial_reporting_roles_are_enforced(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $owner = $this->dealerUser($dealer, 'sales executive');
+        $shared = $this->dealerUser($dealer, 'service advisor');
+        $unshared = $this->dealerUser($dealer, 'sales manager');
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $report = Report::query()->create([
+            'dealer_id' => $dealer->id,
+            'title' => 'Shared contacts',
+            'section' => 'contacts',
+            'created_date' => now('UTC'),
+            'created_by' => $owner->name,
+            'created_by_user_id' => $owner->id,
+            'status' => 'active',
+            'fields' => ['first_name'],
+            'rules' => [],
+            'share' => [$shared->id],
+        ]);
+
+        $this->actingAs($shared)->get(route('app.reports.show', $report))->assertOk();
+        $this->actingAs($unshared)->get(route('app.reports.show', $report))->assertForbidden();
+        $this->actingAs($accounts)->get(route('app.profit-loss.index'))->assertOk();
+        $this->actingAs($administrator)->get(route('app.profit-loss.index'))->assertOk();
+        $this->actingAs($unshared)->get(route('app.profit-loss.index'))->assertForbidden();
+    }
+
+    public function test_administrator_can_create_a_dealer_scoped_stock_automation(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $cost = Cost::query()->create([
+            'dealer_id' => $dealer->id,
+            'category' => 'Preparation',
+            'category_key' => 'reconditioning',
+            'status' => 'active',
+            'name' => 'Valeting',
+            'description' => 'Vehicle valet',
+            'default_amount' => 100,
+            'vat_rate' => 23,
+        ]);
+
+        $this->actingAs($administrator)->post(route('app.automations.store'), [
+            'title' => 'Prepare high value stock',
+            'section' => 'stock',
+            'status' => 'active',
+            'rules' => [[
+                'title' => 'Purchase Price',
+                'option' => '>=',
+                'value' => '25000',
+                'condition' => 'and',
+            ]],
+            'actions' => [[
+                'title' => 'Add Cost',
+                'value' => (string) $cost->id,
+                'timing' => '',
+            ]],
+        ])->assertSessionHasNoErrors();
+
+        $automation = Automation::query()->sole();
+        self::assertSame($dealer->id, $automation->dealer_id);
+        self::assertSame($administrator->id, $automation->created_by_user_id);
+        self::assertSame('25000', $automation->rules[0]['value']);
+        self::assertSame((string) $cost->id, $automation->actions[0]['value']);
+    }
+
+    public function test_stock_automation_creates_a_job_card_with_the_default_pipeline(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $pipelineId = DB::table('job_card_pipelines')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'name' => 'Preparation',
+            'status' => 'active',
+            'is_default' => true,
+        ]);
+        DB::table('job_card_work_categories')->insert([
+            'name' => 'Internal Work',
+            'status' => 'active',
+            'job_status' => 'active',
+            'mandatory' => true,
+        ]);
+        $template = JobCardTemplate::query()->create([
+            'dealer_id' => $dealer->id,
+            'title' => 'Stock preparation',
+            'status' => 'active',
+            'lines' => '[]',
+            'faults' => '[]',
+        ]);
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'registration' => '261-D-1000',
+            'chassis' => 'TESTVIN1000',
+            'make_name' => 'Toyota',
+            'model_name' => 'Corolla',
+            'status' => 'stock',
+            'purchase_price' => 25000,
+            'date_bought' => '2026-09-01 10:00:00',
+            'created_date' => '2026-09-01 10:00:00',
+        ]);
+        $vehicle->extra()->create([
+            'fuel' => 'Hybrid',
+            'odometer' => 100,
+            'odometer_type' => 'km',
+        ]);
+        Automation::query()->create([
+            'dealer_id' => $dealer->id,
+            'created_by_user_id' => $administrator->id,
+            'section' => 'stock',
+            'title' => 'Create preparation job',
+            'status' => 'active',
+            'rules' => [],
+            'actions' => [[
+                'title' => 'Add Job Card',
+                'value' => (string) $template->id,
+                'timing' => '',
+            ]],
+        ]);
+
+        $result = app(AutomationRunner::class)->vehicleCreated($vehicle, $administrator);
+
+        self::assertSame('completed', $result[0]['status']);
+        $jobCard = JobCard::query()->sole();
+        self::assertSame($pipelineId, $jobCard->job_card_pipeline_id);
+        self::assertSame($vehicle->id, $jobCard->vehicle_id);
+        self::assertSame('Automation: Create preparation job', $jobCard->created_by);
+        self::assertDatabaseHas('job_cards_extras', ['id' => $jobCard->id, 'odometer' => 100]);
+    }
+
+    public function test_stock_automation_rolls_back_earlier_actions_when_a_later_action_fails(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        DB::table('job_card_pipelines')->insert([
+            'dealer_id' => $dealer->id,
+            'name' => 'Preparation',
+            'status' => 'active',
+            'is_default' => true,
+        ]);
+        DB::table('job_card_work_categories')->insert([
+            'name' => 'Internal Work',
+            'status' => 'active',
+            'job_status' => 'active',
+            'mandatory' => true,
+        ]);
+        $template = JobCardTemplate::query()->create([
+            'dealer_id' => $dealer->id,
+            'title' => 'Stock preparation',
+            'status' => 'active',
+            'lines' => '[]',
+            'faults' => '[]',
+        ]);
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'registration' => '261-D-2000',
+            'chassis' => 'TESTVIN2000',
+            'make_name' => 'Toyota',
+            'model_name' => 'Yaris',
+            'status' => 'stock',
+            'purchase_price' => 18000,
+            'date_bought' => '2026-09-01 10:00:00',
+            'created_date' => '2026-09-01 10:00:00',
+        ]);
+        Automation::query()->create([
+            'dealer_id' => $dealer->id,
+            'created_by_user_id' => $administrator->id,
+            'section' => 'stock',
+            'title' => 'Invalid legacy sequence',
+            'status' => 'active',
+            'rules' => [],
+            'actions' => [
+                ['title' => 'Add Job Card', 'value' => (string) $template->id, 'timing' => ''],
+                ['title' => 'Unknown Legacy Action', 'value' => '1', 'timing' => ''],
+            ],
+        ]);
+        Log::spy();
+
+        $result = app(AutomationRunner::class)->vehicleCreated($vehicle, $administrator);
+
+        self::assertSame('failed', $result[0]['status']);
+        self::assertDatabaseCount('job_cards', 0);
+        self::assertDatabaseHas('automation_runs', ['status' => 'failed']);
+    }
+
+    public function test_profit_and_loss_applies_job_card_credits_to_the_original_line_type(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'service manager');
+        $categoryId = DB::table('job_card_work_categories')->insertGetId([
+            'name' => 'Retail Work',
+            'status' => 'active',
+            'job_status' => 'closed',
+            'mandatory' => false,
+        ]);
+        $jobCardId = DB::table('job_cards')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'contact_id' => 1,
+            'date' => '2026-02-01 10:00:00',
+            'closure_document_date' => '2026-02-10',
+            'job_card_work_category_id' => $categoryId,
+            'number' => 10,
+            'status' => 'closed',
+        ]);
+        $labourLineId = DB::table('job_cards_lines')->insertGetId([
+            'job_card_id' => $jobCardId,
+            'item_type' => 'cost',
+            'qty' => 1,
+            'total' => 100,
+            'net_amount_snapshot' => 100,
+            'description' => 'Labour',
+        ]);
+        $partLineId = DB::table('job_cards_lines')->insertGetId([
+            'job_card_id' => $jobCardId,
+            'item_type' => 'part',
+            'qty' => 2,
+            'total' => 100,
+            'net_amount_snapshot' => 100,
+            'unit_cost_net_snapshot' => 20,
+            'description' => 'Parts',
+        ]);
+        $creditId = DB::table('job_card_credit_notes')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'job_card_id' => $jobCardId,
+            'number' => 1,
+            'document_date' => '2026-02-15',
+            'reason' => 'Partial correction',
+            'net_total' => 65,
+            'vat_total' => 0,
+            'gross_total' => 65,
+            'posted_at' => '2026-02-15 12:00:00',
+            'posted_by_user_id' => $user->id,
+        ]);
+        DB::table('job_card_credit_note_lines')->insert([
+            [
+                'job_card_credit_note_id' => $creditId,
+                'job_card_line_id' => $labourLineId,
+                'quantity' => 0.25,
+                'net_amount' => 25,
+                'vat_amount' => 0,
+                'gross_amount' => 25,
+                'return_to_stock' => false,
+            ],
+            [
+                'job_card_credit_note_id' => $creditId,
+                'job_card_line_id' => $partLineId,
+                'quantity' => 1,
+                'net_amount' => 40,
+                'vat_amount' => 0,
+                'gross_amount' => 40,
+                'return_to_stock' => true,
+            ],
+        ]);
+
+        $statement = app(ProfitLossStatement::class)->build(
+            $dealer->id,
+            DateRange::make('2026-02-01', '2026-02-28'),
+        );
+        $income = collect($statement['sections'])->firstWhere('key', 'income')['rows'];
+        $costs = collect($statement['sections'])->firstWhere('key', 'cost_of_sales')['rows'];
+
+        self::assertSame(75.0, (float) collect($income)->firstWhere('label', 'Workshop labour')['total']);
+        self::assertSame(60.0, (float) collect($income)->firstWhere('label', 'Workshop parts')['total']);
+        self::assertSame(-20.0, (float) collect($costs)->firstWhere('label', 'Workshop parts at acquisition cost')['total']);
+    }
+
+    private function createAnalyticsSchema(): void
+    {
+        Schema::create('job_cards_templates', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('title');
+            $table->string('status')->default('active');
+            $table->json('lines')->nullable();
+            $table->json('faults')->nullable();
+        });
+        Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->id();
+            $table->string('name');
+            $table->string('status')->default('active');
+            $table->string('job_status')->default('active');
+            $table->boolean('mandatory')->default(false);
+        });
+        Schema::table('job_cards', function (Blueprint $table): void {
+            $table->foreignId('job_card_work_category_id')->nullable();
+            $table->date('closure_document_date')->nullable();
+            $table->integer('legacy_type_id')->nullable();
+            $table->string('vehicle_make')->nullable();
+            $table->string('vehicle_trim')->nullable();
+            $table->string('vehicle_model')->nullable();
+            $table->string('vehicle_vin')->nullable();
+            $table->string('vehicle_engine')->nullable();
+            $table->string('vehicle_fuel')->nullable();
+            $table->date('date_first_reg')->nullable();
+            $table->boolean('archived')->default(false);
+        });
+        Schema::table('job_cards_lines', function (Blueprint $table): void {
+            $table->string('description')->nullable();
+            $table->string('additional_description')->nullable();
+            $table->decimal('price', 14, 2)->default(0);
+            $table->decimal('vat', 5, 2)->default(0);
+            $table->decimal('discount', 5, 2)->default(0);
+            $table->decimal('total', 14, 2)->default(0);
+            $table->string('code')->default('');
+            $table->boolean('processed')->default(false);
+            $table->integer('order')->default(0);
+            $table->decimal('net_amount_snapshot', 14, 2)->nullable();
+            $table->decimal('unit_cost_net_snapshot', 14, 2)->nullable();
+        });
+        Schema::create('job_cards_extras', function (Blueprint $table): void {
+            $table->foreignId('id')->primary();
+            $table->foreignId('technician_id')->default(0);
+            $table->integer('odometer')->nullable();
+            $table->string('odometer_type')->nullable();
+            $table->text('instructions')->nullable();
+            $table->text('files')->default('[]');
+        });
+        Schema::create('job_cards_faults', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            $table->text('description');
+        });
+        Schema::create('job_cards_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            $table->foreignId('dealer_id');
+            $table->string('user')->nullable();
+            $table->string('event');
+            $table->timestamp('date');
+            $table->text('new_data')->nullable();
+            $table->text('updated_data')->nullable();
+        });
+    }
+
+    private function dealerUser(Dealer $dealer, string $accessLevel): User
+    {
+        return User::factory()->forDealer($dealer)->create([
+            'permissions' => $accessLevel,
+            'type' => $accessLevel,
+        ]);
+    }
+}

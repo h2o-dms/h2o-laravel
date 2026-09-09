@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Automations\AutomationRunner;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
@@ -107,8 +108,11 @@ class VehicleController extends Controller
         ]);
     }
 
-    public function store(StoreVehicleRequest $request, DealerContext $dealerContext): RedirectResponse
-    {
+    public function store(
+        StoreVehicleRequest $request,
+        DealerContext $dealerContext,
+        AutomationRunner $automations,
+    ): RedirectResponse {
         $vehicle = DB::transaction(function () use ($request, $dealerContext): Vehicle {
             Dealer::query()->whereKey($dealerContext->id())->lockForUpdate()->firstOrFail();
 
@@ -143,6 +147,8 @@ class VehicleController extends Controller
 
             return $vehicle;
         }, 3);
+
+        $automations->vehicleCreated($vehicle, $request->user());
 
         return redirect()
             ->route('app.vehicles.show', $vehicle)

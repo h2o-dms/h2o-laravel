@@ -56,6 +56,10 @@ export interface AuthProps {
         manage_email_templates: boolean;
         manage_dealer_info: boolean;
         manage_targets: boolean;
+        view_reports: boolean;
+        view_profit_loss: boolean;
+        view_performance_dashboard: boolean;
+        manage_automations: boolean;
         view_reminders: boolean;
         use_chat: boolean;
     };

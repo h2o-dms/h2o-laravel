@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
 use App\Http\Controllers\App\AppliedCostController;
+use App\Http\Controllers\App\AutomationController;
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\ConversationAttachmentController;
 use App\Http\Controllers\App\ConversationController;
@@ -28,11 +29,14 @@ use App\Http\Controllers\App\PartController;
 use App\Http\Controllers\App\PartPurchaseController;
 use App\Http\Controllers\App\PartSaleController;
 use App\Http\Controllers\App\PaymentPartnerController;
+use App\Http\Controllers\App\PerformanceDashboardController;
 use App\Http\Controllers\App\ProfileController;
+use App\Http\Controllers\App\ProfitLossController;
 use App\Http\Controllers\App\QuoteController;
 use App\Http\Controllers\App\QuoteDocumentController;
 use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\ReminderController;
+use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
 use App\Http\Controllers\App\SoldStockController;
@@ -55,6 +59,24 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/dashboard-2', PerformanceDashboardController::class)->name('dashboard.performance');
+    Route::get('/profit-loss', [ProfitLossController::class, 'index'])->name('profit-loss.index');
+    Route::get('/profit-loss/export', [ProfitLossController::class, 'export'])->name('profit-loss.export');
+    Route::get('/manage/reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('/manage/reports/create', [ReportController::class, 'create'])->name('reports.create');
+    Route::post('/manage/reports', [ReportController::class, 'store'])->name('reports.store');
+    Route::get('/manage/reports/{report}/edit', [ReportController::class, 'edit'])->whereNumber('report')->name('reports.edit');
+    Route::put('/manage/reports/{report}', [ReportController::class, 'update'])->whereNumber('report')->name('reports.update');
+    Route::delete('/manage/reports/{report}', [ReportController::class, 'archive'])->whereNumber('report')->name('reports.archive');
+    Route::get('/manage/reports/{report}/export', [ReportController::class, 'export'])->whereNumber('report')->name('reports.export');
+    Route::get('/manage/reports/{report}/print', [ReportController::class, 'print'])->whereNumber('report')->name('reports.print');
+    Route::get('/manage/reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
+    Route::get('/manage/automations', [AutomationController::class, 'index'])->name('automations.index');
+    Route::get('/manage/automations/create', [AutomationController::class, 'create'])->name('automations.create');
+    Route::post('/manage/automations', [AutomationController::class, 'store'])->name('automations.store');
+    Route::get('/manage/automations/{automation}/edit', [AutomationController::class, 'edit'])->whereNumber('automation')->name('automations.edit');
+    Route::put('/manage/automations/{automation}', [AutomationController::class, 'update'])->whereNumber('automation')->name('automations.update');
+    Route::delete('/manage/automations/{automation}', [AutomationController::class, 'archive'])->whereNumber('automation')->name('automations.archive');
     Route::post('/impersonation/stop', [AdminImpersonationController::class, 'destroy'])
         ->name('impersonation.stop');
 

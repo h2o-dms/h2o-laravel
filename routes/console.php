@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('reminders:process-due')->everyMinute()->withoutOverlapping();
 Schedule::command('leads:import-emails')->everyMinute()->withoutOverlapping(5);
+Schedule::command('automations:process-due')->everyMinute()->withoutOverlapping(5);

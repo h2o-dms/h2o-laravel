@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Automations\AutomationRunner;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Scheduler\SaveScheduleEntryRequest;
 use App\Models\JobCard;
@@ -104,10 +105,14 @@ final class SchedulerController extends Controller
         return response()->json(['job_cards' => $jobs]);
     }
 
-    public function store(SaveScheduleEntryRequest $request, SaveScheduleEntry $save): RedirectResponse
-    {
+    public function store(
+        SaveScheduleEntryRequest $request,
+        SaveScheduleEntry $save,
+        AutomationRunner $automations,
+    ): RedirectResponse {
         Gate::authorize('create', ScheduleEntry::class);
         $entry = $save->handle($request->validated(), $request->user());
+        $automations->scheduleSaved($entry, $request->user(), 'schedule.created');
 
         return back()->with('status', "Appointment #{$entry->getKey()} created.");
     }
@@ -116,19 +121,22 @@ final class SchedulerController extends Controller
         SaveScheduleEntryRequest $request,
         int $scheduleEntry,
         SaveScheduleEntry $save,
+        AutomationRunner $automations,
     ): RedirectResponse {
         $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
         Gate::authorize('update', $entry);
-        $save->handle($request->validated(), $request->user(), $entry);
+        $entry = $save->handle($request->validated(), $request->user(), $entry);
+        $automations->scheduleSaved($entry, $request->user());
 
         return back()->with('status', 'Appointment updated.');
     }
 
-    public function destroy(int $scheduleEntry): RedirectResponse
+    public function destroy(int $scheduleEntry, AutomationRunner $automations): RedirectResponse
     {
         $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
         Gate::authorize('delete', $entry);
         $entry->update(['status' => 'deleted']);
+        $automations->cancelPendingForSchedule($entry);
 
         return back()->with('status', 'Appointment archived.');
     }

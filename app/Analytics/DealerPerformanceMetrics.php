@@ -1,0 +1,347 @@
+<?php
+
+namespace App\Analytics;
+
+use App\Models\Dealer;
+use App\Vehicles\VehicleStatus;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+final class DealerPerformanceMetrics
+{
+    public function __construct(private readonly TargetProgress $targets) {}
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array<string, mixed>
+     */
+    public function build(int $dealerId, DateRange $range, array $filters = []): array
+    {
+        $salesRows = $this->salesRows($dealerId, $range, $filters);
+        $serviceRows = $this->serviceRows($dealerId, $range, $filters);
+        $counterParts = $this->counterPartSales($dealerId, $range);
+        $stock = $this->stock($dealerId);
+        $sales = $this->sales($dealerId, $salesRows);
+        $service = $this->service($dealerId, $range, $serviceRows, $counterParts, $filters);
+        $targetActuals = [
+            'units_sold' => $sales['total_units'],
+            'avg_profit' => $sales['average_retail_profit'],
+            'sales_revenue' => $sales['revenue_net'],
+            'hours_sold' => $service['hours_sold'],
+            'labour_rate' => $service['recovery_rate'],
+            'parts_per_hour' => $service['parts_per_hour'],
+        ];
+
+        return [
+            'range' => $range->data(),
+            'dealership' => [
+                'total_revenue' => round($sales['revenue_net'] + $service['total_revenue'], 2),
+                'average_retail_profit' => $sales['average_retail_profit'],
+                'total_units_sold' => $sales['total_units'],
+            ],
+            'sales' => $sales,
+            'service' => $service,
+            'stock' => $stock,
+            'targets' => $this->targets->for($dealerId, $range, $filters, $targetActuals),
+        ];
+    }
+
+    /** @return Collection<int, object> */
+    private function salesRows(int $dealerId, DateRange $range, array $filters): Collection
+    {
+        return DB::table('sales as s')
+            ->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
+            ->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
+            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
+            ->leftJoin('users as u', 'u.id', '=', 's.salesperson_id')
+            ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
+            ->where('s.dealer_id', $dealerId)
+            ->where('s.status', 'sold')
+            ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
+            ->when($filters['salesperson_id'] ?? null, fn ($query, $value) => $query->where('s.salesperson_id', $value))
+            ->when($filters['vehicle_type_id'] ?? null, fn ($query, $value) => $query->where('v.type_id', $value))
+            ->when($filters['fuel'] ?? null, fn ($query, $value) => $query->where('ve.fuel', $value))
+            ->select([
+                's.id', 's.salesperson_id', 's.salesperson_name', 's.retail_price', 's.net_invoice',
+                's.net_profit', 's.finance_subsidy', 's.days', 's.date',
+                'v.id as vehicle_id', 'v.registration', 'v.make_name', 'v.model_name', 'v.trim',
+                'v.type_id as vehicle_type_id', 'vt.name as vehicle_type', 've.fuel', 'u.name as salesperson',
+                'sf.invoice_net', 'sf.actual_net_profit', 'sf.profit_including_finance_subsidy',
+                'sf.reconditioning_cost_net', 'sf.aftersales_cost_net', 'sf.parts_cost_net',
+            ])->get();
+    }
+
+    /** @param Collection<int, object> $rows */
+    private function sales(int $dealerId, Collection $rows): array
+    {
+        $settings = Dealer::query()->find($dealerId)?->dashboard_settings ?? [];
+        $retailCategoryIds = collect($settings['retailCategories'] ?? [])->map(fn (mixed $id): int => (int) $id);
+        $excludedCostIds = collect($settings['retailCostIds'] ?? [])->map(fn (mixed $id): int => (int) $id)->filter();
+        $includeSubsidy = ! array_key_exists('retailFinanceSubsidy', $settings)
+            || (bool) $settings['retailFinanceSubsidy'];
+        $excludedCostsByVehicle = $excludedCostIds->isEmpty() || $rows->isEmpty()
+            ? collect()
+            : DB::table('applied_costs')
+                ->where('dealer_id', $dealerId)
+                ->where('status', 'active')
+                ->whereIn('vehicle_id', $rows->pluck('vehicle_id'))
+                ->whereIn('cost_id', $excludedCostIds)
+                ->selectRaw('vehicle_id, SUM(amount) amount')
+                ->groupBy('vehicle_id')
+                ->pluck('amount', 'vehicle_id');
+        $retailRows = $retailCategoryIds->isEmpty()
+            ? $rows
+            : $rows->filter(fn (object $row): bool => $retailCategoryIds->contains((int) $row->vehicle_type_id));
+        $profit = fn (object $row): float => (float) ($row->actual_net_profit ?? $row->net_profit ?? 0);
+        $revenue = fn (object $row): float => (float) ($row->invoice_net ?? $row->net_invoice ?? $row->retail_price ?? 0);
+        $retailProfit = function (object $row) use ($profit, $includeSubsidy, $excludedCostsByVehicle): float {
+            return $profit($row)
+                + ($includeSubsidy ? (float) ($row->finance_subsidy ?? 0) : 0)
+                + (float) ($excludedCostsByVehicle[$row->vehicle_id] ?? 0);
+        };
+        $salespeople = $rows->groupBy(fn (object $row): string => (string) ($row->salesperson_id ?: 0))
+            ->map(function (Collection $group) use ($profit, $revenue): array {
+                $first = $group->first();
+
+                return [
+                    'id' => (int) ($first->salesperson_id ?? 0),
+                    'name' => $first->salesperson ?: $first->salesperson_name ?: 'Unassigned',
+                    'units' => $group->count(),
+                    'revenue' => round($group->sum($revenue), 2),
+                    'average_profit' => round((float) $group->average($profit), 2),
+                ];
+            })->sortByDesc('units')->values()->take(10);
+        $saleData = fn (object $row): array => [
+            'id' => (int) $row->id,
+            'salesperson' => $row->salesperson ?: $row->salesperson_name ?: 'Unassigned',
+            'registration' => $row->registration ?: '-',
+            'vehicle' => trim("{$row->make_name} {$row->model_name} {$row->trim}"),
+            'retail_price' => round((float) $row->retail_price, 2),
+            'actual_net_profit' => round($profit($row), 2),
+            'url' => route('app.vehicle-sales.show', $row->id),
+        ];
+
+        return [
+            'revenue_net' => round($rows->sum($revenue), 2),
+            'total_units' => $rows->count(),
+            'retail_units' => $retailRows->count(),
+            'average_actual_profit' => round((float) $rows->average($profit), 2),
+            'average_retail_profit' => round((float) $retailRows->average($retailProfit), 2),
+            'average_days_in_stock' => round((float) $rows->average(fn (object $row): float => (float) ($row->days ?? 0)), 1),
+            'average_reconditioning_cost' => round((float) $retailRows->average(fn (object $row): float => (float) ($row->reconditioning_cost_net ?? 0)
+                + (float) ($row->aftersales_cost_net ?? 0)
+                + (float) ($row->parts_cost_net ?? 0)), 2),
+            'profit_including_subsidy' => round($rows->sum(fn (object $row): float => (float) ($row->profit_including_finance_subsidy ?? ($profit($row) + (float) $row->finance_subsidy))), 2),
+            'categories' => $this->distribution($rows, 'vehicle_type', 'Uncategorised'),
+            'fuel_types' => $this->distribution($rows, 'fuel', 'Not recorded'),
+            'salespeople' => $salespeople,
+            'best_sales' => $rows->sortByDesc($profit)->take(10)->map($saleData)->values(),
+            'worst_sales' => $rows->sortBy($profit)->take(10)->map($saleData)->values(),
+        ];
+    }
+
+    /** @return Collection<int, object> */
+    private function serviceRows(int $dealerId, DateRange $range, array $filters): Collection
+    {
+        $lineTotals = DB::table('job_cards_lines')
+            ->selectRaw("job_card_id,
+                SUM(CASE WHEN item_type = 'cost' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) labour_net,
+                SUM(CASE WHEN item_type = 'part' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) parts_net,
+                SUM(CASE WHEN item_type = 'cost' THEN qty ELSE 0 END) hours_sold,
+                SUM(COALESCE(net_amount_snapshot, total, 0)) net_total,
+                SUM(COALESCE(vat_amount_snapshot, COALESCE(total, 0) * COALESCE(vat, 0) / 100)) vat_total")
+            ->groupBy('job_card_id');
+
+        return DB::table('job_cards as j')
+            ->leftJoinSub($lineTotals, 'lt', 'lt.job_card_id', '=', 'j.id')
+            ->leftJoin('job_cards_extras as je', 'je.id', '=', 'j.id')
+            ->leftJoin('users as u', 'u.id', '=', 'je.technician_id')
+            ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
+            ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
+            ->where('j.dealer_id', $dealerId)
+            ->where('j.status', 'closed')
+            ->whereBetween('j.date', [$range->startUtc(), $range->endUtc()])
+            ->when($filters['technician_id'] ?? null, fn ($query, $value) => $query->where('je.technician_id', $value))
+            ->when($filters['work_category_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_work_category_id', $value))
+            ->when($filters['pipeline_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_pipeline_id', $value))
+            ->select([
+                'j.id', 'j.number', 'j.date', 'j.vehicle_id', 'j.registration',
+                'j.job_card_work_category_id', 'wc.name as work_category', 'p.name as pipeline',
+                'je.technician_id', 'u.name as technician',
+                DB::raw('COALESCE(lt.labour_net, 0) labour_net'),
+                DB::raw('COALESCE(lt.parts_net, 0) parts_net'),
+                DB::raw('COALESCE(lt.hours_sold, 0) hours_sold'),
+                DB::raw('COALESCE(j.closure_net_total, lt.net_total, j.total, 0) net_total'),
+                DB::raw('COALESCE(j.closure_vat_total, lt.vat_total, 0) vat_total'),
+            ])->get();
+    }
+
+    /** @param Collection<int, object> $rows */
+    private function service(int $dealerId, DateRange $range, Collection $rows, array $counterParts, array $filters): array
+    {
+        $external = $rows->reject(fn (object $row): bool => in_array($row->work_category, ['Internal Work', 'Internal Warranty'], true));
+        $internalWarranty = $rows->where('work_category', 'Internal Warranty');
+        $labour = (float) $external->sum('labour_net');
+        $parts = (float) $external->sum('parts_net');
+        $hoursSold = (float) $external->sum('hours_sold');
+        $attendance = $this->attendance($dealerId, $range, $rows, $filters['technician_id'] ?? null);
+        $clocked = (float) $attendance->sum('hours_clocked');
+        $available = (float) $attendance->sum('hours_available');
+        $holiday = (float) $attendance->sum('holiday_hours');
+        $future = $this->futureServiceRevenue($dealerId);
+
+        return [
+            'total_revenue' => round($labour + $parts + $counterParts['net'], 2),
+            'labour_sales' => round($labour, 2),
+            'job_card_part_sales' => round($parts, 2),
+            'counter_part_sales' => round($counterParts['net'], 2),
+            'counter_part_invoices' => $counterParts['count'],
+            'closed_job_cards' => $external->count(),
+            'active_job_cards' => $future['count'],
+            'future_earnings' => $future['net'],
+            'hours_sold' => round($hoursSold, 2),
+            'hours_per_job' => round($external->isEmpty() ? 0 : $hoursSold / $external->count(), 2),
+            'parts_per_hour' => round($hoursSold > 0 ? $parts / $hoursSold : 0, 2),
+            'parts_per_job' => round($external->isEmpty() ? 0 : $parts / $external->count(), 2),
+            'recovery_rate' => round($hoursSold > 0 ? $labour / $hoursSold : 0, 2),
+            'efficiency' => round($available > 0 ? ($hoursSold / $available) * 100 : 0, 1),
+            'productivity' => round($clocked > 0 ? ($hoursSold / $clocked) * 100 : 0, 1),
+            'utilisation' => round($available > 0 ? ($clocked / $available) * 100 : 0, 1),
+            'capacity_utilisation' => round(($available - $holiday) > 0 ? ($hoursSold / ($available - $holiday)) * 100 : 0, 1),
+            'internal_warranty_labour' => round((float) $internalWarranty->sum('labour_net'), 2),
+            'internal_warranty_burn_rate' => 0.0,
+            'technicians' => $attendance->sortByDesc('hours_sold')->values()->take(10),
+        ];
+    }
+
+    /** @return Collection<int, array<string, mixed>> */
+    private function attendance(int $dealerId, DateRange $range, Collection $jobRows, ?int $technicianId): Collection
+    {
+        $users = DB::table('users')->where('dealer_id', $dealerId)->where('status', 'active')
+            ->where(function ($query): void {
+                $query->whereRaw("LOWER(TRIM(COALESCE(type, ''))) = ?", ['technician'])
+                    ->orWhereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']);
+            })
+            ->when($technicianId, fn ($query) => $query->where('id', $technicianId))
+            ->orderBy('name')->get(['id', 'name']);
+        $clocked = DB::table('schedule_time_logs')->whereIn('user_id', $users->pluck('id'))
+            ->whereNotNull('end')->whereBetween('start', [$range->startUtc(), $range->endUtc()])
+            ->get()->groupBy('user_id')->map(fn (Collection $logs): float => round($logs->sum(fn (object $log): float => max(0, Carbon::parse($log->start)->diffInMinutes(Carbon::parse($log->end), false)) / 60), 2));
+        $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)
+            ->whereIn('user_id', $users->pluck('id'))
+            ->where('end', '>=', $range->startUtc())->where('start', '<=', $range->endUtc())
+            ->get()->groupBy('user_id');
+
+        return $users->map(function (object $user) use ($jobRows, $clocked, $capacity, $range): array {
+            $assigned = $jobRows->where('technician_id', $user->id);
+            $hours = $capacity->get($user->id, collect());
+            $duration = function (object $entry) use ($range): float {
+                $start = Carbon::parse($entry->start)->max($range->startUtc());
+                $end = Carbon::parse($entry->end)->min($range->endUtc());
+
+                return $end->gt($start) ? $start->diffInMinutes($end) / 60 : 0;
+            };
+            $available = (float) $hours->where('type', 'Available')->sum($duration);
+            $holiday = (float) $hours->where('type', 'Holiday')->sum($duration);
+            $sold = (float) $assigned->sum('hours_sold');
+            $clockedHours = (float) ($clocked[$user->id] ?? 0);
+
+            return [
+                'id' => (int) $user->id,
+                'name' => $user->name,
+                'job_cards' => $assigned->count(),
+                'hours_sold' => round($sold, 2),
+                'hours_clocked' => round($clockedHours, 2),
+                'hours_available' => round($available, 2),
+                'holiday_hours' => round($holiday, 2),
+                'labour_sales' => round((float) $assigned->sum('labour_net'), 2),
+                'parts_sales' => round((float) $assigned->sum('parts_net'), 2),
+                'productivity' => round($clockedHours > 0 ? ($sold / $clockedHours) * 100 : 0, 1),
+            ];
+        });
+    }
+
+    /** @return array{net:float,count:int} */
+    private function counterPartSales(int $dealerId, DateRange $range): array
+    {
+        $rows = DB::table('parts_sales')->where('dealer_id', $dealerId)->where('status', 'posted')
+            ->whereBetween('document_date', [$range->from->toDateString(), $range->to->toDateString()])
+            ->get(['document_type', 'net_total']);
+
+        return [
+            'net' => round($rows->sum(fn (object $row): float => ($row->document_type === 'credit_note' ? -1 : 1) * (float) $row->net_total), 2),
+            'count' => $rows->where('document_type', 'invoice')->count(),
+        ];
+    }
+
+    /** @return array{count:int,net:float} */
+    private function futureServiceRevenue(int $dealerId): array
+    {
+        $row = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
+            ->where('j.dealer_id', $dealerId)->whereIn('j.status', ['active', 'awaiting approval'])
+            ->selectRaw('COUNT(DISTINCT j.id) count, SUM(COALESCE(l.net_amount_snapshot, l.total, 0)) net')
+            ->first();
+
+        return ['count' => (int) ($row->count ?? 0), 'net' => round((float) ($row->net ?? 0), 2)];
+    }
+
+    /** @return array<string, mixed> */
+    private function stock(int $dealerId): array
+    {
+        $costs = DB::table('applied_costs')
+            ->where('dealer_id', $dealerId)->where('status', 'active')
+            ->where(function ($query): void {
+                $query->whereNull('cost_category_key_snapshot')
+                    ->orWhere('cost_category_key_snapshot', '!=', 'taxes_and_charges');
+            })->selectRaw('vehicle_id, SUM(amount) amount')->groupBy('vehicle_id');
+        $rows = DB::table('vehicles as v')->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
+            ->leftJoinSub($costs, 'ac', 'ac.vehicle_id', '=', 'v.id')
+            ->where('v.dealer_id', $dealerId)->whereIn('v.status', VehicleStatus::activeValues())
+            ->select([
+                'v.id', 'v.status', 'v.registration', 'v.make_name', 'v.model_name', 'v.date_bought',
+                'v.purchase_price', 'v.vat', 've.advertise', 've.price_check', 've.last_check',
+                've.stocking_balance', DB::raw('COALESCE(ac.amount, 0) applied_costs'),
+            ])->get();
+        $now = now(config('h2o.display_timezone'))->startOfDay();
+        $cost = fn (object $row): float => max(0, (float) $row->purchase_price - (float) $row->vat) + (float) $row->applied_costs;
+        $totalCost = (float) $rows->sum($cost);
+        $stockingBalance = (float) $rows->sum(fn (object $row): float => (float) ($row->stocking_balance ?? 0));
+        $flagged = $rows->filter(fn (object $row): bool => in_array($row->price_check, ['red', 'orange'], true))
+            ->map(fn (object $row): array => [
+                'id' => (int) $row->id,
+                'status' => $row->price_check,
+                'registration' => $row->registration ?: '-',
+                'vehicle' => trim("{$row->make_name} {$row->model_name}"),
+                'days_since_check' => $row->last_check ? Carbon::parse($row->last_check)->diffInDays($now) : null,
+                'url' => route('app.vehicles.show', $row->id),
+            ])->sortByDesc('days_since_check')->values();
+        $awaiting = $rows->whereIn('status', ['awaiting invoice', 'awaiting approval']);
+        $equity = $totalCost - $stockingBalance;
+
+        return [
+            'units' => $rows->count(),
+            'in_stock' => $rows->where('status', 'stock')->count(),
+            'awaiting_invoice' => $awaiting->count(),
+            'awaiting_invoice_turnover' => round((float) $awaiting->sum(fn (object $row): float => max(0, (float) $row->purchase_price - (float) $row->vat)), 2),
+            'advertised' => $rows->where('advertise', 'yes')->count(),
+            'total_cost_net' => round($totalCost, 2),
+            'stocking_balance' => round($stockingBalance, 2),
+            'equity' => round($equity, 2),
+            'equity_percent' => round($totalCost > 0 ? ($equity / $totalCost) * 100 : 0, 1),
+            'average_days' => round((float) $rows->average(fn (object $row): float => $row->date_bought ? Carbon::parse($row->date_bought)->diffInDays($now) : 0), 1),
+            'price_check_red' => $rows->where('price_check', 'red')->count(),
+            'price_check_orange' => $rows->where('price_check', 'orange')->count(),
+            'needs_pricing' => $rows->filter(fn (object $row): bool => (float) $row->purchase_price <= 0)->count(),
+            'flagged_vehicles' => $flagged->take(20),
+        ];
+    }
+
+    /** @return Collection<int, array{label:string,value:int}> */
+    private function distribution(Collection $rows, string $property, string $fallback): Collection
+    {
+        return $rows->countBy(fn (object $row): string => trim((string) ($row->{$property} ?? '')) ?: $fallback)
+            ->sortDesc()->map(fn (int $count, string $label): array => ['label' => $label, 'value' => $count])
+            ->values();
+    }
+}

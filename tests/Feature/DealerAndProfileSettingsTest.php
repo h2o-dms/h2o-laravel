@@ -92,7 +92,7 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->actingAs($accounts)->get(route('app.dealer-info.logo'))->assertOk();
 
         $this->actingAs($accounts)->post(route('app.dealer-info.logo.store'), [
-            'file' => UploadedFile::fake()->image('replacement.webp', 320, 180),
+            'file' => UploadedFile::fake()->image('replacement.png', 320, 180),
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $dealer->refresh();

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Automation;
 use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Conversation;
@@ -21,6 +22,7 @@ use App\Models\PartSale;
 use App\Models\PaymentPartner;
 use App\Models\Quote;
 use App\Models\Reminder;
+use App\Models\Report;
 use App\Models\Sale;
 use App\Models\SavedView;
 use App\Models\ScheduleEntry;
@@ -218,6 +220,18 @@ class HandleInertiaRequests extends Middleware
                     'manage_targets' => $area === 'app'
                         && $user
                         && $user->can('viewAny', Target::class),
+                    'view_reports' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Report::class),
+                    'view_profit_loss' => $area === 'app'
+                        && $user
+                        && $user->can('viewProfitAndLoss', Report::class),
+                    'view_performance_dashboard' => $area === 'app'
+                        && $user
+                        && $user->can('viewProfitAndLoss', Report::class),
+                    'manage_automations' => $area === 'app'
+                        && $user
+                        && $user->can('viewAny', Automation::class),
                     'view_reminders' => $area === 'app' && $user && $user->can('viewAny', Reminder::class),
                     'use_chat' => $area === 'app' && $user && $user->can('viewAny', Conversation::class),
                 ],

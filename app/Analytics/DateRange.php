@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Analytics;
+
+use Carbon\CarbonImmutable;
+
+final readonly class DateRange
+{
+    public function __construct(
+        public CarbonImmutable $from,
+        public CarbonImmutable $to,
+        public string $timezone,
+    ) {}
+
+    public static function make(?string $from = null, ?string $to = null, ?string $timezone = null): self
+    {
+        $timezone ??= config('h2o.display_timezone', 'Europe/Dublin');
+        $today = CarbonImmutable::now($timezone);
+        $fromDate = filled($from)
+            ? CarbonImmutable::createFromFormat('Y-m-d', $from, $timezone)->startOfDay()
+            : $today->startOfYear();
+        $toDate = filled($to)
+            ? CarbonImmutable::createFromFormat('Y-m-d', $to, $timezone)->endOfDay()
+            : $today->endOfDay();
+
+        return new self($fromDate, $toDate, $timezone);
+    }
+
+    public function startUtc(): CarbonImmutable
+    {
+        return $this->from->utc();
+    }
+
+    public function endUtc(): CarbonImmutable
+    {
+        return $this->to->utc();
+    }
+
+    /** @return array{from:string,to:string,label:string,timezone:string} */
+    public function data(): array
+    {
+        return [
+            'from' => $this->from->toDateString(),
+            'to' => $this->to->toDateString(),
+            'label' => $this->from->format('j M Y').' - '.$this->to->format('j M Y'),
+            'timezone' => $this->timezone,
+        ];
+    }
+}

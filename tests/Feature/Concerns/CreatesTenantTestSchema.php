@@ -159,6 +159,72 @@ trait CreatesTenantTestSchema
             $table->unique(['user_id', 'listing_key']);
         });
 
+        Schema::create('reports', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->string('title');
+            $table->text('description')->nullable();
+            $table->string('section', 35);
+            $table->dateTime('created_date')->nullable();
+            $table->string('created_by');
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->string('status', 35)->default('active');
+            $table->boolean('is_system')->default(false);
+            $table->json('fields');
+            $table->json('rules');
+            $table->json('share')->nullable();
+            $table->timestamp('updated_at')->nullable();
+        });
+
+        Schema::create('automations', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('created_by_user_id')->nullable();
+            $table->string('section', 35);
+            $table->string('title');
+            $table->json('rules');
+            $table->string('status', 35)->default('active');
+            $table->json('actions');
+            $table->timestamp('last_run_at')->nullable();
+            $table->text('last_error')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('automation_runs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('automation_id');
+            $table->string('trigger', 80);
+            $table->string('subject_type', 80)->nullable();
+            $table->unsignedBigInteger('subject_id')->nullable();
+            $table->string('dedupe_key', 190)->nullable();
+            $table->boolean('matched')->default(false);
+            $table->string('status', 35)->default('pending');
+            $table->json('result')->nullable();
+            $table->text('error')->nullable();
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('finished_at')->nullable();
+            $table->timestamps();
+        });
+
+        Schema::create('automation_scheduled_actions', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('automation_id');
+            $table->foreignId('automation_run_id')->nullable();
+            $table->string('action', 80);
+            $table->string('subject_type', 80)->nullable();
+            $table->unsignedBigInteger('subject_id')->nullable();
+            $table->string('dedupe_key', 190)->unique();
+            $table->json('payload');
+            $table->timestamp('due_at');
+            $table->string('status', 35)->default('pending');
+            $table->unsignedSmallInteger('attempts')->default(0);
+            $table->timestamp('executed_at')->nullable();
+            $table->text('last_error')->nullable();
+            $table->timestamps();
+        });
+
         Schema::create('custom_fields', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

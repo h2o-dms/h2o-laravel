@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
@@ -26,6 +26,12 @@ const navigation = computed<NavigationItem[]>(() => [
         href: auth.value.home_url,
         icon: Gauge,
         visible: true,
+    },
+    {
+        label: 'Dashboard 2.0',
+        href: '/app/dashboard-2',
+        icon: BarChart3,
+        visible: auth.value.can.view_performance_dashboard,
     },
     {
         label: 'Reminders',
@@ -122,6 +128,24 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/manage/overheads',
         icon: ReceiptText,
         visible: auth.value.can.view_overheads,
+    },
+    {
+        label: 'Profit & Loss',
+        href: '/app/profit-loss',
+        icon: BarChart3,
+        visible: auth.value.can.view_profit_loss,
+    },
+    {
+        label: 'Reports',
+        href: '/app/manage/reports',
+        icon: FileBarChart,
+        visible: auth.value.can.view_reports,
+    },
+    {
+        label: 'Automations',
+        href: '/app/manage/automations',
+        icon: Bot,
+        visible: auth.value.can.manage_automations,
     },
     {
         label: 'Targets',
