@@ -8,8 +8,17 @@ return new class extends Migration
 {
     public function up(): void
     {
+        $messageIdIndex = collect(Schema::getIndexes('lead_emails'))
+            ->first(static fn (array $index): bool => ($index['unique'] ?? false)
+                && ($index['columns'] ?? []) === ['message_id']);
+
+        if (is_array($messageIdIndex)) {
+            Schema::table('lead_emails', function (Blueprint $table) use ($messageIdIndex): void {
+                $table->dropUnique((string) $messageIdIndex['name']);
+            });
+        }
+
         Schema::table('lead_emails', function (Blueprint $table): void {
-            $table->dropUnique('lead_emails_message_id_unique');
             $table->string('provider', 35)->nullable()->after('message_id');
             $table->unsignedSmallInteger('attempts')->default(0)->after('status');
             $table->text('failure_reason')->nullable()->after('attempts');

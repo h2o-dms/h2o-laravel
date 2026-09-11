@@ -28,6 +28,15 @@ return new class extends Migration
         if (! Schema::hasColumn('vehicles', 'salesperson_id')) {
             Schema::table('vehicles', function (Blueprint $table): void {
                 $table->integer('salesperson_id')->nullable()->after('dealer_id');
+            });
+        } else {
+            Schema::table('vehicles', function (Blueprint $table): void {
+                $table->integer('salesperson_id')->nullable()->change();
+            });
+        }
+
+        if (! Schema::hasIndex('vehicles', 'vehicles_dealer_salesperson_index')) {
+            Schema::table('vehicles', function (Blueprint $table): void {
                 $table->index(['dealer_id', 'salesperson_id'], 'vehicles_dealer_salesperson_index');
             });
         }

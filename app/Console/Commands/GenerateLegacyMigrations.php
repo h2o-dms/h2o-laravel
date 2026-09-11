@@ -517,8 +517,10 @@ class GenerateLegacyMigrations extends Command
         $normalizations = [];
 
         foreach ($foreignKeys as $foreignKey) {
-            $requiresNullable = isset($foreignKey['zero_value_rows'])
-                || ($foreignKey['cleanup_action'] ?? null) === 'nullify_invalid_references';
+            $cleanupAction = $foreignKey['cleanup_action'] ?? null;
+            $requiresNullable = $cleanupAction !== 'delete_orphan_rows'
+                && (isset($foreignKey['zero_value_rows'])
+                    || $cleanupAction === 'nullify_invalid_references');
 
             if (! $requiresNullable) {
                 continue;
@@ -815,7 +817,7 @@ class GenerateLegacyMigrations extends Command
         } else {
             $upLines = array_map(
                 fn (array $normalization): string => sprintf(
-                    "        DB::statement(\"ALTER TABLE %s MODIFY %s %s\");",
+                    '        DB::statement("ALTER TABLE %s MODIFY %s %s");',
                     $this->identifier($normalization['table']),
                     $this->identifier($normalization['column']),
                     addslashes($normalization['definition']),
@@ -929,10 +931,10 @@ PHP;
                     $foreignKey['column'],
                 ) ? 'restrictOnUpdate' : 'cascadeOnUpdate';
                 $upLines[] = "            \$table->foreign('{$foreignKey['column']}', '{$foreignKey['name']}')"
-                    . "\n                ->references('{$foreignKey['references_column']}')"
-                    . "\n                ->on('{$foreignKey['references']}')"
-                    . "\n                ->{$onUpdate}()"
-                    . "\n                ->restrictOnDelete();";
+                    ."\n                ->references('{$foreignKey['references_column']}')"
+                    ."\n                ->on('{$foreignKey['references']}')"
+                    ."\n                ->{$onUpdate}()"
+                    ."\n                ->restrictOnDelete();";
                 $downLines[] = "            \$table->dropForeign('{$foreignKey['name']}');";
             }
 

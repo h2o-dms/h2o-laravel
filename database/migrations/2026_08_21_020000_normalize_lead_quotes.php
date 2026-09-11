@@ -23,7 +23,6 @@ return new class extends Migration
             $table->json('apr_periods_snapshot')->nullable()->after('apr_name_snapshot');
             $table->integer('created_by_user_id')->nullable()->after('apr_periods_snapshot');
             $table->integer('updated_by_user_id')->nullable()->after('created_by_user_id');
-            $table->timestamp('sent_at')->nullable()->after('updated_by_user_id');
             $table->timestamps();
 
             $table->foreign('created_by_user_id')
@@ -31,6 +30,12 @@ return new class extends Migration
             $table->foreign('updated_by_user_id')
                 ->references('id')->on('users')->restrictOnDelete()->cascadeOnUpdate();
         });
+
+        if (! Schema::hasColumn('quotes', 'sent_at')) {
+            Schema::table('quotes', function (Blueprint $table): void {
+                $table->timestamp('sent_at')->nullable()->after('updated_by_user_id');
+            });
+        }
 
         Schema::table('quotes_lines', function (Blueprint $table): void {
             $table->integer('item_id')->nullable()->change();

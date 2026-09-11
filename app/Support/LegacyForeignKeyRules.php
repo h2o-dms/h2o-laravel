@@ -79,6 +79,8 @@ final class LegacyForeignKeyRules
             'job_cards_lines.link_id',
             'job_cards_lines.item_id',
             'job_cards_vehicle_details.job_card_id',
+            'lead_emails.dealer_id',
+            'lead_emails.lead_id',
             'opening_times.group_id',
             'overheads_transactions.xero_id',
             'parts_purchases.xero_id',
@@ -89,9 +91,13 @@ final class LegacyForeignKeyRules
             'reminders.linked_object_id',
             'redirects.type_id',
             'sales.xero_id',
+            'schedule_time_logs.job_card_id',
+            'schedule_time_logs.updated_by_id',
+            'schedule_time_logs.user_id',
             'target_hours.group_id',
             'targets.split_id',
             'vehicles.xero_id',
+            'vehicles.salesperson_id',
         ];
     }
 
