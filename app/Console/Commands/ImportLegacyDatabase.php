@@ -85,6 +85,8 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_lead_emails.emailFrom' => 'from_address',
         'sys_dealer_lead_emails.emailReplyTo' => 'reply_to_address',
         'sys_dealer_quotes.quoteAPR' => 'apr_id',
+        'sys_dealer_quotes.quoteEmailedAt' => 'sent_at',
+        'sys_dealer_quotes.quotePrintedAt' => 'printed_at',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',

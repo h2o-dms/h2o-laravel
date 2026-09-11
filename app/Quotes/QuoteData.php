@@ -48,6 +48,8 @@ final class QuoteData
             ] : null,
             'currency_code' => $quote->currency_code ?: 'EUR',
             'created_at' => $quote->created_at?->toIso8601String(),
+            'emailed_at' => $quote->sent_at?->toIso8601String(),
+            'printed_at' => $quote->printed_at?->toIso8601String(),
             'updated_at' => $quote->updated_at?->toIso8601String(),
             'lines' => $quote->quoteLines
                 ->map(fn (QuoteLine $line): array => self::line($line))

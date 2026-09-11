@@ -136,6 +136,38 @@ class QuoteManagementTest extends TestCase
         self::assertSame(1, Quote::query()->count());
     }
 
+    public function test_printing_a_quote_records_the_print_time_without_marking_it_as_emailed(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = $this->lead($dealer);
+        $quote = Quote::query()->create([
+            'number' => 1,
+            'version' => 1,
+            'status' => 'draft',
+            'document_date' => '2026-09-11',
+            'date' => now('UTC'),
+            'added_by' => $user->name,
+            'lead_id' => $lead->id,
+            'lead_name' => 'Niamh Kelly',
+            'dealer_id' => $dealer->id,
+            'xero_id' => 'QUOTE-0001',
+            'note' => '',
+            'created_by_user_id' => $user->id,
+            'updated_by_user_id' => $user->id,
+        ]);
+        $updatedAt = $quote->updated_at;
+
+        $this->actingAs($user)
+            ->get(route('app.quotes.print', $quote))
+            ->assertOk();
+
+        $quote->refresh();
+        self::assertNotNull($quote->printed_at);
+        self::assertNull($quote->sent_at);
+        self::assertTrue($updatedAt->equalTo($quote->updated_at));
+    }
+
     public function test_quotes_items_documents_and_templates_are_tenant_scoped(): void
     {
         Storage::fake('local');

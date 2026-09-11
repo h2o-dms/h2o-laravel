@@ -111,6 +111,10 @@ final class QuoteController extends Controller
         $quote = $this->findQuote($quote, withDetails: true);
         Gate::authorize('view', $quote);
 
+        Quote::withoutTimestamps(function () use ($quote): void {
+            $quote->updateQuietly(['printed_at' => now('UTC')]);
+        });
+
         return view('quotes.print', [
             'quote' => $quote,
             'dealer' => $quote->dealer,

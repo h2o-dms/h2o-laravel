@@ -575,6 +575,7 @@ trait CreatesTenantTestSchema
             $table->foreignId('created_by_user_id')->nullable();
             $table->foreignId('updated_by_user_id')->nullable();
             $table->timestamp('sent_at')->nullable();
+            $table->dateTime('printed_at')->nullable();
             $table->timestamps();
             $table->unique(['dealer_id', 'number', 'version']);
         });

@@ -27,6 +27,7 @@ class Quote extends LegacyModel
             'lead_address_snapshot' => 'array',
             'net_total' => 'decimal:2',
             'number' => 'integer',
+            'printed_at' => 'datetime',
             'sent_at' => 'datetime',
             'update_date' => 'datetime',
             'updated_at' => 'datetime',

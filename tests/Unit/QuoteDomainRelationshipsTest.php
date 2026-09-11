@@ -24,6 +24,8 @@ class QuoteDomainRelationshipsTest extends TestCase
         self::assertSame('integer', $quote->getCasts()['apr_id']);
         self::assertSame('integer', $quote->getCasts()['number']);
         self::assertSame('integer', $quote->getCasts()['version']);
+        self::assertSame('datetime', $quote->getCasts()['printed_at']);
+        self::assertSame('datetime', $quote->getCasts()['sent_at']);
         self::assertBelongsTo($quote->apr(), Apr::class, 'apr_id');
         self::assertHasMany($apr->quotes(), Quote::class, 'apr_id');
         self::assertSame('array', $dealer->getCasts()['quote']);
