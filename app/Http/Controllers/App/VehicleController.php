@@ -26,6 +26,7 @@ use App\Vehicles\PostVehicleSupplierCreditNote;
 use App\Vehicles\Queries\VehicleIndexQuery;
 use App\Vehicles\VehicleData;
 use App\Vehicles\VehicleOptions;
+use App\Vehicles\VehiclePriceChecker;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -45,13 +46,23 @@ class VehicleController extends Controller
         VehicleIndexQuery $query,
         DealerContext $dealerContext,
         ListViewManager $views,
+        VehiclePriceChecker $priceChecker,
     ): Response {
         $filters = $request->filters();
         $vehicles = $query->get($filters);
-        $vehicles->through(fn (Vehicle $vehicle): array => VehicleData::forIndex(
-            $vehicle,
-            $views->customValues($request->user(), 'vehicles', $vehicle->extra?->custom),
-        ));
+        $priceCheckInterval = (int) $dealerContext->dealer()->price_check;
+        $vehicles->through(function (Vehicle $vehicle) use ($request, $views, $priceChecker, $priceCheckInterval): array {
+            return [
+                ...VehicleData::forIndex(
+                    $vehicle,
+                    $views->customValues($request->user(), 'vehicles', $vehicle->extra?->custom),
+                ),
+                'price_checker_days' => $priceChecker->days($vehicle, $priceCheckInterval),
+                'price_checker_url' => Gate::allows('updatePriceCheck', $vehicle)
+                    ? route('app.vehicles.price-checker.update', $vehicle)
+                    : null,
+            ];
+        });
 
         $currentStock = Vehicle::query()
             ->forCurrentDealer()
@@ -155,8 +166,11 @@ class VehicleController extends Controller
             ->with('status', 'Vehicle added to current stock.');
     }
 
-    public function show(int $vehicle): Response
-    {
+    public function show(
+        int $vehicle,
+        VehiclePriceChecker $priceChecker,
+        DealerContext $dealerContext,
+    ): Response {
         $vehicle = $this->findVehicle($vehicle, withDetails: true);
 
         Gate::authorize('view', $vehicle);
@@ -188,12 +202,18 @@ class VehicleController extends Controller
             $vehicle->setRelation('currentSale', $currentSale);
         }
 
+        $vehicleData = VehicleData::forShow(
+            $vehicle,
+            $canViewPurchaseAccounting,
+            $canViewInvoice,
+        );
+        $vehicleData['price_check_days'] = $priceChecker->days(
+            $vehicle,
+            (int) $dealerContext->dealer()->price_check,
+        );
+
         return Inertia::render('App/Vehicles/Show', [
-            'vehicle' => VehicleData::forShow(
-                $vehicle,
-                $canViewPurchaseAccounting,
-                $canViewInvoice,
-            ),
+            'vehicle' => $vehicleData,
             'actions' => [
                 'edit_url' => $canUpdate
                     ? route('app.vehicles.edit', $vehicle)
@@ -217,6 +237,9 @@ class VehicleController extends Controller
                     : null,
                 'document_store_url' => $canUpdate
                     ? route('app.vehicles.documents.store', $vehicle)
+                    : null,
+                'price_check_url' => Gate::allows('updatePriceCheck', $vehicle)
+                    ? route('app.vehicles.price-checker.update', $vehicle)
                     : null,
             ],
         ]);

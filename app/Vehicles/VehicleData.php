@@ -43,6 +43,7 @@ class VehicleData
                 ? (int) $vehicle->date_bought->copy()->startOfDay()->diffInDays(now()->startOfDay())
                 : null,
             'key_location' => $vehicle->extra?->key_location_text ?: $vehicle->extra?->key_location,
+            'price_checker' => $vehicle->extra?->price_check,
             'custom_fields' => $customFields,
             'url' => route('app.vehicles.show', $vehicle),
         ];

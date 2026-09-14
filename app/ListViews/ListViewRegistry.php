@@ -19,7 +19,7 @@ final class ListViewRegistry
         return [
             'vehicles' => [
                 'label' => 'Current Stock',
-                'default_columns' => ['vehicle', 'status', 'category', 'mileage', 'retail_price', 'purchased'],
+                'default_columns' => ['vehicle', 'status', 'price_checker', 'category', 'mileage', 'retail_price', 'purchased'],
                 'columns' => [
                     $this->column('vehicle', 'Vehicle', 'Vehicle'),
                     $this->column('stock_number', 'Stock number', 'Vehicle', ['Stock', 'Vehicle Stock Number']),
@@ -30,6 +30,7 @@ final class ListViewRegistry
                     $this->column('trim', 'Derivative', 'Vehicle', ['Trim']),
                     $this->column('year', 'Year', 'Vehicle', ['Car Year']),
                     $this->column('status', 'Status', 'Stock', ['Status (Vehicle)']),
+                    $this->column('price_checker', 'Price checker', 'Stock', ['Price Checker']),
                     $this->column('category', 'Vehicle category', 'Stock', ['Vehicle Category']),
                     $this->column('stock_list', 'Stock list', 'Stock', ['Stock List']),
                     $this->column('colour', 'Colour', 'Vehicle'),

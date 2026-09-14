@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarDays, CarFront, ChevronRight, CircleDollarSign, Clock3, Plus, RotateCcw, Search } from '@lucide/vue';
+import { ref } from 'vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
 import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -46,6 +47,9 @@ interface VehicleSummary {
     supplier: string | null;
     days_in_stock: number | null;
     key_location: string | number | null;
+    price_checker: string | null;
+    price_checker_days: number | null;
+    price_checker_url: string | null;
     custom_fields: Record<string, string | null>;
     url: string;
 }
@@ -95,6 +99,7 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const form = useForm<VehicleFilters>({ ...props.filters });
+const checkingPriceFor = ref<number | null>(null);
 
 const applyFilters = (): void => {
     form.get('/app/vehicles', {
@@ -141,6 +146,39 @@ const statusClass = (status: string): string => ({
 
 const hideBrokenImage = (event: Event): void => {
     (event.currentTarget as HTMLImageElement).classList.add('hidden');
+};
+
+const priceCheckerClass = (status: string | null): string => ({
+    green: 'bg-emerald-600 text-white ring-emerald-200',
+    orange: 'bg-amber-500 text-white ring-amber-200',
+    red: 'bg-red-600 text-white ring-red-200',
+    x: 'bg-slate-300 text-slate-600 ring-slate-200',
+}[status ?? ''] ?? 'bg-slate-300 text-slate-600 ring-slate-200');
+
+const priceCheckerTitle = (vehicle: VehicleSummary): string => {
+    if (vehicle.price_checker === 'x') {
+        return 'Price checker is disabled';
+    }
+
+    const days = vehicle.price_checker_days === null ? 'No check date' : `${vehicle.price_checker_days} day(s)`;
+
+    return vehicle.price_checker_url
+        ? `${days}. Click to confirm the price check.`
+        : days;
+};
+
+const confirmPriceCheck = (vehicle: VehicleSummary): void => {
+    if (!vehicle.price_checker_url || checkingPriceFor.value !== null) {
+        return;
+    }
+
+    checkingPriceFor.value = vehicle.id;
+    router.patch(vehicle.price_checker_url, {}, {
+        preserveScroll: true,
+        onFinish: () => {
+            checkingPriceFor.value = null;
+        },
+    });
 };
 
 const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
@@ -299,6 +337,24 @@ const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
                         {{ vehicleRow(row).status_label }}
                     </span>
                 </template>
+                <template #cell-price_checker="{ row }">
+                    <button
+                        v-if="vehicleRow(row).price_checker_url"
+                        type="button"
+                        class="inline-flex items-center gap-2 rounded-md px-1 py-0.5 font-semibold text-slate-700 hover:bg-slate-100 disabled:cursor-wait disabled:opacity-60"
+                        :title="priceCheckerTitle(vehicleRow(row))"
+                        :disabled="checkingPriceFor === vehicleRow(row).id"
+                        @click="confirmPriceCheck(vehicleRow(row))"
+                    >
+                        <span class="grid size-8 place-items-center rounded-full text-xs font-bold ring-2" :class="priceCheckerClass(vehicleRow(row).price_checker)">
+                            {{ vehicleRow(row).price_checker_days ?? '' }}
+                        </span>
+                        <span class="sr-only">Confirm price check</span>
+                    </button>
+                    <span v-else class="inline-flex size-8 items-center justify-center rounded-full text-xs font-bold ring-2" :class="priceCheckerClass(vehicleRow(row).price_checker)" :title="priceCheckerTitle(vehicleRow(row))">
+                        {{ vehicleRow(row).price_checker_days ?? '' }}
+                    </span>
+                </template>
                 <template #cell-category="{ row }">{{ vehicleRow(row).vehicle_category || '-' }}</template>
                 <template #cell-stock_list="{ row }">{{ vehicleRow(row).stock_list || '-' }}</template>
                 <template #cell-colour="{ row }">{{ vehicleRow(row).colour || '-' }}</template>
@@ -348,6 +404,20 @@ const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
                                 {{ vehicle.status_label }}
                             </span>
                             <span class="text-sm font-bold text-slate-900">{{ formatCurrency(vehicle.retail_price) }}</span>
+                            <button
+                                v-if="vehicle.price_checker_url"
+                                type="button"
+                                class="grid size-7 place-items-center rounded-full text-[10px] font-bold ring-2 disabled:cursor-wait disabled:opacity-60"
+                                :class="priceCheckerClass(vehicle.price_checker)"
+                                :title="priceCheckerTitle(vehicle)"
+                                :disabled="checkingPriceFor === vehicle.id"
+                                @click.prevent.stop="confirmPriceCheck(vehicle)"
+                            >
+                                {{ vehicle.price_checker_days ?? '' }}
+                            </button>
+                            <span v-else class="grid size-7 place-items-center rounded-full text-[10px] font-bold ring-2" :class="priceCheckerClass(vehicle.price_checker)" :title="priceCheckerTitle(vehicle)">
+                                {{ vehicle.price_checker_days ?? '' }}
+                            </span>
                         </div>
                     </div>
                     <ChevronRight :size="18" class="mt-1 shrink-0 text-slate-400" />

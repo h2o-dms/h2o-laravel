@@ -49,6 +49,7 @@ interface VehicleDetail {
     imported: boolean;
     trade_in: boolean;
     price_check: string | null;
+    price_check_days: number | null;
     last_price_check: string | null;
     vehicle_description: string | null;
     created_date: string | null;
@@ -259,6 +260,7 @@ const props = defineProps<{
         cost_create_url: string | null;
         note_store_url: string | null;
         document_store_url: string | null;
+        price_check_url: string | null;
     };
 }>();
 
@@ -279,6 +281,7 @@ const documentForm = useForm<{ name: string; file: File | null }>({ name: '', fi
 const documentInput = ref<HTMLInputElement | null>(null);
 const pendingRelatedDelete = ref<RelatedDelete | null>(null);
 const relatedDeleteForm = useForm({});
+const priceCheckForm = useForm({});
 
 const appliedCostTotals = computed(() => props.vehicle.applied_costs.reduce((totals, cost) => ({
     net: totals.net + Number(cost.net_amount),
@@ -554,6 +557,21 @@ const statusClass = (status: string): string => ({
 const hideBrokenImage = (event: Event): void => {
     (event.currentTarget as HTMLImageElement).classList.add('hidden');
 };
+
+const priceCheckerClass = (status: string | null): string => ({
+    green: 'bg-emerald-600 text-white ring-emerald-200',
+    orange: 'bg-amber-500 text-white ring-amber-200',
+    red: 'bg-red-600 text-white ring-red-200',
+    x: 'bg-slate-300 text-slate-600 ring-slate-200',
+}[status ?? ''] ?? 'bg-slate-300 text-slate-600 ring-slate-200');
+
+const confirmPriceCheck = (): void => {
+    if (!props.actions.price_check_url) {
+        return;
+    }
+
+    priceCheckForm.patch(props.actions.price_check_url, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -580,6 +598,19 @@ const hideBrokenImage = (event: Event): void => {
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                <button
+                    v-if="actions.price_check_url"
+                    type="button"
+                    class="h2o-button-secondary"
+                    :disabled="priceCheckForm.processing"
+                    title="Confirm that the vehicle price was checked today"
+                    @click="confirmPriceCheck"
+                >
+                    <span class="grid size-7 place-items-center rounded-full text-[10px] font-bold ring-2" :class="priceCheckerClass(vehicle.price_check)">
+                        {{ vehicle.price_check_days ?? '' }}
+                    </span>
+                    Confirm price check
+                </button>
                 <Link v-if="actions.sell_url" :href="actions.sell_url" class="h2o-button-primary">
                     <CircleDollarSign :size="17" />
                     Sell vehicle

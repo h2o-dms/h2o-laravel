@@ -78,6 +78,13 @@ class VehiclePolicy
             && in_array($vehicle->status, VehicleStatus::activeValues(), true);
     }
 
+    public function updatePriceCheck(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle)
+            && in_array($vehicle->status, VehicleStatus::activeValues(), true)
+            && $user->hasOperationalPermission(['accounts', 'sales manager']);
+    }
+
     public function archive(User $user, Vehicle $vehicle): bool
     {
         return $this->view($user, $vehicle)

@@ -53,6 +53,7 @@ use App\Http\Controllers\App\VehicleController;
 use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\VehicleNoteController;
+use App\Http\Controllers\App\VehiclePriceCheckerController;
 use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
@@ -289,6 +290,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::post('/vehicles/{vehicle}/documents', [VehicleDocumentController::class, 'store'])
         ->whereNumber('vehicle')
         ->name('vehicles.documents.store');
+    Route::patch('/vehicles/{vehicle}/price-checker', VehiclePriceCheckerController::class)
+        ->whereNumber('vehicle')
+        ->name('vehicles.price-checker.update');
     Route::get('/vehicles/{vehicle}/documents/{document}', [VehicleDocumentController::class, 'download'])
         ->whereNumber(['vehicle', 'document'])
         ->name('vehicles.documents.download');
