@@ -89,6 +89,11 @@ class JobCard extends LegacyModel
         return $this->hasMany(JobCardLog::class, 'job_card_id', 'id');
     }
 
+    public function activities(): HasMany
+    {
+        return $this->hasMany(JobCardActivity::class, 'job_card_id', 'id');
+    }
+
     public function outstandingNotes(): HasMany
     {
         return $this->hasMany(JobCardNoteOutstanding::class, 'job_id', 'id');

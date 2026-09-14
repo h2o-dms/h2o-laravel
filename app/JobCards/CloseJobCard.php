@@ -39,6 +39,7 @@ final class CloseJobCard
         private readonly FinancialDocumentRegistrar $documents,
         private readonly SaveAppliedVehicleCost $appliedCosts,
         private readonly RecalculateVehicleSaleFinancials $recalculateSaleFinancials,
+        private readonly JobCardActivityLogger $activity,
     ) {}
 
     public function handle(JobCard $jobCard, User $actor, string $documentDate): JobCard
@@ -213,21 +214,24 @@ final class CloseJobCard
             $jobCard->extra()->updateOrCreate(['id' => $jobCard->getKey()], [
                 'approved_by_id' => $actor->getKey(),
             ]);
-            $jobCard->jobCardLogs()->create([
-                'user' => $actor->name,
-                'event' => $jobCard->financial_document_id ? 'Approved & Invoiced' : 'Approved & Closed',
-                'date' => $now,
-                'new_data' => json_encode([
-                    'status' => 'closed',
-                    'document_date' => $documentDate,
-                    'net' => DecimalMoney::decimal($netTotal),
-                    'vat' => DecimalMoney::decimal($vatTotal),
-                    'gross' => DecimalMoney::decimal($netTotal + $vatTotal),
-                    'parts_cost_net' => DecimalMoney::decimal($partsCostTotal),
-                ], JSON_THROW_ON_ERROR),
-                'updated_data' => '{}',
-                'dealer_id' => $dealer->getKey(),
-            ]);
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                $jobCard->financial_document_id ? 'closed_and_invoiced' : 'closed',
+                'workflow',
+                $jobCard->financial_document_id
+                    ? 'Job card approved, closed and invoiced'
+                    : 'Job card approved and closed',
+                [
+                    ['field' => 'Status', 'before' => 'Awaiting approval', 'after' => 'Closed'],
+                    ['field' => 'Document date', 'before' => null, 'after' => $documentDate],
+                    ['field' => 'Net total', 'before' => null, 'after' => DecimalMoney::decimal($netTotal)],
+                    ['field' => 'VAT total', 'before' => null, 'after' => DecimalMoney::decimal($vatTotal)],
+                    ['field' => 'Gross total', 'before' => null, 'after' => DecimalMoney::decimal($netTotal + $vatTotal)],
+                    ['field' => 'Parts acquisition cost', 'before' => null, 'after' => DecimalMoney::decimal($partsCostTotal)],
+                ],
+                ['financial_document_id' => $jobCard->financial_document_id],
+            );
 
             if ($jobCard->vehicle) {
                 $this->recalculateSaleFinancials->handle($jobCard->vehicle);

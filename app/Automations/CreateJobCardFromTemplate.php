@@ -2,6 +2,8 @@
 
 namespace App\Automations;
 
+use App\JobCards\JobCardActivityLogger;
+use App\JobCards\JobCardAuditSnapshot;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
@@ -16,6 +18,11 @@ use RuntimeException;
 
 final class CreateJobCardFromTemplate
 {
+    public function __construct(
+        private readonly JobCardActivityLogger $activity,
+        private readonly JobCardAuditSnapshot $snapshot,
+    ) {}
+
     public function handle(Vehicle $vehicle, JobCardTemplate $template, User $actor, string $automationTitle): JobCard
     {
         return DB::transaction(function () use ($vehicle, $template, $actor, $automationTitle): JobCard {
@@ -111,16 +118,21 @@ final class CreateJobCardFromTemplate
                     ? ['description' => trim((string) ($fault['description'] ?? $fault['fault'] ?? ''))]
                     : ['description' => trim((string) $fault)])
                 ->filter(fn (?array $fault): bool => filled($fault['description'] ?? null))->all());
-            $jobCard->jobCardLogs()->create([
-                'user' => $actor->name,
-                'event' => 'Create by automation',
-                'date' => now('UTC'),
-                'new_data' => json_encode(['template_id' => $template->getKey(), 'automation' => $automationTitle], JSON_THROW_ON_ERROR),
-                'updated_data' => '[]',
-                'dealer_id' => $vehicle->dealer_id,
-            ]);
+            $jobCard = $jobCard->fresh(['jobCardLines', 'extra']);
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                'created_by_automation',
+                'general',
+                "Job card created by automation: {$automationTitle}",
+                $this->activity->changes([], $this->snapshot->capture($jobCard)),
+                [
+                    'automation' => $automationTitle,
+                    'template_id' => $template->getKey(),
+                ],
+            );
 
-            return $jobCard->fresh(['jobCardLines', 'extra']);
+            return $jobCard;
         }, 3);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\JobCards\JobCardActivityLogger;
 use App\JobCards\TechnicianJobCardAccess;
 use App\JobCards\TechnicianTimerManager;
 use App\Models\User;
@@ -19,6 +20,7 @@ final class TechnicianJobCardTimerController extends Controller
         TechnicianJobCardAccess $access,
         TechnicianTimerManager $timers,
         UserNotificationPublisher $notifications,
+        JobCardActivityLogger $activity,
     ): RedirectResponse {
         $technician = $request->user();
         abort_unless($technician?->operationalRole() === 'technician', 403);
@@ -27,16 +29,20 @@ final class TechnicianJobCardTimerController extends Controller
         ]);
         $jobCard = $access->find($technician, $jobCard);
         $timers->update($jobCard, $technician, $data['action']);
+        $activity->record(
+            $jobCard,
+            $technician,
+            'technician_timer_'.$data['action'],
+            'workshop',
+            match ($data['action']) {
+                'start' => 'Technician started work',
+                'pause' => 'Technician paused work',
+                'complete' => 'Technician completed their work',
+            },
+            [['field' => 'Technician', 'before' => null, 'after' => $technician->name]],
+        );
 
         if ($data['action'] === 'complete') {
-            $jobCard->jobCardLogs()->create([
-                'user' => $technician->name,
-                'event' => 'Technician completed work',
-                'date' => now('UTC'),
-                'new_data' => json_encode(['technician_id' => $technician->getKey()], JSON_THROW_ON_ERROR),
-                'updated_data' => '{}',
-                'dealer_id' => $technician->dealer_id,
-            ]);
             User::query()
                 ->where('dealer_id', $technician->dealer_id)
                 ->where('status', 'active')

@@ -395,6 +395,23 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->foreignId('job_card_id');
             $table->text('description');
         });
+        Schema::create('job_cards_vehicle_details', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('job_card_id');
+            foreach (['mileage', 'odometer_type', 'tyre_size', 'lf', 'rf', 'lr', 'rr', 'spare', 'nut_location', 'fb', 'rb', 'oil_type', 'oil_amount', 'gear_oil', 'coolant_amount', 'ad_blue_amount'] as $column) {
+                $table->string($column)->nullable();
+            }
+        });
+        Schema::create('schedules', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('job_id');
+            $table->foreignId('user_id');
+            $table->timestamp('start');
+            $table->integer('length');
+            $table->string('status')->default('active');
+            $table->string('details')->nullable();
+        });
         Schema::create('job_cards_logs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('job_card_id');

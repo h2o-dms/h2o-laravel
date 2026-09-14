@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\JobCards\JobCardActivityLogger;
 use App\JobCards\TechnicianJobCardAccess;
 use App\Models\JobCard;
 use App\Models\JobCardDocument;
@@ -16,8 +17,12 @@ use Throwable;
 
 final class JobCardDocumentController extends Controller
 {
-    public function store(Request $request, int $jobCard, TechnicianJobCardAccess $access): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        int $jobCard,
+        TechnicianJobCardAccess $access,
+        JobCardActivityLogger $activity,
+    ): RedirectResponse {
         $jobCard = $this->findJobCard($request, $access, $jobCard, true);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -35,7 +40,7 @@ final class JobCardDocumentController extends Controller
         abort_unless(is_string($path), 500, 'Unable to store the document.');
 
         try {
-            $jobCard->jobCardDocuments()->create([
+            $document = $jobCard->jobCardDocuments()->create([
                 'dealer_id' => $jobCard->dealer_id,
                 'name' => trim($data['name']),
                 'file' => $path,
@@ -44,6 +49,15 @@ final class JobCardDocumentController extends Controller
                 'created' => now('UTC'),
                 'created_by_id' => $request->user()->getKey(),
             ]);
+            $activity->record(
+                $jobCard,
+                $request->user(),
+                'document_uploaded',
+                'documents',
+                'Document uploaded',
+                [['field' => 'Document', 'before' => null, 'after' => $document->name]],
+                ['document_id' => $document->getKey(), 'mime' => $document->mime, 'size' => $document->size],
+            );
         } catch (Throwable $exception) {
             Storage::disk('local')->delete($path);
             throw $exception;
@@ -71,6 +85,7 @@ final class JobCardDocumentController extends Controller
         int $jobCard,
         int $document,
         TechnicianJobCardAccess $access,
+        JobCardActivityLogger $activity,
     ): RedirectResponse {
         $jobCard = $this->findJobCard($request, $access, $jobCard, true);
         $document = $this->findDocument($jobCard, $document);
@@ -80,7 +95,18 @@ final class JobCardDocumentController extends Controller
             Storage::disk('local')->delete($location[1]);
         }
 
+        $name = $document->name;
+        $documentId = $document->getKey();
         $document->delete();
+        $activity->record(
+            $jobCard,
+            $request->user(),
+            'document_removed',
+            'documents',
+            'Document removed',
+            [['field' => 'Document', 'before' => $name, 'after' => null]],
+            ['document_id' => $documentId],
+        );
 
         return back()->with('status', 'Job card document removed.');
     }

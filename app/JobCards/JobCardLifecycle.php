@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 
 final class JobCardLifecycle
 {
+    public function __construct(private readonly JobCardActivityLogger $activity) {}
+
     public function submitForApproval(JobCard $jobCard, User $actor): JobCard
     {
         return DB::transaction(function () use ($jobCard, $actor): JobCard {
@@ -34,7 +36,14 @@ final class JobCardLifecycle
             $jobCard->extra()->updateOrCreate(['id' => $jobCard->getKey()], [
                 'send_to_approval_by_id' => $actor->getKey(),
             ]);
-            $this->log($jobCard, $actor, 'Submitted for Approval');
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                'submitted_for_approval',
+                'workflow',
+                'Job card submitted for approval',
+                [['field' => 'Status', 'before' => 'Active', 'after' => 'Awaiting approval']],
+            );
 
             return $jobCard->fresh();
         }, 3);
@@ -58,7 +67,14 @@ final class JobCardLifecycle
             $jobCard->extra()->updateOrCreate(['id' => $jobCard->getKey()], [
                 'approved_by_id' => null,
             ]);
-            $this->log($jobCard, $actor, 'Returned to Active');
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                'returned_to_active',
+                'workflow',
+                'Job card returned to active',
+                [['field' => 'Status', 'before' => 'Awaiting approval', 'after' => 'Active']],
+            );
 
             return $jobCard->fresh();
         }, 3);
@@ -75,17 +91,5 @@ final class JobCardLifecycle
     private function status(JobCard $jobCard): string
     {
         return strtolower(trim((string) $jobCard->status));
-    }
-
-    private function log(JobCard $jobCard, User $actor, string $event): void
-    {
-        $jobCard->jobCardLogs()->create([
-            'user' => $actor->name,
-            'event' => $event,
-            'date' => now('UTC'),
-            'new_data' => json_encode(['status' => $jobCard->status], JSON_THROW_ON_ERROR),
-            'updated_data' => '{}',
-            'dealer_id' => $jobCard->dealer_id,
-        ]);
     }
 }

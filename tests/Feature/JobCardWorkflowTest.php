@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Requests\JobCards\SaveJobCardRequest;
+use App\JobCards\JobCardActivityData;
 use App\JobCards\JobCardData;
 use App\JobCards\SaveJobCard;
 use App\Models\Contact;
@@ -116,11 +117,55 @@ class JobCardWorkflowTest extends TestCase
             'technician_id' => $technician->id,
             'technician_name' => 'Workshop Tech',
         ]);
-        $this->assertDatabaseHas('job_cards_logs', [
+        $this->assertDatabaseHas('job_card_activities', [
             'job_card_id' => $jobCard->id,
-            'event' => 'Create',
+            'actor_user_id' => $actor->id,
+            'action' => 'created',
+            'summary' => 'Job card created',
             'dealer_id' => $dealer->id,
         ]);
+    }
+
+    public function test_activity_history_identifies_the_actor_and_presents_structured_and_legacy_changes(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create([
+            'name' => 'Morgan Advisor',
+            'permissions' => 'service advisor',
+            'type' => 'service advisor',
+        ]);
+        $jobCard = app(SaveJobCard::class)->handle($this->payload(), $actor);
+
+        app(SaveJobCard::class)->handle($this->payload([
+            'reference' => 'BOOK-200',
+            'instructions' => 'Inspect vehicle and call the customer',
+        ]), $actor, $jobCard);
+
+        $updated = $jobCard->activities()->where('action', 'updated')->firstOrFail();
+        self::assertSame($actor->id, $updated->actor_user_id);
+        self::assertSame('Morgan Advisor', $updated->actor_name_snapshot);
+        self::assertSame('BOOK-100', collect($updated->changes)->firstWhere('field', 'Reference')['before']);
+        self::assertSame('BOOK-200', collect($updated->changes)->firstWhere('field', 'Reference')['after']);
+
+        $jobCard->jobCardLogs()->create([
+            'dealer_id' => $dealer->id,
+            'user' => 'Legacy Advisor',
+            'event' => 'Edit',
+            'date' => '2026-08-24 12:00:00',
+            'new_data' => '{}',
+            'updated_data' => json_encode([
+                'reference' => ['original' => 'OLD-REF', 'updated' => 'BOOK-100'],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $legacy = collect(JobCardActivityData::forShow($jobCard)['items'])->firstWhere('action', 'edit');
+        self::assertSame('Job card details updated in the legacy system', $legacy['summary']);
+        self::assertSame('Legacy Advisor', $legacy['actor']);
+        self::assertSame([
+            'field' => 'Reference',
+            'before' => 'OLD-REF',
+            'after' => 'BOOK-100',
+        ], $legacy['changes'][0]);
     }
 
     public function test_closed_and_other_dealer_job_cards_cannot_be_changed(): void
@@ -374,9 +419,11 @@ class JobCardWorkflowTest extends TestCase
             'status' => 'completed',
             'completed_by_id' => $technician->id,
         ]);
-        $this->assertDatabaseHas('job_cards_logs', [
+        $this->assertDatabaseHas('job_card_activities', [
             'job_card_id' => $second->id,
-            'event' => 'Technician completed work',
+            'actor_user_id' => $technician->id,
+            'action' => 'technician_timer_complete',
+            'summary' => 'Technician completed their work',
         ]);
         $this->assertDatabaseHas('user_notifications', [
             'user_id' => $advisor->id,

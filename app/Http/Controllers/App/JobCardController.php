@@ -8,6 +8,8 @@ use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\JobCards\CloseJobCard;
+use App\JobCards\JobCardActivityData;
+use App\JobCards\JobCardActivityLogger;
 use App\JobCards\JobCardData;
 use App\JobCards\JobCardDocumentData;
 use App\JobCards\JobCardLifecycle;
@@ -67,6 +69,7 @@ final class JobCardController extends Controller
                 ...JobCardData::forShow($jobCard),
                 'documents' => JobCardDocumentData::collection($jobCard),
             ],
+            'activity' => JobCardActivityData::forShow($jobCard),
             'actions' => [
                 'edit_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.edit', $jobCard)
@@ -176,6 +179,7 @@ final class JobCardController extends Controller
         int $jobCard,
         UserNotificationPublisher $notifications,
         TechnicianTimerManager $timers,
+        JobCardActivityLogger $activity,
     ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('update', $jobCard);
@@ -197,19 +201,27 @@ final class JobCardController extends Controller
         ]);
         $timers->reopenCompletedAssignments($jobCard, $technicianIds);
 
-        User::query()
+        $technicians = User::query()
             ->where('dealer_id', $jobCard->dealer_id)
             ->where('status', 'active')
             ->whereIn('id', $technicianIds)
-            ->get()
-            ->each(fn (User $technician) => $notifications->publish(
-                $technician,
-                'job_card_assigned',
-                "Job card #{$jobCard->number} assigned",
-                trim("{$jobCard->registration} {$jobCard->vehicle_make} {$jobCard->vehicle_model}"),
-                route('app.technician.job-cards.show', $jobCard),
-                ['job_card_id' => (int) $jobCard->getKey()],
-            ));
+            ->get();
+        $technicians->each(fn (User $technician) => $notifications->publish(
+            $technician,
+            'job_card_assigned',
+            "Job card #{$jobCard->number} assigned",
+            trim("{$jobCard->registration} {$jobCard->vehicle_make} {$jobCard->vehicle_model}"),
+            route('app.technician.job-cards.show', $jobCard),
+            ['job_card_id' => (int) $jobCard->getKey()],
+        ));
+        $activity->record(
+            $jobCard,
+            request()->user(),
+            'sent_to_technicians',
+            'workflow',
+            'Job card sent to assigned technicians',
+            [['field' => 'Technicians', 'before' => null, 'after' => $technicians->pluck('name')->values()->all()]],
+        );
 
         return back()->with('status', 'Job card sent to the assigned technician(s).');
     }
@@ -224,8 +236,11 @@ final class JobCardController extends Controller
         return $this->printView($jobCard, true);
     }
 
-    public function emailEstimate(Request $request, int $jobCard): RedirectResponse
-    {
+    public function emailEstimate(
+        Request $request,
+        int $jobCard,
+        JobCardActivityLogger $activity,
+    ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('update', $jobCard);
         $data = $request->validate([
@@ -239,14 +254,17 @@ final class JobCardController extends Controller
             $data['subject'],
             $data['message'] ?? null,
         ));
-        $jobCard->jobCardLogs()->create([
-            'user' => $request->user()->name,
-            'event' => 'Estimate Email To '.$data['recipient'],
-            'date' => now('UTC'),
-            'new_data' => json_encode(['recipient' => $data['recipient'], 'subject' => $data['subject']], JSON_THROW_ON_ERROR),
-            'updated_data' => '{}',
-            'dealer_id' => $jobCard->dealer_id,
-        ]);
+        $activity->record(
+            $jobCard,
+            $request->user(),
+            'estimate_emailed',
+            'communication',
+            'Repair estimate emailed',
+            [
+                ['field' => 'Recipient', 'before' => null, 'after' => $data['recipient']],
+                ['field' => 'Subject', 'before' => null, 'after' => $data['subject']],
+            ],
+        );
 
         return back()->with('status', 'Estimate emailed successfully.');
     }

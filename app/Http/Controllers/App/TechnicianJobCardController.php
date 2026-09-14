@@ -4,6 +4,8 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\UpdateTechnicianJobCardRequest;
+use App\JobCards\JobCardActivityLogger;
+use App\JobCards\JobCardAuditSnapshot;
 use App\JobCards\JobCardData;
 use App\JobCards\JobCardDocumentData;
 use App\JobCards\TechnicianJobCardAccess;
@@ -77,13 +79,16 @@ final class TechnicianJobCardController extends Controller
         UpdateTechnicianJobCardRequest $request,
         int $jobCard,
         TechnicianJobCardAccess $access,
+        JobCardActivityLogger $activity,
+        JobCardAuditSnapshot $auditSnapshot,
     ): RedirectResponse {
         $technician = $this->technician();
         $jobCard = $this->findAssigned($access, $technician, $jobCard);
         abort_if(strtolower(trim((string) $jobCard->status)) === 'closed', 403);
         $data = $request->validated();
+        $before = $auditSnapshot->capture($jobCard);
 
-        DB::transaction(function () use ($jobCard, $technician, $data): void {
+        DB::transaction(function () use ($jobCard, $technician, $data, $before, $activity, $auditSnapshot): void {
             $details = Arr::map($data['vehicle_detail'], static function (mixed $value): mixed {
                 $value = is_string($value) ? trim($value) : $value;
 
@@ -103,14 +108,15 @@ final class TechnicianJobCardController extends Controller
             $jobCard->outstandingNotes()->delete();
             $jobCard->outstandingNotes()->createMany(collect($data['work_outstanding'])
                 ->map(fn (string $note): array => ['description' => trim($note)])->all());
-            $jobCard->jobCardLogs()->create([
-                'user' => $technician->name,
-                'event' => 'Technician update',
-                'date' => now('UTC'),
-                'new_data' => json_encode($data, JSON_THROW_ON_ERROR),
-                'updated_data' => '{}',
-                'dealer_id' => $technician->dealer_id,
-            ]);
+            $jobCard->refresh();
+            $activity->record(
+                $jobCard,
+                $technician,
+                'technician_updated_workshop',
+                'workshop',
+                'Workshop details updated by technician',
+                $activity->changes($before, $auditSnapshot->capture($jobCard)),
+            );
         });
 
         return redirect()->route('app.technician.job-cards.show', $jobCard)

@@ -2,6 +2,7 @@
 
 namespace App\Scheduler;
 
+use App\JobCards\JobCardActivityLogger;
 use App\Models\JobCard;
 use App\Models\ScheduleEntry;
 use App\Models\User;
@@ -12,11 +13,17 @@ use Illuminate\Validation\ValidationException;
 
 final class SaveScheduleEntry
 {
+    public function __construct(private readonly JobCardActivityLogger $activity) {}
+
     /** @param array<string, mixed> $data */
     public function handle(array $data, User $actor, ?ScheduleEntry $entry = null): ScheduleEntry
     {
         return DB::transaction(function () use ($data, $actor, $entry): ScheduleEntry {
             $dealerId = (int) $actor->dealer_id;
+            $existing = $entry?->exists === true;
+            $entry?->loadMissing(['jobCard', 'user']);
+            $previousJobCard = $entry?->jobCard;
+            $before = $entry ? $this->snapshot($entry) : [];
             $jobCard = JobCard::query()->forDealer($dealerId)
                 ->whereIn('status', ['active', 'awaiting approval', 'closed'])
                 ->find($data['job_card_id']);
@@ -54,7 +61,44 @@ final class SaveScheduleEntry
                 'completed_by_id' => $data['status'] === 'complete' ? $actor->getKey() : null,
             ])->save();
 
-            return $entry->fresh(['jobCard.extra', 'jobCard.jobCardFaults', 'user']);
+            $entry = $entry->fresh(['jobCard.extra', 'jobCard.jobCardFaults', 'user']);
+            $after = $this->snapshot($entry);
+
+            if ($existing && $previousJobCard && $previousJobCard->isNot($jobCard)) {
+                $this->activity->record(
+                    $previousJobCard,
+                    $actor,
+                    'appointment_moved',
+                    'scheduler',
+                    'Appointment moved to another job card',
+                    $this->activity->changes($before, []),
+                    ['schedule_entry_id' => $entry->getKey(), 'new_job_card_id' => $jobCard->getKey()],
+                );
+            }
+
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                $existing ? 'appointment_updated' : 'appointment_created',
+                'scheduler',
+                $existing ? 'Technician appointment updated' : 'Technician appointment created',
+                $this->activity->changes($existing && $previousJobCard?->is($jobCard) ? $before : [], $after),
+                ['schedule_entry_id' => $entry->getKey()],
+            );
+
+            return $entry;
         });
+    }
+
+    /** @return array<string, mixed> */
+    private function snapshot(ScheduleEntry $entry): array
+    {
+        return collect([
+            'Technician' => $entry->user?->name,
+            'Appointment start' => $entry->start?->clone()->setTimezone(config('h2o.display_timezone'))->format('Y-m-d H:i'),
+            'Duration' => $entry->length ? "{$entry->length} minutes" : null,
+            'Appointment details' => $entry->details,
+            'Appointment status' => $entry->status ? ucfirst((string) $entry->status) : null,
+        ])->reject(fn (mixed $value): bool => $value === null || $value === '')->all();
     }
 }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Automations\AutomationRunner;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Scheduler\SaveScheduleEntryRequest;
+use App\JobCards\JobCardActivityLogger;
 use App\Models\JobCard;
 use App\Models\ScheduleEntry;
 use App\Models\User;
@@ -132,12 +133,28 @@ final class SchedulerController extends Controller
         return back()->with('status', 'Appointment updated.');
     }
 
-    public function destroy(int $scheduleEntry, AutomationRunner $automations): RedirectResponse
-    {
-        $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
+    public function destroy(
+        int $scheduleEntry,
+        AutomationRunner $automations,
+        JobCardActivityLogger $activity,
+    ): RedirectResponse {
+        $entry = ScheduleEntry::query()->forCurrentDealer()->with('jobCard')->findOrFail($scheduleEntry);
         Gate::authorize('delete', $entry);
+        $beforeStatus = ucfirst((string) $entry->status);
+        $jobCard = $entry->jobCard;
         $entry->update(['status' => 'deleted']);
         $automations->cancelPendingForSchedule($entry);
+        if ($jobCard) {
+            $activity->record(
+                $jobCard,
+                request()->user(),
+                'appointment_archived',
+                'scheduler',
+                'Technician appointment archived',
+                [['field' => 'Appointment status', 'before' => $beforeStatus, 'after' => 'Archived']],
+                ['schedule_entry_id' => $entry->getKey()],
+            );
+        }
 
         return back()->with('status', 'Appointment archived.');
     }

@@ -30,6 +30,7 @@ final class PostJobCardCreditNote
         private readonly PartInventoryLedger $inventory,
         private readonly DealerDocumentNumber $numbers,
         private readonly FinancialDocumentRegistrar $documents,
+        private readonly JobCardActivityLogger $activity,
     ) {}
 
     /** @param array{document_date:string,reason:string,lines:array<int,array{job_card_line_id:int,quantity:string,return_to_stock:bool}>} $data */
@@ -181,14 +182,18 @@ final class PostJobCardCreditNote
                 'lines' => $documentLines,
             ], $actor);
 
-            $jobCard->jobCardLogs()->create([
-                'user' => $actor->name,
-                'event' => 'Credit Note Created',
-                'date' => now('UTC'),
-                'new_data' => json_encode(['number' => $number, 'reason' => $data['reason']], JSON_THROW_ON_ERROR),
-                'updated_data' => '{}',
-                'dealer_id' => $dealer->getKey(),
-            ]);
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                'credit_note_created',
+                'financial',
+                "Credit note CN-{$number} created",
+                [
+                    ['field' => 'Reason', 'before' => null, 'after' => trim($data['reason'])],
+                    ['field' => 'Gross total', 'before' => null, 'after' => DecimalMoney::decimal($netTotal + $vatTotal)],
+                ],
+                ['credit_note_id' => $credit->getKey(), 'financial_document_id' => $credit->financial_document_id],
+            );
 
             return $credit->fresh(['financialDocument', 'lines']);
         }, 3);

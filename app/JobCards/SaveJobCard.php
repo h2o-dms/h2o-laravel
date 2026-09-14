@@ -21,6 +21,11 @@ use Illuminate\Validation\ValidationException;
 
 final class SaveJobCard
 {
+    public function __construct(
+        private readonly JobCardActivityLogger $activity,
+        private readonly JobCardAuditSnapshot $auditSnapshot,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -29,6 +34,7 @@ final class SaveJobCard
         return DB::transaction(function () use ($data, $actor, $jobCard): JobCard {
             $dealerId = (int) $actor->dealer_id;
             $existing = $jobCard?->exists ? JobCardData::forForm($jobCard) : null;
+            $before = $jobCard?->exists ? $this->auditSnapshot->capture($jobCard) : [];
             $contact = $this->contact($data['contact_id'] ?? null, $dealerId);
             $vehicle = $this->vehicle($data['vehicle_id'] ?? null, $dealerId);
 
@@ -116,14 +122,16 @@ final class SaveJobCard
             $this->syncSchedules($jobCard, $data['schedules'], $dealerId);
             $this->syncVehicleDetail($jobCard, $data['vehicle_detail']);
 
-            $jobCard->jobCardLogs()->create([
-                'user' => $actor->name,
-                'event' => $existing ? 'Edit' : 'Create',
-                'date' => now('UTC'),
-                'new_data' => json_encode($data, JSON_THROW_ON_ERROR),
-                'updated_data' => json_encode($existing ? $this->changes($existing, $data) : [], JSON_THROW_ON_ERROR),
-                'dealer_id' => $dealerId,
-            ]);
+            $jobCard->refresh();
+            $after = $this->auditSnapshot->capture($jobCard);
+            $this->activity->record(
+                $jobCard,
+                $actor,
+                $existing ? 'updated' : 'created',
+                $existing ? 'changes' : 'general',
+                $existing ? 'Job card details updated' : 'Job card created',
+                $this->activity->changes($before, $after),
+            );
 
             return $jobCard->fresh();
         });
@@ -372,18 +380,5 @@ final class SaveJobCard
         $value = trim((string) $value);
 
         return $value === '' ? null : $value;
-    }
-
-    /**
-     * @param  array<string, mixed>  $before
-     * @param  array<string, mixed>  $after
-     * @return array<string, mixed>
-     */
-    private function changes(array $before, array $after): array
-    {
-        return collect($after)->filter(fn (mixed $value, string $key): bool => ($before[$key] ?? null) != $value)
-            ->mapWithKeys(fn (mixed $value, string $key): array => [
-                $key => ['original' => $before[$key] ?? null, 'updated' => $value],
-            ])->all();
     }
 }

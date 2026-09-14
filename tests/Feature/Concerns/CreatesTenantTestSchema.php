@@ -890,6 +890,20 @@ trait CreatesTenantTestSchema
             $table->string('status')->default('active');
         });
 
+        Schema::create('job_card_activities', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('job_card_id');
+            $table->foreignId('actor_user_id')->nullable();
+            $table->string('actor_name_snapshot');
+            $table->string('action', 80);
+            $table->string('category', 35);
+            $table->string('summary', 500);
+            $table->json('changes')->nullable();
+            $table->json('metadata')->nullable();
+            $table->timestamp('created_at');
+        });
+
         Schema::create('job_cards_lines', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('job_card_id');
