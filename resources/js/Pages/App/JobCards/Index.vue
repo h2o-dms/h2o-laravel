@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ClipboardList, Pencil, Plus, RotateCcw, Search } from '@lucide/vue';
+import JobCardStatusBadge from '../../../Components/JobCardStatusBadge.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 interface SelectOption {
@@ -110,12 +111,6 @@ const formatDate = (value: string | null): string => {
     return new Intl.DateTimeFormat('en-IE', { dateStyle: 'medium' }).format(new Date(year, month - 1, day));
 };
 
-const statusClass = (status: JobCardRow['status']): string => ({
-    Active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    'Awaiting approval': 'border-amber-200 bg-amber-50 text-amber-800',
-    Closed: 'border-slate-200 bg-slate-100 text-slate-700',
-}[status] || 'border-slate-200 bg-slate-100 text-slate-700');
-
 const paginationLabel = (label: string): string => label
     .replace('&laquo; Previous', 'Previous')
     .replace('Next &raquo;', 'Next');
@@ -223,7 +218,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                             <td class="whitespace-nowrap px-5 py-4"><Link :href="jobCard.detail_url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ jobCard.number === null ? 'Unnumbered' : `#${jobCard.number}` }}</Link></td>
                             <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ formatDate(jobCard.date) }}</td>
                             <td class="whitespace-nowrap px-5 py-4">
-                                <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass(jobCard.status)">{{ jobCard.status }}</span>
+                                <JobCardStatusBadge :status="jobCard.status" />
                             </td>
                             <td class="px-5 py-4 text-slate-700">{{ jobCard.pipeline || '—' }}</td>
                             <td class="px-5 py-4 text-slate-700">{{ jobCard.work_category || '—' }}</td>
@@ -244,7 +239,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                             <Link :href="jobCard.detail_url" class="font-bold text-h2o-800">{{ jobCard.number === null ? 'Unnumbered job' : `Job #${jobCard.number}` }}</Link>
                             <div class="mt-0.5 text-xs text-slate-500">{{ formatDate(jobCard.date) }}</div>
                         </div>
-                        <span class="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass(jobCard.status)">{{ jobCard.status }}</span>
+                        <JobCardStatusBadge :status="jobCard.status" />
                     </div>
                     <div class="mt-3 font-semibold text-slate-800">{{ jobCard.contact || 'No contact' }}</div>
                     <div class="mt-0.5 text-sm text-slate-600">{{ jobCard.registration || 'No registration' }}<template v-if="jobCard.vehicle"> · {{ jobCard.vehicle }}</template></div>

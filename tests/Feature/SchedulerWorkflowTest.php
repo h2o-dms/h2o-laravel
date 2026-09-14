@@ -7,6 +7,7 @@ use App\Scheduler\SaveScheduleEntry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -18,6 +19,14 @@ final class SchedulerWorkflowTest extends TestCase
     {
         parent::setUp();
         $this->createTenantTestSchema();
+        Schema::table('users', function (Blueprint $table): void {
+            $table->string('border', 50)->nullable();
+        });
+        Schema::table('job_cards', function (Blueprint $table): void {
+            $table->string('vehicle_make')->nullable();
+            $table->string('vehicle_model')->nullable();
+            $table->string('vehicle_trim')->nullable();
+        });
         Schema::create('job_cards_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
             $table->text('instructions')->nullable();
@@ -54,6 +63,32 @@ final class SchedulerWorkflowTest extends TestCase
         $this->assertSame('2026-08-25 09:30:00', $first->start->format('Y-m-d H:i:s'));
         $this->assertSame($first->start->toDateTimeString(), $second->start->toDateTimeString());
         $this->assertDatabaseCount('schedules', 2);
+    }
+
+    public function test_scheduler_exposes_job_card_status_for_events_and_search_results(): void
+    {
+        $actor = $this->records();
+        app(SaveScheduleEntry::class)->handle([
+            'job_card_id' => 50,
+            'technician_id' => 11,
+            'start' => '2026-08-25T10:30',
+            'length' => 90,
+            'details' => 'Service',
+            'status' => 'active',
+        ], $actor);
+
+        $this->actingAs($actor)
+            ->get(route('app.scheduler.index', ['date' => '2026-08-25', 'view' => 'day']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Scheduler/Index')
+                ->where('events.0.status', 'active')
+                ->where('events.0.job.status', 'active'));
+
+        $this->actingAs($actor)
+            ->getJson(route('app.scheduler.job-matches', ['search' => '100']))
+            ->assertOk()
+            ->assertJsonPath('job_cards.0.status', 'active');
     }
 
     private function records(): User

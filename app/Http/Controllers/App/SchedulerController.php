@@ -97,6 +97,7 @@ final class SchedulerController extends Controller
             ->map(fn (JobCard $job): array => [
                 'id' => (int) $job->getKey(),
                 'number' => (int) $job->number,
+                'status' => $job->status,
                 'registration' => $job->registration,
                 'contact' => $job->contact_name,
                 'vehicle' => trim("{$job->vehicle_make} {$job->vehicle_model} {$job->vehicle_trim}"),
