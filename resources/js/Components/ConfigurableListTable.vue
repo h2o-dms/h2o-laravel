@@ -45,7 +45,7 @@ const priceCheckerClass = (value: string): string => {
 </script>
 
 <template>
-    <div class="hidden overflow-x-auto md:block">
+    <div class="hidden w-full max-w-full overflow-x-auto overscroll-x-contain md:block">
         <table class="min-w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-white text-xs font-bold uppercase text-slate-500">
                 <tr>

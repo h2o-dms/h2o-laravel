@@ -269,7 +269,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-[#f4f7f8]">
+    <div class="min-h-screen w-full max-w-full overflow-x-hidden bg-[#f4f7f8]">
         <div
             v-if="mobileNavigationOpen"
             class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden"
@@ -357,7 +357,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
             </div>
         </aside>
 
-        <div class="min-h-screen lg:pl-64">
+        <div class="min-h-screen min-w-0 max-w-full lg:pl-64">
             <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6 lg:px-8">
                 <div class="flex min-w-0 items-center gap-3">
                     <button
@@ -390,8 +390,8 @@ const copyTemporaryPassword = async (): Promise<void> => {
                 </div>
             </header>
 
-            <main class="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-                <div class="mx-auto w-full max-w-[1600px]">
+            <main class="min-w-0 max-w-full px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+                <div class="mx-auto min-w-0 w-full max-w-[1600px]">
                     <div
                         v-if="page.props.impersonation?.active"
                         class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
