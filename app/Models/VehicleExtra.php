@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\NullableDecimal;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class VehicleExtra extends LegacyModel
@@ -20,8 +21,8 @@ class VehicleExtra extends LegacyModel
             'images' => 'array',
             'last_check' => 'date',
             'nct_expiry' => 'datetime',
-            'stock_provision' => 'decimal:2',
-            'stocking_balance' => 'decimal:2',
+            'stock_provision' => NullableDecimal::class.':2',
+            'stocking_balance' => NullableDecimal::class.':2',
             'vehicle_api' => 'array',
             'xero_tracking' => 'array',
         ];

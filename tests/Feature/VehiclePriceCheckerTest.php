@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -110,6 +111,25 @@ class VehiclePriceCheckerTest extends TestCase
         $this->assertDatabaseHas('vehicle_extras', ['id' => $fresh->id, 'price_check' => 'green']);
         $this->assertDatabaseHas('vehicle_extras', ['id' => $sold->id, 'price_check' => 'green']);
         $this->assertDatabaseHas('vehicle_extras', ['id' => $inactive->id, 'price_check' => 'green']);
+    }
+
+    public function test_vehicle_details_tolerate_blank_legacy_financial_text_values(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $vehicle = $this->vehicle($dealer);
+        $this->extra($vehicle, 'green', '2026-09-10');
+
+        DB::table('vehicle_extras')->where('id', $vehicle->id)->update([
+            'stocking_balance' => '',
+            'stock_provision' => '',
+        ]);
+
+        $this->actingAs($this->user($dealer, 'accounts'))
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.accounting.stocking_balance', null)
+                ->where('vehicle.accounting.vehicle_equity', null));
     }
 
     /** @param array<string, mixed> $overrides */

@@ -26,6 +26,22 @@ const displayValue = (row: object, key: string): string => {
 
     return String(value);
 };
+
+const priceCheckerClass = (value: string): string => {
+    if (value === 'green') {
+        return 'bg-emerald-500 ring-emerald-200';
+    }
+
+    if (value === 'orange') {
+        return 'bg-orange-500 ring-orange-200';
+    }
+
+    if (value === 'red') {
+        return 'bg-red-500 ring-red-200';
+    }
+
+    return 'bg-slate-300 ring-slate-200';
+};
 </script>
 
 <template>
@@ -47,7 +63,15 @@ const displayValue = (row: object, key: string): string => {
                         class="px-4 py-3 text-slate-600 first:pl-5"
                     >
                         <slot :name="`cell-${column.key}`" :row="row" :column="column">
-                            {{ displayValue(row, column.key) }}
+                            <span
+                                v-if="column.key === 'price_checker'"
+                                class="inline-block size-4 rounded-full ring-2"
+                                :class="priceCheckerClass(displayValue(row, column.key))"
+                                :title="`Price checker: ${displayValue(row, column.key)}`"
+                            >
+                                <span class="sr-only">{{ displayValue(row, column.key) }}</span>
+                            </span>
+                            <template v-else>{{ displayValue(row, column.key) }}</template>
                         </slot>
                     </td>
                     <td class="px-3 py-3">
