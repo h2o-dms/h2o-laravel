@@ -15,6 +15,11 @@ class XeroOAuthClient
 
     private const CONNECTIONS_URL = 'https://api.xero.com/connections';
 
+    // Accounting API scopes changes on 13 September 2027
+    // Update your app to request granular scopes before 13 September 2027. The granular scopes map to the broad scopes as follows:
+    // accounting.transactions → accounting.invoices, accounting.payments, accounting.banktransactions, accounting.manualjournals
+    // accounting.reports.read → individual report scopes (e.g. accounting.reports.balancesheet.read, accounting.reports.profitandloss.read)
+
     private const SCOPES = [
         'openid',
         'email',
