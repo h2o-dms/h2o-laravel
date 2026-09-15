@@ -7,6 +7,7 @@ import laravel from 'laravel-vite-plugin';
 const vitePort = Number(process.env.VITE_PORT ?? 5173);
 const hmrClientPort = Number(process.env.VITE_HMR_CLIENT_PORT ?? vitePort);
 const hmrPath = process.env.VITE_HMR_PATH ?? '/vite-hmr';
+const usePolling = process.env.VITE_USE_POLLING === 'true';
 const corsOrigins = (process.env.VITE_CORS_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())
@@ -36,6 +37,8 @@ export default defineConfig({
         },
         watch: {
             ignored: ['**/storage/framework/views/**'],
+            usePolling,
+            interval: usePolling ? 500 : undefined,
         },
     },
 });
