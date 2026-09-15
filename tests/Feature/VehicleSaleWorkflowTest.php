@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Costs\CostCategory;
 use App\Models\Cost;
+use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\SaveVehicleSale;
@@ -49,8 +50,7 @@ final class VehicleSaleWorkflowTest extends TestCase
     public function test_sold_sale_locks_the_snapshot_against_edits(): void
     {
         $actor = $this->records();
-        $payload = [...$this->payload(), 'status' => 'sold'];
-        $sale = app(SaveVehicleSale::class)->handle(Vehicle::query()->findOrFail(100), $payload, $actor);
+        $sale = $this->completeSale();
 
         $this->assertNotNull($sale->financial->invoice_locked_at);
         $this->assertNotNull($sale->financial_document_id);
@@ -63,11 +63,7 @@ final class VehicleSaleWorkflowTest extends TestCase
     public function test_cost_changes_recalculate_profit_without_changing_the_locked_invoice(): void
     {
         $actor = $this->records();
-        $sale = app(SaveVehicleSale::class)->handle(
-            Vehicle::query()->findOrFail(100),
-            [...$this->payload(), 'status' => 'sold'],
-            $actor,
-        );
+        $sale = $this->completeSale();
         $documentId = $sale->financial_document_id;
         $invoiceHash = [
             $sale->financial->invoice_net,
@@ -107,11 +103,7 @@ final class VehicleSaleWorkflowTest extends TestCase
     public function test_customer_credit_notes_can_be_partial_and_cannot_exceed_the_invoice(): void
     {
         $actor = $this->records();
-        $sale = app(SaveVehicleSale::class)->handle(
-            Vehicle::query()->findOrFail(100),
-            [...$this->payload(), 'status' => 'sold'],
-            $actor,
-        );
+        $sale = $this->completeSale();
         $vehicleLine = $sale->financialDocument->lines
             ->firstWhere('source_line_type', 'vehicle_sale_vehicle');
 
@@ -155,11 +147,7 @@ final class VehicleSaleWorkflowTest extends TestCase
     public function test_multiple_customer_credits_can_fully_credit_the_invoice(): void
     {
         $actor = $this->records();
-        $sale = app(SaveVehicleSale::class)->handle(
-            Vehicle::query()->findOrFail(100),
-            [...$this->payload(), 'status' => 'sold'],
-            $actor,
-        );
+        $sale = $this->completeSale();
         $vehicleLine = $sale->financialDocument->lines->firstWhere('source_line_type', 'vehicle_sale_vehicle');
         $chargeLine = $sale->financialDocument->lines->firstWhere('source_line_type', 'vehicle_sale_charge');
         $route = route('app.vehicle-sales.credit-notes.store', $sale);
@@ -201,16 +189,10 @@ final class VehicleSaleWorkflowTest extends TestCase
     {
         $accounts = $this->records();
         $manager = User::query()->findOrFail(12);
-        $sale = app(SaveVehicleSale::class)->handle(
-            Vehicle::query()->findOrFail(100),
-            [
-                ...$this->payload(),
-                'status' => 'sold',
-                'has_trade_in' => true,
-                'trade_in_vehicle' => $this->tradeInPayload(),
-            ],
-            $accounts,
-        );
+        $sale = $this->completeSale([
+            'has_trade_in' => true,
+            'trade_in_vehicle' => $this->tradeInPayload(),
+        ]);
         $tradeVehicleId = $sale->extra->trade_vehicle_id;
 
         $this->actingAs($accounts)->post(route('app.vehicle-sales.credit-notes.store', $sale), [
@@ -278,11 +260,7 @@ final class VehicleSaleWorkflowTest extends TestCase
     {
         $this->records();
         $manager = User::query()->findOrFail(12);
-        $sale = app(SaveVehicleSale::class)->handle(
-            Vehicle::query()->findOrFail(100),
-            [...$this->payload(), 'status' => 'sold'],
-            $manager,
-        );
+        $sale = $this->completeSale();
 
         $this->actingAs($manager)->post(route('app.vehicle-sales.cancel', $sale), [
             'reason' => 'Attempt before crediting.',
@@ -305,9 +283,12 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertSame('yes', $tradeIn->extra->trade_in);
         $this->assertSame(20, $tradeIn->extra->trade_in_contact_id);
 
-        $payload['status'] = 'sold';
+        $manager = User::query()->findOrFail(12);
+        $payload['status'] = 'awaiting approval';
         $payload['trade_in_vehicle']['colour'] = 'Black';
-        $sale = app(SaveVehicleSale::class)->handle($sale->vehicle, $payload, $actor, $sale);
+        $sale = app(SaveVehicleSale::class)->handle($sale->vehicle, $payload, $manager, $sale);
+        $payload['status'] = 'sold';
+        $sale = app(SaveVehicleSale::class)->handle($sale->vehicle, $payload, $manager, $sale);
 
         $this->assertSame('stock', $tradeIn->fresh()->status);
         $this->assertSame('Black', $tradeIn->fresh('extra')->extra->colour);
@@ -357,6 +338,127 @@ final class VehicleSaleWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_vehicle_sale_cannot_skip_workflow_stages(): void
+    {
+        $this->records();
+        $manager = User::query()->findOrFail(12);
+
+        $this->actingAs($manager)->post(route('app.vehicle-sales.store', 100), [
+            ...$this->payload(),
+            'status' => 'awaiting approval',
+        ])->assertSessionHasErrors('status');
+
+        $this->assertDatabaseCount('sales', 0);
+
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            $this->payload(),
+            $manager,
+        );
+
+        $this->actingAs($manager)->put(route('app.vehicle-sales.update', $sale), [
+            ...$this->payload(),
+            'status' => 'sold',
+        ])->assertSessionHasErrors('status');
+
+        $this->assertSame('awaiting invoice', $sale->fresh()->status);
+        $this->assertSame('awaiting invoice', $sale->vehicle->fresh()->status);
+    }
+
+    public function test_only_sales_managers_and_administrators_can_advance_a_sale(): void
+    {
+        $this->records();
+        $salesExecutive = User::query()->findOrFail(11);
+        $manager = User::query()->findOrFail(12);
+        $administrator = User::query()->findOrFail(13);
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            $this->payload(),
+            $salesExecutive,
+        );
+
+        $this->assertTrue($manager->can('advance', $sale));
+        $this->assertTrue($administrator->can('advance', $sale));
+        $this->assertFalse($salesExecutive->can('advance', $sale));
+
+        $this->actingAs($salesExecutive)->put(route('app.vehicle-sales.update', $sale), [
+            ...$this->payload(),
+            'status' => 'awaiting approval',
+        ])->assertSessionHasErrors('status');
+
+        $this->actingAs($manager)->put(route('app.vehicle-sales.update', $sale), [
+            ...$this->payload(),
+            'status' => 'awaiting approval',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('awaiting approval', $sale->fresh()->status);
+        $this->assertSame('awaiting approval', $sale->vehicle->fresh()->status);
+    }
+
+    public function test_sale_form_exposes_only_the_next_valid_stage(): void
+    {
+        $this->records();
+        $salesExecutive = User::query()->findOrFail(11);
+        $manager = User::query()->findOrFail(12);
+
+        $this->actingAs($manager)->get(route('app.vehicles.show', 100))
+            ->assertInertia(fn ($page) => $page
+                ->where('actions.sell_label', 'Send to awaiting invoice')
+                ->where('actions.sell_url', route('app.vehicle-sales.create', 100)));
+
+        $this->actingAs($manager)->get(route('app.vehicle-sales.create', 100))
+            ->assertInertia(fn ($page) => $page
+                ->where('workflow.status', 'awaiting invoice')
+                ->where('workflow.next_status', null));
+
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            $this->payload(),
+            $manager,
+        );
+
+        $this->actingAs($salesExecutive)->get(route('app.vehicle-sales.edit', $sale))
+            ->assertInertia(fn ($page) => $page->where('workflow.next_status', null));
+
+        $this->actingAs($manager)->get(route('app.vehicle-sales.edit', $sale))
+            ->assertInertia(fn ($page) => $page
+                ->where('workflow.status', 'awaiting invoice')
+                ->where('workflow.next_status', 'awaiting approval'));
+
+        $this->actingAs($manager)->get(route('app.vehicles.show', 100))
+            ->assertInertia(fn ($page) => $page
+                ->where('actions.sell_label', 'Complete sale')
+                ->where('actions.sell_url', route('app.vehicle-sales.edit', $sale)));
+    }
+
+    public function test_draft_sale_can_be_unsold_without_a_credit_note(): void
+    {
+        $this->records();
+        $manager = User::query()->findOrFail(12);
+        $sale = app(SaveVehicleSale::class)->handle(
+            Vehicle::query()->findOrFail(100),
+            [
+                ...$this->payload(),
+                'has_trade_in' => true,
+                'trade_in_vehicle' => $this->tradeInPayload(),
+            ],
+            $manager,
+        );
+        $tradeVehicleId = $sale->extra->trade_vehicle_id;
+
+        $this->actingAs($manager)->post(route('app.vehicle-sales.cancel', $sale), [
+            'reason' => 'Customer withdrew before approval.',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('cancelled', $sale->fresh()->status);
+        $this->assertSame('stock', $sale->vehicle->fresh()->status);
+        $this->assertDatabaseHas('vehicles', [
+            'id' => $tradeVehicleId,
+            'status' => 'archived',
+            'archive' => true,
+        ]);
+    }
+
     private function records(): User
     {
         DB::table('dealers')->insert([
@@ -366,6 +468,7 @@ final class VehicleSaleWorkflowTest extends TestCase
             ['id' => 10, 'name' => 'Accounts User', 'email' => 'accounts@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'accounts', 'type' => 'accounts', 'dealer_id' => 1],
             ['id' => 11, 'name' => 'Sales Executive', 'email' => 'sales@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'sales executive', 'type' => 'sales executive', 'dealer_id' => 1],
             ['id' => 12, 'name' => 'Sales Manager', 'email' => 'manager@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'sales manager', 'type' => 'sales manager', 'dealer_id' => 1],
+            ['id' => 13, 'name' => 'Administrator', 'email' => 'administrator@example.test', 'password' => 'x', 'status' => 'active', 'permissions' => 'administrator', 'type' => 'sales manager', 'dealer_id' => 1],
         ]);
         DB::table('contacts')->insert([
             'id' => 20, 'kind' => 'person', 'first_name' => 'Jane', 'last_name' => 'Buyer',
@@ -395,6 +498,32 @@ final class VehicleSaleWorkflowTest extends TestCase
         ]);
 
         return User::query()->findOrFail(10);
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function completeSale(array $overrides = []): Sale
+    {
+        $manager = User::query()->findOrFail(12);
+        $payload = [...$this->payload(), ...$overrides];
+        $save = app(SaveVehicleSale::class);
+        $sale = $save->handle(
+            Vehicle::query()->findOrFail(100),
+            [...$payload, 'status' => 'awaiting invoice'],
+            $manager,
+        );
+        $sale = $save->handle(
+            $sale->vehicle,
+            [...$payload, 'status' => 'awaiting approval'],
+            $manager,
+            $sale,
+        );
+
+        return $save->handle(
+            $sale->vehicle,
+            [...$payload, 'status' => 'sold'],
+            $manager,
+            $sale,
+        );
     }
 
     /** @return array<string, mixed> */

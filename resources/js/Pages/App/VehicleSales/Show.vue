@@ -58,6 +58,14 @@ const financialRows = [
     ['Accounting net profit', 'accounting_net_profit'], ['Actual net profit', 'actual_net_profit'],
     ['Finance subsidy', 'finance_subsidy'], ['Profit including finance subsidy', 'profit_including_finance_subsidy'],
 ];
+const statusClass = computed(() => ({
+    'awaiting invoice': 'border-amber-200 bg-amber-50 text-amber-800',
+    'awaiting approval': 'border-sky-200 bg-sky-50 text-sky-800',
+    sold: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    cancelled: 'border-red-200 bg-red-50 text-red-800',
+}[props.sale.status] || 'border-slate-200 bg-slate-50 text-slate-700'));
+const editLabel = computed(() => props.sale.status === 'awaiting approval' ? 'Review sale' : 'Continue sale');
+const cancelLabel = computed(() => props.sale.status === 'sold' ? 'Cancel sale' : 'Unsell');
 
 const fillRemaining = (): void => {
     creditForm.lines.forEach((line, index) => {
@@ -104,16 +112,22 @@ const submitCancellation = (): void => {
                     <FileMinus2 :size="17" /> Create credit note
                 </button>
                 <button v-if="actions.cancel_url" type="button" class="h2o-button-secondary border-red-300 text-red-700 hover:bg-red-50" @click="cancellationOpen = true">
-                    <Ban :size="17" /> Cancel sale
+                    <Ban :size="17" /> {{ cancelLabel }}
                 </button>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
-                    <Pencil :size="17" /> Edit sale
+                    <Pencil :size="17" /> {{ editLabel }}
                 </Link>
             </div>
         </div>
 
         <div v-if="sale.locked" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900">
             This invoice snapshot is locked. Corrections must be issued through a vehicle credit note.
+        </div>
+        <div v-else-if="sale.status === 'awaiting invoice'" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            This vehicle is booked and awaiting invoice details. A sales manager or administrator can send it for approval after reviewing the sale.
+        </div>
+        <div v-else-if="sale.status === 'awaiting approval'" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+            This sale is awaiting approval. A sales manager or administrator can complete the invoice after the final review.
         </div>
         <div v-if="sale.cancellation" class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950">
             <div class="font-bold">Sale cancelled by {{ sale.cancellation.cancelled_by || 'Unknown user' }}</div>
@@ -125,7 +139,7 @@ const submitCancellation = (): void => {
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b px-5 py-4"><CarFront :size="19" class="text-h2o-800" /><h2 class="font-bold">Sale details</h2></div>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
-                    <dt class="text-slate-500">Status</dt><dd class="text-right font-semibold capitalize">{{ sale.status }}</dd>
+                    <dt class="text-slate-500">Status</dt><dd class="text-right"><span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass">{{ sale.status }}</span></dd>
                     <dt class="text-slate-500">Sale date</dt><dd class="text-right font-semibold">{{ sale.date_sold }}</dd>
                     <dt class="text-slate-500">Expected date</dt><dd class="text-right font-semibold">{{ sale.expected_date || '-' }}</dd>
                     <dt class="text-slate-500">Customer</dt><dd class="text-right"><Link v-if="sale.customer_url" :href="sale.customer_url" class="font-semibold text-h2o-800">{{ sale.customer }}</Link><span v-else>{{ sale.customer }}</span></dd>
@@ -143,9 +157,11 @@ const submitCancellation = (): void => {
                     <dt class="text-slate-500">Retail gross</dt><dd class="text-right font-semibold">{{ money(sale.retail_price) }}</dd>
                     <dt class="text-slate-500">Discount</dt><dd class="text-right font-semibold">{{ money(sale.discount) }}</dd>
                     <dt class="text-slate-500">Additional charges</dt><dd class="text-right font-semibold">{{ money(sale.charges.reduce((sum, item) => sum + item.gross_amount, 0)) }}</dd>
-                    <dt class="border-t pt-3 font-bold">Invoice gross</dt><dd class="border-t pt-3 text-right text-lg font-bold">{{ money(sale.invoice_price) }}</dd>
-                    <dt class="text-slate-500">Credited</dt><dd class="text-right font-semibold">{{ money(sale.invoice_price - sale.remaining_credit_gross) }}</dd>
-                    <dt class="text-slate-500">Remaining</dt><dd class="text-right font-semibold">{{ money(sale.remaining_credit_gross) }}</dd>
+                    <dt class="border-t pt-3 font-bold">{{ sale.invoice ? 'Invoice gross' : 'Expected invoice gross' }}</dt><dd class="border-t pt-3 text-right text-lg font-bold">{{ money(sale.invoice_price) }}</dd>
+                    <template v-if="sale.invoice">
+                        <dt class="text-slate-500">Credited</dt><dd class="text-right font-semibold">{{ money(sale.invoice_price - sale.remaining_credit_gross) }}</dd>
+                        <dt class="text-slate-500">Remaining</dt><dd class="text-right font-semibold">{{ money(sale.remaining_credit_gross) }}</dd>
+                    </template>
                     <dt class="text-slate-500">VAT type</dt><dd class="text-right font-semibold">{{ sale.vat_type || '-' }}</dd>
                     <dt class="text-slate-500">VAT scheme</dt><dd class="text-right font-semibold capitalize">{{ sale.vat_scheme || '-' }}</dd>
                 </dl>
@@ -209,7 +225,7 @@ const submitCancellation = (): void => {
         <div v-if="cancellationOpen" class="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4" @click.self="cancellationOpen = false">
             <form class="w-full max-w-xl rounded-lg bg-white shadow-2xl" @submit.prevent="submitCancellation">
                 <div class="flex items-center justify-between border-b px-5 py-4">
-                    <div><h2 class="font-bold text-slate-950">Cancel vehicle sale</h2><p class="text-xs text-slate-500">The vehicle returns to stock and its trade-in is archived.</p></div>
+                    <div><h2 class="font-bold text-slate-950">{{ sale.status === 'sold' ? 'Cancel vehicle sale' : 'Unsell vehicle' }}</h2><p class="text-xs text-slate-500">The vehicle returns to stock and its trade-in is archived.</p></div>
                     <button type="button" class="grid size-9 place-items-center rounded-md hover:bg-slate-100" title="Close" @click="cancellationOpen = false"><X :size="18" /></button>
                 </div>
                 <div class="p-5">

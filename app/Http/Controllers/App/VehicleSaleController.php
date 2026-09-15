@@ -125,10 +125,15 @@ final class VehicleSaleController extends Controller
     ): RedirectResponse {
         $sale = $this->findSale($sale, true);
         Gate::authorize('update', $sale);
+        $previousStatus = $sale->status;
         $sale = $save->handle($sale->vehicle, $request->validated(), $request->user(), $sale);
 
         return redirect()->route('app.vehicle-sales.show', $sale)
-            ->with('status', 'Vehicle sale updated and financial values recalculated.');
+            ->with('status', match (true) {
+                $previousStatus !== $sale->status && $sale->status === VehicleSaleStatus::AwaitingApproval->value => 'Vehicle sale sent for approval.',
+                $previousStatus !== $sale->status && $sale->status === VehicleSaleStatus::Sold->value => 'Vehicle sale completed and invoice posted.',
+                default => 'Vehicle sale updated and financial values recalculated.',
+            });
     }
 
     public function customerMatches(Request $request): JsonResponse
@@ -173,6 +178,12 @@ final class VehicleSaleController extends Controller
     {
         $dealerId = (int) auth()->user()->dealer_id;
         $sale?->loadMissing(['charges', 'customer', 'extra.tradeVehicle.extra', 'paymentPartner']);
+        $currentStatus = $sale
+            ? VehicleSaleStatus::tryFrom($sale->status)
+            : VehicleSaleStatus::AwaitingInvoice;
+        $nextStatus = $sale && Gate::allows('advance', $sale)
+            ? $currentStatus?->next()
+            : null;
         $tradeVehicle = $sale?->extra?->tradeVehicle;
         $tradeVehicle?->loadMissing(['extra', 'supplier']);
         $vehicleOptions = app(VehicleOptions::class)->forDealer($dealerId);
@@ -224,7 +235,12 @@ final class VehicleSaleController extends Controller
                     'vat_rate' => $charge->vat_rate,
                 ])->values()->all(),
             ] : null,
-            'statuses' => VehicleSaleStatus::editableOptions(),
+            'workflow' => [
+                'status' => $currentStatus?->value ?? (string) $sale?->status,
+                'status_label' => $currentStatus?->label() ?? ucfirst((string) $sale?->status),
+                'next_status' => $nextStatus?->value,
+                'next_label' => $nextStatus?->label(),
+            ],
             'salespeople' => User::query()->forDealer($dealerId)->where('status', 'active')
                 ->where(function (Builder $query): void {
                     $query->whereRaw("LOWER(TRIM(COALESCE(permissions, ''))) IN (?, ?, ?, ?, ?)", [

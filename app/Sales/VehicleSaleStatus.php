@@ -14,6 +14,38 @@ enum VehicleSaleStatus: string
         return ucfirst($this->value);
     }
 
+    public function next(): ?self
+    {
+        return match ($this) {
+            self::AwaitingInvoice => self::AwaitingApproval,
+            self::AwaitingApproval => self::Sold,
+            default => null,
+        };
+    }
+
+    public function isEditable(): bool
+    {
+        return in_array($this, [self::AwaitingInvoice, self::AwaitingApproval], true);
+    }
+
+    public static function allowsTransition(?string $current, string $target): bool
+    {
+        $targetStatus = self::tryFrom($target);
+
+        if ($targetStatus === null) {
+            return false;
+        }
+
+        if ($current === null) {
+            return $targetStatus === self::AwaitingInvoice;
+        }
+
+        $currentStatus = self::tryFrom($current);
+
+        return $currentStatus?->isEditable() === true
+            && ($targetStatus === $currentStatus || $targetStatus === $currentStatus->next());
+    }
+
     /** @return array<int, array{value:string,label:string}> */
     public static function options(): array
     {

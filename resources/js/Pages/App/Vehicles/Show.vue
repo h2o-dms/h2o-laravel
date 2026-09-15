@@ -255,6 +255,7 @@ const props = defineProps<{
     actions: {
         edit_url: string | null;
         sell_url: string | null;
+        sell_label: string | null;
         archive_url: string | null;
         supplier_credit_note_url: string | null;
         cost_create_url: string | null;
@@ -613,7 +614,7 @@ const confirmPriceCheck = (): void => {
                 </button>
                 <Link v-if="actions.sell_url" :href="actions.sell_url" class="h2o-button-primary">
                     <CircleDollarSign :size="17" />
-                    Sell vehicle
+                    {{ actions.sell_label || 'Sell vehicle' }}
                 </Link>
                 <button v-if="actions.archive_url" type="button" class="h2o-button-secondary" @click="openArchiveDialog">
                     <Archive :size="17" />

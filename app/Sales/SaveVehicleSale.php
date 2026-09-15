@@ -35,6 +35,12 @@ final class SaveVehicleSale
             $dealerId = (int) $actor->dealer_id;
             Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($dealerId)->lockForUpdate()->findOrFail($vehicle->getKey());
+            $sale = $sale === null
+                ? null
+                : Sale::query()->forDealer($dealerId)->with('financial')->lockForUpdate()->findOrFail($sale->getKey());
+
+            $this->assertStatusTransition($vehicle, $data, $actor, $sale);
+
             $customer = Contact::query()->forDealer($dealerId)
                 ->whereIn('status', ['active', 'contact'])->whereIn('type', ['customer', 'both'])
                 ->findOrFail($data['customer_id']);
@@ -61,7 +67,6 @@ final class SaveVehicleSale
             if ($sale !== null && (
                 (int) $sale->dealer_id !== $dealerId
                 || (int) $sale->vehicle_id !== (int) $vehicle->getKey()
-                || filled($sale->xero_id)
                 || $sale->financial?->invoice_locked_at !== null
             )) {
                 throw ValidationException::withMessages([
@@ -197,5 +202,37 @@ final class SaveVehicleSale
         return trim((string) $contact->name)
             ?: trim(implode(' ', array_filter([$contact->first_name, $contact->last_name])))
             ?: "Contact #{$contact->getKey()}";
+    }
+
+    /** @param array<string, mixed> $data */
+    private function assertStatusTransition(Vehicle $vehicle, array $data, User $actor, ?Sale $sale): void
+    {
+        $current = $sale?->status;
+        $target = (string) ($data['status'] ?? '');
+
+        if ($sale === null && $vehicle->status !== VehicleStatus::Stock->value) {
+            throw ValidationException::withMessages([
+                'vehicle' => 'Only an in-stock vehicle can be sent to awaiting invoice.',
+            ]);
+        }
+
+        if (! VehicleSaleStatus::allowsTransition($current, $target)) {
+            $message = match ($current) {
+                null => 'A stock vehicle must first be sent to awaiting invoice.',
+                VehicleSaleStatus::AwaitingInvoice->value => 'The sale must be sent to awaiting approval before it can be completed.',
+                VehicleSaleStatus::AwaitingApproval->value => 'An awaiting-approval sale can only be updated or completed.',
+                default => 'This vehicle sale can no longer change status.',
+            };
+
+            throw ValidationException::withMessages(['status' => $message]);
+        }
+
+        if ($current !== null
+            && $target !== $current
+            && ! $actor->hasOperationalPermission('sales manager')) {
+            throw ValidationException::withMessages([
+                'status' => 'Only a sales manager or administrator can advance a vehicle sale.',
+            ]);
+        }
     }
 }

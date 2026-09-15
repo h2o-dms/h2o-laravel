@@ -23,23 +23,30 @@ final class CancelVehicleSale
                 ->lockForUpdate()
                 ->findOrFail($sale->getKey());
 
-            if ($sale->status !== VehicleSaleStatus::Sold->value || ! $sale->financialDocument) {
+            $isDraft = in_array($sale->status, [
+                VehicleSaleStatus::AwaitingInvoice->value,
+                VehicleSaleStatus::AwaitingApproval->value,
+            ], true);
+
+            if (! $isDraft && ($sale->status !== VehicleSaleStatus::Sold->value || ! $sale->financialDocument)) {
                 throw ValidationException::withMessages([
-                    'sale' => 'Only an invoiced sold vehicle can be cancelled.',
+                    'sale' => 'Only an active vehicle sale or an invoiced sold vehicle can be cancelled.',
                 ]);
             }
 
-            $invoiceGross = DecimalMoney::cents((string) $sale->financialDocument->gross_total);
-            $creditedGross = DecimalMoney::cents((string) VehicleSaleCreditNote::query()
-                ->where('sale_id', $sale->getKey())
-                ->lockForUpdate()
-                ->get(['id', 'gross_total'])
-                ->sum('gross_total'));
+            if (! $isDraft) {
+                $invoiceGross = DecimalMoney::cents((string) $sale->financialDocument->gross_total);
+                $creditedGross = DecimalMoney::cents((string) VehicleSaleCreditNote::query()
+                    ->where('sale_id', $sale->getKey())
+                    ->lockForUpdate()
+                    ->get(['id', 'gross_total'])
+                    ->sum('gross_total'));
 
-            if ($creditedGross !== $invoiceGross) {
-                throw ValidationException::withMessages([
-                    'sale' => 'The full invoice balance must be credited before cancelling the sale.',
-                ]);
+                if ($creditedGross !== $invoiceGross) {
+                    throw ValidationException::withMessages([
+                        'sale' => 'The full invoice balance must be credited before cancelling the sale.',
+                    ]);
+                }
             }
 
             $vehicle = Vehicle::query()

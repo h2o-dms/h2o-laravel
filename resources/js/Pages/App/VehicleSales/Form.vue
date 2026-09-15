@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Calculator, CarFront, CirclePlus, CreditCard, Plus, Save, Search, Trash2 } from '@lucide/vue';
+import { ArrowLeft, ArrowRight, Calculator, CarFront, CirclePlus, CreditCard, Plus, Save, Search, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import VehicleTradeInEditor from '../../../Components/VehicleTradeInEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -11,11 +11,11 @@ import type { TradeInSetup, TradeInVehicleFormData } from '../../../types/vehicl
 interface Vehicle { id:number; registration:string|null; stock_number:number|null; display_name:string; sticker_price:string|number; purchase_price:string|number }
 interface Match { id:number; name:string; email:string|null; phone:string|null }
 interface Option { id:number; name:string; rate?:string|number; scheme?:string }
-interface Status { value:string; label:string }
+interface Workflow { status:string; status_label:string; next_status:string|null; next_label:string|null }
 interface Charge { key:string; description:string; net_amount:string; vat_type_id:number|null; vat_rate:string }
 interface SalePrefill { id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[] }
 
-const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;statuses:Status[];salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string}>();
+const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string}>();
 const page=usePage<AppPageProps>();
 const makeCharge=(value?:Partial<Charge>):Charge=>({key:crypto.randomUUID(),description:'',net_amount:'0.00',vat_type_id:null,vat_rate:'23.00',...value});
 const initialTradeVehicle=():TradeInVehicleFormData=>({
@@ -45,25 +45,40 @@ const chargesVat=computed(()=>form.charges.reduce((sum,item)=>sum+Number(item.ne
 const invoiceGross=computed(()=>vehicleGross.value+chargesNet.value+chargesVat.value);
 const tradeAllowance=computed(()=>form.has_trade_in?Number(form.trade_in_vehicle.purchase_price||0):0);
 const estimatedBalance=computed(()=>invoiceGross.value-tradeAllowance.value);
+const backUrl=computed(()=>props.mode==='edit'?`/app/vehicle-sales/${props.sale?.id}`:`/app/vehicles/${props.vehicle.id}`);
+const advanceLabel=computed(()=>props.workflow.next_status==='sold'?'Complete invoice':'Save for approval');
+const statusClass=computed(()=>({
+    'awaiting invoice':'border-amber-200 bg-amber-50 text-amber-800',
+    'awaiting approval':'border-sky-200 bg-sky-50 text-sky-800',
+}[props.workflow.status]||'border-slate-200 bg-slate-50 text-slate-700'));
 const money=(value:number):string=>new Intl.NumberFormat('en-IE',{style:'currency',currency:page.props.dealer?.currency||'EUR'}).format(value);
 const addCharge=():void=>{form.charges.push(makeCharge({vat_type_id:props.vat_types[0]?.id||null,vat_rate:String(props.vat_types[0]?.rate||'23.00')}));};
 const selectChargeVat=(charge:Charge):void=>{const vat=props.vat_types.find(item=>item.id===charge.vat_type_id);charge.vat_rate=String(vat?.rate||'0.00');};
 const removeTradeIn=():void=>{if(form.trade_in_vehicle.id&&!window.confirm('Remove this trade-in from the sale? The draft vehicle will be archived.'))return;form.has_trade_in=false;};
-const submit=():void=>props.mode==='edit'?form.put(props.action):form.post(props.action);
+const submit=(status:string=props.workflow.status):void=>{
+    form.status=status;
+    props.mode==='edit'?form.put(props.action):form.post(props.action);
+};
 </script>
 
 <template>
     <Head :title="mode==='edit'?'Edit Vehicle Sale':'Sell Vehicle'" />
     <DealerLayout>
-        <Link :href="mode==='edit'?`/app/vehicle-sales/${sale?.id}`:`/app/vehicles/${vehicle.id}`" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800"><ArrowLeft :size="17" /> Back</Link>
+        <Link :href="backUrl" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800"><ArrowLeft :size="17" /> Back</Link>
         <div class="mt-3"><div class="text-xs font-bold uppercase text-h2o-700">Sales / Vehicle Sales</div><h1 class="mt-1 text-2xl font-bold text-slate-950">{{ mode==='edit'?'Edit vehicle sale':'Sell vehicle' }}</h1></div>
-        <form class="mt-6 space-y-5" @submit.prevent="submit">
+        <form class="mt-6 space-y-5" @submit.prevent="submit()">
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><CarFront :size="20" class="text-h2o-800" /><div><h2 class="font-bold text-slate-900">{{ vehicle.display_name }}</h2><p class="text-xs text-slate-500">{{ vehicle.registration||'No registration' }} · Stock {{ vehicle.stock_number||'-' }} · Purchase {{ money(Number(vehicle.purchase_price)) }}</p></div></div>
                 <div class="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
                     <div class="relative sm:col-span-2"><label class="h2o-label">Customer</label><div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17"/><input v-model="customerQuery" required autocomplete="off" class="h2o-field w-full pl-9" placeholder="Search active customers" @input="invalidateCustomer"></div><div v-if="customerOpen&&!form.customer_id" class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in customerMatches" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseCustomer(item)"><strong class="block text-sm">{{ item.name }}</strong><span class="text-xs text-slate-500">{{ item.email||item.phone }}</span></button></div><span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span></div>
                     <div><label class="h2o-label">Salesperson</label><select v-model="form.salesperson_id" required class="h2o-field mt-1 w-full"><option :value="null">Select salesperson</option><option v-for="item in salespeople" :key="item.id" :value="item.id">{{ item.name }}</option></select><span v-if="form.errors.salesperson_id" class="h2o-error">{{ form.errors.salesperson_id }}</span></div>
-                    <div><label class="h2o-label">Status</label><select v-model="form.status" required class="h2o-field mt-1 w-full"><option v-for="item in statuses" :key="item.value" :value="item.value">{{ item.label }}</option></select></div>
+                    <div>
+                        <label class="h2o-label">Status</label>
+                        <div class="mt-2">
+                            <span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass">{{ workflow.status_label }}</span>
+                        </div>
+                        <span v-if="form.errors.status" class="h2o-error">{{ form.errors.status }}</span>
+                    </div>
                     <div><label class="h2o-label">Sale date</label><input v-model="form.sale_date" type="date" required class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Expected date</label><input v-model="form.expected_date" type="date" class="h2o-field mt-1 w-full"></div>
                     <div><label class="h2o-label">VAT type</label><select v-model="form.vat_type_id" required class="h2o-field mt-1 w-full"><option v-for="item in vat_types" :key="item.id" :value="item.id">{{ item.name }} · {{ item.scheme }} {{ item.rate }}%</option></select><p class="mt-1 text-xs text-slate-500">{{ selectedVat?.scheme==='margin'?'Margin VAT is fixed from the fiscal sale date.':'VAT uses the selected registered rate.' }}</p></div>
                     <div><label class="h2o-label">Odometer</label><div class="mt-1 flex"><input v-model="form.odometer" type="number" min="0" class="h2o-field min-w-0 flex-1 rounded-r-none"><select v-model="form.odometer_type" class="h2o-field w-24 rounded-l-none border-l-0"><option value="km">km</option><option value="miles">miles</option></select></div></div><div><label class="h2o-label">Warranty expiry</label><input v-model="form.warranty_expiry" type="date" class="h2o-field mt-1 w-full"></div>
@@ -81,7 +96,17 @@ const submit=():void=>props.mode==='edit'?form.put(props.action):form.post(props
 
             <VehicleTradeInEditor v-if="form.has_trade_in" v-model="form.trade_in_vehicle" :options="trade_in.options" :motorcheck="trade_in.motorcheck" :custom-fields="trade_in.custom_fields" :customer-name="customerQuery" :errors="form.errors" @remove="removeTradeIn" />
             <section v-else class="rounded-lg border border-dashed border-slate-300 bg-white p-5"><div class="flex flex-wrap items-center justify-between gap-4"><div><h2 class="font-bold text-slate-900">Trade-in vehicle</h2><p class="mt-1 text-sm text-slate-500">No vehicle is being received as part of this sale.</p></div><button type="button" class="h2o-button-secondary" @click="form.has_trade_in=true"><Plus :size="18"/> Add trade-in</button></div></section>
-            <div class="sticky bottom-3 z-10 flex gap-3 rounded-lg border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur"><button type="submit" class="h2o-button-primary" :disabled="form.processing"><Save :size="18"/>{{ form.processing?'Saving...':'Save vehicle sale' }}</button><Link href="/app/sold-stock" class="h2o-button-secondary">Cancel</Link></div>
+            <div class="sticky bottom-3 z-10 flex flex-wrap gap-3 rounded-lg border border-slate-200 bg-white/95 p-4 shadow-lg backdrop-blur">
+                <button type="submit" :class="workflow.next_status ? 'h2o-button-secondary' : 'h2o-button-primary'" :disabled="form.processing">
+                    <Save :size="18" />
+                    {{ form.processing ? 'Saving...' : mode === 'create' ? 'Send to awaiting invoice' : 'Save changes' }}
+                </button>
+                <button v-if="mode === 'edit' && workflow.next_status" type="button" class="h2o-button-primary" :disabled="form.processing" @click="submit(workflow.next_status)">
+                    <ArrowRight :size="18" />
+                    {{ form.processing ? 'Saving...' : advanceLabel }}
+                </button>
+                <Link :href="backUrl" class="h2o-button-secondary">Cancel</Link>
+            </div>
         </form>
     </DealerLayout>
 </template>

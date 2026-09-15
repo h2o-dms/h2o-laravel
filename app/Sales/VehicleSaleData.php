@@ -117,7 +117,7 @@ final class VehicleSaleData
                 'cancelled_by' => $sale->cancelledBy?->name,
                 'reason' => $sale->cancellation_reason,
             ] : null,
-            'locked' => $sale->financial?->invoice_locked_at !== null || filled($sale->xero_id),
+            'locked' => $sale->status === VehicleSaleStatus::Sold->value,
         ];
     }
 

@@ -212,17 +212,36 @@ class VehicleController extends Controller
             (int) $dealerContext->dealer()->price_check,
         );
 
+        $saleActionUrl = null;
+        $saleActionLabel = null;
+
+        if (Gate::allows('create', Sale::class)
+            && $vehicle->status === VehicleStatus::Stock->value
+            && ! $vehicle->currentSale) {
+            $saleActionUrl = route('app.vehicle-sales.create', $vehicle);
+            $saleActionLabel = 'Send to awaiting invoice';
+        } elseif ($vehicle->currentSale
+            && in_array($vehicle->status, [
+                VehicleStatus::AwaitingInvoice->value,
+                VehicleStatus::AwaitingApproval->value,
+            ], true)) {
+            if (Gate::allows('update', $vehicle->currentSale)) {
+                $saleActionUrl = route('app.vehicle-sales.edit', $vehicle->currentSale);
+            } elseif (Gate::allows('view', $vehicle->currentSale)) {
+                $saleActionUrl = route('app.vehicle-sales.show', $vehicle->currentSale);
+            }
+
+            $saleActionLabel = $saleActionUrl ? 'Complete sale' : null;
+        }
+
         return Inertia::render('App/Vehicles/Show', [
             'vehicle' => $vehicleData,
             'actions' => [
                 'edit_url' => $canUpdate
                     ? route('app.vehicles.edit', $vehicle)
                     : null,
-                'sell_url' => Gate::allows('create', Sale::class)
-                    && $vehicle->status === VehicleStatus::Stock->value
-                    && ! $vehicle->currentSale
-                        ? route('app.vehicle-sales.create', $vehicle)
-                        : null,
+                'sell_url' => $saleActionUrl,
+                'sell_label' => $saleActionLabel,
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
                     : null,
