@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
+import GlobalSearch from '../Components/GlobalSearch.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
 import type { AppPageProps } from '../types/page';
 
@@ -375,12 +376,13 @@ const copyTemporaryPassword = async (): Promise<void> => {
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
+                    <GlobalSearch />
                     <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Open chat">
                         <MessageCircle :size="19" />
                         <span v-if="page.props.communications.chat_unread_count" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-h2o-800 px-1 text-[10px] font-bold text-white">{{ page.props.communications.chat_unread_count > 99 ? '99+' : page.props.communications.chat_unread_count }}</span>
                     </Link>
                     <NotificationCenter v-if="!isTechnician" />
-                    <div class="text-right">
+                    <div class="hidden text-right sm:block">
                         <div class="text-sm font-semibold text-slate-800">{{ auth.user?.name }}</div>
                         <div class="text-xs text-slate-500">{{ dealer?.name }}</div>
                     </div>

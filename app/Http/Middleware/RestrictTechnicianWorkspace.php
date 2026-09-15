@@ -9,6 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 final class RestrictTechnicianWorkspace
 {
     private const ALLOWED_ROUTES = [
+        'app.global-search',
         'app.technician.job-cards.*',
         'app.job-cards.documents.*',
         'app.profile.*',

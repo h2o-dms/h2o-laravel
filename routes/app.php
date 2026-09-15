@@ -15,6 +15,7 @@ use App\Http\Controllers\App\DealerInfoController;
 use App\Http\Controllers\App\DealerWorkshopController;
 use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
+use App\Http\Controllers\App\GlobalSearchController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardDocumentController;
@@ -60,6 +61,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/search', GlobalSearchController::class)->name('global-search');
     Route::get('/dashboard-2', PerformanceDashboardController::class)->name('dashboard.performance');
     Route::get('/profit-loss', [ProfitLossController::class, 'index'])->name('profit-loss.index');
     Route::get('/profit-loss/export', [ProfitLossController::class, 'export'])->name('profit-loss.export');
