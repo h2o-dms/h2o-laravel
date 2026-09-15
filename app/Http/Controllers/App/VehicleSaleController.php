@@ -7,6 +7,7 @@ use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VehicleSales\CancelVehicleSaleRequest;
 use App\Http\Requests\VehicleSales\CreateVehicleSaleCreditNoteRequest;
+use App\Http\Requests\VehicleSales\PreviewVehicleSaleFinancialsRequest;
 use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
@@ -16,12 +17,16 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\CancelVehicleSale;
+use App\Sales\Financials\BuildVehicleSaleFinancialInput;
+use App\Sales\Financials\SaleFinancialCalculator;
 use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
 use App\Sales\VehicleSaleData;
+use App\Sales\VehicleSalePrice;
 use App\Sales\VehicleSaleStatus;
 use App\Vehicles\VehicleData;
 use App\Vehicles\VehicleOptions;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -164,19 +169,52 @@ final class VehicleSaleController extends Controller
         return response()->json(['customers' => $customers]);
     }
 
+    public function financialPreview(
+        PreviewVehicleSaleFinancialsRequest $request,
+        int $vehicle,
+        BuildVehicleSaleFinancialInput $buildFinancialInput,
+        SaleFinancialCalculator $calculator,
+    ): JsonResponse {
+        $vehicle = Vehicle::query()->forCurrentDealer()
+            ->whereIn('status', ['stock', 'awaiting invoice', 'awaiting approval'])
+            ->findOrFail($vehicle);
+        $data = $request->validated();
+        $vatType = VatType::query()->forCurrentDealer()
+            ->where('status', 'active')->where('type', 'sales')
+            ->findOrFail($data['vat_type_id']);
+        $saleDate = CarbonImmutable::createFromFormat(
+            '!Y-m-d',
+            $data['sale_date'],
+            config('h2o.display_timezone'),
+        );
+        $financial = $calculator->calculate($buildFinancialInput->preview(
+            $vehicle,
+            $vatType,
+            $saleDate,
+            (string) $data['retail_price'],
+            (string) $data['discount'],
+            (string) $data['finance_subsidy'],
+            $data['charges'] ?? [],
+        ))->toDatabase();
+        unset($financial['input_hash']);
+
+        return response()->json(['financial' => $financial]);
+    }
+
     private function findSale(int $id, bool $withDetails = false): Sale
     {
         return Sale::query()->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
                 'cancelledBy', 'charges', 'creditNotes.financialDocument', 'customer', 'extra.tradeVehicle',
                 'extra.vatType', 'financial', 'financialDocument.lines.vehicleSaleCreditNoteLines',
-                'paymentPartner', 'salesperson', 'vehicle',
+                'paymentPartner', 'salesperson', 'vehicle.extra',
             ]))->findOrFail($id);
     }
 
     private function formResponse(Vehicle $vehicle, ?Sale $sale): Response
     {
         $dealerId = (int) auth()->user()->dealer_id;
+        $vehicle->loadMissing('extra');
         $sale?->loadMissing(['charges', 'customer', 'extra.tradeVehicle.extra', 'paymentPartner']);
         $currentStatus = $sale
             ? VehicleSaleStatus::tryFrom($sale->status)
@@ -209,6 +247,7 @@ final class VehicleSaleController extends Controller
                 'display_name' => trim(implode(' ', array_filter([$vehicle->make_name, $vehicle->model_name, $vehicle->trim]))),
                 'sticker_price' => $vehicle->sticker_price,
                 'purchase_price' => $vehicle->purchase_price,
+                'first_registration' => $vehicle->extra?->first_reg?->toDateString(),
             ],
             'sale' => $sale ? [
                 'id' => (int) $sale->getKey(),
@@ -219,7 +258,12 @@ final class VehicleSaleController extends Controller
                 'status' => $sale->status,
                 'sale_date' => $sale->date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
                 'expected_date' => $sale->expected_date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
-                'retail_price' => $sale->retail_price,
+                'retail_price' => VehicleSalePrice::retailPrice(
+                    (string) $sale->retail_price,
+                    (string) $sale->discount,
+                    $sale->charges->where('status', 'active'),
+                ),
+                'sales_invoice' => $sale->retail_price,
                 'discount' => $sale->discount,
                 'finance_subsidy' => $sale->finance_subsidy,
                 'odometer' => $sale->extra?->odometer,
@@ -268,6 +312,8 @@ final class VehicleSaleController extends Controller
             ],
             'action' => $sale ? route('app.vehicle-sales.update', $sale) : route('app.vehicle-sales.store', $vehicle),
             'customer_matches_url' => route('app.vehicle-sales.customer-matches'),
+            'financial_preview_url' => route('app.vehicle-sales.financial-preview', $vehicle),
+            'can_view_profit' => auth()->user()->hasOperationalPermission('sales manager'),
         ]);
     }
 }

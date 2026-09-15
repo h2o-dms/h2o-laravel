@@ -4,18 +4,20 @@ import { ArrowLeft, ArrowRight, Calculator, CarFront, CirclePlus, CreditCard, Pl
 import { computed, ref, watch } from 'vue';
 import VehicleTradeInEditor from '../../../Components/VehicleTradeInEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { http } from '../../../http';
 import { customFieldValues } from '../../../types/custom-fields';
 import type { AppPageProps } from '../../../types/page';
 import type { TradeInSetup, TradeInVehicleFormData } from '../../../types/vehicle-form';
 
-interface Vehicle { id:number; registration:string|null; stock_number:number|null; display_name:string; sticker_price:string|number; purchase_price:string|number }
+interface Vehicle { id:number; registration:string|null; stock_number:number|null; display_name:string; sticker_price:string|number; purchase_price:string|number; first_registration:string|null }
 interface Match { id:number; name:string; email:string|null; phone:string|null }
 interface Option { id:number; name:string; rate?:string|number; scheme?:string }
 interface Workflow { status:string; status_label:string; next_status:string|null; next_label:string|null }
 interface Charge { key:string; description:string; net_amount:string; vat_type_id:number|null; vat_rate:string }
-interface SalePrefill { id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[] }
+interface SalePrefill { id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; sales_invoice:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[] }
+interface FinancialPreview { invoice_net:string; invoice_vat:string; invoice_gross:string; purchase_net:string; total_cost_net:string; vehicle_output_vat:string; accounting_gross_profit:string; accounting_net_profit:string; actual_net_profit:string; finance_subsidy:string; profit_including_finance_subsidy:string }
 
-const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string}>();
+const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string;financial_preview_url:string;can_view_profit:boolean}>();
 const page=usePage<AppPageProps>();
 const makeCharge=(value?:Partial<Charge>):Charge=>({key:crypto.randomUUID(),description:'',net_amount:'0.00',vat_type_id:null,vat_rate:'23.00',...value});
 const initialTradeVehicle=():TradeInVehicleFormData=>({
@@ -52,6 +54,39 @@ const statusClass=computed(()=>({
     'awaiting approval':'border-sky-200 bg-sky-50 text-sky-800',
 }[props.workflow.status]||'border-slate-200 bg-slate-50 text-slate-700'));
 const money=(value:number):string=>new Intl.NumberFormat('en-IE',{style:'currency',currency:page.props.dealer?.currency||'EUR'}).format(value);
+const financialPreview=ref<FinancialPreview|null>(null);
+const previewLoading=ref(false);
+const previewError=ref('');
+let previewTimer:number|undefined;
+let previewRequest=0;
+const loadFinancialPreview=async():Promise<void>=>{
+    if(!props.can_view_profit||!form.sale_date||!form.vat_type_id||Number(form.discount)>Number(form.retail_price)){financialPreview.value=null;return;}
+    const request=++previewRequest;
+    previewLoading.value=true;
+    previewError.value='';
+    try{
+        const response=await http<{financial:FinancialPreview}>(props.financial_preview_url,{
+            method:'POST',
+            body:JSON.stringify({
+                sale_date:form.sale_date,
+                vat_type_id:form.vat_type_id,
+                retail_price:form.retail_price,
+                discount:form.discount,
+                finance_subsidy:form.finance_subsidy,
+                charges:form.charges.map(charge=>({net_amount:charge.net_amount,vat_rate:charge.vat_rate})),
+            }),
+        });
+        if(request===previewRequest)financialPreview.value=response.financial;
+    }catch{
+        if(request===previewRequest){financialPreview.value=null;previewError.value='Profit calculations could not be refreshed.';}
+    }finally{
+        if(request===previewRequest)previewLoading.value=false;
+    }
+};
+watch(()=>JSON.stringify({sale_date:form.sale_date,vat_type_id:form.vat_type_id,retail_price:form.retail_price,discount:form.discount,finance_subsidy:form.finance_subsidy,charges:form.charges.map(({net_amount,vat_rate})=>({net_amount,vat_rate}))}),()=>{
+    window.clearTimeout(previewTimer);
+    previewTimer=window.setTimeout(loadFinancialPreview,250);
+},{immediate:true});
 const addCharge=():void=>{form.charges.push(makeCharge({vat_type_id:props.vat_types[0]?.id||null,vat_rate:String(props.vat_types[0]?.rate||'23.00')}));};
 const selectChargeVat=(charge:Charge):void=>{const vat=props.vat_types.find(item=>item.id===charge.vat_type_id);charge.vat_rate=String(vat?.rate||'0.00');};
 const removeTradeIn=():void=>{if(form.trade_in_vehicle.id&&!window.confirm('Remove this trade-in from the sale? The draft vehicle will be archived.'))return;form.has_trade_in=false;};
@@ -80,6 +115,7 @@ const submit=(status:string=props.workflow.status):void=>{
                         <span v-if="form.errors.status" class="h2o-error">{{ form.errors.status }}</span>
                     </div>
                     <div><label class="h2o-label">Sale date</label><input v-model="form.sale_date" type="date" required class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Expected date</label><input v-model="form.expected_date" type="date" class="h2o-field mt-1 w-full"></div>
+                    <div><label class="h2o-label">Date of first registration</label><input :value="vehicle.first_registration || ''" type="date" readonly class="h2o-field mt-1 w-full bg-slate-50 text-slate-600"></div>
                     <div><label class="h2o-label">VAT type</label><select v-model="form.vat_type_id" required class="h2o-field mt-1 w-full"><option v-for="item in vat_types" :key="item.id" :value="item.id">{{ item.name }} · {{ item.scheme }} {{ item.rate }}%</option></select><p class="mt-1 text-xs text-slate-500">{{ selectedVat?.scheme==='margin'?'Margin VAT is fixed from the fiscal sale date.':'VAT uses the selected registered rate.' }}</p></div>
                     <div><label class="h2o-label">Odometer</label><div class="mt-1 flex"><input v-model="form.odometer" type="number" min="0" class="h2o-field min-w-0 flex-1 rounded-r-none"><select v-model="form.odometer_type" class="h2o-field w-24 rounded-l-none border-l-0"><option value="km">km</option><option value="miles">miles</option></select></div></div><div><label class="h2o-label">Warranty expiry</label><input v-model="form.warranty_expiry" type="date" class="h2o-field mt-1 w-full"></div>
                 </div>
@@ -87,9 +123,28 @@ const submit=(status:string=props.workflow.status):void=>{
 
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><Calculator :size="20" class="text-h2o-800"/><div><h2 class="font-bold text-slate-900">Sale values</h2><p class="text-xs text-slate-500">The server recalculates and stores the complete financial snapshot.</p></div></div>
-                <div class="grid gap-5 p-5 sm:grid-cols-3"><div><label class="h2o-label">Retail price gross</label><input v-model="form.retail_price" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Discount</label><input v-model="form.discount" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"><span v-if="form.errors.discount" class="h2o-error">{{ form.errors.discount }}</span></div><div><label class="h2o-label">Finance subsidy</label><input v-model="form.finance_subsidy" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"></div></div>
+                <div class="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
+                    <div><label class="h2o-label">Retail price</label><input v-model="form.retail_price" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"><p class="mt-1 text-xs text-slate-500">Gross advertised price before discount.</p></div>
+                    <div><label class="h2o-label">Discount</label><input v-model="form.discount" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"><span v-if="form.errors.discount" class="h2o-error">{{ form.errors.discount }}</span></div>
+                    <div><label class="h2o-label">Sales Invoice</label><input :value="invoiceGross.toFixed(2)" type="number" readonly class="h2o-field mt-1 w-full bg-slate-50 font-semibold text-slate-700"><p class="mt-1 text-xs text-slate-500">Retail price minus discount plus additional charges.</p></div>
+                    <div><label class="h2o-label">Finance subsidy</label><input v-model="form.finance_subsidy" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"></div>
+                </div>
                 <div class="border-t border-slate-200 px-5 py-4"><div class="flex items-center justify-between"><div><h3 class="font-bold text-slate-900">Additional charges</h3><p class="text-xs text-slate-500">Each charge carries its own net amount and VAT.</p></div><button type="button" class="h2o-button-secondary" @click="addCharge"><CirclePlus :size="17"/> Add charge</button></div><div class="mt-4 space-y-3"><div v-for="(charge,index) in form.charges" :key="charge.key" class="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-[1fr_10rem_13rem_3rem]"><input v-model="charge.description" required maxlength="255" class="h2o-field" placeholder="Description"><input v-model="charge.net_amount" required type="number" min="0" step="0.01" class="h2o-field" placeholder="Net amount"><select v-model="charge.vat_type_id" class="h2o-field" @change="selectChargeVat(charge)"><option :value="null">Manual VAT {{ charge.vat_rate }}%</option><option v-for="item in vat_types" :key="item.id" :value="item.id">{{ item.name }} · {{ item.rate }}%</option></select><button type="button" class="grid size-10 place-items-center text-red-600" title="Remove charge" @click="form.charges.splice(index,1)"><Trash2 :size="18"/></button></div></div></div>
-                <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4"><dl class="grid w-full max-w-sm grid-cols-2 gap-2 text-sm"><dt class="text-slate-500">Vehicle after discount</dt><dd class="text-right font-semibold">{{ money(vehicleGross) }}</dd><dt class="text-slate-500">Charges net</dt><dd class="text-right font-semibold">{{ money(chargesNet) }}</dd><dt class="text-slate-500">Charges VAT</dt><dd class="text-right font-semibold">{{ money(chargesVat) }}</dd><template v-if="form.has_trade_in"><dt class="text-slate-500">Less trade-in allowance</dt><dd class="text-right font-semibold">-{{ money(tradeAllowance) }}</dd></template><dt class="border-t pt-2 font-bold">{{ form.has_trade_in?'Estimated balance':'Estimated invoice gross' }}</dt><dd class="border-t pt-2 text-right text-lg font-bold">{{ money(form.has_trade_in?estimatedBalance:invoiceGross) }}</dd></dl></div>
+                <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4"><dl class="grid w-full max-w-sm grid-cols-2 gap-2 text-sm"><dt class="text-slate-500">Vehicle after discount</dt><dd class="text-right font-semibold">{{ money(vehicleGross) }}</dd><dt class="text-slate-500">Charges net</dt><dd class="text-right font-semibold">{{ money(chargesNet) }}</dd><dt class="text-slate-500">Charges VAT</dt><dd class="text-right font-semibold">{{ money(chargesVat) }}</dd><template v-if="form.has_trade_in"><dt class="text-slate-500">Less trade-in allowance</dt><dd class="text-right font-semibold">-{{ money(tradeAllowance) }}</dd></template><dt class="border-t pt-2 font-bold">{{ form.has_trade_in?'Balance after trade-in':'Sales Invoice' }}</dt><dd class="border-t pt-2 text-right text-lg font-bold">{{ money(form.has_trade_in?estimatedBalance:invoiceGross) }}</dd></dl></div>
+                <div v-if="can_view_profit" class="border-t border-slate-200 px-5 py-5">
+                    <div class="flex items-center justify-between gap-4"><div><h3 class="font-bold text-slate-900">Profit calculations</h3><p class="text-xs text-slate-500">Live preview using the same calculation saved by the server.</p></div><span v-if="previewLoading" class="text-xs font-semibold text-slate-500">Refreshing...</span></div>
+                    <p v-if="previewError" class="mt-3 text-sm font-semibold text-red-700">{{ previewError }}</p>
+                    <dl v-else-if="financialPreview" class="mt-4 grid gap-px overflow-hidden rounded-md border border-slate-200 bg-slate-200 sm:grid-cols-2 xl:grid-cols-4">
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Invoice price ex VAT</dt><dd class="mt-1 text-lg font-bold">{{ money(Number(financialPreview.invoice_net)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Invoice VAT</dt><dd class="mt-1 text-lg font-bold">{{ money(Number(financialPreview.invoice_vat)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Purchase ex VAT</dt><dd class="mt-1 text-lg font-bold">{{ money(Number(financialPreview.purchase_net)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Other costs ex VAT</dt><dd class="mt-1 text-lg font-bold">{{ money(Math.max(0, Number(financialPreview.total_cost_net) - Number(financialPreview.purchase_net))) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Accounting gross profit</dt><dd class="mt-1 text-lg font-bold" :class="Number(financialPreview.accounting_gross_profit)<0?'text-red-700':'text-slate-950'">{{ money(Number(financialPreview.accounting_gross_profit)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Accounting net profit</dt><dd class="mt-1 text-lg font-bold" :class="Number(financialPreview.accounting_net_profit)<0?'text-red-700':'text-slate-950'">{{ money(Number(financialPreview.accounting_net_profit)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Actual net profit</dt><dd class="mt-1 text-lg font-bold" :class="Number(financialPreview.actual_net_profit)<0?'text-red-700':'text-slate-950'">{{ money(Number(financialPreview.actual_net_profit)) }}</dd></div>
+                        <div class="bg-white p-4"><dt class="text-xs font-bold uppercase text-slate-500">Profit including finance subsidy</dt><dd class="mt-1 text-lg font-bold" :class="Number(financialPreview.profit_including_finance_subsidy)<0?'text-red-700':'text-slate-950'">{{ money(Number(financialPreview.profit_including_finance_subsidy)) }}</dd></div>
+                    </dl>
+                </div>
             </section>
 
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><CreditCard :size="20" class="text-h2o-800"/><h2 class="font-bold text-slate-900">Payment</h2></div><div class="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4"><div class="sm:col-span-2"><label class="h2o-label">Finance partner</label><select v-model="form.payment_partner_id" class="h2o-field mt-1 w-full"><option :value="null">No finance partner</option><option v-for="item in payment_partners" :key="item.id" :value="item.id">{{ item.name }}</option></select></div><template v-if="form.payment_partner_id"><div><label class="h2o-label">Finance type</label><input v-model="form.finance_details.finance_type" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Repayment</label><input v-model="form.finance_details.repayment" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Term (months)</label><input v-model="form.finance_details.term" type="number" min="1" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">APR %</label><input v-model="form.finance_details.apr" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Buy back</label><input v-model="form.finance_details.buy_back" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Settlement</label><input v-model="form.finance_details.settlement" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Cash deposit</label><input v-model="form.finance_details.cash_deposit" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Bank reference</label><input v-model="form.finance_details.bank_reference_number" class="h2o-field mt-1 w-full"></div></template><div class="sm:col-span-2 xl:col-span-4"><label class="h2o-label">Key terms</label><textarea v-model="form.key_terms" rows="3" maxlength="2000" class="h2o-field mt-1 w-full"></textarea></div></div></section>

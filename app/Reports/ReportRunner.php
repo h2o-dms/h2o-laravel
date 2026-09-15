@@ -173,7 +173,7 @@ final class ReportRunner
                 DB::raw('COALESCE(sf.sale_charges_gross, 0) sale_charges_gross'),
                 DB::raw('COALESCE(sf.invoice_net, s.net_invoice) invoice_net'),
                 DB::raw('COALESCE(sf.invoice_vat, s.vat) invoice_vat'),
-                DB::raw('COALESCE(sf.invoice_gross, s.net_invoice + s.vat, s.retail_price - s.discount) invoice_gross'),
+                DB::raw('COALESCE(sf.invoice_gross, s.net_invoice + s.vat, s.retail_price) invoice_gross'),
                 'se.warranty_expiry', 'se.company as company_location',
                 DB::raw('COALESCE(sf.vat_scheme, se.vat_scheme) vat_scheme'),
                 DB::raw('COALESCE(sf.sale_vat_rate, sale_vat.rate) sale_vat_rate'),

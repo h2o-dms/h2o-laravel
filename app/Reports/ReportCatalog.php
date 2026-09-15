@@ -142,7 +142,7 @@ final class ReportCatalog
             $this->field('sale_charges_gross', 'Sale Additions Including VAT', 'Invoice Details', 'money', 'COALESCE(sf.sale_charges_gross, 0)'),
             $this->field('invoice_net', 'Invoice Price Ex Tax', 'Invoice Details', 'money', 'COALESCE(sf.invoice_net, s.net_invoice)', ['Invoice Price Ex Tax (Invoice Details)']),
             $this->field('invoice_vat', 'Invoice VAT', 'Invoice Details', 'money', 'COALESCE(sf.invoice_vat, s.vat)'),
-            $this->field('invoice_gross', 'Invoice Price', 'Invoice Details', 'money', 'COALESCE(sf.invoice_gross, s.net_invoice + s.vat, s.retail_price - s.discount)', ['Sale Price']),
+            $this->field('invoice_gross', 'Invoice Price', 'Invoice Details', 'money', 'COALESCE(sf.invoice_gross, s.net_invoice + s.vat, s.retail_price)', ['Sale Price']),
             $this->field('warranty_expiry', 'Warranty Date', 'Invoice Details', 'date', 'se.warranty_expiry'),
             $this->field('vat_scheme', 'VAT Scheme', 'Invoice Details', 'text', 'COALESCE(sf.vat_scheme, se.vat_scheme)'),
             $this->field('sale_vat_rate', 'Sale VAT Rate', 'Invoice Details', 'percentage', 'sf.sale_vat_rate'),

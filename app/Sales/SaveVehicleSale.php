@@ -101,6 +101,11 @@ final class SaveVehicleSale
             }
 
             $sale ??= new Sale(['dealer_id' => $dealerId, 'vehicle_id' => $vehicle->getKey()]);
+            $salesInvoice = VehicleSalePrice::invoiceGross(
+                (string) $data['retail_price'],
+                (string) $data['discount'],
+                $data['charges'] ?? [],
+            );
 
             $sale->fill([
                 'vehicle_id' => $vehicle->getKey(),
@@ -110,7 +115,8 @@ final class SaveVehicleSale
                     ? CarbonImmutable::createFromFormat('!Y-m-d', $data['expected_date'], config('h2o.display_timezone'))->utc()
                     : null,
                 'status' => $data['status'],
-                'retail_price' => $data['retail_price'],
+                // The legacy column stores the final gross Sales Invoice, not the sticker price.
+                'retail_price' => $salesInvoice,
                 'discount' => $data['discount'],
                 'salesperson_id' => $salesperson->getKey(),
                 'salesperson_name' => $salesperson->name,

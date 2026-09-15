@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\IrishMarginVatRate;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 final class BuildVehicleSaleFinancialInput
@@ -14,6 +15,63 @@ final class BuildVehicleSaleFinancialInput
     public function handle(Sale $sale, Vehicle $vehicle, VatType $vatType): SaleFinancialInput
     {
         $sale->loadMissing(['charges', 'extra']);
+        $charges = $this->breakdown($sale->charges->where('status', 'active'));
+        $vehicleRetailGross = DecimalMoney::decimal(max(
+            0,
+            DecimalMoney::cents((string) $sale->retail_price) - $charges->grossCents(),
+        ));
+        $scheme = VatScheme::tryFrom(strtolower((string) $sale->extra?->vat_scheme))
+            ?? VatScheme::Margin;
+
+        return $this->build(
+            $vehicle,
+            $vatType,
+            $scheme,
+            $sale->date ?? now(),
+            $vehicleRetailGross,
+            $charges,
+            (string) $sale->finance_subsidy,
+        );
+    }
+
+    /** @param array<int, array<string, mixed>> $charges */
+    public function preview(
+        Vehicle $vehicle,
+        VatType $vatType,
+        CarbonInterface $saleDate,
+        string $retailPrice,
+        string $discount,
+        string $financeSubsidy,
+        array $charges,
+    ): SaleFinancialInput {
+        $scheme = VatScheme::tryFrom(strtolower((string) $vatType->scheme))
+            ?? VatScheme::Margin;
+        $vehicleRetailGross = DecimalMoney::decimal(max(
+            0,
+            DecimalMoney::cents($this->decimal($retailPrice))
+            - DecimalMoney::cents($this->decimal($discount)),
+        ));
+
+        return $this->build(
+            $vehicle,
+            $vatType,
+            $scheme,
+            $saleDate,
+            $vehicleRetailGross,
+            $this->inputCharges($charges),
+            $this->decimal($financeSubsidy),
+        );
+    }
+
+    private function build(
+        Vehicle $vehicle,
+        VatType $vatType,
+        VatScheme $scheme,
+        CarbonInterface $saleDate,
+        string $vehicleRetailGross,
+        MoneyBreakdown $saleCharges,
+        string $financeSubsidy,
+    ): SaleFinancialInput {
         $vehicle->loadMissing(['appliedCosts', 'jobCards.workCategory']);
         $costs = $vehicle->appliedCosts->where('status', 'active');
         $categories = $costs->groupBy(fn ($cost): string => $cost->is_internal_warranty_snapshot
@@ -33,9 +91,6 @@ final class BuildVehicleSaleFinancialInput
             $mappedCategories,
             true,
         ));
-        $charges = $sale->charges->where('status', 'active');
-        $scheme = VatScheme::tryFrom(strtolower((string) $sale->extra?->vat_scheme))
-            ?? VatScheme::Margin;
         $internalWorkParts = $vehicle->jobCards
             ->filter(fn ($jobCard): bool => strtolower(trim((string) $jobCard->status)) === 'closed'
                 && trim((string) $jobCard->workCategory?->name) === 'Internal Work')
@@ -44,9 +99,9 @@ final class BuildVehicleSaleFinancialInput
         return new SaleFinancialInput(
             vatScheme: $scheme,
             saleVatRate: $scheme === VatScheme::Margin ? '0.00' : (string) $vatType->rate,
-            marginVatRate: IrishMarginVatRate::forDate($sale->date ?? now()),
-            vehicleRetailGross: (string) max(0, (float) $sale->retail_price - (float) $sale->discount),
-            saleCharges: $this->breakdown($charges),
+            marginVatRate: IrishMarginVatRate::forDate($saleDate),
+            vehicleRetailGross: $vehicleRetailGross,
+            saleCharges: $saleCharges,
             purchase: $this->amounts(
                 (float) $vehicle->purchase_price - (float) $vehicle->vat,
                 (float) $vehicle->vat,
@@ -58,8 +113,31 @@ final class BuildVehicleSaleFinancialInput
             aftersalesCost: $this->breakdown($categories->get(CostCategory::ServiceAftersales->value, collect())),
             partsCost: $this->amounts($internalWorkParts, 0),
             otherCost: $this->breakdown($otherCosts),
-            financeSubsidy: (string) $sale->finance_subsidy,
+            financeSubsidy: $financeSubsidy,
             vatTypeId: (int) $vatType->getKey(),
+        );
+    }
+
+    /** @param array<int, array<string, mixed>> $charges */
+    private function inputCharges(array $charges): MoneyBreakdown
+    {
+        $netCents = 0;
+        $vatCents = 0;
+
+        foreach ($charges as $charge) {
+            $net = DecimalMoney::cents($this->decimal($charge['net_amount'] ?? 0));
+            $vat = DecimalMoney::percentage(
+                $net,
+                DecimalMoney::rateBasisPoints($this->decimal($charge['vat_rate'] ?? 0)),
+            );
+            $netCents += $net;
+            $vatCents += $vat;
+        }
+
+        return new MoneyBreakdown(
+            DecimalMoney::decimal($netCents),
+            DecimalMoney::decimal($vatCents),
+            DecimalMoney::decimal($netCents + $vatCents),
         );
     }
 
@@ -81,5 +159,10 @@ final class BuildVehicleSaleFinancialInput
             number_format($vat, 2, '.', ''),
             number_format($net + $vat, 2, '.', ''),
         );
+    }
+
+    private function decimal(mixed $value): string
+    {
+        return number_format((float) $value, 2, '.', '');
     }
 }

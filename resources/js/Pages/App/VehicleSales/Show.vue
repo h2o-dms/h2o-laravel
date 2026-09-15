@@ -11,7 +11,7 @@ interface CreditNote { id: number; document: string | null; document_date: strin
 interface Cancellation { cancelled_at: string; cancelled_by: string | null; reason: string }
 interface Sale {
     id: number; vehicle: string; registration: string | null; stock_number: number | null; status: string;
-    date_sold: string; expected_date: string | null; customer: string; customer_url: string | null;
+    date_sold: string; expected_date: string | null; first_registration: string | null; customer: string; customer_url: string | null;
     salesperson: string | null; vehicle_url: string; retail_price: number; discount: number; invoice_price: number;
     vat: number; gross_profit: number; net_profit: number; finance_subsidy: number;
     profit_including_finance_subsidy: number; days_in_stock: number; vat_type: string | null;
@@ -148,6 +148,7 @@ const submitCancellation = (): void => {
                     <dt class="text-slate-500">Status</dt><dd class="text-right"><span class="inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold" :class="statusClass">{{ sale.status }}</span></dd>
                     <dt class="text-slate-500">Sale date</dt><dd class="text-right font-semibold">{{ sale.date_sold }}</dd>
                     <dt class="text-slate-500">Expected date</dt><dd class="text-right font-semibold">{{ sale.expected_date || '-' }}</dd>
+                    <dt class="text-slate-500">Date of first registration</dt><dd class="text-right font-semibold">{{ sale.first_registration || '-' }}</dd>
                     <dt class="text-slate-500">Customer</dt><dd class="text-right"><Link v-if="sale.customer_url" :href="sale.customer_url" class="font-semibold text-h2o-800">{{ sale.customer }}</Link><span v-else>{{ sale.customer }}</span></dd>
                     <dt class="text-slate-500">Salesperson</dt><dd class="text-right font-semibold">{{ sale.salesperson || '-' }}</dd>
                     <dt class="text-slate-500">Days in stock</dt><dd class="text-right font-semibold">{{ sale.days_in_stock }}</dd>
@@ -160,7 +161,7 @@ const submitCancellation = (): void => {
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b px-5 py-4"><ReceiptText :size="19" class="text-h2o-800" /><h2 class="font-bold">Invoice</h2></div>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
-                    <dt class="text-slate-500">Retail gross</dt><dd class="text-right font-semibold">{{ money(sale.retail_price) }}</dd>
+                    <dt class="text-slate-500">Retail price</dt><dd class="text-right font-semibold">{{ money(sale.retail_price) }}</dd>
                     <dt class="text-slate-500">Discount</dt><dd class="text-right font-semibold">{{ money(sale.discount) }}</dd>
                     <dt class="text-slate-500">Additional charges</dt><dd class="text-right font-semibold">{{ money(sale.charges.reduce((sum, item) => sum + item.gross_amount, 0)) }}</dd>
                     <dt class="border-t pt-3 font-bold">{{ sale.invoice ? 'Invoice gross' : 'Expected invoice gross' }}</dt><dd class="border-t pt-3 text-right text-lg font-bold">{{ money(sale.invoice_price) }}</dd>

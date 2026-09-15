@@ -31,6 +31,8 @@ final class VehicleSaleWorkflowTest extends TestCase
 
         $this->assertSame('awaiting invoice', $sale->status);
         $this->assertSame('awaiting invoice', $vehicle->fresh()->status);
+        $this->assertSame('15123.00', $sale->retail_price);
+        $this->assertSame('15000.00', $sale->financial->vehicle_retail_gross);
         $this->assertSame('15123.00', $sale->financial->invoice_gross);
         $this->assertSame('2439.02', $sale->financial->actual_net_profit);
         $this->assertSame('2689.02', $sale->financial->profit_including_finance_subsidy);
@@ -423,12 +425,48 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->actingAs($manager)->get(route('app.vehicle-sales.edit', $sale))
             ->assertInertia(fn ($page) => $page
                 ->where('workflow.status', 'awaiting invoice')
-                ->where('workflow.next_status', 'awaiting approval'));
+                ->where('workflow.next_status', 'awaiting approval')
+                ->where('vehicle.first_registration', '2024-02-14')
+                ->where('sale.retail_price', '16000.00')
+                ->where('sale.sales_invoice', '15123.00')
+                ->where('can_view_profit', true)
+                ->where('financial_preview_url', route('app.vehicle-sales.financial-preview', 100)));
 
         $this->actingAs($manager)->get(route('app.vehicles.show', 100))
             ->assertInertia(fn ($page) => $page
                 ->where('actions.sell_label', 'Complete sale')
                 ->where('actions.sell_url', route('app.vehicle-sales.edit', $sale)));
+    }
+
+    public function test_sales_manager_can_preview_the_authoritative_profit_calculation(): void
+    {
+        $this->records();
+        $manager = User::query()->findOrFail(12);
+
+        $this->actingAs($manager)->post(route('app.vehicle-sales.financial-preview', 100), [
+            'sale_date' => '2026-08-25',
+            'vat_type_id' => 30,
+            'retail_price' => '16000.00',
+            'discount' => '1000.00',
+            'finance_subsidy' => '250.00',
+            'charges' => [[
+                'net_amount' => '100.00',
+                'vat_rate' => '23.00',
+            ]],
+        ])->assertOk()->assertJsonPath('financial.invoice_gross', '15123.00')
+            ->assertJsonPath('financial.invoice_net', '14539.02')
+            ->assertJsonPath('financial.actual_net_profit', '2439.02')
+            ->assertJsonPath('financial.profit_including_finance_subsidy', '2689.02');
+
+        $accounts = User::query()->findOrFail(10);
+        $this->actingAs($accounts)->post(route('app.vehicle-sales.financial-preview', 100), [
+            'sale_date' => '2026-08-25',
+            'vat_type_id' => 30,
+            'retail_price' => '16000.00',
+            'discount' => '1000.00',
+            'finance_subsidy' => '250.00',
+            'charges' => [],
+        ])->assertForbidden();
     }
 
     public function test_draft_sale_can_be_unsold_without_a_credit_note(): void
@@ -490,6 +528,10 @@ final class VehicleSaleWorkflowTest extends TestCase
             'id' => 100, 'dealer_id' => 1, 'registration' => '251-D-1', 'make_name' => 'Test',
             'model_name' => 'Car', 'status' => 'stock', 'purchase_price' => 12000,
             'sticker_price' => 16000, 'date_bought' => '2026-01-01 00:00:00',
+        ]);
+        DB::table('vehicle_extras')->insert([
+            'id' => 100,
+            'first_reg' => '2024-02-14 00:00:00',
         ]);
         DB::table('applied_costs')->insert([
             'dealer_id' => 1, 'vehicle_id' => 100, 'status' => 'active', 'amount' => 100,

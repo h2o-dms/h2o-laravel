@@ -35,7 +35,7 @@ final class PersistSaleFinancialCalculation
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing?->invoice_locked_at !== null) {
+            if ($existing?->invoice_locked_at !== null && $sale->financial_document_id !== null) {
                 $values = array_replace($values, $existing->only(self::LOCKED_INVOICE_COLUMNS));
             }
 
