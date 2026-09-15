@@ -87,7 +87,13 @@ const submitCredit = (): void => {
 const submitCancellation = (): void => {
     if (!props.actions.cancel_url) return;
 
-    cancellationForm.post(props.actions.cancel_url, { preserveScroll: true });
+    cancellationForm.post(props.actions.cancel_url, {
+        preserveScroll: true,
+        onSuccess: () => {
+            cancellationOpen.value = false;
+            cancellationForm.reset();
+        },
+    });
 };
 </script>
 
