@@ -261,6 +261,7 @@ trait CreatesTenantTestSchema
             $table->string('first_name');
             $table->string('last_name');
             $table->string('email');
+            $table->string('alt_email')->nullable();
             $table->string('phone_number');
             $table->string('status')->default('contact');
             $table->foreignId('dealer_id');

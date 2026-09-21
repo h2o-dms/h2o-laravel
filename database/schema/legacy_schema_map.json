@@ -217,6 +217,7 @@
                 "contactFirstName": "first_name",
                 "contactLastName": "last_name",
                 "contactEmail": "email",
+                "contactAltEmail": "alt_email",
                 "contactPhoneNumber": "phone_number",
                 "contactStatus": "status",
                 "contactDealer": "dealer_id",

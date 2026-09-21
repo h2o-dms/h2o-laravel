@@ -67,6 +67,7 @@ class ImportLegacyDatabase extends Command
 
     /** @var array<string, string> */
     private array $legacyColumnOverrides = [
+        'sys_dealer_contacts.contactAltEmail' => 'alt_email',
         'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
         'sys_dealer.dealerDashboardSettings' => 'dashboard_settings',
         'sys_dealer_conversations_users.userId' => 'user_id',

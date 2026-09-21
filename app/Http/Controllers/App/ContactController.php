@@ -146,6 +146,12 @@ class ContactController extends Controller
             ]);
         }
 
+        if (ActiveContactEmail::exists((string) $contact->alt_email, (int) $contact->dealer_id, (int) $contact->getKey())) {
+            throw ValidationException::withMessages([
+                'alt_email' => ActiveContactEmail::MESSAGE,
+            ]);
+        }
+
         $contact->update(['status' => 'active']);
 
         return redirect()

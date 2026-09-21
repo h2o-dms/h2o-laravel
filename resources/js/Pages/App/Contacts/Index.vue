@@ -16,6 +16,7 @@ interface ContactSummary {
     type: string;
     status: string;
     email: string;
+    alt_email: string | null;
     phone: string | null;
     phone_number: string;
     mobile: string | null;
@@ -209,6 +210,7 @@ const contactRow = (row: object): ContactSummary => row as ContactSummary;
                 <template #cell-first_name="{ row }">{{ contactRow(row).first_name || '-' }}</template>
                 <template #cell-last_name="{ row }">{{ contactRow(row).last_name || '-' }}</template>
                 <template #cell-email="{ row }"><span class="whitespace-nowrap">{{ contactRow(row).email || '-' }}</span></template>
+                <template #cell-alt_email="{ row }"><span class="whitespace-nowrap">{{ contactRow(row).alt_email || '-' }}</span></template>
                 <template #cell-phone="{ row }"><span class="whitespace-nowrap">{{ contactRow(row).phone || '-' }}</span></template>
                 <template #cell-mobile="{ row }"><span class="whitespace-nowrap">{{ contactRow(row).mobile || '-' }}</span></template>
                 <template #cell-address="{ row }"><span class="block min-w-52">{{ contactRow(row).address_text || '-' }}</span></template>

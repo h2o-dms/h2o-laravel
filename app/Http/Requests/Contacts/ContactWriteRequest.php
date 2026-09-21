@@ -21,6 +21,7 @@ abstract class ContactWriteRequest extends FormRequest
             'last_name' => trim((string) $this->input('last_name')),
             'company_name' => trim((string) $this->input('company_name')),
             'email' => ActiveContactEmail::normalize($this->input('email')),
+            'alt_email' => ActiveContactEmail::normalize($this->input('alt_email')),
             'phone_number' => trim((string) $this->input('phone_number')),
             'mobile' => trim((string) $this->input('mobile')),
         ]);
@@ -35,6 +36,7 @@ abstract class ContactWriteRequest extends FormRequest
             'last_name' => ['nullable', 'string', 'max:255'],
             'company_name' => ['nullable', 'required_if:kind,company', 'string', 'max:100'],
             'email' => ['nullable', 'email:rfc', 'max:255'],
+            'alt_email' => ['nullable', 'email:rfc', 'max:255', 'different:email'],
             'phone_number' => ['nullable', 'string', 'max:255'],
             'mobile' => ['nullable', 'string', 'max:100'],
             'address' => ['required', 'array'],
@@ -55,18 +57,22 @@ abstract class ContactWriteRequest extends FormRequest
     public function withValidator(Validator $validator): void
     {
         $validator->after(function (Validator $validator): void {
-            if ($validator->errors()->has('email')) {
-                return;
-            }
-
             $dealerId = (int) $this->user()?->dealer_id;
 
-            if (ActiveContactEmail::exists(
+            if (! $validator->errors()->has('email') && ActiveContactEmail::exists(
                 (string) $this->input('email'),
                 $dealerId,
                 $this->contactId(),
             )) {
                 $validator->errors()->add('email', ActiveContactEmail::MESSAGE);
+            }
+
+            if (! $validator->errors()->has('alt_email') && ActiveContactEmail::exists(
+                (string) $this->input('alt_email'),
+                $dealerId,
+                $this->contactId(),
+            )) {
+                $validator->errors()->add('alt_email', ActiveContactEmail::MESSAGE);
             }
         });
     }
@@ -84,6 +90,7 @@ abstract class ContactWriteRequest extends FormRequest
             'last_name' => $data['last_name'] ?? '',
             'name' => $data['kind'] === 'company' ? ($data['company_name'] ?? '') : null,
             'email' => $data['email'] ?? '',
+            'alt_email' => $data['alt_email'] ?: null,
             'phone_number' => $data['phone_number'] ?? '',
             'mobile' => $data['mobile'] ?: null,
             'address' => [

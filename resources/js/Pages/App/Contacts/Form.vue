@@ -13,6 +13,7 @@ interface ContactFormData {
     last_name: string;
     company_name: string;
     email: string;
+    alt_email: string | null;
     phone_number: string;
     mobile: string | null;
     address: {
@@ -45,6 +46,7 @@ const emptyContact: Omit<ContactFormData, 'id'> = {
     last_name: '',
     company_name: '',
     email: '',
+    alt_email: null,
     phone_number: '',
     mobile: null,
     address: {
@@ -71,6 +73,7 @@ const form = useForm({
     last_name: initialContact.last_name,
     company_name: initialContact.company_name,
     email: initialContact.email,
+    alt_email: initialContact.alt_email ?? '',
     phone_number: initialContact.phone_number,
     mobile: initialContact.mobile ?? '',
     address: { ...initialContact.address },
@@ -189,9 +192,9 @@ const pageTitle = props.mode === 'create' ? 'New contact' : 'Edit contact';
                     </div>
                 </div>
 
-                <div class="grid gap-5 p-5 lg:grid-cols-3">
+                <div class="grid gap-5 p-5 lg:grid-cols-2">
                     <div>
-                        <label for="email" class="block text-sm font-semibold text-slate-700">Email</label>
+                        <label for="email" class="block text-sm font-semibold text-slate-700">Primary email</label>
                         <input
                             id="email"
                             v-model="form.email"
@@ -203,6 +206,21 @@ const pageTitle = props.mode === 'create' ? 'New contact' : 'Edit contact';
                         <div v-if="form.errors.email" class="mt-2 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                             <TriangleAlert :size="17" class="mt-0.5 shrink-0" />
                             {{ form.errors.email }}
+                        </div>
+                    </div>
+                    <div>
+                        <label for="alt-email" class="block text-sm font-semibold text-slate-700">Alternate email</label>
+                        <input
+                            id="alt-email"
+                            v-model="form.alt_email"
+                            type="email"
+                            class="h2o-field mt-2 w-full"
+                            autocomplete="email"
+                            @input="form.clearErrors('alt_email')"
+                        >
+                        <div v-if="form.errors.alt_email" class="mt-2 flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                            <TriangleAlert :size="17" class="mt-0.5 shrink-0" />
+                            {{ form.errors.alt_email }}
                         </div>
                     </div>
                     <div>

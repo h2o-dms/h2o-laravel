@@ -380,6 +380,7 @@ final class ReportCatalog
             $this->field('first_name', 'First Name', 'Contact', 'text', 'c.first_name'),
             $this->field('last_name', 'Last Name', 'Contact', 'text', 'c.last_name'),
             $this->field('email', 'Email', 'Contact', 'text', 'c.email'),
+            $this->field('alt_email', 'Alternate Email', 'Contact', 'text', 'c.alt_email'),
             $this->field('mobile', 'Mobile', 'Contact', 'text', 'c.mobile', ['Mobile Number']),
             $this->field('phone', 'Phone Number', 'Contact', 'text', 'c.phone_number'),
             $this->field('address', 'Address', 'Address', 'text', null),

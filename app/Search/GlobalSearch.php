@@ -123,10 +123,10 @@ final class GlobalSearch
         $items = Contact::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
-            ->where(fn (Builder $query) => $this->match($query, ['name', 'first_name', 'last_name', 'email', 'phone_number', 'mobile', 'xero_id'], $term))
+            ->where(fn (Builder $query) => $this->match($query, ['name', 'first_name', 'last_name', 'email', 'alt_email', 'phone_number', 'mobile', 'xero_id'], $term))
             ->latest('id')
             ->limit(self::PER_GROUP_LIMIT)
-            ->get(['id', 'kind', 'name', 'first_name', 'last_name', 'email', 'phone_number', 'mobile', 'type', 'status'])
+            ->get(['id', 'kind', 'name', 'first_name', 'last_name', 'email', 'alt_email', 'phone_number', 'mobile', 'type', 'status'])
             ->map(function (Contact $contact): array {
                 $name = trim((string) ($contact->name ?: $this->join([$contact->first_name, $contact->last_name])));
 
@@ -134,7 +134,7 @@ final class GlobalSearch
                     'contact',
                     $contact->id,
                     $name !== '' ? $name : "Contact #{$contact->id}",
-                    $this->join([$contact->email, $contact->mobile ?: $contact->phone_number]),
+                    $this->join([$contact->email, $contact->alt_email, $contact->mobile ?: $contact->phone_number]),
                     $contact->type,
                     route('app.contacts.show', $contact, false),
                 );

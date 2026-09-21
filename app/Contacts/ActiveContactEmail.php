@@ -19,7 +19,10 @@ class ActiveContactEmail
         return Contact::query()
             ->forDealer($dealerId)
             ->where('status', 'active')
-            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->where(function ($query) use ($email): void {
+                $query->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                    ->orWhereRaw('LOWER(TRIM(alt_email)) = ?', [$email]);
+            })
             ->when($exceptContactId, fn ($query) => $query->whereKeyNot($exceptContactId))
             ->exists();
     }

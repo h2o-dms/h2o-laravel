@@ -14,6 +14,7 @@ interface ContactDetails {
     type: string;
     status: string;
     email: string;
+    alt_email: string | null;
     phone: string | null;
     first_name: string;
     last_name: string;
@@ -46,7 +47,7 @@ const statusAction = ref<'archive' | 'restore' | null>(null);
 const statusError = computed(() => {
     const errors = page.props.errors as Record<string, string> | undefined;
 
-    return errors?.email ?? null;
+    return errors?.email ?? errors?.alt_email ?? null;
 });
 
 const dialogTitle = computed(() => statusAction.value === 'archive'
@@ -55,7 +56,7 @@ const dialogTitle = computed(() => statusAction.value === 'archive'
 
 const dialogDescription = computed(() => statusAction.value === 'archive'
     ? 'The contact will become read-only and remain available in historical records.'
-    : 'The contact will become active again. Its email must not belong to another active contact in this dealer.');
+    : 'The contact will become active again. Its email addresses must not belong to another active contact in this dealer.');
 
 const confirmStatusAction = (): void => {
     const url = statusAction.value === 'archive'
@@ -205,6 +206,13 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                             <dd class="mt-1.5 flex min-w-0 items-center gap-2 font-semibold text-slate-900">
                                 <Mail :size="16" class="shrink-0 text-slate-400" />
                                 <span class="truncate">{{ contact.email || '-' }}</span>
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-semibold uppercase text-slate-500">Alternate email</dt>
+                            <dd class="mt-1.5 flex min-w-0 items-center gap-2 font-semibold text-slate-900">
+                                <Mail :size="16" class="shrink-0 text-slate-400" />
+                                <span class="truncate">{{ contact.alt_email || '-' }}</span>
                             </dd>
                         </div>
                         <div>

@@ -554,7 +554,7 @@ final class ReportRunner
             ->where('c.dealer_id', $dealerId)->where('c.status', '!=', 'deleted')
             ->select([
                 'c.id as record_id', 'c.id as contact_id', 'c.status', 'c.kind', 'c.type', 'c.name as company',
-                'c.first_name', 'c.last_name', 'c.email', 'c.mobile', 'c.phone_number as phone',
+                'c.first_name', 'c.last_name', 'c.email', 'c.alt_email', 'c.mobile', 'c.phone_number as phone',
                 'c.created_date', 'service.last_service_date as last_customer_service_date',
                 'vehicle_sale.last_vehicle_purchase_date', 'part_sale.last_parts_purchase_date',
                 'latest_vehicle.make_name as make', 'latest_vehicle.model_name as model',
@@ -592,7 +592,7 @@ final class ReportRunner
             ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
             ->select([
                 'c.id as record_id', 'c.id as contact_id', 'c.status', 'c.kind', 'c.type', 'c.name as company',
-                'c.first_name', 'c.last_name', 'c.email', 'c.mobile', 'c.phone_number as phone', 'c.created_date',
+                'c.first_name', 'c.last_name', 'c.email', 'c.alt_email', 'c.mobile', 'c.phone_number as phone', 'c.created_date',
                 'service.last_service_date as last_customer_service_date', 's.date as last_vehicle_purchase_date',
                 'part_sale.last_parts_purchase_date', 'c.xero_id', 'c.address as _address', 'c.comms as _comms',
                 'c.custom as _custom', 's.id as sale_id', 's.date as sale_date',
@@ -676,7 +676,7 @@ final class ReportRunner
 
         return $query->select([
             'c.id as record_id', 'c.id as contact_id', 'c.status', 'c.kind', 'c.type', 'c.name as company',
-            'c.first_name', 'c.last_name', 'c.email', 'c.mobile', 'c.phone_number as phone', 'c.created_date',
+            'c.first_name', 'c.last_name', 'c.email', 'c.alt_email', 'c.mobile', 'c.phone_number as phone', 'c.created_date',
             'service.last_service_date as last_customer_service_date', 'vehicle_sale.last_vehicle_purchase_date',
             'part_sale.last_parts_purchase_date', 'c.xero_id', 'c.address as _address', 'c.comms as _comms',
             'c.custom as _custom', 'j.number as job_number', 'j.date as job_date', 'j.status as job_status',

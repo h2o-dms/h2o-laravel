@@ -37,12 +37,14 @@ class ContactManagementTest extends TestCase
         $response = $this->actingAs($user)->post(route('app.contacts.store'), $this->payload([
             'type' => 'both',
             'email' => '  PERSON@EXAMPLE.IE ',
+            'alt_email' => '  PERSON.ALT@EXAMPLE.IE ',
         ]));
 
         $contact = Contact::query()->sole();
 
         $response->assertRedirectToRoute('app.contacts.show', $contact);
         $this->assertSame('person@example.ie', $contact->email);
+        $this->assertSame('person.alt@example.ie', $contact->alt_email);
         $this->assertSame('person', $contact->kind);
         $this->assertSame('both', $contact->type);
         $this->assertSame($dealer->id, $contact->dealer_id);
@@ -113,6 +115,46 @@ class ContactManagementTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertSame(2, Contact::query()->forDealer($dealer)->count());
+    }
+
+    public function test_primary_and_alternate_email_are_unique_across_active_contacts(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        Contact::factory()->forDealer($dealer)->create([
+            'email' => 'primary@example.ie',
+            'alt_email' => 'alternate@example.ie',
+        ]);
+
+        $this->actingAs($user)
+            ->post(route('app.contacts.store'), $this->payload([
+                'email' => 'ALTERNATE@EXAMPLE.IE',
+            ]))
+            ->assertSessionHasErrors(['email' => ActiveContactEmail::MESSAGE]);
+
+        $this->actingAs($user)
+            ->post(route('app.contacts.store'), $this->payload([
+                'email' => 'new@example.ie',
+                'alt_email' => 'PRIMARY@EXAMPLE.IE',
+            ]))
+            ->assertSessionHasErrors(['alt_email' => ActiveContactEmail::MESSAGE]);
+
+        $this->assertDatabaseCount('contacts', 1);
+    }
+
+    public function test_primary_and_alternate_email_must_differ_on_the_same_contact(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+
+        $this->actingAs($user)
+            ->post(route('app.contacts.store'), $this->payload([
+                'email' => 'same@example.ie',
+                'alt_email' => ' SAME@EXAMPLE.IE ',
+            ]))
+            ->assertSessionHasErrors('alt_email');
+
+        $this->assertDatabaseCount('contacts', 0);
     }
 
     public function test_update_ignores_current_email_but_blocks_another_active_contact(): void
@@ -229,6 +271,7 @@ class ContactManagementTest extends TestCase
             'last_name' => 'Murphy',
             'company_name' => '',
             'email' => 'aoife@example.ie',
+            'alt_email' => '',
             'phone_number' => '071 555 0101',
             'mobile' => '087 555 0101',
             'address' => [

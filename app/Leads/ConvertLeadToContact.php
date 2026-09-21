@@ -63,7 +63,10 @@ class ConvertLeadToContact
             $matches = Contact::query()
                 ->forDealer((int) $lead->dealer_id)
                 ->where('status', 'active')
-                ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                ->where(function ($query) use ($email): void {
+                    $query->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                        ->orWhereRaw('LOWER(TRIM(alt_email)) = ?', [$email]);
+                })
                 ->limit(2)
                 ->get();
 

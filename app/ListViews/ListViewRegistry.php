@@ -100,6 +100,7 @@ final class ListViewRegistry
                     $this->column('first_name', 'First name', 'Contact'),
                     $this->column('last_name', 'Last name', 'Contact'),
                     $this->column('email', 'Email', 'Contact'),
+                    $this->column('alt_email', 'Alternate email', 'Contact'),
                     $this->column('phone', 'Phone number', 'Contact'),
                     $this->column('mobile', 'Mobile', 'Contact', ['Mobile Number']),
                     $this->column('address', 'Address', 'Address'),

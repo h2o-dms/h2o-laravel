@@ -25,6 +25,7 @@ class ContactIndexQuery
                         ->orWhere('last_name', 'like', $term)
                         ->orWhere('name', 'like', $term)
                         ->orWhere('email', 'like', $term)
+                        ->orWhere('alt_email', 'like', $term)
                         ->orWhere('phone_number', 'like', $term)
                         ->orWhere('mobile', 'like', $term);
                 });

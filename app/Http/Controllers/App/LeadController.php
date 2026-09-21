@@ -20,6 +20,7 @@ use App\Models\Lead;
 use App\Models\Quote;
 use App\Models\Vehicle;
 use App\Tenancy\DealerContext;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -192,7 +193,10 @@ class LeadController extends Controller
         $contacts = Contact::query()
             ->forCurrentDealer()
             ->where('status', 'active')
-            ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+            ->where(function (Builder $query) use ($email): void {
+                $query->whereRaw('LOWER(TRIM(email)) = ?', [$email])
+                    ->orWhereRaw('LOWER(TRIM(alt_email)) = ?', [$email]);
+            })
             ->limit(5)
             ->get()
             ->map(fn (Contact $contact): array => [
@@ -201,6 +205,7 @@ class LeadController extends Controller
                 'first_name' => $contact->first_name,
                 'last_name' => $contact->last_name,
                 'email' => $contact->email,
+                'alt_email' => $contact->alt_email,
                 'mobile_number' => $contact->mobile,
                 'phone_number' => $contact->phone_number,
                 'address' => $this->addressData($contact->address ?? []),
