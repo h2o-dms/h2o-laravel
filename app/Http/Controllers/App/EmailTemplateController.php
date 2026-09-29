@@ -17,12 +17,13 @@ final class EmailTemplateController extends Controller
     private const PLACEHOLDERS = [
         '[DEALER]', '[ADDRESS]', '[CONTACT NUMBER]', '[NAME]', '[FIRST NAME]', '[EMAIL]', '[USERNAME]',
         '[DATE]', '[TIME]', '[JOBCARD]', '[JOBDATE]', '[REGISTRATION]', '[MAKE]', '[MODEL]', '[SALEDATE]',
-        '[INVOICE NUMBER]', '[SALESPERSON]',
+        '[INVOICE NUMBER]', '[SALESPERSON]', '[REGISTRATION NUMBER]', '[DATE BOOKED IN]', '[TIME BOOKED IN]',
     ];
 
     private const DEPARTMENTS = [
         'Job Card Estimate', 'Job Card Invoice', 'Service Invoice', 'Repairs Quote', 'Sales Invoice',
-        'Parts Invoice', 'Parts Quote', 'Sales Parts Invoice', 'Car Sales Invoice',
+        'Parts Invoice', 'Parts Quote', 'Sales Parts Invoice', 'Car Sales Invoice', 'Lead Quote',
+        'Workshop Booking',
     ];
 
     public function index(): Response

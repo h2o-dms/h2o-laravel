@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
-import { Bell, CheckCheck } from '@lucide/vue';
+import { Bell, BellRing, CheckCheck, X } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { http } from '../http';
 import type { AppPageProps, InternalNotification } from '../types/page';
@@ -10,13 +10,22 @@ const page = usePage<AppPageProps>();
 const open = ref(false);
 const notifications = ref<InternalNotification[]>([...page.props.communications.notifications.latest]);
 const unreadCount = ref(page.props.communications.notifications.unread_count);
+const dueAlert = ref<InternalNotification | null>(null);
 const userId = computed(() => page.props.auth.user?.id ?? 0);
+let dueAlertTimer: number | null = null;
 
 useEcho<{ notification: InternalNotification }>(`user.${userId.value}`, '.notification.created', ({ notification }) => {
     if (!notifications.value.some((item) => item.id === notification.id)) {
         notifications.value.unshift(notification);
         notifications.value = notifications.value.slice(0, 10);
         unreadCount.value += 1;
+    }
+
+    if (notification.type === 'reminder.due') {
+        dueAlert.value = notification;
+        if (dueAlertTimer !== null) window.clearTimeout(dueAlertTimer);
+        dueAlertTimer = window.setTimeout(() => { dueAlert.value = null; }, 8000);
+        void new Audio('/audio/notification.mp3').play().catch(() => undefined);
     }
 });
 
@@ -37,11 +46,22 @@ const closeOnOutsideClick = (event: MouseEvent): void => {
     if (!(event.target as Element).closest('[data-notification-center]')) open.value = false;
 };
 onMounted(() => document.addEventListener('click', closeOnOutsideClick));
-onUnmounted(() => document.removeEventListener('click', closeOnOutsideClick));
+onUnmounted(() => {
+    document.removeEventListener('click', closeOnOutsideClick);
+    if (dueAlertTimer !== null) window.clearTimeout(dueAlertTimer);
+});
 </script>
 
 <template>
     <div class="relative" data-notification-center>
+        <div v-if="dueAlert" class="fixed right-4 top-4 z-[80] flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-950 shadow-xl" role="alert">
+            <BellRing class="mt-0.5 shrink-0 text-amber-700" :size="20" />
+            <component :is="dueAlert.link ? Link : 'div'" :href="dueAlert.link ?? undefined" class="min-w-0 flex-1" @click="markRead(dueAlert)">
+                <div class="text-sm font-bold">{{ dueAlert.title }}</div>
+                <div v-if="dueAlert.body" class="mt-0.5 text-sm">{{ dueAlert.body }}</div>
+            </component>
+            <button type="button" class="grid size-7 shrink-0 place-items-center rounded hover:bg-amber-100" aria-label="Dismiss reminder alert" @click="dueAlert = null"><X :size="16" /></button>
+        </div>
         <button type="button" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Notifications" @click="open = !open">
             <Bell :size="19" />
             <span v-if="unreadCount" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>

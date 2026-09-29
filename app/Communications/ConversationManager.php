@@ -3,12 +3,14 @@
 namespace App\Communications;
 
 use App\Events\ConversationMessageSent;
+use App\Mail\ConversationMessageMail;
 use App\Models\Conversation;
 use App\Models\ConversationAttachment;
 use App\Models\ConversationMessage;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -96,6 +98,7 @@ class ConversationManager
         });
 
         event(new ConversationMessageSent($message));
+        $this->queueMessageEmails($message);
 
         return $message;
     }
@@ -138,5 +141,27 @@ class ConversationManager
     public function deleteAttachment(ConversationAttachment $attachment): void
     {
         Storage::disk($attachment->disk)->delete($attachment->storage_key);
+    }
+
+    private function queueMessageEmails(ConversationMessage $message): void
+    {
+        if (! $message->author_id || $message->type === 'tag') {
+            return;
+        }
+
+        foreach ($message->conversation->participants as $participant) {
+            if ($participant->is($message->author)
+                || ! $participant->chat_email_notifications
+                || blank($participant->email)) {
+                continue;
+            }
+
+            $lastReadAt = $participant->pivot?->last_read_at;
+            if ($lastReadAt && $lastReadAt->greaterThan(now('UTC')->subMinutes(3))) {
+                continue;
+            }
+
+            Mail::to($participant->email)->queue(new ConversationMessageMail($message, $participant));
+        }
     }
 }

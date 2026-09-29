@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reminders\ReminderWriteRequest;
+use App\Mail\ReminderAssignedMail;
 use App\Models\Contact;
 use App\Models\JobCard;
 use App\Models\Lead;
@@ -19,6 +20,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -245,7 +247,13 @@ final class ReminderController extends Controller
 
     private function notifyAssignees(Reminder $reminder, User $actor, UserNotificationPublisher $notifications): void
     {
+        $reminder->loadMissing('dealer');
+
         foreach ($reminder->assignedUsers as $user) {
+            if ($reminder->email_notifications && filled($user->email)) {
+                Mail::to($user->email)->queue(new ReminderAssignedMail($reminder, $user));
+            }
+
             if ($user->is($actor)) {
                 continue;
             }

@@ -29,6 +29,7 @@ final class UpdateProfileRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($this->user()->getKey())],
+            'chat_email_notifications' => ['sometimes', 'boolean'],
             'landing_page' => ['required', Rule::in(collect(AppLandingPage::options($this->user()))->pluck('value')->all())],
             'favourites' => ['required', 'array', 'size:5'],
             'favourites.*.name' => ['nullable', 'string', 'max:255'],

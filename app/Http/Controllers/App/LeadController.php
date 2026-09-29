@@ -102,14 +102,31 @@ class LeadController extends Controller
 
         Gate::authorize('view', $lead);
 
+        $leadData = LeadData::forShow($lead);
+        $leadData['documents'] = $lead->leadDocuments->map(fn ($document): array => [
+            'id' => (int) $document->getKey(),
+            'name' => (string) $document->name,
+            'mime' => $document->mime,
+            'size' => $document->size,
+            'created_at' => $document->created?->toIso8601String(),
+            'created_by' => $document->createdBy?->name,
+            'download_url' => route('app.leads.documents.download', [$lead, $document]),
+            'delete_url' => Gate::allows('update', $lead)
+                ? route('app.leads.documents.destroy', [$lead, $document])
+                : null,
+        ])->values()->all();
+
         return Inertia::render('App/Leads/Show', [
-            'lead' => LeadData::forShow($lead),
+            'lead' => $leadData,
             'actions' => [
                 'edit_url' => Gate::allows('update', $lead) ? route('app.leads.edit', $lead) : null,
                 'close_url' => Gate::allows('close', $lead) ? route('app.leads.close', $lead) : null,
                 'convert_url' => Gate::allows('convert', $lead) ? route('app.leads.convert', $lead) : null,
                 'add_vehicle_url' => Gate::allows('update', $lead) ? route('app.leads.vehicles.store', $lead) : null,
                 'add_note_url' => Gate::allows('update', $lead) ? route('app.leads.notes.store', $lead) : null,
+                'document_upload_url' => Gate::allows('update', $lead)
+                    ? route('app.leads.documents.store', $lead)
+                    : null,
                 'vehicle_matches_url' => Gate::allows('update', $lead) ? route('app.leads.vehicle-matches') : null,
                 'create_quote_url' => Gate::allows('create', Quote::class) && $lead->status === LeadStatus::Open->value
                     ? route('app.quotes.create', ['lead_id' => $lead->getKey()])
@@ -283,6 +300,10 @@ class LeadController extends Controller
                         ->where('status', 'active')
                         ->with('author')
                         ->orderByDesc('created_at')
+                        ->orderByDesc('id'),
+                    'leadDocuments' => fn ($query) => $query
+                        ->with('createdBy')
+                        ->orderByDesc('created')
                         ->orderByDesc('id'),
                 ])
                 ->withCount(['quotes', 'reminders']))

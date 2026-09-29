@@ -23,6 +23,7 @@ import {
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
+import LeadDocumentsPanel, { type LeadDocumentItem } from '../../../Components/LeadDocumentsPanel.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -73,6 +74,7 @@ interface LeadDetails {
     converted_at: string | null;
     viewed_vehicles: LeadVehicle[];
     notes: LeadNote[];
+    documents: LeadDocumentItem[];
     counts: { quotes: number; reminders: number };
 }
 
@@ -93,6 +95,7 @@ interface Actions {
     convert_url: string | null;
     add_vehicle_url: string | null;
     add_note_url: string | null;
+    document_upload_url: string | null;
     vehicle_matches_url: string | null;
     create_quote_url: string | null;
 }
@@ -289,6 +292,12 @@ const addVehicle = (): void => {
                     </dl>
                 </section>
 
+                <LeadDocumentsPanel
+                    :documents="lead.documents"
+                    :upload-url="actions.document_upload_url"
+                    :timezone="page.props.locale.timezone"
+                />
+
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
                         <div class="flex items-center gap-3">
@@ -311,6 +320,7 @@ const addVehicle = (): void => {
                                 <div class="truncate text-sm text-slate-600">{{ [vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(' ') }}</div>
                                 <div class="mt-1 text-xs text-slate-500">Viewed {{ formatDate(vehicle.viewed_at, true) }}</div>
                             </div>
+                            <Link v-if="actions.create_quote_url && vehicle.vehicle_id" :href="`${actions.create_quote_url}&vehicle_id=${vehicle.vehicle_id}`" class="h2o-button-secondary shrink-0"><CircleDollarSign :size="17" /> Build quote</Link>
                             <button v-if="actions.add_vehicle_url" type="button" class="grid size-9 place-items-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700" title="Remove entry" :aria-label="`Remove ${vehicle.registration}`" @click="pendingAction = { type: 'vehicle', url: `/app/leads/${lead.id}/vehicles/${vehicle.id}` }">
                                 <X :size="18" />
                             </button>

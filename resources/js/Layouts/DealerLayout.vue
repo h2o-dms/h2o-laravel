@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
+import { useEcho } from '@laravel/echo-vue';
 import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import GlobalSearch from '../Components/GlobalSearch.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
@@ -20,6 +21,27 @@ const dealer = computed(() => page.props.dealer);
 const mobileNavigationOpen = ref(false);
 const passwordCopied = ref(false);
 const isTechnician = computed(() => auth.value.user?.operational_role === 'technician');
+const chatUnreadCount = ref(page.props.communications.chat_unread_count);
+const chatAlert = ref(false);
+let lastChatSoundAt = 0;
+
+watch(() => page.props.communications.chat_unread_count, (count) => {
+    chatUnreadCount.value = count;
+});
+
+useEcho<{ message: { author: { id: number | null } } }>(`user.${auth.value.user?.id ?? 0}`, '.conversation.message', ({ message }) => {
+    if (message.author.id === auth.value.user?.id || window.location.pathname.startsWith('/app/chat')) return;
+
+    chatUnreadCount.value += 1;
+    chatAlert.value = false;
+    requestAnimationFrame(() => { chatAlert.value = true; });
+    window.setTimeout(() => { chatAlert.value = false; }, 1800);
+
+    const now = Date.now();
+    if (now - lastChatSoundAt < 1500) return;
+    lastChatSoundAt = now;
+    void new Audio('/audio/notification.mp3').play().catch(() => undefined);
+});
 
 const navigation = computed<NavigationItem[]>(() => [
     {
@@ -377,9 +399,9 @@ const copyTemporaryPassword = async (): Promise<void> => {
 
                 <div class="flex items-center gap-2 sm:gap-3">
                     <GlobalSearch />
-                    <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Open chat">
+                    <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" :class="chatAlert ? 'animate-bounce' : ''" aria-label="Open chat">
                         <MessageCircle :size="19" />
-                        <span v-if="page.props.communications.chat_unread_count" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-h2o-800 px-1 text-[10px] font-bold text-white">{{ page.props.communications.chat_unread_count > 99 ? '99+' : page.props.communications.chat_unread_count }}</span>
+                        <span v-if="chatUnreadCount" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-h2o-800 px-1 text-[10px] font-bold text-white">{{ chatUnreadCount > 99 ? '99+' : chatUnreadCount }}</span>
                     </Link>
                     <NotificationCenter v-if="!isTechnician" />
                     <div class="hidden text-right sm:block">

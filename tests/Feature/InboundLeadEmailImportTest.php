@@ -13,6 +13,7 @@ use App\Models\Lead;
 use App\Models\LeadEmail;
 use App\Models\User;
 use Closure;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -76,7 +77,7 @@ class InboundLeadEmailImportTest extends TestCase
             messageId: '<lead-123@example.ie>',
             from: 'leads@donedeal.ie',
             replyTo: 'customer@example.ie',
-            subject: 'DoneDeal vehicle enquiry',
+            subject: 'DoneDeal customer enquired on a vehicle',
             textBody: "Full Name: Aoife Murphy\nPhone: 0871112222\n261-D-1234\ninterested in: Is this available?",
             htmlBody: '',
         );
@@ -95,6 +96,42 @@ class InboundLeadEmailImportTest extends TestCase
         $this->assertDatabaseHas('user_notifications', ['user_id' => $manager->id, 'type' => 'lead.imported']);
         self::assertSame('system', Conversation::query()->sole()->type);
         Mail::assertQueued(UnassignedInboundLeadMail::class);
+    }
+
+    public function test_command_records_old_and_unrelated_messages_without_creating_leads(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $this->imapSettings($dealer);
+        $messages = [
+            new InboundEmailMessage(
+                messageId: '<newsletter@example.ie>',
+                from: 'news@donedeal.ie',
+                replyTo: 'customer@example.ie',
+                subject: 'DoneDeal weekly stock digest',
+                textBody: "Full Name: Aoife Murphy\nPhone: 0871112222",
+                htmlBody: '',
+                receivedAt: CarbonImmutable::now('UTC'),
+            ),
+            new InboundEmailMessage(
+                messageId: '<old-lead@example.ie>',
+                from: 'leads@donedeal.ie',
+                replyTo: 'customer@example.ie',
+                subject: 'DoneDeal customer enquired on a vehicle',
+                textBody: "Full Name: Aoife Murphy\nPhone: 0871112222",
+                htmlBody: '',
+                receivedAt: CarbonImmutable::now('UTC')->subDays(8),
+            ),
+        ];
+        $this->app->instance(LeadMailboxClient::class, new FakeLeadMailboxClient($messages));
+
+        $this->artisan('leads:import-emails', ['--dealer' => $dealer->id])->assertSuccessful();
+
+        self::assertSame(0, Lead::query()->count());
+        self::assertSame(2, LeadEmail::query()->where('status', 'ignored')->count());
+        self::assertSame(
+            ['Message is older than seven days.', 'Message subject is not a recognised lead enquiry.'],
+            LeadEmail::query()->orderBy('failure_reason')->pluck('failure_reason')->all(),
+        );
     }
 
     private function imapSettings(Dealer $dealer): void

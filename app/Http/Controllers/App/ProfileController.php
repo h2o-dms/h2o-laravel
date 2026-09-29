@@ -22,6 +22,7 @@ final class ProfileController extends Controller
                 'first_name' => $user->first_name ?: str($user->name)->before(' ')->toString(),
                 'last_name' => $user->last_name ?: str($user->name)->after(' ')->toString(),
                 'email' => $user->email,
+                'chat_email_notifications' => (bool) $user->chat_email_notifications,
                 'landing_page' => parse_url((string) $user->landing_page, PHP_URL_PATH) ?: '/app',
                 'favourites' => collect(range(1, 5))->map(fn (int $index): array => [
                     'name' => $user->getAttribute("favourite_{$index}_name") ?? '',
@@ -42,6 +43,7 @@ final class ProfileController extends Controller
             'last_name' => $data['last_name'],
             'name' => trim($data['first_name'].' '.$data['last_name']),
             'email' => $data['email'],
+            'chat_email_notifications' => (bool) ($data['chat_email_notifications'] ?? $request->user()->chat_email_notifications),
             'landing_page' => $data['landing_page'],
         ];
 

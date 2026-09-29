@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\Lead;
+use App\Models\LeadDocument;
 use App\Models\LeadVehicle;
 use App\Models\Note;
 use App\Models\User;
 use App\Models\Vehicle;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -250,6 +253,64 @@ class LeadManagementTest extends TestCase
         $this->actingAs($user)
             ->post(route('app.leads.notes.store', $lead), ['content' => 'Late note'])
             ->assertForbidden();
+    }
+
+    public function test_authorized_user_can_upload_download_and_remove_multiple_lead_documents(): void
+    {
+        Storage::fake('local');
+        Storage::fake('legacy_uploads');
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = Lead::factory()->forDealer($dealer)->create();
+
+        $this->actingAs($user)
+            ->post(route('app.leads.documents.store', $lead), [
+                'documents' => [
+                    UploadedFile::fake()->create('licence.pdf', 120, 'application/pdf'),
+                    UploadedFile::fake()->image('vehicle.jpg'),
+                ],
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseCount('lead_documents', 2);
+        $document = LeadDocument::query()->where('name', 'licence.pdf')->sole();
+        Storage::disk('local')->assertExists($document->file);
+
+        $this->actingAs($user)
+            ->get(route('app.leads.documents.download', [$lead, $document]))
+            ->assertDownload('licence.pdf');
+
+        $this->actingAs($user)
+            ->delete(route('app.leads.documents.destroy', [$lead, $document]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('lead_documents', ['id' => $document->id]);
+        Storage::disk('local')->assertMissing($document->file);
+    }
+
+    public function test_lead_documents_are_tenant_scoped_and_legacy_files_are_downloadable(): void
+    {
+        Storage::fake('legacy_uploads');
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $otherLead = Lead::factory()->forDealer($otherDealer)->create();
+        $document = $otherLead->leadDocuments()->create([
+            'dealer_id' => $otherDealer->id,
+            'name' => 'legacy-file',
+            'file' => 'legacy.pdf',
+        ]);
+        $legacyPath = "sys_dealers/{$otherDealer->id}/leads/{$otherLead->id}/legacy.pdf";
+        Storage::disk('legacy_uploads')->put($legacyPath, 'legacy');
+
+        $this->actingAs($user)
+            ->get(route('app.leads.documents.download', [$otherLead, $document]))
+            ->assertNotFound();
+
+        $owner = $this->dealerUser($otherDealer, 'sales manager');
+        $this->actingAs($owner)
+            ->get(route('app.leads.documents.download', [$otherLead, $document]))
+            ->assertDownload('legacy-file.pdf');
     }
 
     private function dealerUser(Dealer $dealer, string $accessLevel): User

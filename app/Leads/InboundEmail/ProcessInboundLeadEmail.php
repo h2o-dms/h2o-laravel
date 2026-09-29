@@ -23,6 +23,13 @@ final class ProcessInboundLeadEmail
 
     public function handle(int $dealerId, InboundEmailMessage $message): bool
     {
+        if (($message->receivedAt && $message->receivedAt->lt(now('UTC')->subDays(7)))
+            || ! $this->parser->isLeadEnquiry($message)) {
+            $this->recordIgnored($dealerId, $message);
+
+            return true;
+        }
+
         $parsed = $this->parser->parse($message);
 
         $result = DB::transaction(function () use ($dealerId, $message, $parsed): array {
@@ -177,6 +184,36 @@ final class ProcessInboundLeadEmail
         }
 
         return true;
+    }
+
+    private function recordIgnored(int $dealerId, InboundEmailMessage $message): void
+    {
+        DB::transaction(function () use ($dealerId, $message): void {
+            if (LeadEmail::query()
+                ->where('dealer_id', $dealerId)
+                ->where('message_id', $message->messageId)
+                ->lockForUpdate()
+                ->exists()) {
+                return;
+            }
+
+            LeadEmail::query()->create([
+                'dealer_id' => $dealerId,
+                'message_id' => $message->messageId,
+                'from_address' => $message->from ?: null,
+                'reply_to_address' => $message->replyTo ?: null,
+                'subject' => $message->subject ?: null,
+                'body' => $message->textBody !== '' ? $message->textBody : $message->htmlBody,
+                'provider' => $this->parser->sourceFor($message)->value,
+                'received_at' => $message->receivedAt ?: now('UTC'),
+                'status' => 'ignored',
+                'attempts' => 1,
+                'failure_reason' => $message->receivedAt && $message->receivedAt->lt(now('UTC')->subDays(7))
+                    ? 'Message is older than seven days.'
+                    : 'Message subject is not a recognised lead enquiry.',
+                'processed_at' => now('UTC'),
+            ]);
+        });
     }
 
     private function findOpenLead(int $dealerId, ParsedInboundLead $parsed): ?Lead

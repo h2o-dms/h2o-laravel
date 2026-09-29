@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Communications\ConversationManager;
+use App\Mail\ConversationMessageMail;
+use App\Mail\ReminderAssignedMail;
 use App\Models\Conversation;
 use App\Models\Dealer;
 use App\Models\Reminder;
@@ -25,6 +27,7 @@ class CommunicationManagementTest extends TestCase
     public function test_reminders_are_scoped_and_assignees_receive_internal_notifications(): void
     {
         Event::fake();
+        Mail::fake();
         $dealer = Dealer::factory()->create();
         $creator = User::factory()->forDealer($dealer)->create();
         $assignee = User::factory()->forDealer($dealer)->create();
@@ -44,6 +47,7 @@ class CommunicationManagementTest extends TestCase
             'user_id' => $assignee->getKey(),
             'type' => 'reminder.assigned',
         ]);
+        Mail::assertQueued(ReminderAssignedMail::class, fn (ReminderAssignedMail $mail): bool => $mail->recipient->is($assignee));
 
         $this->actingAs($outsider)->get(route('app.reminders.index'))
             ->assertInertia(fn ($page) => $page->has('reminders', 0));
@@ -95,6 +99,7 @@ class CommunicationManagementTest extends TestCase
     public function test_only_participants_can_read_and_send_chat_messages(): void
     {
         Event::fake();
+        Mail::fake();
         $dealer = Dealer::factory()->create();
         $first = User::factory()->forDealer($dealer)->create();
         $second = User::factory()->forDealer($dealer)->create();
@@ -112,6 +117,34 @@ class CommunicationManagementTest extends TestCase
         ])->assertCreated();
         $this->actingAs($second)->getJson(route('app.conversations.messages', $conversation))
             ->assertOk()->assertJsonPath('messages.0.content', 'Vehicle is ready.');
+    }
+
+    public function test_chat_email_is_queued_only_for_inactive_participants_who_opted_in(): void
+    {
+        Event::fake();
+        Mail::fake();
+        $dealer = Dealer::factory()->create();
+        $author = User::factory()->forDealer($dealer)->create();
+        $recipient = User::factory()->forDealer($dealer)->create(['chat_email_notifications' => true]);
+        $optedOut = User::factory()->forDealer($dealer)->create(['chat_email_notifications' => false]);
+        $recentReader = User::factory()->forDealer($dealer)->create(['chat_email_notifications' => true]);
+        $conversation = Conversation::query()->create([
+            'title' => 'Sales team', 'type' => 'group', 'dealer_id' => $dealer->id,
+            'created_by_user_id' => $author->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $conversation->participants()->attach([
+            $author->id => ['last_read_at' => now()],
+            $recipient->id => ['last_read_at' => now()->subMinutes(4)],
+            $optedOut->id => ['last_read_at' => now()->subMinutes(4)],
+            $recentReader->id => ['last_read_at' => now()->subMinute()],
+        ]);
+
+        app(ConversationManager::class)->send($conversation, $author, 'Vehicle is ready.', null);
+
+        Mail::assertQueued(ConversationMessageMail::class, 1);
+        Mail::assertQueued(ConversationMessageMail::class, fn (ConversationMessageMail $mail): bool => $mail->recipient->is($recipient));
+        Mail::assertNotQueued(ConversationMessageMail::class, fn (ConversationMessageMail $mail): bool => $mail->recipient->is($optedOut) || $mail->recipient->is($recentReader));
     }
 
     public function test_system_conversation_is_read_only_and_uses_no_fake_user(): void

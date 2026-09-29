@@ -276,6 +276,7 @@ class DealerAndProfileSettingsTest extends TestCase
 
         $this->actingAs($user)->put(route('app.profile.update'), [
             'first_name' => 'Nora', 'last_name' => 'Kelly', 'email' => 'nora@example.ie',
+            'chat_email_notifications' => false,
             'landing_page' => '/app/vehicles',
             'favourites' => [
                 ['name' => 'Current Stock', 'url' => '/app/vehicles'],
@@ -287,6 +288,7 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->assertSame('Nora Kelly', $user->name);
         $this->assertSame('/app/vehicles', $user->landing_page);
         $this->assertSame('Current Stock', $user->favourite_1_name);
+        $this->assertFalse($user->chat_email_notifications);
 
         $this->actingAs($user)->put(route('app.profile.password'), [
             'current_password' => 'password',

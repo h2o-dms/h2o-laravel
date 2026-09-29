@@ -9,13 +9,34 @@ final class InboundLeadEmailParser
     public function parse(InboundEmailMessage $email): ParsedInboundLead
     {
         $body = $this->cleanBody($email->textBody, $email->htmlBody);
-        $source = $this->source($email->subject, $email->from);
+        $source = $this->sourceFor($email);
 
         return match ($source) {
             LeadSource::DoneDeal => $this->doneDeal($body, $email->replyTo),
             LeadSource::Carzone => $this->carzone($body, $email->replyTo),
             LeadSource::HappyDealer => $this->happyDealer($body, $email->replyTo),
             default => $this->other($body, $email->replyTo),
+        };
+    }
+
+    public function sourceFor(InboundEmailMessage $email): LeadSource
+    {
+        return $this->source($email->subject, $email->from);
+    }
+
+    public function isLeadEnquiry(InboundEmailMessage $email): bool
+    {
+        $subject = mb_strtolower($email->subject);
+
+        return match ($this->sourceFor($email)) {
+            LeadSource::DoneDeal => str_contains($subject, 'enquired on')
+                || str_contains($subject, 'enquiry about'),
+            LeadSource::Carzone => str_contains($subject, 'query'),
+            LeadSource::HappyDealer => str_contains($subject, 'enquiry')
+                || str_contains($subject, 'trade in')
+                || str_contains($subject, 'trade-in')
+                || str_contains($subject, 'contact details'),
+            default => false,
         };
     }
 

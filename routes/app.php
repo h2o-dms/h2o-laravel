@@ -22,6 +22,7 @@ use App\Http\Controllers\App\JobCardDocumentController;
 use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
+use App\Http\Controllers\App\LeadDocumentController;
 use App\Http\Controllers\App\LeadNoteController;
 use App\Http\Controllers\App\LeadVehicleController;
 use App\Http\Controllers\App\OverheadController;
@@ -225,6 +226,15 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::delete('/leads/{lead}/notes/{note}', [LeadNoteController::class, 'destroy'])
         ->whereNumber(['lead', 'note'])
         ->name('leads.notes.destroy');
+    Route::post('/leads/{lead}/documents', [LeadDocumentController::class, 'store'])
+        ->whereNumber('lead')
+        ->name('leads.documents.store');
+    Route::get('/leads/{lead}/documents/{document}', [LeadDocumentController::class, 'download'])
+        ->whereNumber(['lead', 'document'])
+        ->name('leads.documents.download');
+    Route::delete('/leads/{lead}/documents/{document}', [LeadDocumentController::class, 'destroy'])
+        ->whereNumber(['lead', 'document'])
+        ->name('leads.documents.destroy');
     Route::get('/leads/{lead}', [LeadController::class, 'show'])
         ->whereNumber('lead')
         ->name('leads.show');

@@ -36,6 +36,7 @@ class User extends Authenticatable
             'admin_permissions' => 'array',
             'archived_at' => 'datetime',
             'can_access_admin' => 'boolean',
+            'chat_email_notifications' => 'boolean',
             'date' => 'datetime',
             'display_order' => 'integer',
             'legacy_details' => 'array',
