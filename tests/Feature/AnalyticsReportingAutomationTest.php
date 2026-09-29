@@ -19,8 +19,8 @@ use App\Models\Report;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Scheduler\SaveScheduleEntry;
-use Illuminate\Support\Carbon;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
@@ -191,6 +191,135 @@ class AnalyticsReportingAutomationTest extends TestCase
             ->where('comparison.range.from', '2025-03-10')
             ->where('comparison.range.to', '2025-03-16')
             ->where('comparison.actuals.units_sold', 1));
+    }
+
+    public function test_closed_pipeline_breakdown_uses_work_categories_and_respects_dealer_and_date_filters(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $retailId = DB::table('job_card_work_categories')->insertGetId(['name' => 'Retail Work']);
+        $warrantyId = DB::table('job_card_work_categories')->insertGetId(['name' => 'Internal Warranty']);
+        $pipelineId = DB::table('job_card_pipelines')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'name' => 'In workshop',
+            'job_status' => 'active',
+            'status' => 'active',
+        ]);
+        $serviceCostId = DB::table('costs')->insertGetId([
+            'dealer_id' => $dealer->id,
+            'category' => 'Service Aftersales',
+            'category_key' => 'service_aftersales',
+            'name' => 'Labour',
+            'description' => '',
+            'default_amount' => 0,
+            'vat_rate' => 0,
+        ]);
+        $addJob = function (int $dealerId, int $categoryId, string $date, int $hours, float $labour) use ($pipelineId, $serviceCostId): void {
+            $jobId = DB::table('job_cards')->insertGetId([
+                'dealer_id' => $dealerId,
+                'job_card_pipeline_id' => $pipelineId,
+                'job_card_work_category_id' => $categoryId,
+                'date' => $date,
+                'status' => 'closed',
+                'total' => $labour + 20,
+            ]);
+            DB::table('job_cards_lines')->insert([
+                ['job_card_id' => $jobId, 'item_id' => $serviceCostId, 'item_type' => 'cost', 'qty' => $hours, 'total' => $labour, 'net_amount_snapshot' => $labour, 'code' => ''],
+                ['job_card_id' => $jobId, 'item_id' => null, 'item_type' => 'part', 'qty' => 1, 'total' => 20, 'net_amount_snapshot' => 20, 'code' => 'Reconditioning'],
+            ]);
+        };
+        $addJob($dealer->id, $retailId, '2026-03-12 12:00:00', 2, 100);
+        $addJob($dealer->id, $warrantyId, '2026-03-13 12:00:00', 1, 50);
+        $addJob($dealer->id, $retailId, '2026-02-12 12:00:00', 4, 200);
+        $addJob($otherDealer->id, $retailId, '2026-03-12 12:00:00', 5, 300);
+
+        $this->actingAs($administrator)->get(route('app.dashboard.performance', [
+            'from' => '2026-03-10', 'to' => '2026-03-16',
+        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('metrics.service.closed_pipeline.totals.jobs', 2)
+            ->where('metrics.service.closed_pipeline.totals.hours', 3)
+            ->where('metrics.service.closed_pipeline.rows.0.name', 'Retail Work')
+            ->where('metrics.service.closed_pipeline.rows.0.hours_percent', 66.7)
+            ->where('metrics.service.closed_pipeline.rows.0.labour', 100)
+            ->where('metrics.service.closed_pipeline.rows.0.parts', 20)
+            ->where('metrics.service.closed_pipeline.rows.0.reconditioning', 20));
+
+        $this->actingAs($administrator)->get(route('app.dashboard.performance', [
+            'from' => '2026-03-10', 'to' => '2026-03-16', 'work_category_id' => $retailId,
+        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->where('metrics.service.closed_pipeline.totals.jobs', 1)
+            ->where('metrics.service.closed_pipeline.rows.0.name', 'Retail Work')
+            ->where('metrics.service.closed_pipeline.rows.0.hours_percent', 100));
+    }
+
+    public function test_warranty_exposure_uses_expired_warranty_cost_history_and_current_live_buckets(): void
+    {
+        Carbon::setTestNow('2026-09-29 12:00:00');
+        try {
+            $dealer = Dealer::factory()->create();
+            $otherDealer = Dealer::factory()->create();
+            $administrator = $this->dealerUser($dealer, 'administrator');
+            $addSale = function (int $dealerId, string $registration, string $expiry, bool $warranty = true, string $costStatus = 'active'): void {
+                $vehicle = Vehicle::query()->create([
+                    'dealer_id' => $dealerId,
+                    'registration' => $registration,
+                    'make_name' => 'Toyota',
+                    'model_name' => 'Corolla',
+                    'status' => 'sold',
+                ]);
+                $saleId = DB::table('sales')->insertGetId([
+                    'dealer_id' => $dealerId,
+                    'vehicle_id' => $vehicle->id,
+                    'date' => '2026-01-01 12:00:00',
+                    'status' => 'sold',
+                ]);
+                DB::table('sales_extras')->insert(['id' => $saleId, 'warranty_expiry' => $expiry]);
+                DB::table('applied_costs')->insert([
+                    'dealer_id' => $dealerId,
+                    'vehicle_id' => $vehicle->id,
+                    'status' => $costStatus,
+                    'is_internal_warranty_snapshot' => $warranty,
+                ]);
+            };
+            $addSale($dealer->id, '261 D 101', '2026-06-30 12:00:00');
+            $addSale($dealer->id, '261 D 102', '2026-08-01 12:00:00');
+            $addSale($dealer->id, '261 D 103', '2026-11-01 12:00:00');
+            $addSale($dealer->id, '261 D 104', '2027-02-01 12:00:00');
+            $addSale($dealer->id, '261 D 105', '2027-05-01 12:00:00');
+            $addSale($dealer->id, '261 D 106', '2026-11-01 12:00:00', false);
+            $addSale($dealer->id, '261 D 107', '2026-11-01 12:00:00', true, 'deleted');
+            $addSale($otherDealer->id, '261 D 108', '2026-11-01 12:00:00');
+            $categoryId = DB::table('job_card_work_categories')->insertGetId(['name' => 'Internal Warranty']);
+            $jobId = DB::table('job_cards')->insertGetId([
+                'dealer_id' => $dealer->id,
+                'job_card_work_category_id' => $categoryId,
+                'registration' => '261D101',
+                'date' => '2026-04-01 12:00:00',
+                'status' => 'closed',
+                'total' => 100,
+            ]);
+            DB::table('job_cards_lines')->insert([
+                'job_card_id' => $jobId,
+                'item_type' => 'cost',
+                'qty' => 1,
+                'total' => 100,
+                'net_amount_snapshot' => 100,
+            ]);
+
+            $this->actingAs($administrator)->get(route('app.dashboard.performance', [
+                'from' => '2026-09-01', 'to' => '2026-09-30',
+            ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+                ->where('metrics.sales.warranty_exposure.live_count', 3)
+                ->where('metrics.sales.warranty_exposure.expired_count', 2)
+                ->where('metrics.sales.warranty_exposure.lifetime_average', 50)
+                ->where('metrics.sales.warranty_exposure.total', 150)
+                ->where('metrics.sales.warranty_exposure.within_three_months', 50)
+                ->where('metrics.sales.warranty_exposure.three_to_six_months', 50)
+                ->where('metrics.sales.warranty_exposure.after_six_months', 50));
+        } finally {
+            Carbon::setTestNow();
+        }
     }
 
     public function test_administrator_can_create_a_dealer_scoped_stock_automation(): void

@@ -10,7 +10,10 @@ use Illuminate\Support\Facades\DB;
 
 final class DealerPerformanceMetrics
 {
-    public function __construct(private readonly TargetProgress $targets) {}
+    public function __construct(
+        private readonly TargetProgress $targets,
+        private readonly WarrantyExposure $warrantyExposure,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $filters
@@ -19,6 +22,7 @@ final class DealerPerformanceMetrics
     public function build(int $dealerId, DateRange $range, array $filters = []): array
     {
         ['sales' => $sales, 'service' => $service, 'actuals' => $targetActuals] = $this->period($dealerId, $range, $filters);
+        $sales['warranty_exposure'] = $this->warrantyExposure->forDealer($dealerId);
         $stock = $this->stock($dealerId);
 
         return [
@@ -36,7 +40,7 @@ final class DealerPerformanceMetrics
     }
 
     /** @param array<string, mixed> $filters
-     *  @return array<string, int|float>
+     * @return array<string, int|float>
      */
     public function periodActuals(int $dealerId, DateRange $range, array $filters = []): array
     {
@@ -44,7 +48,7 @@ final class DealerPerformanceMetrics
     }
 
     /** @param array<string, mixed> $filters
-     *  @return array{sales:array<string,mixed>,service:array<string,mixed>,actuals:array<string,int|float>}
+     * @return array{sales:array<string,mixed>,service:array<string,mixed>,actuals:array<string,int|float>}
      */
     private function period(int $dealerId, DateRange $range, array $filters, bool $includeCurrentSnapshot = true): array
     {
@@ -195,10 +199,17 @@ final class DealerPerformanceMetrics
     private function serviceRows(int $dealerId, DateRange $range, array $filters): Collection
     {
         $lineTotals = DB::table('job_cards_lines')
+            ->leftJoin('costs as line_cost', function ($join): void {
+                $join->on('line_cost.id', '=', 'job_cards_lines.item_id')
+                    ->where('job_cards_lines.item_type', '=', 'cost');
+            })
             ->selectRaw("job_card_id,
                 SUM(CASE WHEN item_type = 'cost' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) labour_net,
                 SUM(CASE WHEN item_type = 'part' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) parts_net,
                 SUM(CASE WHEN item_type = 'cost' THEN qty ELSE 0 END) hours_sold,
+                SUM(CASE WHEN item_type = 'cost' AND line_cost.category_key = 'service_aftersales' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) aftersales_labour,
+                SUM(CASE WHEN item_type = 'cost' AND line_cost.category_key = 'service_aftersales' THEN qty ELSE 0 END) aftersales_hours,
+                SUM(CASE WHEN code = 'Reconditioning' THEN COALESCE(net_amount_snapshot, total, 0) ELSE 0 END) reconditioning_net,
                 SUM(COALESCE(net_amount_snapshot, total, 0)) net_total,
                 SUM(COALESCE(vat_amount_snapshot, COALESCE(total, 0) * COALESCE(vat, 0) / 100)) vat_total")
             ->groupBy('job_card_id');
@@ -217,11 +228,14 @@ final class DealerPerformanceMetrics
             ->when($filters['pipeline_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_pipeline_id', $value))
             ->select([
                 'j.id', 'j.number', 'j.date', 'j.vehicle_id', 'j.registration',
-                'j.job_card_work_category_id', 'wc.name as work_category', 'p.name as pipeline',
+                'j.job_card_work_category_id', 'wc.name as work_category', 'wc.status as work_category_status', 'p.name as pipeline',
                 'je.technician_id', 'u.name as technician',
                 DB::raw('COALESCE(lt.labour_net, 0) labour_net'),
                 DB::raw('COALESCE(lt.parts_net, 0) parts_net'),
                 DB::raw('COALESCE(lt.hours_sold, 0) hours_sold'),
+                DB::raw('COALESCE(lt.aftersales_labour, 0) aftersales_labour'),
+                DB::raw('COALESCE(lt.aftersales_hours, 0) aftersales_hours'),
+                DB::raw('COALESCE(lt.reconditioning_net, 0) reconditioning_net'),
                 DB::raw('COALESCE(j.closure_net_total, lt.net_total, j.total, 0) net_total'),
                 DB::raw('COALESCE(j.closure_vat_total, lt.vat_total, 0) vat_total'),
             ])->get();
@@ -261,8 +275,39 @@ final class DealerPerformanceMetrics
             'capacity_utilisation' => round(($available - $holiday) > 0 ? ($hoursSold / ($available - $holiday)) * 100 : 0, 1),
             'internal_warranty_labour' => round((float) $internalWarranty->sum('labour_net'), 2),
             'internal_warranty_burn_rate' => 0.0,
+            'closed_pipeline' => $this->closedPipeline($rows),
             'technicians' => $attendance->sortByDesc('hours_sold')->values()->take(10),
         ];
+    }
+
+    /** @return array{rows:array<int, array<string, int|float|string>>,totals:array<string, int|float>} */
+    private function closedPipeline(Collection $rows): array
+    {
+        $closed = $rows->filter(fn (object $row): bool => (float) $row->net_total > 0);
+        $totalHours = (float) $closed->sum('aftersales_hours');
+        $totals = [
+            'jobs' => $closed->count(),
+            'hours' => round($totalHours, 1),
+            'labour' => round((float) $closed->sum('aftersales_labour'), 2),
+            'parts' => round((float) $closed->sum('parts_net'), 2),
+            'reconditioning' => round((float) $closed->sum('reconditioning_net'), 2),
+        ];
+        $breakdown = $closed->groupBy(fn (object $row): string => $row->work_category_status === 'active' && $row->work_category ? $row->work_category : 'Other')
+            ->map(function (Collection $group, string $name) use ($totalHours): array {
+                $hours = (float) $group->sum('aftersales_hours');
+
+                return [
+                    'name' => $name,
+                    'jobs' => $group->count(),
+                    'hours' => round($hours, 1),
+                    'hours_percent' => round($totalHours > 0 ? $hours / $totalHours * 100 : 0, 1),
+                    'labour' => round((float) $group->sum('aftersales_labour'), 2),
+                    'parts' => round((float) $group->sum('parts_net'), 2),
+                    'reconditioning' => round((float) $group->sum('reconditioning_net'), 2),
+                ];
+            })->sortByDesc('hours')->values()->all();
+
+        return ['rows' => $breakdown, 'totals' => $totals];
     }
 
     /** @return Collection<int, array<string, mixed>> */
