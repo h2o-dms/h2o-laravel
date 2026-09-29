@@ -73,15 +73,19 @@ const title = computed(() => props.replacement_source
 const canSave = computed(() => props.mode === 'create' || props.actions.can_update);
 const coreLocked = computed(() => props.mode === 'edit' && Boolean(props.vat_rate?.locked));
 const isMargin = computed(() => form.scheme === 'margin');
+const isVehicleMargin = computed(() => isMargin.value && form.applies_to_vehicles);
 const isOverhead = computed(() => form.type === 'overheads');
 const partsAvailable = computed(() => !isMargin.value && !isOverhead.value);
 
 watch(isMargin, (margin) => {
     if (margin) {
-        form.rate = '0.00';
         form.parts = false;
         form.parts_type = '';
     }
+});
+
+watch(isVehicleMargin, (vehicleMargin) => {
+    if (vehicleMargin) form.rate = '0.00';
 });
 
 watch(isOverhead, (overhead) => {
@@ -184,8 +188,8 @@ const restoreVatRate = (): void => {
 
                     <div>
                         <label for="vat-rate" class="mb-1.5 block text-sm font-semibold text-slate-700">VAT rate (%)</label>
-                        <input id="vat-rate" v-model="form.rate" type="number" min="0" max="100" step="0.01" required :disabled="!canSave || coreLocked || isMargin" class="h2o-field w-full disabled:bg-slate-100">
-                        <div v-if="isMargin" class="mt-1 text-xs text-slate-500">The applicable margin VAT rate will be snapshotted from the fiscal date when the sale closes.</div>
+                        <input id="vat-rate" v-model="form.rate" type="number" min="0" max="100" step="0.01" required :disabled="!canSave || coreLocked || isVehicleMargin" class="h2o-field w-full disabled:bg-slate-100">
+                        <div v-if="isVehicleMargin" class="mt-1 text-xs text-slate-500">The applicable margin VAT rate will be snapshotted from the fiscal date when the sale closes.</div>
                         <div v-if="form.errors.rate" class="mt-1 text-sm text-red-600">{{ form.errors.rate }}</div>
                     </div>
 

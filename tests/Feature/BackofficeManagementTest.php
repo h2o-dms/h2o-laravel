@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Category;
 use App\Models\Dealer;
 use App\Models\MailSetting;
 use App\Models\Plan;
 use App\Models\User;
+use App\Models\VatType;
+use App\Models\VehicleType;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -58,6 +61,13 @@ final class BackofficeManagementTest extends TestCase
         $this->assertSame($plan->getKey(), $dealer->subscription->plan_id);
         $this->assertSame('sales@dublinh2o.ie', $dealer->reply_to_email);
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'dealer.created', 'dealer_id' => $dealer->getKey()]);
+        $this->assertSame(11, VatType::query()->where('dealer_id', $dealer->getKey())->count());
+        $this->assertSame($admin->getKey(), VatType::query()->where('dealer_id', $dealer->getKey())->value('created_by_user_id'));
+        $this->assertSame(['Sample'], Category::query()->where('dealer_id', $dealer->getKey())->pluck('name')->all());
+        $this->assertSame(
+            ['New Vehicle', 'Other Vehicle', 'Used Vehicle'],
+            VehicleType::query()->where('dealer_id', $dealer->getKey())->orderBy('name')->pluck('name')->all(),
+        );
     }
 
     public function test_central_mail_password_is_encrypted_and_can_be_left_unchanged(): void

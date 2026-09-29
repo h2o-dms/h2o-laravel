@@ -243,17 +243,60 @@ class VatRateManagementTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_standard_dealer_configuration_contains_the_eight_legacy_base_rates(): void
+    public function test_standard_dealer_configuration_matches_current_legacy_rates(): void
     {
         $dealer = Dealer::factory()->create();
         $administrator = $this->dealerUser($dealer, 'administrator');
 
         $created = VatRateDefaults::createForDealer($dealer->id, $administrator->id);
 
-        self::assertCount(8, $created);
-        self::assertSame(8, VatType::query()->where('dealer_id', $dealer->id)->count());
-        self::assertSame(2, VatType::query()->where('dealer_id', $dealer->id)->where('scheme', 'margin')->count());
-        self::assertSame(3, VatType::query()->where('dealer_id', $dealer->id)->where('parts', true)->count());
+        self::assertCount(11, $created);
+        self::assertSame(11, VatType::query()->where('dealer_id', $dealer->id)->count());
+        self::assertSame(3, VatType::query()->where('dealer_id', $dealer->id)->where('scheme', 'margin')->count());
+        self::assertSame(4, VatType::query()->where('dealer_id', $dealer->id)->where('parts', true)->count());
+
+        $ukRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'UK zero rated vehicle')->sole();
+        self::assertFalse($ukRate->include_in_tax_report);
+
+        $serviceRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'VAT Rate Service 23%')->sole();
+        self::assertSame(['reconditioning', 'administration', 'taxes_and_charges', 'warranty', 'service_aftersales', 'overhead', 'quote_add_on'], $serviceRate->cost_categories);
+
+        $overheadRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'VAT Overheads 13.5%')->sole();
+        self::assertSame('overheads', $overheadRate->type);
+        self::assertSame(['overhead'], $overheadRate->cost_categories);
+
+        $labourRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'New Labour VAT')->sole();
+        self::assertSame('13.50', $labourRate->rate);
+        self::assertSame(['reconditioning', 'service_aftersales'], $labourRate->cost_categories);
+    }
+
+    public function test_non_vehicle_margin_rate_keeps_its_rate_when_edited(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+
+        $this->actingAs($administrator)->post(route('app.vat-rates.store'), [
+            ...$this->validVatRateData(),
+            'name' => 'New Labour VAT',
+            'scheme' => 'margin',
+            'rate' => '13.50',
+            'parts' => false,
+            'applies_to_vehicles' => false,
+        ])->assertSessionHasNoErrors();
+
+        $vatRate = VatType::query()->sole();
+        self::assertSame('13.50', $vatRate->rate);
+
+        $this->actingAs($administrator)->put(route('app.vat-rates.update', $vatRate), [
+            ...$this->validVatRateData(),
+            'name' => 'New Labour VAT',
+            'scheme' => 'margin',
+            'rate' => '13.50',
+            'parts' => false,
+            'applies_to_vehicles' => false,
+        ])->assertSessionHasNoErrors();
+
+        self::assertSame('13.50', $vatRate->refresh()->rate);
     }
 
     /** @param array<string, mixed> $attributes */

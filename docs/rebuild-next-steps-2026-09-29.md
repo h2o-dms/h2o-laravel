@@ -13,7 +13,7 @@ Data da verificacao: 2026-09-29.
 
 | Fluxo | Mudanca confirmada no legado | Estado observado no rebuild | Proxima acao |
 | --- | --- | --- | --- |
-| Cadastro de dealer e VAT | PRs #318 e #320: novas categorias/stock inicial e mais atributos e taxas VAT padrao, inclusive overheads, servico e vinculo a veiculos. | `app/VatRates/VatRateDefaults.php` ainda declara apenas oito taxas padrao e nao inclui as tres novas configuracoes. `createForDealer()` so aparece em teste; `Admin/DealerController::store()` nao o chama. | Comparar os presets campo a campo; ligar a inicializacao ao cadastro de dealer, incluir categorias/stock inicial e testes, sem alterar taxas de dealers existentes. |
+| Cadastro de dealer e VAT | PRs #318 e #320: novas categorias/stock inicial e mais atributos e taxas VAT padrao, inclusive overheads, servico e vinculo a veiculos. | No baseline havia oito taxas e `createForDealer()` nao era chamado no cadastro. Esta branch passou a criar 11 taxas, uma lista de stock e tres categorias dentro da transacao. | Validar a criacao e a importacao com MySQL e dados de dealers reais, sem alterar taxas de dealers existentes. |
 | Dashboard 2.0 e metas | PRs #318 e #319: tolerancia visual de metas, comparacao com periodo anterior/ano anterior, closed pipeline, warranty exposure e ajustes de filtros. | `DealerPerformanceMetrics`, `TargetProgress` e a pagina Vue tem mudancas locais para metas; nao foi encontrada selecao de periodo de comparacao nem tabela de closed pipeline. | Concluir/revisar as mudancas locais; definir os mesmos intervalos e denominadores do legado; implementar comparacao e breakdown com testes de agregacao e filtros por dealer. |
 | Parts e relatorios | PR #320: depreciacao considera quantidade em stock, duas casas decimais e nomes novos para os indicadores. PRs anteriores ajustam VAT de overheads e relatorios fiscais. | `ReportRunner` ja calcula depreciacao; a paridade dos totais e rotulos com o legado ainda precisa de reconciliacao. | Montar casos com stock zero, quantidades maiores que um e periodos de depreciacao; comparar totais de dashboard e relatorio. |
 | Quotes | PR #320: linha `freetype` nao exige vinculo com custo. | `SaveQuote` e o formulario Vue ja aceitam `freetype` sem `item_id`. | Tratar como regressao: confirmar salvamento, edicao e documento emitido, sem abrir uma nova implementacao. |
@@ -30,7 +30,7 @@ Data da verificacao: 2026-09-29.
 
 ## Validacao de saida
 
-- Baseline local em 2026-09-29: 299 testes PHP e 2.681 assertions passaram; `npm run typecheck`, `npm run build` e `git diff --check` passaram. Docker Desktop nao estava em execucao; a importacao e os testes em MySQL ficaram pendentes.
+- Baseline local em 2026-09-29: 299 testes PHP e 2.681 assertions passaram. Apos a tarefa de VAT, 300 testes e 2.695 assertions passaram; `npm run typecheck`, `npm run build` e `git diff --check` passaram. Docker Desktop nao estava em execucao; a importacao e os testes em MySQL ficaram pendentes.
 - Rodar a suite PHP completa, `npm run typecheck` e `npm run build` sobre o estado consolidado.
 - Reexecutar importacao em banco descartavel e reconciliar contagens/valores de VAT, stock, vendas, invoices e reports para pelo menos dois dealers.
 - Cobrir isolamento entre dealers e permissao dos fluxos novos.

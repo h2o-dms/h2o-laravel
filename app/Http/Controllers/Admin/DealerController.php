@@ -6,8 +6,11 @@ use App\Admin\AdminAuditLogger;
 use App\Admin\DealerSubscriptionManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveDealerRequest;
+use App\Models\Category;
 use App\Models\Dealer;
 use App\Models\Plan;
+use App\Models\VehicleType;
+use App\VatRates\VatRateDefaults;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -63,7 +66,7 @@ final class DealerController extends Controller
     ): RedirectResponse {
         $data = $request->validated();
 
-        $dealer = DB::transaction(function () use ($data, $subscriptions): Dealer {
+        $dealer = DB::transaction(function () use ($data, $subscriptions, $request): Dealer {
             $dealer = Dealer::query()->create([
                 'name' => $data['name'],
                 'address' => [],
@@ -81,6 +84,24 @@ final class DealerController extends Controller
             ]);
 
             $subscriptions->update($dealer, $data);
+
+            VatRateDefaults::createForDealer($dealer->getKey(), $request->user('admin')->getKey());
+
+            Category::query()->create([
+                'dealer_id' => $dealer->getKey(),
+                'name' => 'Sample',
+                'order' => 0,
+                'status' => 'active',
+            ]);
+
+            foreach (['New Vehicle', 'Used Vehicle', 'Other Vehicle'] as $name) {
+                VehicleType::query()->create([
+                    'dealer_id' => $dealer->getKey(),
+                    'name' => $name,
+                    'type' => strtolower($name),
+                    'status' => 'active',
+                ]);
+            }
 
             return $dealer;
         });

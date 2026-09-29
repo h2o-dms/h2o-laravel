@@ -88,7 +88,9 @@ abstract class VatRateWriteRequest extends FormRequest
             'name' => $data['name'],
             'type' => $data['type'],
             'scheme' => $data['scheme'],
-            'rate' => $data['scheme'] === VatRateScheme::Margin->value ? '0.00' : $data['rate'],
+            'rate' => $data['scheme'] === VatRateScheme::Margin->value && $data['applies_to_vehicles']
+                ? '0.00'
+                : $data['rate'],
             'parts' => $parts,
             'parts_type' => $parts ? $data['parts_type'] : null,
             'cost_categories' => array_values($data['cost_categories']),
