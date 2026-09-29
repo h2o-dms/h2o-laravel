@@ -19,6 +19,7 @@ final class JobCardData
             'contact_id' => $jobCard->contact_id ? (int) $jobCard->contact_id : null,
             'contact_name' => $jobCard->contact?->name ?: $jobCard->contact_name,
             'contact_email' => $jobCard->contact?->email ?: $jobCard->contact_email,
+            'contact_alt_email' => $jobCard->contact?->alt_email,
             'contact_phone' => $jobCard->contact?->mobile ?: $jobCard->contact?->phone_number ?: $jobCard->contact_phone,
             'vehicle_id' => $jobCard->vehicle_id ? (int) $jobCard->vehicle_id : null,
             'registration' => $jobCard->registration,

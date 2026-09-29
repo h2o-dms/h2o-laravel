@@ -314,6 +314,7 @@ final class JobCardController extends Controller
                 'id' => (int) $contact->getKey(),
                 'name' => $this->contactName($contact),
                 'email' => $contact->email,
+                'alt_email' => $contact->alt_email,
                 'phone' => $contact->mobile ?: $contact->phone_number,
             ]);
 

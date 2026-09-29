@@ -6,6 +6,7 @@ use App\CustomFields\DealerCustomFieldManager;
 use App\Models\Keyboard;
 use App\Models\Sale;
 use App\Models\SaleExtra;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\VehicleSaleStatus;
 use App\Vehicles\VehicleStatus;
@@ -151,6 +152,32 @@ final class SaveVehicleSaleRequest extends FormRequest
 
             if (! $this->boolean('has_trade_in')) {
                 return;
+            }
+
+            $allowance = (float) $this->input('trade_in_vehicle.purchase_price', 0);
+            $vehicleSalePrice = max(
+                0,
+                (float) $this->input('retail_price', 0) - (float) $this->input('discount', 0),
+            );
+            if ($allowance > $vehicleSalePrice) {
+                $validator->errors()->add(
+                    'trade_in_vehicle.purchase_price',
+                    'The trade-in allowance cannot exceed the vehicle sales invoice before additional charges.',
+                );
+            }
+
+            $vatTypeId = (int) $this->input('trade_in_vehicle.vat_type_id', 0);
+            if ($vatTypeId > 0 && ! $validator->errors()->has('trade_in_vehicle.vat_type_id')) {
+                $vatType = VatType::query()
+                    ->where('dealer_id', $this->user()->dealer_id)
+                    ->find($vatTypeId);
+
+                if ($vatType?->scheme !== 'margin') {
+                    $validator->errors()->add(
+                        'trade_in_vehicle.vat_type_id',
+                        'VAT qualifying vehicles cannot be accepted as trade-ins. Record the vehicle as a separate purchase instead.',
+                    );
+                }
             }
 
             $keyboardId = (int) $this->input('trade_in_vehicle.key_location');

@@ -40,6 +40,7 @@ const props = defineProps<{
     motorcheck: { enabled: boolean; lookup_url: string };
     customFields: CustomFieldDefinition[];
     customerName: string;
+    maxAllowance: number;
     errors: Record<string, string>;
 }>();
 const emit = defineEmits<{ remove: [] }>();
@@ -62,6 +63,7 @@ const fieldError = (field: string): string | undefined => props.errors[`trade_in
 const customErrors = computed(() => Object.fromEntries(Object.entries(props.errors)
     .filter(([key]) => key.startsWith('trade_in_vehicle.custom_fields.'))
     .map(([key, value]) => [key.replace('trade_in_vehicle.', ''), value])));
+const allowanceTooHigh = computed(() => Number(vehicle.value.purchase_price || 0) > props.maxAllowance);
 
 watch(() => vehicle.value.registration, () => {
     message.value = '';
@@ -180,7 +182,7 @@ const lookup = async (): Promise<void> => {
                     <label><span class="h2o-label">Purchase date *</span><input v-model="vehicle.date_bought" type="date" class="h2o-field mt-1 w-full"><span v-if="fieldError('date_bought')" class="h2o-error">{{ fieldError('date_bought') }}</span></label>
                     <div class="sm:col-span-2"><span class="h2o-label">Supplier</span><div class="mt-1 flex h-11 items-center rounded-md border border-slate-200 bg-slate-50 px-3 font-semibold">{{ customerName || 'Select the customer first' }}</div></div>
                     <label><span class="h2o-label">Purchase VAT type *</span><select v-model="vehicle.vat_type_id" class="h2o-field mt-1 w-full"><option :value="null">Select VAT type</option><option v-for="item in options.vat_types" :key="item.id" :value="item.id">{{ item.name }} ({{ item.rate }}%)</option></select><span v-if="fieldError('vat_type_id')" class="h2o-error">{{ fieldError('vat_type_id') }}</span></label>
-                    <label><span class="h2o-label">Trade-in allowance *</span><input v-model.number="vehicle.purchase_price" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"><span v-if="fieldError('purchase_price')" class="h2o-error">{{ fieldError('purchase_price') }}</span></label>
+                    <label><span class="h2o-label">Trade-in allowance *</span><input v-model.number="vehicle.purchase_price" type="number" min="0" :max="maxAllowance" step="0.01" class="h2o-field mt-1 w-full" :class="allowanceTooHigh ? 'border-red-400 ring-1 ring-red-300' : ''"><span v-if="fieldError('purchase_price')" class="h2o-error">{{ fieldError('purchase_price') }}</span><span v-else-if="allowanceTooHigh" class="h2o-error">The allowance cannot exceed the vehicle sales invoice.</span></label>
                     <label><span class="h2o-label">Intended retail price</span><input v-model.number="vehicle.sticker_price" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></label>
                     <label><span class="h2o-label">Stock list</span><select v-model="vehicle.category_id" class="h2o-field mt-1 w-full"><option :value="null">No stock list</option><option v-for="item in options.stock_lists" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
                     <label><span class="h2o-label">Odometer</span><input v-model.number="vehicle.odometer" type="number" min="0" class="h2o-field mt-1 w-full"></label>

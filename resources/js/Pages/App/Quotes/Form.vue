@@ -25,7 +25,7 @@ interface AprOption { id: number; name: string; periods: Record<string, number |
 interface QuoteTemplate { id: number; title: string; lines: StoredLine[]; delete_url: string }
 
 const props = defineProps<{
-    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; action: string;
+    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_lines: StoredLine[]; action: string;
     lead_matches_url: string; item_matches_url: string;
     line_types: { value: LineType; label: string }[]; default_vat_rate: string; document_date: string;
     aprs: AprOption[]; templates: QuoteTemplate[]; template_store_url: string;
@@ -51,7 +51,11 @@ const form = useForm({
     reference: props.quote?.reference || '',
     note: props.quote?.note || '',
     apr_id: props.quote?.apr_id || null as number | null,
-    lines: props.quote?.lines.length ? props.quote.lines.map(makeLine) : [makeLine()],
+    lines: props.quote?.lines.length
+        ? props.quote.lines.map(makeLine)
+        : props.initial_lines.length
+            ? props.initial_lines.map(makeLine)
+            : [makeLine()],
 });
 const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || '');
 const leadMatches = ref<LeadMatch[]>([]);

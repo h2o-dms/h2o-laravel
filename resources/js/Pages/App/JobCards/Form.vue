@@ -6,7 +6,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface Option { id: number; name: string; is_default?: boolean }
-interface ContactMatch { id: number; name: string; email: string | null; phone: string | null }
+interface ContactMatch { id: number; name: string; email: string | null; alt_email: string | null; phone: string | null }
 interface VehicleMatch { id: number; registration: string; make: string; model: string; trim: string; vin: string; engine: string; fuel: string; date_first_reg: string | null; status: string }
 interface ItemMatch { id: number; code: string; description: string; unit_price_net: string; vat_type_id: number | null; vat_rate: string; meta: string }
 interface MotorcheckVehicle { chassis: string; make_name: string; model_name: string; trim: string; engine: string; fuel: string; first_reg: string | null; original_registration: string | null }

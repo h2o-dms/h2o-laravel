@@ -52,11 +52,12 @@ class VehicleOptions
                 ->where('type', 'purchases')
                 ->where('parts', 0)
                 ->orderBy('name')
-                ->get(['id', 'name', 'rate'])
+                ->get(['id', 'name', 'rate', 'scheme'])
                 ->map(fn (VatType $type): array => [
                     'id' => (int) $type->getKey(),
                     'name' => $type->name,
                     'rate' => (float) $type->rate,
+                    'scheme' => $type->scheme,
                 ]),
             'keyboards' => Keyboard::query()
                 ->where('dealer_id', $dealerId)

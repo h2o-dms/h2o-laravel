@@ -10,6 +10,7 @@ use App\Models\PartExtra;
 use App\Models\Quote;
 use App\Models\QuoteTemplate;
 use App\Models\User;
+use App\Models\Vehicle;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -96,6 +97,39 @@ class QuoteManagementTest extends TestCase
             ->where('dealer_id', $dealer->id)
             ->where('family', 'quote')
             ->value('next_number'));
+    }
+
+    public function test_quote_can_be_started_from_a_viewed_stock_vehicle(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $lead = $this->lead($dealer);
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id,
+            'registration' => '261-D-9001',
+            'make_name' => 'Toyota',
+            'model_name' => 'Corolla',
+            'trim' => 'Luna',
+            'sticker_price' => '24950.00',
+            'status' => 'stock',
+        ]);
+        $vehicle->extra()->create([
+            'colour' => 'Blue',
+            'odometer' => 12000,
+            'odometer_type' => 'km',
+            'year' => 2026,
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('app.quotes.create', ['lead_id' => $lead->id, 'vehicle_id' => $vehicle->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/Quotes/Form')
+                ->where('initial_lead.id', $lead->id)
+                ->where('initial_lines.0.item_type', 'stock')
+                ->where('initial_lines.0.item_id', $vehicle->id)
+                ->where('initial_lines.0.item_code', '261-D-9001')
+                ->where('initial_lines.0.unit_price_net', '24950.00'));
     }
 
     public function test_edit_recalculates_the_same_quote_number_and_version(): void

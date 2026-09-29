@@ -17,6 +17,7 @@ export interface VehicleTypeOption extends NamedVehicleOption {
 
 export interface VatOption extends NamedVehicleOption {
     rate: number;
+    scheme?: string;
 }
 
 export interface KeyboardOption extends NamedVehicleOption {

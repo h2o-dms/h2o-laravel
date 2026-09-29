@@ -226,6 +226,10 @@ final class VehicleSaleController extends Controller
         $tradeVehicle = $sale?->extra?->tradeVehicle;
         $tradeVehicle?->loadMissing(['extra', 'supplier']);
         $vehicleOptions = app(VehicleOptions::class)->forDealer($dealerId);
+        $vehicleOptions['vat_types'] = collect($vehicleOptions['vat_types'])
+            ->where('scheme', 'margin')
+            ->values()
+            ->all();
         $tradeVehicleData = VehicleData::forForm($tradeVehicle ?? new Vehicle([
             'date_bought' => $sale?->date ?? now(),
             'ready_for_sale' => 'no',

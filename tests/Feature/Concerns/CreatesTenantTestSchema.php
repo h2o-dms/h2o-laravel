@@ -55,6 +55,7 @@ trait CreatesTenantTestSchema
             $table->string('first_name')->nullable();
             $table->string('last_name')->nullable();
             $table->string('landing_page')->nullable();
+            $table->boolean('chat_email_notifications')->default(true);
             $table->string('colour', 50)->nullable();
             $table->string('pin')->nullable();
             $table->integer('display_order')->nullable();
@@ -527,6 +528,18 @@ trait CreatesTenantTestSchema
             $table->json('custom')->nullable();
             $table->string('image')->nullable();
             $table->string('status')->default('active');
+        });
+
+        Schema::create('lead_documents', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('lead_id');
+            $table->string('name');
+            $table->string('file');
+            $table->string('mime', 50)->nullable();
+            $table->integer('size')->nullable();
+            $table->timestamp('created')->nullable();
+            $table->foreignId('created_by_id')->nullable();
+            $table->foreignId('dealer_id');
         });
 
         Schema::create('notes', function (Blueprint $table): void {

@@ -340,6 +340,42 @@ final class VehicleSaleWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_trade_in_allowance_cannot_exceed_the_vehicle_sales_invoice(): void
+    {
+        $actor = $this->records();
+        $tradeIn = $this->tradeInPayload();
+        $tradeIn['purchase_price'] = '15000.01';
+
+        $this->actingAs($actor)->post(route('app.vehicle-sales.store', 100), [
+            ...$this->payload(),
+            'has_trade_in' => true,
+            'trade_in_vehicle' => $tradeIn,
+        ])->assertSessionHasErrors('trade_in_vehicle.purchase_price');
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseMissing('vehicles', ['registration' => '231 D 2000']);
+    }
+
+    public function test_vat_qualifying_vehicle_cannot_be_accepted_as_a_trade_in(): void
+    {
+        $actor = $this->records();
+        DB::table('vat_types')->insert([
+            'id' => 32, 'dealer_id' => 1, 'name' => 'Qualifying purchase', 'rate' => 23,
+            'status' => 'active', 'scheme' => 'qualifying', 'type' => 'purchases', 'parts' => false,
+        ]);
+        $tradeIn = $this->tradeInPayload();
+        $tradeIn['vat_type_id'] = 32;
+
+        $this->actingAs($actor)->post(route('app.vehicle-sales.store', 100), [
+            ...$this->payload(),
+            'has_trade_in' => true,
+            'trade_in_vehicle' => $tradeIn,
+        ])->assertSessionHasErrors('trade_in_vehicle.vat_type_id');
+
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseMissing('vehicles', ['registration' => '231 D 2000']);
+    }
+
     public function test_vehicle_sale_cannot_skip_workflow_stages(): void
     {
         $this->records();

@@ -66,8 +66,15 @@ final class QuoteController extends Controller
                 ->where('status', 'open')
                 ->findOrFail($request->integer('lead_id'))
             : null;
+        $vehicle = $request->integer('vehicle_id') > 0
+            ? Vehicle::query()
+                ->forCurrentDealer()
+                ->whereIn('status', ['stock', 'awaiting invoice', 'awaiting approval', 'booked'])
+                ->with(['extra', 'vatType'])
+                ->findOrFail($request->integer('vehicle_id'))
+            : null;
 
-        return $this->formResponse(initialLead: $lead);
+        return $this->formResponse(initialLead: $lead, initialVehicle: $vehicle);
     }
 
     public function store(StoreQuoteRequest $request, SaveQuote $save): RedirectResponse
@@ -195,7 +202,11 @@ final class QuoteController extends Controller
             ->findOrFail($quote);
     }
 
-    private function formResponse(?Quote $quote = null, ?Lead $initialLead = null): Response
+    private function formResponse(
+        ?Quote $quote = null,
+        ?Lead $initialLead = null,
+        ?Vehicle $initialVehicle = null,
+    ): Response
     {
         $vatRate = VatType::query()
             ->forCurrentDealer()
@@ -208,6 +219,7 @@ final class QuoteController extends Controller
             'mode' => $quote ? 'edit' : 'create',
             'quote' => $quote ? QuoteData::forForm($quote) : null,
             'initial_lead' => $initialLead ? $this->leadPayload($initialLead) : null,
+            'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)] : [],
             'action' => $quote
                 ? route('app.quotes.update', $quote)
                 : route('app.quotes.store'),
@@ -268,33 +280,42 @@ final class QuoteController extends Controller
             ->orderBy('registration')
             ->limit(12)
             ->get()
-            ->map(function (Vehicle $vehicle): array {
-                $title = trim(implode(' ', array_filter([
-                    $vehicle->make_name,
-                    $vehicle->model_name,
-                    $vehicle->registration,
-                ])));
-                $detail = implode('; ', array_filter([
-                    $vehicle->trim,
-                    $vehicle->extra?->colour,
-                    $vehicle->extra?->odometer
-                        ? $vehicle->extra->odometer.' '.$vehicle->extra->odometer_type
-                        : null,
-                    $vehicle->extra?->year,
-                ]));
-
-                return [
-                    'id' => (int) $vehicle->getKey(),
-                    'code' => $vehicle->registration,
-                    'description' => $title,
-                    'additional_description' => $detail,
-                    'unit_price_net' => $vehicle->sticker_price,
-                    'vat_type_id' => null,
-                    'vat_rate' => $vehicle->vatType?->rate ?? '0.00',
-                    'meta' => $vehicle->status,
-                ];
-            })
+            ->map(fn (Vehicle $vehicle): array => $this->vehiclePayload($vehicle))
             ->all();
+    }
+
+    /** @return array<string, mixed> */
+    private function vehiclePayload(Vehicle $vehicle): array
+    {
+        $title = trim(implode(' ', array_filter([
+            $vehicle->make_name,
+            $vehicle->model_name,
+            $vehicle->registration,
+        ])));
+        $detail = implode('; ', array_filter([
+            $vehicle->trim,
+            $vehicle->extra?->colour,
+            $vehicle->extra?->odometer
+                ? $vehicle->extra->odometer.' '.$vehicle->extra->odometer_type
+                : null,
+            $vehicle->extra?->year,
+        ]));
+
+        return [
+            'id' => (int) $vehicle->getKey(),
+            'item_type' => QuoteLineType::Stock->value,
+            'item_id' => (int) $vehicle->getKey(),
+            'item_code' => (string) $vehicle->registration,
+            'code' => (string) $vehicle->registration,
+            'description' => $title,
+            'additional_description' => $detail,
+            'quantity' => '1.000',
+            'unit_price_net' => (string) $vehicle->sticker_price,
+            'discount_rate' => '0.00',
+            'vat_type_id' => $vehicle->vat_type_id ? (int) $vehicle->vat_type_id : null,
+            'vat_rate' => (string) ($vehicle->vatType?->rate ?? '0.00'),
+            'meta' => (string) $vehicle->status,
+        ];
     }
 
     /** @return array<int, array<string, mixed>> */
