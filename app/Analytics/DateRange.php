@@ -19,9 +19,12 @@ final readonly class DateRange
         $fromDate = filled($from)
             ? CarbonImmutable::createFromFormat('Y-m-d', $from, $timezone)->startOfDay()
             : $today->startOfYear();
+        $defaultTo = $today->month === 1
+            ? $today
+            : $today->subMonth()->endOfMonth();
         $toDate = filled($to)
             ? CarbonImmutable::createFromFormat('Y-m-d', $to, $timezone)->endOfDay()
-            : $today->endOfDay();
+            : $defaultTo->endOfDay();
 
         return new self($fromDate, $toDate, $timezone);
     }

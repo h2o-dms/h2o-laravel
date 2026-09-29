@@ -26,11 +26,20 @@ final class DealerPerformanceMetrics
         $service = $this->service($dealerId, $range, $serviceRows, $counterParts, $filters);
         $targetActuals = [
             'units_sold' => $sales['total_units'],
-            'avg_profit' => $sales['average_retail_profit'],
+            'avg_profit' => $sales['average_actual_profit'],
             'sales_revenue' => $sales['revenue_net'],
+            'finance_subsidy_per_unit' => $sales['finance_subsidy_per_deal'],
+            'average_days_in_stock' => $sales['average_days_in_stock'],
+            'finance_penetration' => $sales['finance_penetration'],
+            'average_retail_profit' => $sales['average_retail_profit'],
             'hours_sold' => $service['hours_sold'],
             'labour_rate' => $service['recovery_rate'],
             'parts_per_hour' => $service['parts_per_hour'],
+            'efficiency' => $service['efficiency'],
+            'productivity' => $service['productivity'],
+            'utilisation' => $service['utilisation'],
+            'capacity_utilisation' => $service['capacity_utilisation'],
+            'counter_part_sales' => $service['counter_part_sales'],
         ];
 
         return [
@@ -90,9 +99,26 @@ final class DealerPerformanceMetrics
                 ->selectRaw('vehicle_id, SUM(amount) amount')
                 ->groupBy('vehicle_id')
                 ->pluck('amount', 'vehicle_id');
+        $preSaleCosts = $rows->isEmpty()
+            ? collect()
+            : DB::table('applied_costs as ac')
+                ->join('sales as applied_sale', 'applied_sale.vehicle_id', '=', 'ac.vehicle_id')
+                ->where('ac.dealer_id', $dealerId)
+                ->where('ac.status', 'active')
+                ->whereIn('applied_sale.id', $rows->pluck('id'))
+                ->whereColumn('ac.date_applied', '<=', 'applied_sale.date')
+                ->whereIn('ac.cost_category_key_snapshot', ['reconditioning', 'service_aftersales'])
+                ->groupBy('applied_sale.id')
+                ->selectRaw("applied_sale.id sale_id,
+                    SUM(CASE WHEN ac.cost_category_key_snapshot = 'reconditioning' THEN ac.amount ELSE 0 END) reconditioning,
+                    SUM(CASE WHEN ac.cost_category_key_snapshot = 'service_aftersales' THEN ac.amount ELSE 0 END) aftersales")
+                ->get()
+                ->keyBy('sale_id');
         $retailRows = $retailCategoryIds->isEmpty()
             ? $rows
             : $rows->filter(fn (object $row): bool => $retailCategoryIds->contains((int) $row->vehicle_type_id));
+        $financeRows = $rows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
+        $financeRetailRows = $retailRows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
         $profit = fn (object $row): float => (float) ($row->actual_net_profit ?? $row->net_profit ?? 0);
         $revenue = fn (object $row): float => (float) ($row->invoice_net ?? $row->net_invoice ?? $row->retail_price ?? 0);
         $retailProfit = function (object $row) use ($profit, $includeSubsidy, $excludedCostsByVehicle): float {
@@ -129,8 +155,14 @@ final class DealerPerformanceMetrics
             'average_actual_profit' => round((float) $rows->average($profit), 2),
             'average_retail_profit' => round((float) $retailRows->average($retailProfit), 2),
             'average_days_in_stock' => round((float) $rows->average(fn (object $row): float => (float) ($row->days ?? 0)), 1),
-            'average_reconditioning_cost' => round((float) $retailRows->average(fn (object $row): float => (float) ($row->reconditioning_cost_net ?? 0)
-                + (float) ($row->aftersales_cost_net ?? 0)
+            'finance_subsidy_per_deal' => round($financeRows->isEmpty()
+                ? 0
+                : (float) $financeRows->average(fn (object $row): float => (float) ($row->finance_subsidy ?? 0)), 2),
+            'finance_penetration' => round($retailRows->isEmpty()
+                ? 0
+                : ($financeRetailRows->count() / $retailRows->count()) * 100, 1),
+            'average_reconditioning_cost' => round((float) $retailRows->average(fn (object $row): float => (float) ($preSaleCosts[$row->id]->reconditioning ?? 0)
+                + (float) ($preSaleCosts[$row->id]->aftersales ?? 0)
                 + (float) ($row->parts_cost_net ?? 0)), 2),
             'profit_including_subsidy' => round($rows->sum(fn (object $row): float => (float) ($row->profit_including_finance_subsidy ?? ($profit($row) + (float) $row->finance_subsidy))), 2),
             'categories' => $this->distribution($rows, 'vehicle_type', 'Uncategorised'),

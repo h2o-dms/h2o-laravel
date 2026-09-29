@@ -10,6 +10,15 @@ enum TargetMetric: int
     case HoursSold = 4;
     case LabourRate = 5;
     case PartsSoldPerHour = 6;
+    case Efficiency = 7;
+    case Productivity = 8;
+    case Utilisation = 9;
+    case CapacityUtilisation = 10;
+    case CounterPartSales = 11;
+    case FinanceSubsidyPerDeal = 12;
+    case AverageDaysInStock = 13;
+    case FinancePenetration = 14;
+    case AverageRetailProfit = 15;
 
     public function label(): string
     {
@@ -20,14 +29,24 @@ enum TargetMetric: int
             self::HoursSold => 'Hours Sold',
             self::LabourRate => 'Labour Rate',
             self::PartsSoldPerHour => 'Parts Sold Per Hour',
+            self::Efficiency => 'Efficiency',
+            self::Productivity => 'Productivity',
+            self::Utilisation => 'Utilisation',
+            self::CapacityUtilisation => 'Capacity Utilisation',
+            self::CounterPartSales => 'Counter Part Sales',
+            self::FinanceSubsidyPerDeal => 'Finance Subsidy Per Deal',
+            self::AverageDaysInStock => 'Average Days In Stock',
+            self::FinancePenetration => 'Finance Penetration',
+            self::AverageRetailProfit => 'Average Retail Profit',
         };
     }
 
     public function type(): string
     {
         return match ($this) {
-            self::UnitsSold, self::AverageProfit, self::Turnover => 'sales',
-            self::HoursSold, self::LabourRate, self::PartsSoldPerHour => 'service',
+            self::UnitsSold, self::AverageProfit, self::Turnover, self::FinanceSubsidyPerDeal,
+            self::AverageDaysInStock, self::FinancePenetration, self::AverageRetailProfit => 'sales',
+            default => 'service',
         };
     }
 
@@ -43,15 +62,21 @@ enum TargetMetric: int
     {
         return match ($this) {
             self::UnitsSold, self::PartsSoldPerHour => 'units',
-            self::AverageProfit, self::Turnover, self::LabourRate => 'currency',
+            self::AverageProfit, self::Turnover, self::LabourRate, self::CounterPartSales,
+            self::FinanceSubsidyPerDeal, self::AverageRetailProfit => 'currency',
             self::HoursSold => 'hours',
+            self::AverageDaysInStock => 'days',
+            default => 'percentage',
         };
     }
 
     public function calculation(): string
     {
         return match ($this) {
-            self::AverageProfit, self::LabourRate, self::PartsSoldPerHour => 'mean',
+            self::AverageProfit, self::LabourRate, self::PartsSoldPerHour, self::Efficiency,
+            self::Productivity, self::Utilisation, self::CapacityUtilisation,
+            self::FinanceSubsidyPerDeal, self::AverageDaysInStock, self::FinancePenetration,
+            self::AverageRetailProfit => 'mean',
             default => 'sum',
         };
     }
@@ -65,18 +90,56 @@ enum TargetMetric: int
             self::HoursSold => 'hours_sold',
             self::LabourRate => 'labour_rate',
             self::PartsSoldPerHour => 'parts_per_hour',
+            self::Efficiency => 'efficiency',
+            self::Productivity => 'productivity',
+            self::Utilisation => 'utilisation',
+            self::CapacityUtilisation => 'capacity_utilisation',
+            self::CounterPartSales => 'counter_part_sales',
+            self::FinanceSubsidyPerDeal => 'finance_subsidy_per_unit',
+            self::AverageDaysInStock => 'average_days_in_stock',
+            self::FinancePenetration => 'finance_penetration',
+            self::AverageRetailProfit => 'average_retail_profit',
         };
     }
 
     public function mustMatchBreakdowns(): bool
     {
         return match ($this) {
-            self::UnitsSold, self::Turnover, self::HoursSold => true,
+            self::UnitsSold, self::Turnover, self::HoursSold, self::CounterPartSales => true,
             default => false,
         };
     }
 
-    /** @return array{id:int,name:string,type:string,type_label:string,unit:string,calculation:string,metric_key:string,must_match:bool} */
+    /** @return array<int, string> */
+    public function scopes(): array
+    {
+        return match ($this) {
+            self::FinancePenetration, self::AverageRetailProfit, self::CounterPartSales => ['dealer'],
+            self::Efficiency, self::Productivity, self::Utilisation, self::CapacityUtilisation => [
+                'dealer',
+                'technician',
+            ],
+            self::HoursSold, self::LabourRate, self::PartsSoldPerHour => [
+                'dealer',
+                'pipeline',
+                'technician',
+                'technician-pipeline',
+            ],
+            default => ['dealer', 'category', 'salesperson', 'salesperson-category'],
+        };
+    }
+
+    public function hasScope(string $scope): bool
+    {
+        return in_array($scope, $this->scopes(), true);
+    }
+
+    public function flipsProgress(): bool
+    {
+        return $this === self::AverageDaysInStock;
+    }
+
+    /** @return array{id:int,name:string,type:string,type_label:string,unit:string,calculation:string,metric_key:string,must_match:bool,flip:bool,scopes:array<int,string>} */
     public function data(): array
     {
         return [
@@ -88,6 +151,8 @@ enum TargetMetric: int
             'calculation' => $this->calculation(),
             'metric_key' => $this->metricKey(),
             'must_match' => $this->mustMatchBreakdowns(),
+            'flip' => $this->flipsProgress(),
+            'scopes' => $this->scopes(),
         ];
     }
 

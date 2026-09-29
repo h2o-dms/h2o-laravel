@@ -4,16 +4,22 @@ namespace Tests\Feature;
 
 use App\Analytics\DateRange;
 use App\Analytics\ProfitLossStatement;
+use App\Automations\AutomationCatalog;
 use App\Automations\AutomationRunner;
+use App\Automations\AutomationTemplateRenderer;
 use App\Models\Automation;
+use App\Models\AutomationScheduledAction;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
+use App\Models\EmailTemplate;
 use App\Models\JobCard;
 use App\Models\JobCardTemplate;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Scheduler\SaveScheduleEntry;
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -71,6 +77,40 @@ class AnalyticsReportingAutomationTest extends TestCase
                 ->where('result.rows.total', 1)
                 ->where('result.rows.data.0.first_name', 'Ava')
                 ->where('result.rows.data.0.email', 'ava@example.test'));
+    }
+
+    public function test_report_csv_exports_dates_in_the_legacy_day_month_year_format(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        Contact::query()->create([
+            'dealer_id' => $dealer->id,
+            'kind' => 'person',
+            'first_name' => 'Ava',
+            'last_name' => 'Murphy',
+            'email' => 'ava@example.test',
+            'phone_number' => '0710000000',
+            'status' => 'contact',
+            'type' => 'customer',
+            'created_date' => '2026-01-10 10:00:00',
+        ]);
+        $report = Report::query()->create([
+            'dealer_id' => $dealer->id,
+            'title' => 'Contact dates',
+            'section' => 'contacts',
+            'created_date' => now('UTC'),
+            'created_by' => $user->name,
+            'created_by_user_id' => $user->id,
+            'status' => 'active',
+            'fields' => ['first_name', 'created_date'],
+            'rules' => [],
+            'share' => [],
+        ]);
+
+        $response = $this->actingAs($user)->get(route('app.reports.export', $report));
+
+        $response->assertOk();
+        self::assertStringContainsString('10/01/2026', $response->streamedContent());
     }
 
     public function test_shared_report_permissions_and_financial_reporting_roles_are_enforced(): void
@@ -258,6 +298,93 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertDatabaseHas('automation_runs', ['status' => 'failed']);
     }
 
+    public function test_workshop_booking_automation_sends_only_workshop_templates_and_renders_booking_tokens(): void
+    {
+        config()->set('h2o.display_timezone', 'Europe/Dublin');
+
+        $dealer = Dealer::factory()->create([
+            'contact_number' => '01 555 0100',
+            'reply_to_email' => 'workshop@example.test',
+        ]);
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $technician = $this->dealerUser($dealer, 'technician');
+        $contact = Contact::query()->create([
+            'dealer_id' => $dealer->id,
+            'kind' => 'person',
+            'first_name' => 'Ava',
+            'last_name' => 'Murphy',
+            'email' => 'ava@example.test',
+            'phone_number' => '0710000000',
+            'status' => 'contact',
+            'type' => 'customer',
+        ]);
+        $workshopTemplate = EmailTemplate::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => 'Workshop Booking',
+            'subject' => 'Booking [REGISTRATION NUMBER] on [DATE BOOKED IN]',
+            'content' => 'Booked at [TIME BOOKED IN]. Sent [DATE] [TIME].',
+            'status' => 'active',
+        ]);
+        EmailTemplate::query()->create([
+            'dealer_id' => $dealer->id,
+            'name' => 'Lead Quote',
+            'subject' => 'Not available to workshop automations',
+            'content' => 'Quote',
+            'status' => 'active',
+        ]);
+        $jobCard = JobCard::query()->create([
+            'dealer_id' => $dealer->id,
+            'contact_id' => $contact->id,
+            'date' => '2026-09-22 13:30:00',
+            'number' => 145,
+            'status' => 'active',
+            'contact_name' => 'Ava Murphy',
+            'contact_email' => 'ava@example.test',
+            'registration' => '261-D-145',
+            'vehicle_make' => 'Toyota',
+            'vehicle_model' => 'Corolla',
+        ]);
+        $entry = app(SaveScheduleEntry::class)->handle([
+            'job_card_id' => $jobCard->id,
+            'technician_id' => $technician->id,
+            'start' => '2026-09-22T14:30',
+            'length' => 60,
+            'status' => 'active',
+            'details' => null,
+        ], $administrator);
+        Carbon::setTestNow(Carbon::parse('2026-09-21 08:00:00', 'UTC'));
+        Automation::query()->create([
+            'dealer_id' => $dealer->id,
+            'created_by_user_id' => $administrator->id,
+            'section' => 'workshop scheduler',
+            'title' => 'Workshop booking confirmation',
+            'status' => 'active',
+            'rules' => [],
+            'actions' => [[
+                'title' => 'Send Email',
+                'value' => (string) $workshopTemplate->id,
+                'timing' => 'immediately',
+            ]],
+        ]);
+
+        $catalogTemplates = collect(app(AutomationCatalog::class)->actions('workshop scheduler', $dealer->id)[0]['values']);
+        self::assertSame([(string) $workshopTemplate->id], $catalogTemplates->pluck('value')->all());
+
+        $result = app(AutomationRunner::class)->scheduleSaved($entry, $administrator, 'schedule.created');
+
+        self::assertSame('completed', $result[0]['status']);
+        $scheduled = AutomationScheduledAction::query()->sole();
+        self::assertSame(
+            now('UTC')->format('Y-m-d H:i:s'),
+            (string) DB::table('automation_scheduled_actions')->where('id', $scheduled->id)->value('due_at'),
+        );
+
+        $rendered = app(AutomationTemplateRenderer::class)->render($workshopTemplate, $jobCard, $entry);
+        self::assertSame('Booking 261-D-145 on 22/09/2026', $rendered['subject']);
+        self::assertSame('Booked at 14:30. Sent 21/09/2026 09:00.', $rendered['content']);
+        self::assertSame('workshop@example.test', $rendered['reply_to']);
+    }
+
     public function test_profit_and_loss_applies_job_card_credits_to_the_original_line_type(): void
     {
         $dealer = Dealer::factory()->create();
@@ -366,6 +493,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->string('vehicle_vin')->nullable();
             $table->string('vehicle_engine')->nullable();
             $table->string('vehicle_fuel')->nullable();
+            $table->string('contact_email')->nullable();
             $table->date('date_first_reg')->nullable();
             $table->boolean('archived')->default(false);
         });
@@ -407,7 +535,9 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->foreignId('dealer_id');
             $table->foreignId('job_id');
             $table->foreignId('user_id');
+            $table->foreignId('completed_by_id')->nullable();
             $table->timestamp('start');
+            $table->timestamp('created_date')->nullable();
             $table->integer('length');
             $table->string('status')->default('active');
             $table->string('details')->nullable();

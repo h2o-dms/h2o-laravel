@@ -16,6 +16,7 @@ final class AutomationTemplateRenderer
         $timezone = config('h2o.display_timezone');
         $eventStart = $entry->start?->clone()->setTimezone($timezone);
         $jobDate = $jobCard->date?->clone()->setTimezone($timezone);
+        $now = now($timezone);
         $contactName = trim((string) $jobCard->contact_name)
             ?: trim(implode(' ', array_filter([$jobCard->contact?->first_name, $jobCard->contact?->last_name])));
         $address = is_array($jobCard->dealer->address)
@@ -24,21 +25,24 @@ final class AutomationTemplateRenderer
         $replacements = [
             '[DEALER]' => (string) $jobCard->dealer->name,
             '[ADDRESS]' => $address,
-            '[CONTACT NUMBER]' => (string) ($jobCard->dealer->phone ?? ''),
+            '[CONTACT NUMBER]' => (string) ($jobCard->dealer->contact_number ?? ''),
             '[NAME]' => $contactName,
             '[FIRST NAME]' => trim((string) ($jobCard->contact?->first_name ?: strtok($contactName, ' '))),
             '[EMAIL]' => (string) $jobCard->contact_email,
             '[USERNAME]' => (string) ($entry->user?->name ?? ''),
-            '[DATE]' => (string) $eventStart?->format('d/m/Y'),
-            '[TIME]' => (string) $eventStart?->format('H:i'),
+            '[DATE]' => $now->format('d/m/Y'),
+            '[TIME]' => $now->format('H:i'),
             '[JOBCARD]' => (string) $jobCard->number,
             '[JOBDATE]' => (string) $jobDate?->format('d/m/Y'),
             '[REGISTRATION]' => (string) $jobCard->registration,
+            '[REGISTRATION NUMBER]' => (string) $jobCard->registration,
             '[MAKE]' => (string) $jobCard->vehicle_make,
             '[MODEL]' => (string) $jobCard->vehicle_model,
             '[SALEDATE]' => '',
             '[INVOICE NUMBER]' => '',
             '[SALESPERSON]' => '',
+            '[DATE BOOKED IN]' => (string) $eventStart?->format('d/m/Y'),
+            '[TIME BOOKED IN]' => (string) $eventStart?->format('H:i'),
         ];
 
         return [

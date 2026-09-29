@@ -150,7 +150,7 @@ final class ReportRunner
                 'v.status as vehicle_status', 'v.sticker_price', 'v.ready_for_sale',
                 'cat.name as stock_list', 've.year as vehicle_year', 've.first_reg as first_registration_date',
                 've.fuel as fuel_type', 've.engine as engine_cc', 've.emissions', 've.body as body_type',
-                've.colour', 've.odometer', 've.nct_expiry', 've.last_check', 've.imported',
+                've.transmission', 've.colour', 've.odometer', 've.nct_expiry', 've.last_check', 've.imported',
                 've.key_location_text as key_location',
                 'v.date_bought as date_purchased', 'v.supplier_name as supplier', 'purchase_vat.name as purchase_vat_type',
                 DB::raw('COALESCE(sf.purchase_net, v.purchase_price - v.vat) purchase_net'),
@@ -189,6 +189,10 @@ final class ReportRunner
                 's.finance_details as _finance_details', 'se.invoiced_method as _legacy_finance_details',
                 'se.deposit_payments as _deposit_payments', 've.import_data as _import_data',
                 'trade_vehicle.purchase_price as _trade_in_value', 'trade_vehicle.registration as trade_in',
+                'trade_vehicle.make_name as trade_in_make', 'trade_vehicle.model_name as trade_in_model',
+                'trade_vehicle.registration as trade_in_registration',
+                'trade_vehicle.purchase_price as trade_in_purchase_price',
+                'trade_vehicle.stock_number as trade_in_stock_number',
             ]);
     }
 
@@ -239,7 +243,7 @@ final class ReportRunner
             'v.type_id as vehicle_type_id', 'vt.name as vehicle_type', 'cat.name as stock_list',
             'v.date_bought as date_purchased', 've.first_reg as first_registration_date', 've.year as vehicle_year',
             've.colour', 've.fuel as fuel_type', 've.engine as engine_cc', 've.emissions', 've.body as body_type',
-            've.odometer', 've.odometer_type as odometer_unit', 've.nct_expiry', 've.trade_in',
+            've.transmission', 've.odometer', 've.odometer_type as odometer_unit', 've.nct_expiry', 've.trade_in',
             'v.supplier_name as supplier', 'v.vat as purchase_vat', 'purchase_vat.name as purchase_vat_type',
             'v.total_cost as total_cost_net', 'v.total_cost_inc_vat as total_cost_gross',
             'u.name as salesperson', 'pending_sale.customer_name as potential_customer',
@@ -605,7 +609,7 @@ final class ReportRunner
                 'v.id as vehicle_id', 'v.stock_number', 'cat.name as stock_list', 's.days as days_in_stock',
                 'v.chassis', 've.first_reg as first_registration_date', 've.odometer', 've.colour',
                 've.fuel as fuel_type', 've.engine as engine_cc', 've.emissions', 'vt.name as vehicle_type',
-                've.body as body_type', 've.advertise as advertised', 'v.reg_book', 've.imported',
+                've.body as body_type', 've.transmission', 've.advertise as advertised', 'v.reg_book', 've.imported',
                 'v.trim as derivative', 'v.make_name as make', 'v.model_name as model', 'v.registration',
                 've.import_data as _import_data', 's.finance_details as _finance_details',
                 'se.invoiced_method as _legacy_finance_details', 'se.deposit_payments as _deposit_payments',

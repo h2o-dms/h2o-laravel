@@ -50,7 +50,7 @@ final class SaveAutomationRequest extends FormRequest
             'actions' => ['array', 'max:20'],
             'actions.*.title' => ['required', 'string', 'max:100'],
             'actions.*.value' => ['required'],
-            'actions.*.timing' => ['nullable', Rule::in(['', 'morning of', 'day before', '2 days before', '1 week before'])],
+            'actions.*.timing' => ['nullable', Rule::in(['', 'immediately', 'morning of', 'day before', '2 days before', '1 week before'])],
         ];
     }
 

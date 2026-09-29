@@ -66,7 +66,8 @@ final class AutomationCatalog
             ],
             'workshop scheduler' => [
                 $this->action('Send Email', EmailTemplate::query()->where('dealer_id', $dealerId)
-                    ->where('status', 'active')->orderBy('name')->orderBy('subject')->get()
+                    ->where('status', 'active')->where('name', 'Workshop Booking')
+                    ->orderBy('subject')->get()
                     ->map(fn (EmailTemplate $template): array => [
                         'value' => (string) $template->getKey(),
                         'label' => $template->name.' - '.$template->subject,

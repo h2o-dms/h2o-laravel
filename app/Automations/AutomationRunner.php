@@ -249,6 +249,7 @@ final class AutomationRunner
     {
         $start = CarbonImmutable::instance($entry->start)->setTimezone(config('h2o.display_timezone'));
         $local = match ($timing) {
+            'immediately' => null,
             'morning of' => $start->setTime(9, 0),
             'day before' => $start->subDay()->setTime(9, 0),
             '2 days before' => $start->subDays(2)->setTime(9, 0),
@@ -256,7 +257,7 @@ final class AutomationRunner
             default => $start,
         };
 
-        return $local->utc();
+        return $local?->utc() ?? CarbonImmutable::now('UTC');
     }
 
     /** @return array<string,mixed> */

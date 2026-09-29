@@ -13,13 +13,14 @@ use App\Reports\ReportSection;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\StreamedResponse;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ReportController extends Controller
 {
@@ -173,7 +174,13 @@ final class ReportController extends Controller
             fwrite($output, "\xEF\xBB\xBF");
             fputcsv($output, array_column($result['columns'], 'label'));
             foreach ($result['rows'] as $row) {
-                fputcsv($output, array_map([$this, 'csvValue'], array_values($row)));
+                fputcsv($output, array_map(
+                    fn (array $column): mixed => $this->csvValue(
+                        $row[$column['key']] ?? null,
+                        $column['type'] ?? null,
+                    ),
+                    $result['columns'],
+                ));
             }
             if ($result['summary'] !== []) {
                 fputcsv($output, []);
@@ -327,8 +334,16 @@ final class ReportController extends Controller
         return collect($rules)->merge($legacy)->values()->all();
     }
 
-    private function csvValue(mixed $value): mixed
+    private function csvValue(mixed $value, ?string $type = null): mixed
     {
+        if ($type === 'date' && is_scalar($value) && trim((string) $value) !== '') {
+            try {
+                $value = Carbon::parse((string) $value)->format('d/m/Y');
+            } catch (\Throwable) {
+                // Preserve malformed legacy values rather than dropping them from the export.
+            }
+        }
+
         if (is_string($value) && preg_match('/^[=+\-@]/', $value)) {
             return "'{$value}";
         }

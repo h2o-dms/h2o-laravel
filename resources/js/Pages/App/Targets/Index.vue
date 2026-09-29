@@ -6,7 +6,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 type TargetCalculation = 'sum' | 'mean' | 'median' | 'mode' | 'min' | 'max';
 type TargetType = 'sales' | 'service';
-type TargetUnit = 'units' | 'currency' | 'hours' | 'percentage';
+type TargetUnit = 'units' | 'currency' | 'hours' | 'percentage' | 'days';
 
 interface SelectOption {
     value: string;
@@ -22,6 +22,8 @@ interface TargetMetric {
     calculation: TargetCalculation;
     metric_key: string;
     must_match: boolean;
+    flip: boolean;
+    scopes: string[];
 }
 
 interface TargetDimension {
@@ -175,7 +177,7 @@ const sections = computed<TargetSection[]>(() => [
                 row.userId === userRow.userId && breakdownSplitIds.value.includes(row.splitId)),
         ]),
     },
-]);
+].filter((section) => section.key === 'overall' || section.rows.length > 0) as TargetSection[]);
 
 const saveForm = useForm<{
     year: number;
@@ -244,6 +246,10 @@ const formatValue = (value: number): string => {
 
     if (props.field.unit === 'percentage') {
         return `${formatted}%`;
+    }
+
+    if (props.field.unit === 'days') {
+        return `${formatted} days`;
     }
 
     return formatted;

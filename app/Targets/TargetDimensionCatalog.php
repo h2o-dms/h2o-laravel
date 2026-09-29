@@ -24,7 +24,7 @@ final class TargetDimensionCatalog
             return [
                 'split_label' => 'Vehicle Category',
                 'user_label' => 'Salesperson',
-                'splits' => VehicleType::query()
+                'splits' => $metric->hasScope('category') ? VehicleType::query()
                     ->where('dealer_id', $dealerId)
                     ->where('status', 'active')
                     ->orderBy('name')
@@ -33,11 +33,11 @@ final class TargetDimensionCatalog
                     ->map(fn (VehicleType $category): array => [
                         'id' => (int) $category->getKey(),
                         'label' => $category->name ?: ucfirst((string) $category->type),
-                    ])->all(),
-                'users' => $this->usersForRoles($dealerId, [
+                    ])->all() : [],
+                'users' => $metric->hasScope('salesperson') ? $this->usersForRoles($dealerId, [
                     DealerUserRole::SalesExecutive,
                     DealerUserRole::SalesManager,
-                ]),
+                ]) : [],
             ];
         }
 
@@ -52,11 +52,13 @@ final class TargetDimensionCatalog
         return [
             'split_label' => 'Job Card Category',
             'user_label' => 'Technician',
-            'splits' => $workCategories->map(fn (JobCardWorkCategory $category): array => [
+            'splits' => $metric->hasScope('pipeline') ? $workCategories->map(fn (JobCardWorkCategory $category): array => [
                 'id' => (int) $category->getKey(),
                 'label' => $category->name,
-            ])->all(),
-            'users' => $this->usersForRoles($dealerId, [DealerUserRole::Technician]),
+            ])->all() : [],
+            'users' => $metric->hasScope('technician')
+                ? $this->usersForRoles($dealerId, [DealerUserRole::Technician])
+                : [],
         ];
     }
 
