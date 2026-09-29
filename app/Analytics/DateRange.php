@@ -39,6 +39,23 @@ final readonly class DateRange
         return $this->to->utc();
     }
 
+    public function previousPeriod(): self
+    {
+        $days = (int) $this->from->startOfDay()->diffInDays($this->to->startOfDay()) + 1;
+        $to = $this->from->subDay()->endOfDay();
+
+        return new self($to->subDays($days - 1)->startOfDay(), $to, $this->timezone);
+    }
+
+    public function previousYear(): self
+    {
+        return new self(
+            $this->from->subYearNoOverflow(),
+            $this->to->subYearNoOverflow(),
+            $this->timezone,
+        );
+    }
+
     /** @return array{from:string,to:string,label:string,timezone:string} */
     public function data(): array
     {

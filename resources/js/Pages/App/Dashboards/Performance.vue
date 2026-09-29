@@ -11,6 +11,7 @@ type Option = { id: number; label: string };
 type Target = { actual: number; target: number; progress: number | null; unit: string };
 interface PerformanceProps extends AppPageProps {
     filters: Record<string, string | number>;
+    comparison: { range: { from: string; to: string; label: string }; actuals: Record<string, number> } | null;
     options: { salespeople: Option[]; technicians: Option[]; vehicle_types: Option[]; fuel_types: string[]; work_categories: Option[]; pipelines: Option[] };
     metrics: {
         range: { from: string; to: string; label: string };
@@ -28,6 +29,7 @@ const activeTab = ref<(typeof tabs)[number]>('dealership');
 const filters = reactive({
     from: page.props.metrics.range.from,
     to: page.props.metrics.range.to,
+    compare: page.props.filters.compare || 'target',
     salesperson_id: page.props.filters.salesperson_id || '',
     technician_id: page.props.filters.technician_id || '',
     vehicle_type_id: page.props.filters.vehicle_type_id || '',
@@ -40,6 +42,12 @@ const money = (value: number): string => new Intl.NumberFormat('en-IE', { style:
 const decimal = (value: number): string => new Intl.NumberFormat('en-IE', { maximumFractionDigits: 1 }).format(value || 0);
 const targetDetail = (key: string): string => {
     const target = page.props.metrics.targets[key];
+    if (page.props.filters.compare && page.props.filters.compare !== 'target') {
+        const previous = page.props.comparison?.actuals[key];
+        if (previous === undefined || previous <= 0 || !target) return 'No comparable previous activity';
+        const change = ((target.actual - previous) / previous) * 100;
+        return `${change >= 0 ? '+' : ''}${change.toFixed(1)}% vs ${page.props.comparison?.range.label}`;
+    }
     if (!target || target.target <= 0) return 'No target configured';
     const targetValue = target.unit === 'currency'
         ? money(target.target)
@@ -64,9 +72,10 @@ const applyFilters = (): void => router.get('/app/dashboard-2', filters, { prese
         </div>
 
         <form class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="applyFilters">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-9">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-10">
                 <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">From<input v-model="filters.from" class="h2o-field" type="date" /></label>
                 <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">To<input v-model="filters.to" class="h2o-field" type="date" /></label>
+                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Compare to<select v-model="filters.compare" class="h2o-field"><option value="target">Targets</option><option value="previous_period">Previous period</option><option value="previous_year">Previous year</option></select></label>
                 <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Salesperson<select v-model="filters.salesperson_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.salespeople" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
                 <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Technician<select v-model="filters.technician_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.technicians" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
                 <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Vehicle category<select v-model="filters.vehicle_type_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.vehicle_types" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>

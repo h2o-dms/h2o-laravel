@@ -16,6 +16,7 @@ final class AnalyticsFilterRequest extends FormRequest
         return [
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'compare' => ['nullable', 'in:target,previous_period,previous_year'],
             'salesperson_id' => ['nullable', 'integer', 'min:1'],
             'technician_id' => ['nullable', 'integer', 'min:1'],
             'vehicle_type_id' => ['nullable', 'integer', 'min:1'],

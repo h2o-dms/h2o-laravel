@@ -18,12 +18,41 @@ final class DealerPerformanceMetrics
      */
     public function build(int $dealerId, DateRange $range, array $filters = []): array
     {
+        ['sales' => $sales, 'service' => $service, 'actuals' => $targetActuals] = $this->period($dealerId, $range, $filters);
+        $stock = $this->stock($dealerId);
+
+        return [
+            'range' => $range->data(),
+            'dealership' => [
+                'total_revenue' => round($sales['revenue_net'] + $service['total_revenue'], 2),
+                'average_retail_profit' => $sales['average_retail_profit'],
+                'total_units_sold' => $sales['total_units'],
+            ],
+            'sales' => $sales,
+            'service' => $service,
+            'stock' => $stock,
+            'targets' => $this->targets->for($dealerId, $range, $filters, $targetActuals),
+        ];
+    }
+
+    /** @param array<string, mixed> $filters
+     *  @return array<string, int|float>
+     */
+    public function periodActuals(int $dealerId, DateRange $range, array $filters = []): array
+    {
+        return $this->period($dealerId, $range, $filters, includeCurrentSnapshot: false)['actuals'];
+    }
+
+    /** @param array<string, mixed> $filters
+     *  @return array{sales:array<string,mixed>,service:array<string,mixed>,actuals:array<string,int|float>}
+     */
+    private function period(int $dealerId, DateRange $range, array $filters, bool $includeCurrentSnapshot = true): array
+    {
         $salesRows = $this->salesRows($dealerId, $range, $filters);
         $serviceRows = $this->serviceRows($dealerId, $range, $filters);
         $counterParts = $this->counterPartSales($dealerId, $range);
-        $stock = $this->stock($dealerId);
         $sales = $this->sales($dealerId, $salesRows);
-        $service = $this->service($dealerId, $range, $serviceRows, $counterParts, $filters);
+        $service = $this->service($dealerId, $range, $serviceRows, $counterParts, $filters, $includeCurrentSnapshot);
         $targetActuals = [
             'units_sold' => $sales['total_units'],
             'avg_profit' => $sales['average_actual_profit'],
@@ -42,18 +71,7 @@ final class DealerPerformanceMetrics
             'counter_part_sales' => $service['counter_part_sales'],
         ];
 
-        return [
-            'range' => $range->data(),
-            'dealership' => [
-                'total_revenue' => round($sales['revenue_net'] + $service['total_revenue'], 2),
-                'average_retail_profit' => $sales['average_retail_profit'],
-                'total_units_sold' => $sales['total_units'],
-            ],
-            'sales' => $sales,
-            'service' => $service,
-            'stock' => $stock,
-            'targets' => $this->targets->for($dealerId, $range, $filters, $targetActuals),
-        ];
+        return ['sales' => $sales, 'service' => $service, 'actuals' => $targetActuals];
     }
 
     /** @return Collection<int, object> */
@@ -210,7 +228,7 @@ final class DealerPerformanceMetrics
     }
 
     /** @param Collection<int, object> $rows */
-    private function service(int $dealerId, DateRange $range, Collection $rows, array $counterParts, array $filters): array
+    private function service(int $dealerId, DateRange $range, Collection $rows, array $counterParts, array $filters, bool $includeCurrentSnapshot): array
     {
         $external = $rows->reject(fn (object $row): bool => in_array($row->work_category, ['Internal Work', 'Internal Warranty'], true));
         $internalWarranty = $rows->where('work_category', 'Internal Warranty');
@@ -221,7 +239,7 @@ final class DealerPerformanceMetrics
         $clocked = (float) $attendance->sum('hours_clocked');
         $available = (float) $attendance->sum('hours_available');
         $holiday = (float) $attendance->sum('holiday_hours');
-        $future = $this->futureServiceRevenue($dealerId);
+        $future = $includeCurrentSnapshot ? $this->futureServiceRevenue($dealerId) : ['count' => 0, 'net' => 0.0];
 
         return [
             'total_revenue' => round($labour + $parts + $counterParts['net'], 2),

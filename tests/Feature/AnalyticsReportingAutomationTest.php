@@ -141,6 +141,58 @@ class AnalyticsReportingAutomationTest extends TestCase
         $this->actingAs($unshared)->get(route('app.profit-loss.index'))->assertForbidden();
     }
 
+    public function test_dashboard_compares_the_previous_period_with_dealer_scoped_sales(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+
+        foreach ([
+            [$dealer->id, '2026-03-05 12:00:00', '261-D-101'],
+            [$dealer->id, '2026-03-12 12:00:00', '261-D-102'],
+            [$dealer->id, '2026-03-13 12:00:00', '261-D-103'],
+            [$dealer->id, '2025-03-12 12:00:00', '251-D-105'],
+            [$otherDealer->id, '2026-03-05 12:00:00', '261-D-104'],
+        ] as [$dealerId, $date, $registration]) {
+            $vehicle = Vehicle::query()->create([
+                'dealer_id' => $dealerId,
+                'registration' => $registration,
+                'make_name' => 'Toyota',
+                'model_name' => 'Corolla',
+                'status' => 'sold',
+            ]);
+            DB::table('sales')->insert([
+                'dealer_id' => $dealerId,
+                'vehicle_id' => $vehicle->id,
+                'date' => $date,
+                'status' => 'sold',
+                'net_invoice' => 10000,
+                'net_profit' => 1000,
+            ]);
+        }
+
+        $this->actingAs($administrator)->get(route('app.dashboard.performance', [
+            'from' => '2026-03-10',
+            'to' => '2026-03-16',
+            'compare' => 'previous_period',
+        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->component('App/Dashboards/Performance')
+            ->where('metrics.targets.units_sold.actual', 2)
+            ->where('comparison.range.from', '2026-03-03')
+            ->where('comparison.range.to', '2026-03-09')
+            ->where('comparison.actuals.units_sold', 1));
+
+        $this->actingAs($administrator)->get(route('app.dashboard.performance', [
+            'from' => '2026-03-10',
+            'to' => '2026-03-16',
+            'compare' => 'previous_year',
+        ]))->assertOk()->assertInertia(fn (Assert $page): Assert => $page
+            ->component('App/Dashboards/Performance')
+            ->where('comparison.range.from', '2025-03-10')
+            ->where('comparison.range.to', '2025-03-16')
+            ->where('comparison.actuals.units_sold', 1));
+    }
+
     public function test_administrator_can_create_a_dealer_scoped_stock_automation(): void
     {
         $dealer = Dealer::factory()->create();
@@ -486,6 +538,8 @@ class AnalyticsReportingAutomationTest extends TestCase
         Schema::table('job_cards', function (Blueprint $table): void {
             $table->foreignId('job_card_work_category_id')->nullable();
             $table->date('closure_document_date')->nullable();
+            $table->decimal('closure_net_total', 14, 2)->nullable();
+            $table->decimal('closure_vat_total', 14, 2)->nullable();
             $table->integer('legacy_type_id')->nullable();
             $table->string('vehicle_make')->nullable();
             $table->string('vehicle_trim')->nullable();
@@ -508,6 +562,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->boolean('processed')->default(false);
             $table->integer('order')->default(0);
             $table->decimal('net_amount_snapshot', 14, 2)->nullable();
+            $table->decimal('vat_amount_snapshot', 14, 2)->nullable();
             $table->decimal('unit_cost_net_snapshot', 14, 2)->nullable();
         });
         Schema::create('job_cards_extras', function (Blueprint $table): void {
@@ -541,6 +596,31 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->integer('length');
             $table->string('status')->default('active');
             $table->string('details')->nullable();
+        });
+        Schema::create('schedule_time_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->foreignId('job_card_id')->nullable();
+            $table->dateTime('start');
+            $table->dateTime('end')->nullable();
+        });
+        Schema::create('target_hours', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('user_id');
+            $table->dateTime('start');
+            $table->dateTime('end');
+            $table->string('type');
+        });
+        Schema::create('targets', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->integer('year');
+            $table->smallInteger('month');
+            $table->foreignId('field_id');
+            $table->foreignId('user_id')->nullable();
+            $table->integer('split_id')->default(0);
+            $table->decimal('value', 10, 2)->default(0);
         });
         Schema::create('job_cards_logs', function (Blueprint $table): void {
             $table->id();
