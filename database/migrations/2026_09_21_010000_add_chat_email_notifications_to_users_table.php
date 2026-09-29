@@ -8,15 +8,19 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('users', function (Blueprint $table): void {
-            $table->boolean('chat_email_notifications')->default(true)->after('landing_page');
-        });
+        if (Schema::hasTable('users') && ! Schema::hasColumn('users', 'chat_email_notifications')) {
+            Schema::table('users', function (Blueprint $table): void {
+                $table->boolean('chat_email_notifications')->default(true)->after('landing_page');
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('users', function (Blueprint $table): void {
-            $table->dropColumn('chat_email_notifications');
-        });
+        if (Schema::hasTable('users') && Schema::hasColumn('users', 'chat_email_notifications')) {
+            Schema::table('users', function (Blueprint $table): void {
+                $table->dropColumn('chat_email_notifications');
+            });
+        }
     }
 };

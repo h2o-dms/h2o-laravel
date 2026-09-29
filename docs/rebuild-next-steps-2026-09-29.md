@@ -30,7 +30,7 @@ Data da verificacao: 2026-09-29.
 
 ## Validacao de saida
 
-- Baseline local em 2026-09-29: 299 testes PHP e 2.681 assertions passaram. Apos VAT e comparacao do Dashboard 2.0, 303 testes e 2.729 assertions passaram. Apos closed pipeline e warranty exposure, 305 testes e 2.784 assertions passaram; `npm run typecheck`, `npm run build` e `git diff --check` passaram. Docker Desktop continua indisponivel; a importacao e os testes em MySQL ficaram pendentes.
+- Baseline local em 2026-09-29: 299 testes PHP e 2.681 assertions passaram. Apos VAT e comparacao do Dashboard 2.0, 303 testes e 2.729 assertions passaram. Apos closed pipeline e warranty exposure, 305 testes e 2.784 assertions passaram; `npm run typecheck`, `npm run build` e `git diff --check` passaram. Com Docker disponivel, o rebuild MySQL concluiu em banco isolado, incluindo as 91 tabelas mapeadas e migracoes; veja [a reconciliacao MySQL](rebuild-mysql-validation-2026-09-29.md). O snapshot do legado e anterior aos PRs recentes, e 123 vendas ficaram sem recálculo financeiro por referencias ausentes.
 - Rodar a suite PHP completa, `npm run typecheck` e `npm run build` sobre o estado consolidado.
 - Reexecutar importacao em banco descartavel e reconciliar contagens/valores de VAT, stock, vendas, invoices e reports para pelo menos dois dealers.
 - Cobrir isolamento entre dealers e permissao dos fluxos novos.

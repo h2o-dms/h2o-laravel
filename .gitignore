@@ -35,3 +35,4 @@ Thumbs.db
 !docs/**/*.md
 *.md
 !docs/rebuild-next-steps-2026-09-29.md
+!docs/rebuild-mysql-validation-2026-09-29.md

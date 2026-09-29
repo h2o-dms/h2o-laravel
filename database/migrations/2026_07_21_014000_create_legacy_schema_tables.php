@@ -1553,6 +1553,7 @@ CREATE TABLE `users` (
   `first_name` varchar(255) DEFAULT NULL,
   `last_name` varchar(255) DEFAULT NULL,
   `landing_page` varchar(255) DEFAULT NULL,
+  `chat_email_notifications` tinyint(1) NOT NULL DEFAULT '1',
   `colour` varchar(50) DEFAULT NULL,
   `border` varchar(50) DEFAULT NULL,
   `pin` varchar(255) DEFAULT NULL,
