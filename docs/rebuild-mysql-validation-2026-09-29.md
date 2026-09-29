@@ -10,6 +10,7 @@ Data: 2026-09-29. Ambiente: MySQL 8.4 do Docker Compose local. Fonte: `cinch_leg
 - O comando direto `legacy:import` foi repetido em um segundo banco isolado apos a correcao e tambem concluiu, com as mesmas contagens e o mesmo resultado financeiro. Esse segundo banco foi removido apos a verificacao.
 - O recalculo financeiro concluiu 15.498 vendas, pulou 122 por VAT ausente e uma por veiculo ausente, sem falhas de processamento. Esses 123 casos exigem avaliacao de dados antes de uma liberacao.
 - A suite PHP no container passou com SQLite em memoria: 305 testes e 2.784 assertions. O comando de teste precisa das variaveis `DB_CONNECTION=sqlite` e `DB_DATABASE=:memory:` para substituir o MySQL injetado pelo Compose.
+- Em uma transacao MySQL revertida ao fim, as mesmas operacoes de inicializacao usadas no cadastro criaram 11 taxas VAT, uma lista `Sample` e tres categorias de veiculo. A contagem de dealers permaneceu em 104 e nenhum cadastro de teste foi persistido.
 
 ## Amostra por dealer
 
@@ -38,4 +39,4 @@ Na base inteira, os 104 dealers, 788 tipos de VAT e 15.663 registros de venda pe
 
 O snapshot tem venda mais recente em 2026-09-11. Ele nao contem os dados necessarios para confirmar o efeito dos PRs do legado de 25 a 28 de setembro. E necessario atualizar a copia de `cinch_legacy` e repetir a reconciliacao antes de fechar a paridade.
 
-Decidir e registrar a regra de negocio para datas de warranty invalidas e linhas de servico sem tipo; depois avaliar os 123 registros sem referencia financeira e testar a criacao de novos dealers diretamente em MySQL. Manter o banco temporario separado ate a revisao terminar.
+Decidir e registrar a regra de negocio para datas de warranty invalidas e linhas de servico sem tipo; depois avaliar os 123 registros sem referencia financeira. Manter o banco temporario separado ate a revisao terminar.
