@@ -217,7 +217,14 @@ final class VehicleSalePdf
 
     private function pdf(): Mpdf
     {
-        return new Mpdf(['format' => 'A4', 'margin_left' => 0, 'margin_right' => 0, 'margin_top' => 0, 'margin_bottom' => 0]);
+        return new Mpdf([
+            'format' => 'A4',
+            'margin_left' => 0,
+            'margin_right' => 0,
+            'margin_top' => 0,
+            'margin_bottom' => 0,
+            'tempDir' => storage_path('framework/cache/mpdf'),
+        ]);
     }
 
     private function text(Mpdf $pdf, float $x, float $y, mixed $value, float $width = 70, int $size = 8): void

@@ -27,6 +27,7 @@ mkdir -p \
     bootstrap/cache \
     storage/app/public \
     storage/framework/cache/data \
+    storage/framework/cache/mpdf \
     storage/framework/sessions \
     storage/framework/testing \
     storage/framework/views \
