@@ -20,6 +20,9 @@ trait CreatesTenantTestSchema
             $table->string('reply_to_email')->nullable();
             $table->string('contact_number');
             $table->string('status')->default('active');
+            $table->boolean('simi')->default(false);
+            $table->unsignedTinyInteger('sales_sheet')->default(0);
+            $table->boolean('closed_pipeline_enabled')->default(false);
             $table->json('invoice')->nullable();
             $table->json('quote')->nullable();
             $table->string('dashboard_settings', 2000)->default('{}');

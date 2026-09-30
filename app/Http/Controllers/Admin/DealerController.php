@@ -80,6 +80,9 @@ final class DealerController extends Controller
                 'multi_address' => [],
                 'parts_depreciation' => [],
                 'currency' => $data['currency'],
+                'simi' => $data['simi'] ?? false,
+                'sales_sheet' => $data['sales_sheet'] ?? 0,
+                'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? false,
                 'subscription_id' => null,
             ]);
 
@@ -109,6 +112,9 @@ final class DealerController extends Controller
         $audit->record($request, 'dealer.created', $dealer, $dealer, [
             'name' => $dealer->name,
             'plan_id' => $data['plan_id'] ?? null,
+            'simi' => $dealer->simi,
+            'sales_sheet' => $dealer->sales_sheet,
+            'closed_pipeline_enabled' => $dealer->closed_pipeline_enabled,
         ]);
 
         return redirect()->route('admin.dealers.edit', $dealer)
@@ -136,7 +142,8 @@ final class DealerController extends Controller
         AdminAuditLogger $audit,
     ): RedirectResponse {
         $data = $request->validated();
-        $before = $dealer->only(['name', 'email', 'status', 'currency', 'subscription_id']);
+        $auditedFields = ['name', 'email', 'status', 'currency', 'subscription_id', 'simi', 'sales_sheet', 'closed_pipeline_enabled'];
+        $before = $dealer->only($auditedFields);
 
         DB::transaction(function () use ($data, $dealer, $subscriptions): void {
             $dealer->update([
@@ -147,13 +154,16 @@ final class DealerController extends Controller
                 'contact_number' => $data['contact_number'],
                 'status' => $data['status'],
                 'currency' => $data['currency'],
+                'simi' => $data['simi'] ?? $dealer->simi,
+                'sales_sheet' => $data['sales_sheet'] ?? $dealer->sales_sheet,
+                'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? $dealer->closed_pipeline_enabled,
             ]);
             $subscriptions->update($dealer, $data);
         });
 
         $audit->record($request, 'dealer.updated', $dealer, $dealer, [
             'before' => $before,
-            'after' => $dealer->fresh()->only(['name', 'email', 'status', 'currency', 'subscription_id']),
+            'after' => $dealer->fresh()->only($auditedFields),
         ]);
 
         return back()->with('status', 'Dealer updated successfully.');
@@ -220,6 +230,9 @@ final class DealerController extends Controller
             'contact_number' => $dealer->contact_number,
             'status' => $dealer->status,
             'currency' => $dealer->currency ?: 'EUR',
+            'simi' => (bool) $dealer->simi,
+            'sales_sheet' => (int) $dealer->sales_sheet,
+            'closed_pipeline_enabled' => (bool) $dealer->closed_pipeline_enabled,
             'reply_to_name' => $dealer->reply_to_name,
             'reply_to_email' => $dealer->reply_to_email,
             'plan_id' => $dealer->subscription?->plan_id,

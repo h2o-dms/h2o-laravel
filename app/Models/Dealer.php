@@ -19,6 +19,8 @@ class Dealer extends LegacyModel
             'invoice' => 'array',
             'multi_address' => 'array',
             'parts_depreciation' => 'array',
+            'sales_sheet' => 'integer',
+            'simi' => 'boolean',
             'quote' => 'array',
             'active_period_start' => 'date',
             'active_period_end' => 'date',
