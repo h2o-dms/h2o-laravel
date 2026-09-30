@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText, Pencil, ReceiptText, X } from '@lucide/vue';
+import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText, Mail, Pencil, ReceiptText, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -25,9 +25,22 @@ interface Sale {
 
 const props = defineProps<{
     sale: Sale;
-    actions: { edit_url: string | null; invoice_url: string | null; credit_note_url: string | null; cancel_url: string | null };
+    actions: { edit_url: string | null; invoice_url: string | null; sales_sheet_url: string | null; simi_pdf_url: string | null; simi_email_url: string | null; simi_recipient: string | null; credit_note_url: string | null; cancel_url: string | null };
 }>();
 const page = usePage<AppPageProps>();
+const simiOpen = ref(false);
+const simiForm = useForm({
+    recipient: props.actions.simi_recipient ?? '',
+    subject: `SIMI Form - ${props.sale.registration || props.sale.vehicle}`,
+    message: `Please find attached the SIMI form for ${props.sale.registration || props.sale.vehicle}.`,
+});
+const sendSimi = (): void => {
+    if (!props.actions.simi_email_url) return;
+    simiForm.post(props.actions.simi_email_url, {
+        preserveScroll: true,
+        onSuccess: () => { simiOpen.value = false; },
+    });
+};
 const creditOpen = ref(false);
 const cancellationOpen = ref(false);
 const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Dublin' }).format(new Date());
@@ -111,6 +124,9 @@ const submitCancellation = (): void => {
                 <p class="mt-1 text-sm text-slate-500">{{ sale.registration }} · Stock {{ sale.stock_number || '-' }} · {{ sale.customer }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
+                <a v-if="actions.sales_sheet_url" :href="actions.sales_sheet_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> Sales sheet</a>
+                <a v-if="actions.simi_pdf_url" :href="actions.simi_pdf_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> SIMI form</a>
+                <button v-if="actions.simi_email_url" type="button" class="h2o-button-secondary" @click="simiOpen = !simiOpen"><Mail :size="17" /> Send SIMI</button>
                 <Link v-if="actions.invoice_url" :href="actions.invoice_url" class="h2o-button-secondary">
                     <FileText :size="17" /> {{ sale.invoice?.label || 'Open invoice' }}
                 </Link>
@@ -125,6 +141,17 @@ const submitCancellation = (): void => {
                 </Link>
             </div>
         </div>
+
+        <form v-if="simiOpen && actions.simi_email_url" class="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm" @submit.prevent="sendSimi">
+            <h2 class="font-bold text-slate-900">Email SIMI form</h2>
+            <p class="mt-1 text-sm text-slate-500">The PDF for this vehicle will be attached.</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                <div><label for="simi-recipient" class="h2o-label">Recipient email</label><input id="simi-recipient" v-model="simiForm.recipient" type="email" required class="h2o-field mt-1 w-full"><span v-if="simiForm.errors.recipient" class="h2o-error">{{ simiForm.errors.recipient }}</span></div>
+                <div><label for="simi-subject" class="h2o-label">Subject</label><input id="simi-subject" v-model="simiForm.subject" required class="h2o-field mt-1 w-full"><span v-if="simiForm.errors.subject" class="h2o-error">{{ simiForm.errors.subject }}</span></div>
+                <div class="sm:col-span-2"><label for="simi-message" class="h2o-label">Message</label><textarea id="simi-message" v-model="simiForm.message" rows="4" required class="h2o-field mt-1 w-full" /><span v-if="simiForm.errors.message" class="h2o-error">{{ simiForm.errors.message }}</span></div>
+            </div>
+            <div class="mt-4 flex justify-end"><button type="submit" class="h2o-button-primary" :disabled="simiForm.processing"><Mail :size="17" /> {{ simiForm.processing ? 'Sending...' : 'Send email' }}</button></div>
+        </form>
 
         <div v-if="sale.locked" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900">
             This invoice snapshot is locked. Corrections must be issued through a vehicle credit note.

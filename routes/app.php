@@ -57,6 +57,7 @@ use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\VehicleNoteController;
 use App\Http\Controllers\App\VehiclePriceCheckerController;
 use App\Http\Controllers\App\VehicleSaleController;
+use App\Http\Controllers\App\VehicleSaleDocumentController;
 use App\Http\Controllers\App\ViewPreferenceController;
 use Illuminate\Support\Facades\Route;
 
@@ -176,6 +177,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('sale')->name('vehicle-sales.cancel');
     Route::get('/vehicle-sales/{sale}', [VehicleSaleController::class, 'show'])
         ->whereNumber('sale')->name('vehicle-sales.show');
+    Route::get('/vehicle-sales/{sale}/sales-sheet', [VehicleSaleDocumentController::class, 'salesSheet'])
+        ->whereNumber('sale')->name('vehicle-sales.sales-sheet');
+    Route::get('/vehicle-sales/{sale}/simi', [VehicleSaleDocumentController::class, 'simi'])
+        ->whereNumber('sale')->name('vehicle-sales.simi');
+    Route::post('/vehicle-sales/{sale}/simi/email', [VehicleSaleDocumentController::class, 'emailSimi'])
+        ->middleware('throttle:5,1')->whereNumber('sale')->name('vehicle-sales.simi.email');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');

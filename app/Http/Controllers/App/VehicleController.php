@@ -260,6 +260,12 @@ class VehicleController extends Controller
                 'price_check_url' => Gate::allows('updatePriceCheck', $vehicle)
                     ? route('app.vehicles.price-checker.update', $vehicle)
                     : null,
+                'sales_sheet_url' => $vehicle->currentSale && Gate::allows('printSalesSheet', $vehicle->currentSale)
+                    ? route('app.vehicle-sales.sales-sheet', $vehicle->currentSale) : null,
+                'simi_pdf_url' => $vehicle->currentSale && Gate::allows('printSimi', $vehicle->currentSale)
+                    ? route('app.vehicle-sales.simi', $vehicle->currentSale) : null,
+                'simi_send_url' => $vehicle->currentSale && Gate::allows('printSimi', $vehicle->currentSale)
+                    ? route('app.vehicle-sales.show', $vehicle->currentSale) : null,
             ],
         ]);
     }

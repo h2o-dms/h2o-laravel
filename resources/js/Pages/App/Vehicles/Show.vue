@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, Mail, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
@@ -262,6 +262,9 @@ const props = defineProps<{
         note_store_url: string | null;
         document_store_url: string | null;
         price_check_url: string | null;
+        sales_sheet_url: string | null;
+        simi_pdf_url: string | null;
+        simi_send_url: string | null;
     };
 }>();
 
@@ -599,6 +602,9 @@ const confirmPriceCheck = (): void => {
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                <a v-if="actions.sales_sheet_url" :href="actions.sales_sheet_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> Sales sheet</a>
+                <a v-if="actions.simi_pdf_url" :href="actions.simi_pdf_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> SIMI form</a>
+                <Link v-if="actions.simi_send_url" :href="actions.simi_send_url" class="h2o-button-secondary"><Mail :size="17" /> Send SIMI</Link>
                 <button
                     v-if="actions.price_check_url"
                     type="button"

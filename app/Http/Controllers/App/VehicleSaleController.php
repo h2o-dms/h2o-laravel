@@ -78,6 +78,13 @@ final class VehicleSaleController extends Controller
                 'invoice_url' => $sale->financial_document_id
                     ? route('app.financial-documents.show', $sale->financial_document_id)
                     : null,
+                'sales_sheet_url' => Gate::allows('printSalesSheet', $sale)
+                    ? route('app.vehicle-sales.sales-sheet', $sale) : null,
+                'simi_pdf_url' => Gate::allows('printSimi', $sale)
+                    ? route('app.vehicle-sales.simi', $sale) : null,
+                'simi_email_url' => Gate::allows('printSimi', $sale)
+                    ? route('app.vehicle-sales.simi.email', $sale) : null,
+                'simi_recipient' => $sale->customer?->email,
                 'credit_note_url' => Gate::allows('createCreditNote', $sale)
                     && $remainingCredit > 0
                         ? route('app.vehicle-sales.credit-notes.store', $sale)

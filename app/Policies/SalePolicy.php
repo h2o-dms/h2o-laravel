@@ -32,6 +32,30 @@ final class SalePolicy
         return $user->hasOperationalPermission(self::WRITE_ACCESS_LEVELS);
     }
 
+    public function printSalesSheet(User $user, Sale $sale): bool
+    {
+        return $this->view($user, $sale)
+            && $user->hasOperationalPermission(self::WRITE_ACCESS_LEVELS)
+            && (int) $sale->dealer?->sales_sheet === 1
+            && in_array($sale->status, [
+                VehicleSaleStatus::AwaitingInvoice->value,
+                VehicleSaleStatus::AwaitingApproval->value,
+                VehicleSaleStatus::Sold->value,
+            ], true);
+    }
+
+    public function printSimi(User $user, Sale $sale): bool
+    {
+        return $this->view($user, $sale)
+            && $user->hasOperationalPermission(self::WRITE_ACCESS_LEVELS)
+            && (bool) $sale->dealer?->simi
+            && in_array($sale->status, [
+                VehicleSaleStatus::AwaitingInvoice->value,
+                VehicleSaleStatus::AwaitingApproval->value,
+                VehicleSaleStatus::Sold->value,
+            ], true);
+    }
+
     public function update(User $user, Sale $sale): bool
     {
         return $this->create($user)
