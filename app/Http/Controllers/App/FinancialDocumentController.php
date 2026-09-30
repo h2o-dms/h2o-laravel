@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\FinancialDocuments\FinancialDocumentData;
 use App\FinancialDocuments\Queries\FinancialDocumentIndexQuery;
+use App\FinancialDocuments\Queries\InvoiceSourceIndexQuery;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FinancialDocuments\FinancialDocumentIndexRequest;
 use App\Models\FinancialDocument;
@@ -16,14 +17,24 @@ final class FinancialDocumentController extends Controller
     public function index(
         FinancialDocumentIndexRequest $request,
         FinancialDocumentIndexQuery $query,
+        InvoiceSourceIndexQuery $sourceQuery,
     ): Response {
         $filters = $request->validated();
-        $documents = $query->get($filters);
-        $documents->through(fn (FinancialDocument $document): array => FinancialDocumentData::forIndex($document));
+        $category = $filters['category'] ?? 'documents';
+        $documents = null;
+        $sourceRows = null;
+        if ($category === 'documents') {
+            $documents = $query->get($filters);
+            $documents->through(fn (FinancialDocument $document): array => FinancialDocumentData::forIndex($document));
+        } else {
+            $sourceRows = $sourceQuery->get($category, $filters);
+        }
 
         return Inertia::render('App/FinancialDocuments/Index', [
             'documents' => $documents,
+            'source_rows' => $sourceRows,
             'filters' => [
+                'category' => $category,
                 'search' => $filters['search'] ?? '',
                 'direction' => $filters['direction'] ?? '',
                 'type' => $filters['type'] ?? '',

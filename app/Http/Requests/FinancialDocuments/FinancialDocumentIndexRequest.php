@@ -16,10 +16,14 @@ final class FinancialDocumentIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'category' => ['nullable', Rule::in(['documents', 'vehicles', 'services', 'lead_quotes'])],
             'search' => ['nullable', 'string', 'max:255'],
             'direction' => ['nullable', Rule::in(['receivable', 'payable'])],
             'type' => ['nullable', Rule::in(['invoice', 'credit_note', 'quote'])],
-            'source' => ['nullable', Rule::in(['part_sale', 'part_purchase', 'overhead'])],
+            'source' => ['nullable', Rule::in([
+                'part_sale', 'part_purchase', 'overhead', 'vehicle_sale', 'vehicle_sale_credit_note',
+                'job_card', 'job_card_credit_note', 'vehicle_supplier_credit_note',
+            ])],
             'xero' => ['nullable', Rule::in(['synced', 'not_synced', 'failed'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],

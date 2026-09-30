@@ -25,7 +25,7 @@ final class JobCardPolicy
 
     public function view(User $user, JobCard $jobCard): bool
     {
-        return $this->viewAny($user)
+        return ($this->viewAny($user) || $user->hasOperationalPermission('sales manager'))
             && (int) $jobCard->dealer_id === (int) $user->dealer_id;
     }
 
