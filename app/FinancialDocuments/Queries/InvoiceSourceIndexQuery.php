@@ -3,8 +3,12 @@
 namespace App\FinancialDocuments\Queries;
 
 use App\Models\JobCard;
+use App\Models\PartPurchase;
+use App\Models\PartSale;
 use App\Models\Quote;
 use App\Models\Sale;
+use App\Parts\Purchases\PartPurchaseData;
+use App\Parts\Sales\PartSaleData;
 use App\Quotes\QuoteData;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +21,8 @@ final class InvoiceSourceIndexQuery
         return match ($category) {
             'vehicles' => $this->vehicles($filters),
             'services' => $this->services($filters),
+            'part_sales' => $this->partSales($filters),
+            'part_purchases' => $this->partPurchases($filters),
             'lead_quotes' => $this->leadQuotes($filters),
         };
     }
@@ -139,6 +145,101 @@ final class InvoiceSourceIndexQuery
                 'document' => QuoteData::documentLabel($quote),
                 'url' => route('app.quotes.show', $quote),
             ]);
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function partSales(array $filters): LengthAwarePaginator
+    {
+        $query = PartSale::query()->forCurrentDealer()->withCount('lines');
+        $this->dates($query, 'document_date', $filters);
+        $query->when($filters['search'] ?? null, function (Builder $query, string $search): void {
+            $query->where(function (Builder $query) use ($search): void {
+                $query->where('customer_name_snapshot', 'like', "%{$search}%")
+                    ->orWhere('reference', 'like', "%{$search}%")
+                    ->orWhere('legacy_document_number', 'like', "%{$search}%")
+                    ->orWhere('xero_id', 'like', "%{$search}%")
+                    ->orWhereHas('lines', fn (Builder $lines): Builder => $lines
+                        ->where('part_code_snapshot', 'like', "%{$search}%")
+                        ->orWhere('description_snapshot', 'like', "%{$search}%"));
+            });
+        });
+        $this->sort($query, $filters, 'document_date', 'customer_name_snapshot', 'gross_total');
+
+        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
+            ->through(function (PartSale $sale): array {
+                $data = PartSaleData::forIndex($sale);
+
+                return [
+                    'id' => $data['id'],
+                    'document' => $data['document'],
+                    'date' => $data['document_date'],
+                    'name' => $data['customer'],
+                    'reference' => $data['reference'],
+                    'line_count' => $data['line_count'],
+                    'amount' => $data['type'] === 'credit_note'
+                        ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
+                    'status' => match ($data['type']) {
+                        'quote' => 'quoted',
+                        'credit_note' => 'credited',
+                        default => 'invoiced',
+                    },
+                    'completed_by' => $sale->added_by,
+                    'completed_date' => $sale->posted_at?->toDateString() ?? $data['document_date'],
+                    'xero' => $data['xero_id'],
+                    'url' => $data['url'],
+                    'invoice_url' => $sale->financial_document_id
+                        ? route('app.financial-documents.show', $sale->financial_document_id) : null,
+                ];
+            });
+    }
+
+    /** @param array<string, mixed> $filters */
+    private function partPurchases(array $filters): LengthAwarePaginator
+    {
+        $query = PartPurchase::query()->forCurrentDealer()->withCount('lines');
+        $this->dates($query, 'document_date', $filters);
+        $query->when($filters['search'] ?? null, function (Builder $query, string $search): void {
+            $numeric = str_replace([',', '€', '£'], '', trim($search));
+            if (is_numeric($numeric)) {
+                $query->where('gross_total', number_format(abs((float) $numeric), 2, '.', ''));
+
+                return;
+            }
+
+            $query->where(function (Builder $query) use ($search): void {
+                $query->where('supplier_name_snapshot', 'like', "%{$search}%")
+                    ->orWhere('supplier_reference', 'like', "%{$search}%")
+                    ->orWhere('xero_id', 'like', "%{$search}%")
+                    ->orWhereHas('lines', fn (Builder $lines): Builder => $lines
+                        ->where('part_code_snapshot', 'like', "%{$search}%")
+                        ->orWhere('description_snapshot', 'like', "%{$search}%"));
+            });
+        });
+        $this->sort($query, $filters, 'document_date', 'supplier_name_snapshot', 'gross_total');
+
+        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
+            ->through(function (PartPurchase $purchase): array {
+                $data = PartPurchaseData::forIndex($purchase);
+
+                return [
+                    'id' => $data['id'],
+                    'document' => $data['document'],
+                    'date' => $data['document_date'],
+                    'name' => $data['supplier'],
+                    'reference' => $data['supplier_reference'],
+                    'line_count' => $data['line_count'],
+                    'amount' => $data['type'] === 'credit_note'
+                        ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
+                    'status' => $data['type'] === 'credit_note' ? 'credit note' : 'purchase invoice',
+                    'completed_by' => $purchase->added_by,
+                    'completed_date' => $purchase->legacy_updated_at?->toDateString()
+                        ?? $purchase->posted_at?->toDateString() ?? $data['document_date'],
+                    'xero' => $data['xero_id'],
+                    'url' => $data['url'],
+                    'invoice_url' => $purchase->financial_document_id
+                        ? route('app.financial-documents.show', $purchase->financial_document_id) : null,
+                ];
+            });
     }
 
     /** @param array<string, mixed> $filters */

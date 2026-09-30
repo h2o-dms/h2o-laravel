@@ -22,7 +22,7 @@ final class PartSalePolicy
 
     public function view(User $user, PartSale $sale): bool
     {
-        return $this->viewAny($user)
+        return ($this->viewAny($user) || $user->hasOperationalPermission('sales manager'))
             && $sale->belongsToDealer((int) $user->dealer_id);
     }
 
@@ -33,7 +33,8 @@ final class PartSalePolicy
 
     public function createCreditNote(User $user, PartSale $sale): bool
     {
-        return $this->view($user, $sale)
+        return $this->viewAny($user)
+            && $this->view($user, $sale)
             && $sale->document_type === PartSaleDocumentType::Invoice
             && $sale->status === 'posted';
     }

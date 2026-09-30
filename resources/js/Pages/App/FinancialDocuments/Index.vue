@@ -8,19 +8,20 @@ import type { AppPageProps } from '../../../types/page';
 interface DocumentRow { id: number; document: string; direction: 'receivable' | 'payable'; direction_label: string; type: 'invoice' | 'credit_note' | 'quote'; type_label: string; source_label: string; counterparty: string; reference: string | null; document_date: string; currency: string; net_total: string; vat_total: string; gross_total: string; line_count: number; xero_status: string; url: string }
 interface PaginationLink { url: string | null; label: string; active: boolean }
 interface Documents { data: DocumentRow[]; links: PaginationLink[]; total: number; from: number | null; to: number | null; last_page: number }
-interface SourceRow { id: number; date: string | null; name: string; make?: string | null; model?: string | null; registration?: string | null; amount: string; status: string; completed_by?: string | null; completed_date?: string | null; xero?: string | null; line_count?: number; document?: string; url: string; invoice_url?: string | null }
+interface SourceRow { id: number; date: string | null; name: string; make?: string | null; model?: string | null; registration?: string | null; reference?: string | null; amount: string; status: string; completed_by?: string | null; completed_date?: string | null; xero?: string | null; line_count?: number; document?: string; url: string; invoice_url?: string | null }
 interface SourceRows { data: SourceRow[]; links: PaginationLink[]; total: number; from: number | null; to: number | null; last_page: number }
-interface Filters { category: 'documents' | 'vehicles' | 'services' | 'lead_quotes'; search: string; direction: string; type: string; source: string; xero: string; date_from: string; date_to: string; sort: string; per_page: number }
+interface Filters { category: 'documents' | 'vehicles' | 'services' | 'part_sales' | 'part_purchases' | 'lead_quotes'; search: string; direction: string; type: string; source: string; xero: string; date_from: string; date_to: string; sort: string; per_page: number }
 
 const props = defineProps<{ documents: Documents | null; source_rows: SourceRows | null; filters: Filters; summary: { receivable_documents: number; payable_documents: number; receivable_gross: string; payable_gross: string; not_synced: number } }>();
 const page = usePage<AppPageProps>();
 const form = useForm({ ...props.filters });
 const applyFilters = (): void => form.get('/app/manage/invoices', { preserveState: true, preserveScroll: true, replace: true });
 const selectCategory = (category: Filters['category']): void => { form.category = category; applyFilters(); };
-const categories: { key: Filters['category']; label: string }[] = [{ key: 'vehicles', label: 'Vehicles' }, { key: 'services', label: 'Services' }, { key: 'lead_quotes', label: 'Lead Quotes' }, { key: 'documents', label: 'All documents' }];
+const categories: { key: Filters['category']; label: string }[] = [{ key: 'vehicles', label: 'Vehicles' }, { key: 'services', label: 'Services' }, { key: 'part_sales', label: 'Parts Sales' }, { key: 'part_purchases', label: 'Parts Purchases' }, { key: 'lead_quotes', label: 'Lead Quotes' }, { key: 'documents', label: 'All documents' }];
 const documentRows = computed(() => props.documents?.data ?? []);
 const sourceRows = computed(() => props.source_rows?.data ?? []);
 const listing = computed(() => props.filters.category === 'documents' ? props.documents : props.source_rows);
+const isPartsCategory = computed(() => props.filters.category === 'part_sales' || props.filters.category === 'part_purchases');
 const money = (value: string, currency?: string): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: currency || page.props.dealer?.currency || 'EUR' }).format(Number(value));
 const date = (value: string | null): string => value ? new Intl.DateTimeFormat('en-IE', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${value}T12:00:00Z`)) : '—';
 const paginationLabel = (label: string): string => label.replace('&laquo;', '').replace('&raquo;', '').replace('Previous', 'Prev').trim();
@@ -29,7 +30,7 @@ const paginationLabel = (label: string): string => label.replace('&laquo;', '').
 <template>
     <Head title="Invoices" />
     <DealerLayout>
-        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Immutable sales and purchase documents across H2O.</p></div>
+        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Vehicle and parts sales, service work, purchases and quotes.</p></div>
 
         <nav class="mt-6 flex flex-wrap gap-2" aria-label="Invoice listings">
             <button v-for="category in categories" :key="category.key" type="button" class="rounded-lg border px-4 py-2 text-sm font-semibold" :class="form.category === category.key ? 'border-h2o-800 bg-h2o-800 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-h2o-400'" :aria-pressed="form.category === category.key" @click="selectCategory(category.key)">{{ category.label }}</button>
@@ -42,7 +43,7 @@ const paginationLabel = (label: string): string => label.replace('&laquo;', '').
         </div>
 
         <form class="mt-5 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-2 xl:grid-cols-8" @submit.prevent="applyFilters">
-            <div class="relative md:col-span-2 xl:col-span-2"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input v-model="form.search" type="search" :placeholder="form.category === 'lead_quotes' ? 'Lead, quote number or reference' : form.category === 'documents' ? 'Counterparty, reference or line' : 'Customer, vehicle or Xero reference'" class="h2o-field w-full pl-10"></div>
+            <div class="relative md:col-span-2 xl:col-span-2"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input v-model="form.search" type="search" :placeholder="form.category === 'lead_quotes' ? 'Lead, quote number or reference' : form.category === 'part_sales' ? 'Customer, part or reference' : form.category === 'part_purchases' ? 'Supplier, amount or reference' : form.category === 'documents' ? 'Counterparty, reference or line' : 'Customer, vehicle or Xero reference'" class="h2o-field w-full pl-10"></div>
             <select v-if="form.category === 'documents'" v-model="form.direction" class="h2o-field w-full" aria-label="Direction"><option value="">Sales and purchases</option><option value="receivable">Sales</option><option value="payable">Purchases</option></select>
             <select v-if="form.category === 'documents'" v-model="form.type" class="h2o-field w-full" aria-label="Document type"><option value="">All document types</option><option value="invoice">Invoices</option><option value="credit_note">Credit notes</option><option value="quote">Quotes</option></select>
             <select v-if="form.category === 'documents'" v-model="form.source" class="h2o-field w-full" aria-label="Source"><option value="">All sources</option><option value="vehicle_sale">Vehicle sales</option><option value="vehicle_sale_credit_note">Vehicle credit notes</option><option value="job_card">Services</option><option value="job_card_credit_note">Service credit notes</option><option value="part_sale">Parts sales</option><option value="part_purchase">Parts purchases</option><option value="overhead">Overheads</option><option value="vehicle_supplier_credit_note">Vehicle supplier returns</option></select>
@@ -61,19 +62,21 @@ const paginationLabel = (label: string): string => label.replace('&laquo;', '').
             <div v-else class="overflow-x-auto">
                 <table class="min-w-[1050px] w-full text-left text-sm">
                     <thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500"><tr>
-                        <th class="px-5 py-3">{{ filters.category === 'lead_quotes' ? 'Quote number' : 'Record' }}</th>
-                        <th class="px-4 py-3">Date</th><th class="px-4 py-3">{{ filters.category === 'lead_quotes' ? 'Lead' : 'Customer' }}</th>
+                        <th class="px-5 py-3">{{ filters.category === 'lead_quotes' ? 'Quote number' : isPartsCategory ? 'Document' : 'Record' }}</th>
+                        <th class="px-4 py-3">Date</th><th class="px-4 py-3">{{ filters.category === 'lead_quotes' ? 'Lead' : filters.category === 'part_purchases' ? 'Supplier' : 'Customer' }}</th>
                         <template v-if="filters.category === 'lead_quotes'"><th class="px-4 py-3 text-right">Line items</th><th class="px-4 py-3">Created by</th><th class="px-4 py-3">Updated</th></template>
+                        <template v-else-if="isPartsCategory"><th class="px-4 py-3">Reference</th><th class="px-4 py-3 text-right">Line items</th><th class="px-4 py-3">Created by</th><th class="px-4 py-3">Completed</th><th class="px-4 py-3">Xero</th></template>
                         <template v-else><th class="px-4 py-3">Make</th><th class="px-4 py-3">Model</th><th class="px-4 py-3">Registration</th><th v-if="filters.category === 'vehicles'" class="px-4 py-3">Completed by</th><th class="px-4 py-3">Xero</th></template>
-                        <th class="px-4 py-3 text-right">Amount</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">{{ filters.category === 'lead_quotes' ? 'Details' : 'Invoice' }}</th>
+                        <th class="px-4 py-3 text-right">Amount</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">{{ filters.category === 'lead_quotes' ? 'Details' : isPartsCategory ? 'View' : 'Invoice' }}</th>
                     </tr></thead>
                     <tbody class="divide-y divide-slate-100"><tr v-for="row in sourceRows" :key="row.id" class="hover:bg-h2o-50/40">
                         <td class="px-5 py-3"><Link :href="row.url" class="font-bold text-h2o-900">{{ row.document || (filters.category === 'vehicles' ? `Sale #${row.id}` : `Job card #${row.id}`) }}</Link></td>
                         <td class="px-4 py-3 text-slate-600">{{ date(row.date) }}</td><td class="px-4 py-3 font-semibold text-slate-800">{{ row.name }}</td>
                         <template v-if="filters.category === 'lead_quotes'"><td class="px-4 py-3 text-right">{{ row.line_count }}</td><td class="px-4 py-3">{{ row.completed_by || '—' }}</td><td class="px-4 py-3">{{ date(row.completed_date ?? null) }}</td></template>
+                        <template v-else-if="isPartsCategory"><td class="px-4 py-3">{{ row.reference || '—' }}</td><td class="px-4 py-3 text-right">{{ row.line_count }}</td><td class="px-4 py-3">{{ row.completed_by || '—' }}</td><td class="px-4 py-3">{{ date(row.completed_date ?? null) }}</td><td class="px-4 py-3">{{ row.xero || '—' }}</td></template>
                         <template v-else><td class="px-4 py-3">{{ row.make || '—' }}</td><td class="px-4 py-3">{{ row.model || '—' }}</td><td class="px-4 py-3">{{ row.registration || '—' }}</td><td v-if="filters.category === 'vehicles'" class="px-4 py-3">{{ row.completed_by || '—' }}</td><td class="px-4 py-3">{{ row.xero || '—' }}</td></template>
                         <td class="px-4 py-3 text-right font-bold text-slate-900">{{ money(row.amount) }}</td><td class="px-4 py-3 capitalize text-slate-600">{{ row.status }}</td>
-                        <td class="px-4 py-3"><Link v-if="row.invoice_url" :href="row.invoice_url" class="font-semibold text-h2o-800 hover:underline">View invoice</Link><Link v-else :href="row.url" class="font-semibold text-h2o-800 hover:underline">View {{ filters.category === 'lead_quotes' ? 'quote' : 'record' }}</Link></td>
+                        <td class="px-4 py-3"><Link v-if="row.invoice_url" :href="row.invoice_url" class="font-semibold text-h2o-800 hover:underline">View document</Link><Link v-else :href="row.url" class="font-semibold text-h2o-800 hover:underline">View {{ filters.category === 'lead_quotes' || row.status === 'quoted' ? 'quote' : 'record' }}</Link></td>
                     </tr></tbody>
                 </table>
             </div>

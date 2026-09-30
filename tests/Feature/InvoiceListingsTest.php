@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Dealer;
 use App\Models\JobCard;
+use App\Models\PartPurchase;
+use App\Models\PartSale;
 use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\User;
@@ -54,6 +56,10 @@ class InvoiceListingsTest extends TestCase
         $this->jobCard($dealer, 'Archived Service')->update(['archived' => true]);
         $quote = $this->quote($dealer, 'Cara Lead');
         $otherQuote = $this->quote($otherDealer, 'Other Lead');
+        $partSale = $this->partSale($dealer, 'Dara Parts Customer');
+        $otherPartSale = $this->partSale($otherDealer, 'Other Parts Customer');
+        $partPurchase = $this->partPurchase($dealer, 'Emer Supplier');
+        $otherPartPurchase = $this->partPurchase($otherDealer, 'Other Supplier');
 
         $salesManager = User::factory()->forDealer($dealer)->create([
             'permissions' => 'sales manager',
@@ -64,10 +70,18 @@ class InvoiceListingsTest extends TestCase
         $this->assertFalse($accounts->can('view', $otherQuote));
         $this->assertTrue($salesManager->can('view', $jobCard));
         $this->assertFalse($salesManager->can('view', $otherJobCard));
+        $this->assertTrue($salesManager->can('view', $partSale));
+        $this->assertFalse($salesManager->can('view', $otherPartSale));
+        $this->assertFalse($salesManager->can('createCreditNote', $partSale));
+        $this->assertTrue($salesManager->can('view', $partPurchase));
+        $this->assertFalse($salesManager->can('view', $otherPartPurchase));
+        $this->assertFalse($salesManager->can('create', PartPurchase::class));
 
         foreach ([
             'vehicles' => 'Aoife Customer',
             'services' => 'Brendan Service',
+            'part_sales' => 'Dara Parts Customer',
+            'part_purchases' => 'Emer Supplier',
             'lead_quotes' => 'Cara Lead',
         ] as $category => $name) {
             $this->actingAs($accounts)
@@ -90,6 +104,8 @@ class InvoiceListingsTest extends TestCase
         $this->sale($dealer, 'Aoife Customer', '26-D-1000');
         $this->jobCard($dealer, 'Brendan Service');
         $this->quote($dealer, 'Cara Lead');
+        $this->partSale($dealer, 'Dara Parts Customer');
+        $this->partPurchase($dealer, 'Emer Supplier');
 
         $this->actingAs($accounts)
             ->get(route('app.financial-documents.index', [
@@ -110,6 +126,51 @@ class InvoiceListingsTest extends TestCase
             ]))
             ->assertJsonCount(1, 'props.source_rows.data')
             ->assertJsonPath('props.source_rows.data.0.document', 'QUOTE-0001');
+
+        $this->actingAs($accounts)
+            ->get(route('app.financial-documents.index', [
+                'category' => 'part_sales', 'search' => 'PS-REF-1',
+            ]))
+            ->assertJsonCount(1, 'props.source_rows.data')
+            ->assertJsonPath('props.source_rows.data.0.reference', 'PS-REF-1');
+
+        $this->actingAs($accounts)
+            ->get(route('app.financial-documents.index', [
+                'category' => 'part_purchases', 'search' => '€350.00',
+            ]))
+            ->assertJsonCount(1, 'props.source_rows.data')
+            ->assertJsonPath('props.source_rows.data.0.reference', 'SUP-REF-1');
+
+        $this->actingAs($accounts)
+            ->get(route('app.financial-documents.index', [
+                'category' => 'part_purchases', 'date_to' => '2026-08-31',
+            ]))
+            ->assertJsonCount(0, 'props.source_rows.data');
+    }
+
+    public function test_parts_credit_notes_show_negative_amounts_in_invoice_listings(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $accounts = User::factory()->forDealer($dealer)->create([
+            'permissions' => 'accounts',
+            'type' => 'accounts',
+        ]);
+        $this->partSale($dealer, 'Dara Parts Customer')->update([
+            'document_type' => 'credit_note', 'gross_total' => '25.00',
+        ]);
+        $this->partPurchase($dealer, 'Emer Supplier')->update([
+            'type' => 'credit_note', 'gross_total' => '35.00',
+        ]);
+
+        $this->actingAs($accounts)
+            ->get(route('app.financial-documents.index', ['category' => 'part_sales']))
+            ->assertJsonPath('props.source_rows.data.0.status', 'credited')
+            ->assertJsonPath('props.source_rows.data.0.amount', '-25.00');
+
+        $this->actingAs($accounts)
+            ->get(route('app.financial-documents.index', ['category' => 'part_purchases']))
+            ->assertJsonPath('props.source_rows.data.0.status', 'credit note')
+            ->assertJsonPath('props.source_rows.data.0.amount', '-35.00');
     }
 
     private function sale(Dealer $dealer, string $customer, string $registration = '26-D-1000'): Sale
@@ -160,6 +221,35 @@ class InvoiceListingsTest extends TestCase
             'lead_name' => $lead,
             'xero_id' => 'QUOTE-0001',
             'gross_total' => '500.00',
+        ]);
+    }
+
+    private function partSale(Dealer $dealer, string $customer): PartSale
+    {
+        return PartSale::query()->create([
+            'dealer_id' => $dealer->id,
+            'document_type' => 'invoice',
+            'status' => 'posted',
+            'document_date' => '2026-09-18',
+            'added_by' => 'Parts Desk',
+            'customer_name_snapshot' => $customer,
+            'reference' => 'PS-REF-1',
+            'gross_total' => '250.00',
+        ]);
+    }
+
+    private function partPurchase(Dealer $dealer, string $supplier): PartPurchase
+    {
+        return PartPurchase::query()->create([
+            'dealer_id' => $dealer->id,
+            'type' => 'invoice',
+            'status' => 'posted',
+            'document_date' => '2026-09-19',
+            'added_by' => 'Parts Desk',
+            'supplier_id' => 1,
+            'supplier_name_snapshot' => $supplier,
+            'supplier_reference' => 'SUP-REF-1',
+            'gross_total' => '350.00',
         ]);
     }
 }

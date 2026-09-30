@@ -16,7 +16,9 @@ final class FinancialDocumentIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'category' => ['nullable', Rule::in(['documents', 'vehicles', 'services', 'lead_quotes'])],
+            'category' => ['nullable', Rule::in([
+                'documents', 'vehicles', 'services', 'part_sales', 'part_purchases', 'lead_quotes',
+            ])],
             'search' => ['nullable', 'string', 'max:255'],
             'direction' => ['nullable', Rule::in(['receivable', 'payable'])],
             'type' => ['nullable', Rule::in(['invoice', 'credit_note', 'quote'])],

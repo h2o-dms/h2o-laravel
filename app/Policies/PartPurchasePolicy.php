@@ -21,7 +21,7 @@ final class PartPurchasePolicy
 
     public function view(User $user, PartPurchase $purchase): bool
     {
-        return $this->viewAny($user)
+        return ($this->viewAny($user) || $user->hasOperationalPermission('sales manager'))
             && $purchase->belongsToDealer((int) $user->dealer_id);
     }
 
