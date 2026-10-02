@@ -28,7 +28,7 @@ final class VehicleSaleData
             'gross_profit' => self::money($financial?->accounting_gross_profit ?? $sale->gross_profit),
             'salesperson' => $sale->salesperson?->name ?: $sale->salesperson_name,
             'payment_method' => $sale->paymentPartner?->name ?: $sale->extra?->payment_method,
-            'days_in_stock' => (int) ($sale->days ?? 0),
+            'days_in_stock' => self::daysInStock($sale) ?? 0,
             'status' => $sale->status,
             'url' => route('app.vehicle-sales.show', $sale),
         ];
@@ -129,5 +129,21 @@ final class VehicleSaleData
     private static function money(mixed $value): float
     {
         return round(is_numeric($value) ? (float) $value : 0, 2);
+    }
+
+    public static function daysInStock(Sale $sale): ?int
+    {
+        if ($sale->days !== null && $sale->days > 0) {
+            return (int) $sale->days;
+        }
+
+        if ($sale->date && $sale->vehicle?->date_bought) {
+            $timezone = config('h2o.display_timezone');
+
+            return max(0, (int) $sale->vehicle->date_bought->copy()->setTimezone($timezone)->startOfDay()
+                ->diffInDays($sale->date->copy()->setTimezone($timezone)->startOfDay()));
+        }
+
+        return $sale->days;
     }
 }

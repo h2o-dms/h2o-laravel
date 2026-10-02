@@ -4,6 +4,7 @@ import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText,
 import { computed, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
+import VehicleStockDetails from './VehicleStockDetails.vue';
 
 interface Charge { id: number; description: string; net_amount: number; vat_rate: number; vat_amount: number; gross_amount: number }
 interface InvoiceLine { id: number; description: string; code: string | null; net_amount: number; vat_amount: number; gross_amount: number; credited_gross: number; remaining_gross: number }
@@ -25,6 +26,7 @@ interface Sale {
 
 const props = defineProps<{
     sale: Sale;
+    vehicle_details: InstanceType<typeof VehicleStockDetails>['$props']['vehicle'] | null;
     actions: { edit_url: string | null; invoice_url: string | null; sales_sheet_url: string | null; simi_pdf_url: string | null; simi_email_url: string | null; simi_recipient: string | null; credit_note_url: string | null; cancel_url: string | null };
 }>();
 const page = usePage<AppPageProps>();
@@ -168,7 +170,12 @@ const submitCancellation = (): void => {
             <div class="mt-1.5">{{ sale.cancellation.reason }}</div>
         </div>
 
-        <div class="mt-5 grid gap-5 xl:grid-cols-3">
+        <nav class="mt-5 flex flex-wrap gap-2 text-sm font-semibold" aria-label="Sale sections">
+            <a href="#sale-details" class="rounded-md border border-h2o-200 bg-h2o-50 px-3 py-2 text-h2o-900 hover:bg-h2o-100">Sale &amp; invoice</a>
+            <a v-if="vehicle_details" href="#vehicle-record" class="rounded-md border border-slate-200 bg-white px-3 py-2 text-slate-700 hover:bg-slate-50">Vehicle &amp; stock history</a>
+        </nav>
+
+        <div id="sale-details" class="mt-5 grid scroll-mt-5 gap-5 xl:grid-cols-3">
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b px-5 py-4"><CarFront :size="19" class="text-h2o-800" /><h2 class="font-bold">Sale details</h2></div>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
@@ -182,7 +189,8 @@ const submitCancellation = (): void => {
                     <dt class="text-slate-500">Odometer</dt><dd class="text-right font-semibold">{{ sale.odometer ? `${sale.odometer} ${sale.odometer_type}` : '-' }}</dd>
                     <dt class="text-slate-500">Warranty expiry</dt><dd class="text-right font-semibold">{{ sale.warranty_expiry || '-' }}</dd>
                 </dl>
-                <div class="border-t px-5 py-4"><Link :href="sale.vehicle_url" class="font-semibold text-h2o-800">Open vehicle details</Link></div>
+                <div v-if="vehicle_details" class="border-t px-5 py-4"><a href="#vehicle-record" class="font-semibold text-h2o-800">View vehicle &amp; stock history</a></div>
+                <div v-else class="border-t px-5 py-4"><Link :href="sale.vehicle_url" class="font-semibold text-h2o-800">Open vehicle details</Link></div>
             </section>
 
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
@@ -222,6 +230,13 @@ const submitCancellation = (): void => {
                 </dl>
             </section>
         </div>
+
+        <VehicleStockDetails v-if="vehicle_details" :vehicle="vehicle_details" :sale-date="sale.date_sold" :sale-status="sale.status" :vehicle-url="sale.vehicle_url" />
+
+        <section v-if="sale.invoice_lines.length" class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-4"><h2 class="font-bold text-slate-900">Invoice lines</h2><Link v-if="actions.invoice_url" :href="actions.invoice_url" class="text-sm font-semibold text-h2o-800">Open full invoice</Link></div>
+            <div class="overflow-x-auto"><table class="min-w-full divide-y divide-slate-200 text-sm"><thead class="bg-slate-50 text-left text-xs font-bold uppercase text-slate-500"><tr><th class="px-5 py-3">Description</th><th class="px-5 py-3 text-right">Net</th><th class="px-5 py-3 text-right">VAT</th><th class="px-5 py-3 text-right">Gross</th><th class="px-5 py-3 text-right">Credited</th><th class="px-5 py-3 text-right">Remaining</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="line in sale.invoice_lines" :key="line.id"><td class="px-5 py-3"><div class="font-semibold text-slate-900">{{ line.description }}</div><div v-if="line.code" class="text-xs text-slate-500">{{ line.code }}</div></td><td class="px-5 py-3 text-right">{{ money(line.net_amount) }}</td><td class="px-5 py-3 text-right">{{ money(line.vat_amount) }}</td><td class="px-5 py-3 text-right font-bold">{{ money(line.gross_amount) }}</td><td class="px-5 py-3 text-right">{{ money(line.credited_gross) }}</td><td class="px-5 py-3 text-right font-bold">{{ money(line.remaining_gross) }}</td></tr></tbody></table></div>
+        </section>
 
         <section v-if="sale.credit_notes.length" class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <div class="flex items-center gap-3 border-b px-5 py-4"><FileMinus2 :size="19" class="text-h2o-800" /><h2 class="font-bold">Customer credit notes</h2></div>

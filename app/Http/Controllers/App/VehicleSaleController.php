@@ -24,6 +24,7 @@ use App\Sales\SaveVehicleSale;
 use App\Sales\VehicleSaleData;
 use App\Sales\VehicleSalePrice;
 use App\Sales\VehicleSaleStatus;
+use App\Vehicles\LoadVehicleDetails;
 use App\Vehicles\VehicleData;
 use App\Vehicles\VehicleOptions;
 use Carbon\CarbonImmutable;
@@ -65,6 +66,20 @@ final class VehicleSaleController extends Controller
     {
         $sale = $this->findSale($sale, true);
         Gate::authorize('view', $sale);
+        $vehicle = $sale->vehicle;
+        $vehicleDetails = null;
+
+        if ($vehicle && Gate::allows('view', $vehicle)) {
+            app(LoadVehicleDetails::class)->load($vehicle);
+            $vehicle->setRelation('currentSale', $sale);
+            $vehicleDetails = VehicleData::forShow(
+                $vehicle,
+                Gate::allows('viewPurchaseAccounting', $vehicle),
+                Gate::allows('viewInvoice', $vehicle),
+            );
+            $vehicleDetails['days_in_stock'] = VehicleSaleData::daysInStock($sale);
+        }
+
         $remainingCredit = max(0, round(
             (float) ($sale->financialDocument?->gross_total ?? 0)
             - (float) $sale->creditNotes->sum('gross_total'),
@@ -73,6 +88,7 @@ final class VehicleSaleController extends Controller
 
         return Inertia::render('App/VehicleSales/Show', [
             'sale' => VehicleSaleData::forShow($sale),
+            'vehicle_details' => $vehicleDetails,
             'actions' => [
                 'edit_url' => Gate::allows('update', $sale) ? route('app.vehicle-sales.edit', $sale) : null,
                 'invoice_url' => $sale->financial_document_id

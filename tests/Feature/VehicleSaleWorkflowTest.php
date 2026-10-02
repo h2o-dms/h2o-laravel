@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\SaveVehicleSale;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -60,6 +61,35 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertSame('vehicle_sale', $sale->financialDocument->source_type);
         $this->assertCount(2, $sale->financialDocument->lines);
         $this->assertFalse($actor->can('update', $sale));
+    }
+
+    public function test_sale_detail_combines_the_sold_vehicle_stock_record_and_invoice_with_role_scoping(): void
+    {
+        $accounts = $this->records();
+        $sale = $this->completeSale();
+        $sale->update(['days' => 0]);
+
+        $this->actingAs($accounts)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->component('App/VehicleSales/Show')
+                ->where('vehicle_details.id', 100)
+                ->where('vehicle_details.registration', '251-D-1')
+                ->where('vehicle_details.days_in_stock', 236)
+                ->where('sale.days_in_stock', 236)
+                ->where('vehicle_details.purchase.price_including_vat', 12000)
+                ->where('vehicle_details.invoice.sale_id', $sale->id)
+                ->where('sale.invoice.id', $sale->financial_document_id)
+                ->has('vehicle_details.applied_costs', 1));
+
+        $salesExecutive = User::query()->findOrFail(11);
+        $this->actingAs($salesExecutive)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle_details.id', 100)
+                ->where('vehicle_details.purchase', null)
+                ->where('vehicle_details.accounting', null)
+                ->where('vehicle_details.invoice.sale_id', $sale->id));
     }
 
     public function test_cost_changes_recalculate_profit_without_changing_the_locked_invoice(): void
@@ -256,6 +286,12 @@ final class VehicleSaleWorkflowTest extends TestCase
         );
         $this->assertNotSame($sale->getKey(), $replacement->getKey());
         $this->assertSame(100, (int) $replacement->vehicle_id);
+
+        $this->actingAs($manager)->get(route('app.vehicle-sales.show', $sale))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle_details.invoice.sale_id', $sale->id)
+                ->where('sale.status', 'cancelled'));
     }
 
     public function test_sale_cannot_be_cancelled_until_the_invoice_is_fully_credited(): void
