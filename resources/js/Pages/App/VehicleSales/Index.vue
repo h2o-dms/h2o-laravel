@@ -2,6 +2,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CarFront, ChevronRight, CircleDollarSign, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
+import DateRangePicker from '../../../Components/DateRangePicker.vue';
 import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { ListViewConfig } from '../../../types/listViews';
@@ -32,10 +33,10 @@ const row = (value:object):SaleRow => value as SaleRow;
         </div>
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <ListViewSelector :config="list_view" />
-            <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 xl:grid-cols-[minmax(15rem,1fr)_12rem_10rem_10rem_11rem_8rem_auto]" @submit.prevent="apply">
+            <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[minmax(15rem,1fr)_10rem_17rem_11rem_8rem_auto]" @submit.prevent="apply">
                 <div class="relative"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input v-model="form.search" type="search" placeholder="Vehicle, reg, customer or salesperson" class="h2o-field w-full pl-10"></div>
                 <select v-model="form.status" class="h2o-field" aria-label="Sale status" @change="apply"><option value="">All statuses</option><option v-for="status in statuses" :key="status.value" :value="status.value">{{ status.label }}</option></select>
-                <input v-model="form.date_from" type="date" class="h2o-field" aria-label="From date" @change="apply"><input v-model="form.date_to" type="date" class="h2o-field" aria-label="To date" @change="apply">
+                <DateRangePicker v-model:from="form.date_from" v-model:to="form.date_to" @change="apply" />
                 <select v-model="form.sort" class="h2o-field" aria-label="Sort" @change="apply"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="price_desc">Highest price</option><option value="price_asc">Lowest price</option></select>
                 <select v-model="form.per_page" class="h2o-field" aria-label="Rows" @change="apply"><option :value="25">25 rows</option><option :value="50">50 rows</option><option :value="100">100 rows</option><option :value="200">200 rows</option></select>
                 <div class="flex gap-2"><button class="h2o-button-primary" type="submit"><Search :size="17" /> Search</button><button class="h2o-button-secondary px-3" type="button" title="Clear filters" @click="clear"><RotateCcw :size="17" /></button></div>
