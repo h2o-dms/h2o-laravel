@@ -1034,7 +1034,9 @@ const confirmPriceCheck = (): void => {
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 <tr v-for="jobCard in vehicle.job_cards" :key="jobCard.id">
-                                    <td class="px-5 py-4 font-bold text-slate-900">#{{ jobCard.number || jobCard.id }}</td>
+                                    <td class="px-5 py-4 font-bold">
+                                        <Link :href="`/app/service/job-cards/${jobCard.id}`" class="text-h2o-800 underline decoration-h2o-800/30 underline-offset-4 hover:text-h2o-950 hover:decoration-h2o-950 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-h2o-800">#{{ jobCard.number || jobCard.id }}</Link>
+                                    </td>
                                     <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ formatDate(jobCard.date) }}</td>
                                     <td class="px-5 py-4">
                                         <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
