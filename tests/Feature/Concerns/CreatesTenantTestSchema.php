@@ -357,6 +357,26 @@ trait CreatesTenantTestSchema
             $table->foreignId('type_id')->nullable();
         });
 
+        Schema::create('vehicle_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedInteger('dealer_id');
+            $table->unsignedInteger('vehicle_id');
+            $table->string('vehicle_stock_number', 64)->default('');
+            $table->string('vehicle_registration', 64)->default('');
+            $table->string('vehicle_name')->default('');
+            $table->string('field', 64);
+            $table->string('field_label')->default('');
+            $table->string('value_type', 32)->default('text');
+            $table->string('event', 32)->default('updated');
+            $table->text('old_data')->nullable();
+            $table->text('new_data')->nullable();
+            $table->string('old_value', 64)->default('');
+            $table->string('new_value', 64)->default('');
+            $table->unsignedInteger('user_id')->default(0);
+            $table->string('user')->default('');
+            $table->dateTime('date')->useCurrent();
+        });
+
         Schema::create('vehicle_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
             $table->string('image')->nullable();

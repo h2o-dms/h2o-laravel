@@ -152,6 +152,7 @@ class VehicleData
             'price_check' => $extra?->price_check,
             'last_price_check' => $extra?->last_check?->toDateString(),
             'vehicle_description' => $extra?->vehicle_description,
+            'website' => VehicleWebsiteData::forShow($vehicle),
             'archive' => [
                 'reason' => $vehicle->archive_reason,
                 'by' => $vehicle->archive_by,

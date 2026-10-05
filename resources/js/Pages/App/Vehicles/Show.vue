@@ -4,6 +4,7 @@ import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Down
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
+import VehicleWebsiteDetails, { type WebsiteDetails } from '../../../Components/VehicleWebsiteDetails.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -52,6 +53,7 @@ interface VehicleDetail {
     price_check_days: number | null;
     last_price_check: string | null;
     vehicle_description: string | null;
+    website: WebsiteDetails;
     created_date: string | null;
     added_by: string | null;
     import_data: Record<string, string | number | null>;
@@ -714,6 +716,8 @@ const confirmPriceCheck = (): void => {
                         <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ vehicle.vehicle_description }}</p>
                     </div>
                 </section>
+
+                <VehicleWebsiteDetails :website="vehicle.website" />
 
                 <section v-if="vehicle.purchase" class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">

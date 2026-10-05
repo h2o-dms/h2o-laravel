@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { CarFront, ExternalLink } from '@lucide/vue';
 import { computed } from 'vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
+import VehicleWebsiteDetails, { type WebsiteDetails } from '../../../Components/VehicleWebsiteDetails.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface StockRecord {
@@ -18,6 +19,7 @@ interface StockRecord {
     price_check: string | null; last_price_check: string | null;
     ready_for_sale: boolean; advertise: boolean; imported: boolean; trade_in: boolean;
     vehicle_description: string | null; added_by: string | null; created_date: string | null;
+    website: WebsiteDetails;
     import_data: Record<string, string | number | null>; custom_fields: Record<string, unknown>;
     purchase: {
         date_purchased: string | null; supplier: { name: string; url: string | null } | null;
@@ -128,6 +130,7 @@ const purchaseRows = computed(() => props.vehicle.purchase ? [
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><h3 class="border-b px-5 py-4 font-bold text-slate-900">Service &amp; documents</h3><div class="divide-y"><Link v-for="job in vehicle.job_cards" :key="`job-${job.id}`" :href="`/app/service/job-cards/${job.id}`" class="flex justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50"><span class="font-semibold text-h2o-800">Job card #{{ job.number }}</span><span class="text-slate-500">{{ date(job.date) }} · {{ job.status_label }} · {{ money(job.total) }}</span></Link><a v-for="document in vehicle.documents" :key="`doc-${document.id}`" :href="document.download_url" class="flex justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50"><span class="font-semibold text-h2o-800">{{ document.name }}</span><span class="text-slate-500">{{ date(document.created_at) }}</span></a><div v-if="!vehicle.job_cards.length && !vehicle.documents.length" class="px-5 py-4 text-sm text-slate-500">No service records or documents.</div></div></section>
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><h3 class="border-b px-5 py-4 font-bold text-slate-900">Leads &amp; notes</h3><div class="divide-y"><Link v-for="lead in vehicle.viewed_by_leads" :key="`lead-${lead.id}`" :href="lead.url" class="flex justify-between gap-3 px-5 py-3 text-sm hover:bg-slate-50"><span class="font-semibold text-h2o-800">{{ lead.name }}</span><span class="text-slate-500">{{ lead.status_label }}</span></Link><div v-for="note in vehicle.notes" :key="`note-${note.id}`" class="px-5 py-3 text-sm"><p class="whitespace-pre-line text-slate-800">{{ note.content }}</p><div class="mt-1 text-xs text-slate-500">{{ note.author }} · {{ date(note.created_at) }}</div></div><div v-if="!vehicle.viewed_by_leads.length && !vehicle.notes.length" class="px-5 py-4 text-sm text-slate-500">No leads or notes.</div></div></section>
         </div>
+        <VehicleWebsiteDetails :website="vehicle.website" />
         <CustomFieldsDisplay :values="vehicle.custom_fields" />
     </section>
 </template>

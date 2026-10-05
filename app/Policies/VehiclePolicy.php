@@ -71,6 +71,11 @@ class VehiclePolicy
             && $user->hasOperationalPermission(self::FINANCIAL_ACCESS_LEVELS);
     }
 
+    public function viewWebsiteMargin(User $user, Vehicle $vehicle): bool
+    {
+        return $this->view($user, $vehicle) && $user->hasOperationalPermission(['sales manager']);
+    }
+
     public function update(User $user, Vehicle $vehicle): bool
     {
         return $this->create($user)

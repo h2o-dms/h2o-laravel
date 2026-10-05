@@ -55,6 +55,7 @@ use App\Http\Controllers\App\UserNotificationController;
 use App\Http\Controllers\App\VatRateController;
 use App\Http\Controllers\App\VehicleCategoryController;
 use App\Http\Controllers\App\VehicleController;
+use App\Http\Controllers\App\VehicleWebsiteController;
 use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\VehicleNoteController;
@@ -337,6 +338,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
         ->whereNumber('vehicle')
         ->name('vehicles.edit');
+    Route::patch('/vehicles/{vehicle}/website', [VehicleWebsiteController::class, 'update'])->whereNumber('vehicle')->name('vehicles.website.update');
+    Route::get('/vehicles/{vehicle}/windscreen/{orientation}', [VehicleWebsiteController::class, 'windscreen'])->whereNumber('vehicle')->whereIn('orientation', ['portrait', 'landscape'])->name('vehicles.windscreen');
     Route::put('/vehicles/{vehicle}', [VehicleController::class, 'update'])
         ->whereNumber('vehicle')
         ->name('vehicles.update');

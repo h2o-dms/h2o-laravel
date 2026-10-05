@@ -100,6 +100,7 @@ class VehicleManagementTest extends TestCase
         $this->assertSame(411, $vehicle->stock_number);
         $this->assertSame('VIN123456', $vehicle->chassis);
         $this->assertSame('stock', $vehicle->status);
+        $this->assertDatabaseHas('vehicle_logs', ['vehicle_id' => $vehicle->id, 'field' => 'vehicleStickerPrice', 'event' => 'created', 'new_value' => '27950.00']);
         $this->assertSame($salesperson->id, $vehicle->salesperson_id);
         $this->assertSame('230.00', $vehicle->vat);
         $this->assertDatabaseHas('vehicle_extras', [
@@ -682,6 +683,7 @@ class VehicleManagementTest extends TestCase
         $this->assertSame('vehicles/preserved.jpg', $extra->image);
         $this->assertSame(['heated_seats'], $extra->features);
         $this->assertSame(['panoramic_roof'], $extra->exciting_features);
+        $this->assertDatabaseHas('vehicle_logs', ['vehicle_id' => $vehicle->id, 'field' => 'vehicleStickerPrice', 'event' => 'updated', 'old_value' => '0.00', 'new_value' => '27950.00']);
     }
 
     public function test_only_sales_managers_and_administrators_can_archive_stock_vehicles(): void

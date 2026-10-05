@@ -25,6 +25,7 @@ use App\Tenancy\DealerContext;
 use App\Vehicles\LoadVehicleDetails;
 use App\Vehicles\PostVehicleSupplierCreditNote;
 use App\Vehicles\Queries\VehicleIndexQuery;
+use App\Vehicles\RecordVehicleRetailPrice;
 use App\Vehicles\VehicleData;
 use App\Vehicles\VehicleOptions;
 use App\Vehicles\VehiclePriceChecker;
@@ -156,6 +157,7 @@ class VehicleController extends Controller
                 ...$request->extraAttributes(),
                 'id' => $vehicle->getKey(),
             ]);
+            app(RecordVehicleRetailPrice::class)->handle($vehicle, '0', $request->user(), created: true);
 
             return $vehicle;
         }, 3);
@@ -303,6 +305,9 @@ class VehicleController extends Controller
         Gate::authorize('update', $vehicle);
 
         DB::transaction(function () use ($request, $vehicle): void {
+            $vehicle = Vehicle::query()->forCurrentDealer()->with('extra')->lockForUpdate()->findOrFail($vehicle->id);
+            Gate::authorize('update', $vehicle);
+            $oldRetailPrice = (string) $vehicle->sticker_price;
             $vehicleType = VehicleType::query()->findOrFail($request->integer('vehicle_type_id'));
             $vatType = VatType::query()->findOrFail($request->integer('vat_type_id'));
             $supplier = Contact::query()->findOrFail($request->integer('supplier_id'));
@@ -321,6 +326,7 @@ class VehicleController extends Controller
                 'id' => $vehicle->getKey(),
             ]);
             $extra->fill($request->extraAttributes())->save();
+            app(RecordVehicleRetailPrice::class)->handle($vehicle, $oldRetailPrice, $request->user());
         }, 3);
 
         return redirect()

@@ -16,6 +16,7 @@ final class LoadVehicleDetails
         ]);
 
         $vehicle->load([
+            'vehicleLogs' => fn ($query) => $query->where('dealer_id', $dealerId)->where('field', 'vehicleStickerPrice')->orderByDesc('date')->orderByDesc('id'),
             'appliedCosts' => fn ($query) => $query
                 ->where('dealer_id', $dealerId)
                 ->where('status', 'active')

@@ -136,3 +136,23 @@ A reconciliação com snapshot recente e a comparação visual com o legado cont
 3. VRT17, windscreen e DocuSign.
 4. Planos, cartões e cobrança pelo Stripe.
 5. Snapshot recente, reconciliação por dealer e validação visual dos fluxos antes da troca de sistema.
+
+## Website Details no veículo — 2026-10-05
+
+- Adicionada a seção **Website Details** ao veículo em current stock e ao registro de estoque apresentado na consulta de vehicle sale, inclusive veículos vendidos.
+- Conteúdo conferido em `site/themes/cinch.ie/vehicles/vehicle.php` e `vehicles/api/edit.php` do legado: preço incluindo VAT, margem, histórico de preço atual/anterior/original com datas, derivative, engine CC, body type, fuel type, descrição e features.
+- Especificações do website vêm de `vehicle_api`, com fallback para os dados do veículo. Descrição HTML histórica é exibida como texto seguro, mantendo parágrafos e preservando o HTML armazenado quando o operador edita outros campos.
+- Edição própria para os dados do anúncio, com catálogo de features do legado e até cinco **Exciting Features** selecionadas entre as features do veículo. IDs numéricos desconhecidos já importados continuam disponíveis e preserváveis. Outros metadados de API, preços de compra e dados de estoque não são alterados por esse formulário.
+- **Update Retail Price** altera somente `sticker_price`, sem sobrescrever `inc_vat_price_api`. Mudanças ficam em `vehicle_logs` no formato usado pelo legado/relatórios, com operador, data e valores anterior/novo. Criação e edição pelo formulário completo do veículo também registram esse histórico. Preço inalterado não cria log repetido; zero é válido.
+- Histórico usa somente logs do mesmo dealer e do veículo, ordenados por data/ID, conservando as regras do legado para preços não zero e preço original sem evento de criação.
+- Margem segue a fórmula de exibição do legado, incluindo os custos por categoria e peças de Internal Work, com fator 1,23. Disponível somente para administradores, super admins e sales managers. É uma informação de consulta e não recalcula invoices emitidas.
+- **Portrait PDF** e **Landscape PDF** geram price hanger/showroom display A4, com dealer, preços, especificações e até cinco features. Layout próprio do rebuild; foto e ilustrações de financiamento dos PDFs antigos continuam fora desta entrega. Usa o diretório gravável `storage/framework/cache/mpdf`.
+- Edição segue a permissão atual de atualização de veículos e é bloqueada para vendidos/arquivados. Consulta e PDFs são restritos ao dealer no servidor. Validação respeita os limites das colunas importadas, inclusive o JSON de especificações de 400 caracteres.
+- Nenhuma migration adicional: campos e tabela de logs já presentes no MySQL local.
+
+### Validação
+
+- 40 testes direcionados passaram (628 assertions) para gestão de veículos, workflow de venda e Website Details. Sete testes novos cobrem dados importados, histórico, preservação de metadados, VAT price separado, preços/features inválidos, margem por função, leitura do vendido, PDFs e isolamento por dealer.
+- Suíte completa: **363 testes e 3.575 assertions passaram**, em SQLite em memória. Ajustes finais de validação do JSON e registro do preço pelo formulário completo foram conferidos novamente em 8 testes (182 assertions).
+- Typecheck, build, Pint e `git diff --check` passaram. O build inclui a seção nova e o tratamento de datas inválidas nos logs históricos.
+- MySQL local: leitura dos campos/tabela existentes e geração de um PDF de um veículo real confirmadas, sem alterar dados de negócio. A interface autenticada ainda precisa de revisão visual pelo operador.
