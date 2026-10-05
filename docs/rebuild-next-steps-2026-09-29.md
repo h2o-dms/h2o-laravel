@@ -2,6 +2,8 @@
 
 Data da verificacao: 2026-09-29.
 
+Atualização posterior: [sincronização do legado em 2026-10-05](rebuild-legacy-sync-2026-10-05.md), com baseline `e0fbaa7b` e implementação dos fluxos de quotes e créditos de parts.
+
 ## Baseline verificado
 
 - Legado: `Dmac-Media/app.cinch.ie`, branch `dev`, commit `c12b99cb` (merge do PR #320 em 2026-09-28). O PR #319 tambem entrou em 2026-09-28; os PRs #314, #315, #317 e #318 entraram em 2026-09-25. A branch padrao do GitHub e `main`, atualmente em `7d9cb7ec` (PR #316, 2026-09-25). Os PRs #317 a #320 estao em `dev`, ainda nao em `main`.

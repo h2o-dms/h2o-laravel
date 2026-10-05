@@ -93,6 +93,13 @@
             </tbody>
         </table>
 
+        @if ($quote->trade_in)
+            <section class="finance">
+                <h2>TRADE-IN · {{ $quote->trade_in['reg'] ?? '' }}</h2>
+                <p>{{ $quote->trade_in['make'] ?? '' }} {{ $quote->trade_in['model'] ?? '' }} {{ $quote->trade_in['derivative'] ?? '' }}</p>
+                <p>{{ $quote->trade_in['colour'] ?? '' }} · {{ $quote->trade_in['mileage'] ?? 0 }} {{ $quote->trade_in['odometer_type'] ?? 'km' }}</p>
+            </section>
+        @endif
         <section class="summary">
             <div class="note"><div class="eyebrow">Note</div>{{ $quote->note }}</div>
             <div class="totals">

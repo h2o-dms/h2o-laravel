@@ -17,6 +17,7 @@ interface Sale {
     vat: number; gross_profit: number; net_profit: number; finance_subsidy: number;
     profit_including_finance_subsidy: number; days_in_stock: number; vat_type: string | null;
     vat_scheme: string | null; payment_partner: string | null; finance_details: Record<string, unknown>;
+    quote_deposit_requests: { amount: string; note: string }[]; quote_finance: { apr: string }[];
     odometer: string | null; odometer_type: string | null; warranty_expiry: string | null;
     trade_vehicle: { registration: string; display_name: string; allowance: number; status: string; url: string } | null;
     key_terms: string | null; charges: Charge[]; financial: Record<string, unknown> | null;
@@ -218,6 +219,8 @@ const submitCancellation = (): void => {
                 <div class="flex items-center gap-3 border-b px-5 py-4"><CreditCard :size="19" class="text-h2o-800" /><h2 class="font-bold">Payment</h2></div>
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
                     <dt class="text-slate-500">Finance partner</dt><dd class="text-right font-semibold">{{ sale.payment_partner || '-' }}</dd>
+                    <template v-for="(finance, index) in sale.quote_finance" :key="`quote-finance-${index}`"><dt class="text-slate-500">Quote finance illustration</dt><dd class="text-right font-semibold">{{ finance.apr }}</dd></template>
+                    <template v-for="(deposit, index) in sale.quote_deposit_requests" :key="`deposit-${index}`"><dt class="text-slate-500">Requested deposit (not received)</dt><dd class="text-right font-semibold">{{ money(Number(deposit.amount)) }}</dd></template>
                     <template v-for="(value, key) in sale.finance_details" :key="key"><dt class="text-slate-500 capitalize">{{ String(key).replaceAll('_', ' ') }}</dt><dd class="text-right font-semibold">{{ value || '-' }}</dd></template>
                     <dt class="text-slate-500">Finance subsidy</dt><dd class="text-right font-semibold">{{ money(sale.finance_subsidy) }}</dd>
                     <dt class="text-slate-500">Trade-in</dt><dd class="text-right"><Link v-if="sale.trade_vehicle" :href="sale.trade_vehicle.url" class="font-semibold text-h2o-800">{{ sale.trade_vehicle.registration }}</Link><span v-else>-</span></dd>

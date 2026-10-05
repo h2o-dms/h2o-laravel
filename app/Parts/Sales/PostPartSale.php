@@ -54,6 +54,12 @@ final class PostPartSale
         return DB::transaction(function () use ($data, $actor): PartSale {
             $dealerId = (int) $actor->dealer_id;
             $type = PartSaleDocumentType::from($data['type']);
+            if ($type === PartSaleDocumentType::CreditNote) {
+                $sourceIds = array_column($data['lines'], 'credited_part_sale_line_id');
+                if (count($sourceIds) !== count(array_unique($sourceIds))) {
+                    throw ValidationException::withMessages(['lines' => 'Select each original invoice line only once.']);
+                }
+            }
 
             if ($type === PartSaleDocumentType::Quote) {
                 throw ValidationException::withMessages([
@@ -353,13 +359,42 @@ final class PostPartSale
             ]);
         }
 
-        $unitPrice = DecimalMoney::cents((string) $sourceLine->unit_price_net);
-        $unitAfterDiscount = DecimalMoney::cents((string) $sourceLine->unit_price_after_discount_net);
+        $originalPrice = DecimalMoney::cents((string) $sourceLine->unit_price_net);
+        $unitPrice = filled($lineData['unit_price_net'] ?? null)
+            ? DecimalMoney::cents((string) $lineData['unit_price_net'])
+            : $originalPrice;
+        if ($unitPrice < 0 || $unitPrice > $originalPrice) {
+            throw ValidationException::withMessages([
+                "lines.{$index}.unit_price_net" => 'The credit price must be between zero and the original invoice price.',
+            ]);
+        }
         $discountRate = DecimalMoney::rateBasisPoints((string) $sourceLine->discount_rate);
         $vatRate = DecimalMoney::rateBasisPoints((string) $sourceLine->vat_rate);
         $base = $this->multiplyMoneyByQuantity($unitPrice, $quantity);
-        $net = $this->multiplyMoneyByQuantity($unitAfterDiscount, $quantity);
-        $vat = DecimalMoney::percentage($net, $vatRate);
+        $creditedAmounts = PartSaleLine::query()
+            ->where('credited_part_sale_line_id', $sourceLine->getKey())
+            ->whereHas('partSale', fn ($query) => $query->where('document_type', 'credit_note')->where('status', 'posted'))
+            ->selectRaw('COALESCE(SUM(net_amount), 0) AS net, COALESCE(SUM(vat_amount), 0) AS vat, COALESCE(SUM(CASE WHEN unit_price_net != ? THEN 1 ELSE 0 END), 0) AS changed_prices', [DecimalMoney::decimal($originalPrice)])
+            ->first();
+        $remainingNet = DecimalMoney::cents((string) $sourceLine->net_amount) - DecimalMoney::cents((string) $creditedAmounts->net);
+        $remainingVat = DecimalMoney::cents((string) $sourceLine->vat_amount) - DecimalMoney::cents((string) $creditedAmounts->vat);
+        if ($unitPrice === $originalPrice) {
+            $originalQuantity = DecimalQuantity::thousandths((string) $sourceLine->quantity);
+            if ($quantity === $remaining && (int) $creditedAmounts->changed_prices === 0) {
+                $net = $remainingNet;
+                $vat = $remainingVat;
+            } else {
+                $net = min($remainingNet, intdiv(DecimalMoney::cents((string) $sourceLine->net_amount) * $quantity + intdiv($originalQuantity, 2), $originalQuantity));
+                $vat = min($remainingVat, intdiv(DecimalMoney::cents((string) $sourceLine->vat_amount) * $quantity + intdiv($originalQuantity, 2), $originalQuantity));
+            }
+        } else {
+            $net = $base - DecimalMoney::percentage($base, $discountRate);
+            $vat = DecimalMoney::percentage($net, $vatRate);
+        }
+        if ($net > $remainingNet || $vat > $remainingVat) {
+            throw ValidationException::withMessages(["lines.{$index}.unit_price_net" => 'The credit exceeds the remaining value of the original invoice line.']);
+        }
+        $unitAfterDiscount = $this->divideMoneyByQuantity($net, $quantity);
 
         return [
             'credited_line_id' => (int) $sourceLine->getKey(),

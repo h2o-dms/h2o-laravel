@@ -33,11 +33,24 @@ final class SaveQuote
                     ->lockForUpdate()
                     ->findOrFail($quote->getKey());
             }
+            if ($quote && QuoteConversion::target($quote)) {
+                throw ValidationException::withMessages(['quote' => 'This quote has already been converted.']);
+            }
+            $quoteType = $data['type'] ?? $quote?->type ?? 'sales';
+            if ($quote && $quoteType !== $quote->type) {
+                throw ValidationException::withMessages(['type' => 'The quote type cannot be changed after creation.']);
+            }
+            $tradeIn = $quoteType === 'sales'
+                ? (array_key_exists('trade_in', $data) ? $data['trade_in'] : $quote?->trade_in) : null;
+            if ($tradeIn) {
+                $tradeIn['reg'] = strtoupper(preg_replace('/\s+/', '', (string) ($tradeIn['reg'] ?? '')));
+            }
             $existingVatTypeIds = $quote?->quoteLines()
                 ->pluck('vat_type_id')
                 ->filter()
                 ->map(fn (mixed $id): int => (int) $id)
                 ->all() ?? [];
+            $existingItems = $quote?->quoteLines()->get()->map(fn ($line): string => "{$line->item_type}:{$line->item_id}")->all() ?? [];
             $lead = Lead::query()
                 ->forDealer($dealerId)
                 ->when(
@@ -59,6 +72,8 @@ final class SaveQuote
             $displayNumber = $this->documentLabel($number, (int) ($quote?->version ?? 1));
 
             $attributes = [
+                'type' => $quoteType,
+                'trade_in' => $tradeIn,
                 'number' => $number,
                 'version' => (int) ($quote?->version ?? 1),
                 'status' => $quote?->status ?? 'draft',
@@ -92,12 +107,32 @@ final class SaveQuote
 
             $netTotal = 0;
             $vatTotal = 0;
+            $hasTradeInLine = false;
 
             foreach ($data['lines'] as $index => $lineData) {
                 $type = QuoteLineType::from($lineData['item_type']);
+                if (isset($data['type']) && (($quoteType === 'sales' && $type === QuoteLineType::Part)
+                    || ($quoteType === 'service' && $type === QuoteLineType::Stock))
+                    && ! in_array($type->value.':'.($lineData['item_id'] ?? ''), $existingItems, true)) {
+                    throw ValidationException::withMessages(["lines.{$index}.item_type" => 'This line type is not allowed for this quote type.']);
+                }
                 $item = $this->item($type, $lineData['item_id'] ?? null, $dealerId, $index);
                 $quantity = DecimalQuantity::thousandths((string) $lineData['quantity']);
                 $unitPrice = DecimalMoney::cents((string) $lineData['unit_price_net']);
+                $isTradeIn = strcasecmp(trim((string) ($lineData['item_code'] ?? '')), 'Trade In') === 0;
+                if ($isTradeIn && ($hasTradeInLine || $unitPrice > 0 || ! $tradeIn || $quoteType !== 'sales'
+                    || ! in_array($type, [QuoteLineType::Cost, QuoteLineType::FreeType], true))) {
+                    throw ValidationException::withMessages(["lines.{$index}.unit_price_net" => 'Use a single, non-positive trade-in allowance on a sales quote.']);
+                }
+                $hasTradeInLine = $hasTradeInLine || $isTradeIn;
+                if ($unitPrice < 0 && (! $isTradeIn || ! $tradeIn || $quoteType !== 'sales'
+                    || ! in_array($type, [QuoteLineType::Cost, QuoteLineType::FreeType], true))) {
+                    throw ValidationException::withMessages(["lines.{$index}.unit_price_net" => 'Only a sales quote trade-in line can have a negative price.']);
+                }
+                if ($isTradeIn && ($quantity !== 1000 || (float) ($lineData['vat_rate'] ?? 0) !== 0.0
+                    || (float) ($lineData['discount_rate'] ?? 0) !== 0.0 || ! empty($lineData['vat_type_id']))) {
+                    throw ValidationException::withMessages(["lines.{$index}.unit_price_net" => 'A trade-in must have quantity 1, no discount and no VAT.']);
+                }
                 $discountRate = DecimalMoney::rateBasisPoints((string) ($lineData['discount_rate'] ?? '0'));
                 $vatType = $this->lineVatType(
                     $lineData,
@@ -232,7 +267,9 @@ final class SaveQuote
 
     private function multiplyMoneyByQuantity(int $unitCents, int $quantityThousandths): int
     {
-        return intdiv(($unitCents * $quantityThousandths) + 500, 1000);
+        $amount = $unitCents * $quantityThousandths;
+
+        return ($amount < 0 ? -1 : 1) * intdiv(abs($amount) + 500, 1000);
     }
 
     private function documentLabel(int $number, int $version): string

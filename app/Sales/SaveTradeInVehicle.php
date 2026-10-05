@@ -94,6 +94,8 @@ final class SaveTradeInVehicle
             'bhp' => $data['bhp'] ?? null,
             'seats' => $data['seats'] ?? null,
             'transmission' => $data['transmission'] ?? null,
+            'road_tax' => $data['road_tax'] ?? $vehicle->extra?->road_tax,
+            'tax_class' => $data['tax_class'] ?? $vehicle->extra?->tax_class,
         ]);
 
         return $vehicle->fresh(['extra']);

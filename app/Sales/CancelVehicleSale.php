@@ -2,6 +2,7 @@
 
 namespace App\Sales;
 
+use App\Models\Quote;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -77,6 +78,9 @@ final class CancelVehicleSale
                 'cancelled_by_user_id' => $actor->getKey(),
                 'cancellation_reason' => trim($reason),
             ]);
+            Quote::query()->forDealer((int) $actor->dealer_id)
+                ->where('converted_type', 'sale')->where('converted_id', $sale->getKey())
+                ->update(['converted_type' => null, 'converted_id' => null]);
             $vehicle->update([
                 'status' => VehicleStatus::Stock->value,
                 'archive' => false,

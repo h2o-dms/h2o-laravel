@@ -232,6 +232,7 @@ final class PartSaleController extends Controller
                             'quantity' => DecimalQuantity::decimal($remaining),
                             'max_quantity' => DecimalQuantity::decimal($remaining),
                             'unit_price_net' => $line->unit_price_net,
+                            'max_unit_price_net' => $line->unit_price_net,
                             'discount_rate' => $line->discount_rate,
                             'vat_rate' => $line->vat_rate,
                             'additional_description' => $line->additional_description_snapshot ?: $line->description_snapshot,

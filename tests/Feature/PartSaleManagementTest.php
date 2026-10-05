@@ -169,7 +169,9 @@ class PartSaleManagementTest extends TestCase
             ]],
         ];
 
-        $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertRedirect();
+        $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertSessionHasErrors('lines.0.unit_price_net');
+        $creditPayload['lines'][0]['unit_price_net'] = '20.00';
+        $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertSessionHasNoErrors()->assertRedirect();
         $credit = PartSale::query()->where('document_type', 'credit_note')->with('lines')->sole();
 
         self::assertSame(1, $credit->number);
@@ -195,6 +197,55 @@ class PartSaleManagementTest extends TestCase
 
         self::assertSame('5.000', $part->refresh()->stock);
         self::assertSame(1, PartSale::query()->where('document_type', 'credit_note')->count());
+    }
+
+    public function test_credit_note_supports_reduced_prices_but_rejects_duplicates_and_overcredit(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'parts advisor');
+        $customer = $this->customer($dealer);
+        $part = $this->part($dealer, '5.000');
+        $payload = $this->validInvoice($customer, $part);
+        $payload['lines'][0]['quantity'] = '2.000';
+        $payload['lines'][0]['discount_rate'] = '10.00';
+        $this->actingAs($actor)->post(route('app.part-sales.store'), $payload)->assertSessionHasNoErrors();
+        $invoice = PartSale::query()->with('lines')->sole();
+        $credit = ['type' => 'credit_note', 'customer_id' => $customer->id, 'document_date' => '2026-10-05',
+            'credited_sale_id' => $invoice->id, 'lines' => [['part_id' => $part->id, 'quantity' => '1.000',
+                'unit_price_net' => '15.00', 'credited_part_sale_line_id' => $invoice->lines->sole()->id]]];
+        $this->post(route('app.part-sales.store'), [...$credit, 'lines' => [$credit['lines'][0], $credit['lines'][0]]])->assertSessionHasErrors('lines');
+        $this->post(route('app.part-sales.store'), $credit)->assertSessionHasNoErrors();
+        $note = PartSale::query()->where('document_type', 'credit_note')->sole();
+        self::assertSame('13.50', $note->net_total);
+        self::assertSame('3.11', $note->vat_total);
+        self::assertSame('4.000', $part->refresh()->stock);
+        $credit['lines'][0]['unit_price_net'] = '20.00';
+        $this->post(route('app.part-sales.store'), $credit)->assertSessionHasNoErrors();
+        self::assertSame('5.000', $part->refresh()->stock);
+        $this->post(route('app.part-sales.store'), $credit)->assertSessionHasErrors('lines.0.quantity');
+        self::assertDatabaseCount('parts_sales', 3);
+    }
+
+    public function test_partial_credits_preserve_original_rounding_when_all_items_are_returned(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'parts advisor');
+        $customer = $this->customer($dealer);
+        $part = $this->part($dealer, '5.000');
+        $payload = $this->validInvoice($customer, $part);
+        $payload['lines'][0]['quantity'] = '3.000';
+        $payload['lines'][0]['unit_price_net'] = '0.01';
+        $this->actingAs($actor)->post(route('app.part-sales.store'), $payload)->assertSessionHasNoErrors();
+        $invoice = PartSale::query()->with('lines')->sole();
+        foreach (range(1, 3) as $return) {
+            $this->post(route('app.part-sales.store'), ['type' => 'credit_note', 'customer_id' => $customer->id,
+                'document_date' => '2026-10-05', 'credited_sale_id' => $invoice->id,
+                'lines' => [['part_id' => $part->id, 'quantity' => '1.000', 'unit_price_net' => '0.01',
+                    'credited_part_sale_line_id' => $invoice->lines->sole()->id]]])->assertSessionHasNoErrors();
+        }
+        self::assertSame($invoice->net_total, number_format((float) PartSale::query()->where('document_type', 'credit_note')->sum('net_total'), 2, '.', ''));
+        self::assertSame($invoice->vat_total, number_format((float) PartSale::query()->where('document_type', 'credit_note')->sum('vat_total'), 2, '.', ''));
+        self::assertSame('5.000', $part->refresh()->stock);
     }
 
     public function test_invoice_respects_dealer_negative_stock_tolerance(): void

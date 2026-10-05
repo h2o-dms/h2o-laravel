@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Vehicles;
 
 use App\Models\JobCard;
+use App\Models\Quote;
 use App\Models\Vehicle;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -14,7 +15,8 @@ class LookupVehicleRegistrationRequest extends FormRequest
         $user = $this->user();
 
         return $user !== null
-            && ($user->can('create', Vehicle::class) || $user->can('create', JobCard::class));
+            && ($user->can('create', Vehicle::class) || $user->can('create', JobCard::class)
+                || $user->can('create', Quote::class));
     }
 
     protected function prepareForValidation(): void

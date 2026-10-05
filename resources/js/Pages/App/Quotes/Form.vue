@@ -3,6 +3,8 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Calculator, CirclePlus, FileText, Save, Search, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import QuoteTradeInForm from '../../../Components/QuoteTradeIn.vue';
+import type { QuoteTradeIn } from '../../../types/quotes';
 import type { AppPageProps } from '../../../types/page';
 
 type LineType = 'stock' | 'part' | 'cost' | 'freetype';
@@ -19,6 +21,7 @@ interface QuoteLine {
 interface StoredLine extends Omit<QuoteLine, 'key' | 'item_search'> {}
 interface QuoteFormData {
     id: number; document: string; lead_id: number; lead_name: string; document_date: string;
+    type: 'sales' | 'service'; trade_in: QuoteTradeIn | null;
     reference: string; note: string; apr_id: number | null; lines: StoredLine[];
 }
 interface AprOption { id: number; name: string; periods: Record<string, number | string> }
@@ -29,6 +32,7 @@ const props = defineProps<{
     lead_matches_url: string; item_matches_url: string;
     line_types: { value: LineType; label: string }[]; default_vat_rate: string; document_date: string;
     aprs: AprOption[]; templates: QuoteTemplate[]; template_store_url: string;
+    motorcheck: { enabled: boolean; lookup_url: string };
 }>();
 const page = usePage<AppPageProps>();
 const makeLine = (line?: Partial<StoredLine>): QuoteLine => ({
@@ -46,6 +50,8 @@ const makeLine = (line?: Partial<StoredLine>): QuoteLine => ({
     vat_rate: line?.vat_rate || props.default_vat_rate,
 });
 const form = useForm({
+    type: props.quote?.type || 'sales' as 'sales' | 'service',
+    trade_in: props.quote?.trade_in ? { ...props.quote.trade_in } : null as QuoteTradeIn | null,
     lead_id: props.quote?.lead_id || props.initial_lead?.id || null as number | null,
     document_date: props.quote?.document_date || props.document_date,
     reference: props.quote?.reference || '',
@@ -57,6 +63,17 @@ const form = useForm({
             ? props.initial_lines.map(makeLine)
             : [makeLine()],
 });
+const existingTradeLine = form.lines.find((line) => line.item_code.trim().toLowerCase() === 'trade in');
+if (form.trade_in) form.trade_in.value = String(Math.abs(Number(existingTradeLine?.unit_price_net || form.trade_in.value || 0)).toFixed(2));
+form.lines = form.lines.filter((line) => line.item_code.trim().toLowerCase() !== 'trade in');
+if (!form.lines.length) form.lines = [makeLine()];
+const allowedLineTypes = computed(() => props.line_types.filter((line) =>
+    (form.type === 'sales' ? line.value !== 'part' : line.value !== 'stock') || props.quote?.lines.some((stored) => stored.item_type === line.value)));
+const changeQuoteType = (): void => {
+    if (form.type === 'service') { form.trade_in = null; form.apr_id = null; }
+    form.lines = form.lines.filter((line) => allowedLineTypes.value.some((type) => type.value === line.item_type));
+    if (!form.lines.length) form.lines = [makeLine({ item_type: form.type === 'service' ? 'cost' : 'stock' })];
+};
 const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || '');
 const leadMatches = ref<LeadMatch[]>([]);
 const leadOpen = ref(false);
@@ -101,11 +118,11 @@ const chooseItem = (line: QuoteLine, item: ItemMatch): void => {
     line.description = item.description; line.additional_description = item.additional_description || '';
     line.unit_price_net = item.unit_price_net; line.vat_type_id = item.vat_type_id; line.vat_rate = item.vat_rate; itemResults[line.key] = [];
 };
-const addLine = (): void => { form.lines.push(makeLine()); };
+const addLine = (): void => { form.lines.push(makeLine({ item_type: form.type === 'service' ? 'cost' : 'stock' })); };
 const removeLine = (index: number): void => { if (form.lines.length > 1) form.lines.splice(index, 1); };
 const lineNet = (line: QuoteLine): number => Number(line.quantity || 0) * Number(line.unit_price_net || 0) * (1 - Number(line.discount_rate || 0) / 100);
 const lineVat = (line: QuoteLine): number => lineNet(line) * Number(line.vat_rate || 0) / 100;
-const netTotal = computed(() => form.lines.reduce((total, line) => total + lineNet(line), 0));
+const netTotal = computed(() => form.lines.reduce((total, line) => total + lineNet(line), 0) - Number(form.trade_in?.value || 0));
 const vatTotal = computed(() => form.lines.reduce((total, line) => total + lineVat(line), 0));
 const grossTotal = computed(() => netTotal.value + vatTotal.value);
 const money = (value: number): string => new Intl.NumberFormat('en-IE', {
@@ -116,12 +133,16 @@ const financePayments = computed(() => Object.entries(selectedApr.value?.periods
     term, payment: grossTotal.value / 1000 * Number(rate || 0),
 })));
 const error = (key: string): string | undefined => form.errors[key as keyof typeof form.errors];
-const serializedLines = (): StoredLine[] => form.lines.map((line) => ({
+const serializedLines = (): StoredLine[] => [...form.lines.map((line) => ({
     item_type: line.item_type, item_id: line.item_id, item_code: line.item_code,
     description: line.description, additional_description: line.additional_description,
     quantity: String(line.quantity), unit_price_net: String(line.unit_price_net),
     discount_rate: String(line.discount_rate), vat_type_id: line.vat_type_id, vat_rate: String(line.vat_rate),
-}));
+})), ...(form.type === 'sales' && form.trade_in && Number(form.trade_in.value) > 0 ? [{
+    item_type: 'freetype' as LineType, item_id: null, item_code: 'Trade In', description: `Trade In ${form.trade_in.reg}`,
+    additional_description: '', quantity: '1.000', unit_price_net: (-Number(form.trade_in.value)).toFixed(2),
+    discount_rate: '0.00', vat_type_id: null, vat_rate: '0.00',
+}] : [])];
 const submit = (): void => {
     form.transform((data) => ({ ...data, lines: serializedLines() }));
     if (props.mode === 'edit') form.put(props.action);
@@ -129,7 +150,7 @@ const submit = (): void => {
 };
 const applyTemplate = (): void => {
     const template = props.templates.find((item) => item.id === Number(templateId.value));
-    if (template) form.lines = template.lines.map(makeLine);
+    if (template) form.lines = template.lines.filter((line) => allowedLineTypes.value.some((type) => type.value === line.item_type)).map(makeLine);
 };
 const saveTemplate = (): void => {
     if (!templateTitle.value.trim()) return;
@@ -157,6 +178,7 @@ const deleteSelectedTemplate = (): void => {
             <section class="overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><FileText :size="19" /></div><div><h2 class="font-bold text-slate-900">Quote details</h2><p class="text-xs text-slate-500">Every quote belongs to one lead.</p></div></div>
                 <div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6">
+                    <div><label for="quote-document-type" class="h2o-label">Quote type</label><select id="quote-document-type" v-model="form.type" :disabled="mode === 'edit'" class="h2o-field mt-1 w-full" @change="changeQuoteType"><option value="sales">Sales</option><option value="service">Service</option></select><span v-if="form.errors.type" class="h2o-error">{{ form.errors.type }}</span></div>
                     <div class="relative lg:col-span-2">
                         <label for="quote-lead" class="h2o-label">Lead</label>
                         <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="quote-lead" v-model="leadQuery" type="text" autocomplete="off" required placeholder="Search open leads" class="h2o-field w-full pl-9" @input="invalidateLead"></div>
@@ -168,6 +190,7 @@ const deleteSelectedTemplate = (): void => {
                 </div>
             </section>
 
+            <QuoteTradeInForm v-if="form.type === 'sales'" v-model="form.trade_in" :motorcheck="motorcheck" :errors="form.errors" />
             <section class="mt-5 overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
                     <div class="flex items-center gap-3"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><Calculator :size="19" /></div><div><h2 class="font-bold text-slate-900">Quote lines</h2><p class="text-xs text-slate-500">Server calculations are authoritative when saved.</p></div></div>
@@ -178,7 +201,7 @@ const deleteSelectedTemplate = (): void => {
                 </div>
                 <div class="space-y-4 p-4 sm:p-6">
                     <div v-for="(line, index) in form.lines" :key="line.key" class="relative grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 xl:grid-cols-[10rem_minmax(12rem,1fr)_minmax(12rem,1.2fr)_6.5rem_8rem_7rem_7rem_8rem_2.5rem]">
-                        <div><label :for="`quote-type-${line.key}`" class="h2o-label">Type</label><select :id="`quote-type-${line.key}`" v-model="line.item_type" class="h2o-field mt-1 w-full" @change="changeLineType(line)"><option v-for="type in line_types" :key="type.value" :value="type.value">{{ type.label }}</option></select></div>
+                        <div><label :for="`quote-type-${line.key}`" class="h2o-label">Type</label><select :id="`quote-type-${line.key}`" v-model="line.item_type" class="h2o-field mt-1 w-full" @change="changeLineType(line)"><option v-for="type in allowedLineTypes" :key="type.value" :value="type.value">{{ type.label }}</option></select></div>
                         <div class="relative"><label :for="`quote-item-${line.key}`" class="h2o-label">{{ line.item_type === 'freetype' ? 'Line type' : lineLabel(line.item_type) }}</label><input :id="`quote-item-${line.key}`" v-model="line.item_search" type="text" required autocomplete="off" :readonly="line.item_type === 'freetype'" class="h2o-field mt-1 w-full" :class="line.item_type === 'freetype' ? 'bg-slate-100' : ''" :placeholder="line.item_type === 'freetype' ? 'Free Type' : 'Search item'" @input="queueItemSearch(line)"><div v-if="itemResults[line.key]?.length" class="absolute z-20 mt-1 max-h-60 w-[26rem] overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in itemResults[line.key]" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseItem(line, item)"><span class="block text-sm font-bold text-slate-800">{{ item.code ? `${item.code} · ` : '' }}{{ item.description }}</span><span class="block text-xs text-slate-500">{{ item.meta }} · {{ money(Number(item.unit_price_net)) }} ex VAT</span></button></div><span v-if="error(`lines.${index}.item_id`)" class="h2o-error">{{ error(`lines.${index}.item_id`) }}</span></div>
                         <div><label :for="`quote-description-${line.key}`" class="h2o-label">Description</label><input :id="`quote-description-${line.key}`" v-model="line.description" type="text" required maxlength="1000" class="h2o-field mt-1 w-full" :readonly="line.item_type !== 'freetype'" :class="line.item_type !== 'freetype' ? 'bg-slate-100' : ''"><input v-model="line.additional_description" type="text" maxlength="10000" placeholder="Additional description" class="h2o-field mt-2 w-full"></div>
                         <div><label :for="`quote-qty-${line.key}`" class="h2o-label">Qty</label><input :id="`quote-qty-${line.key}`" v-model="line.quantity" type="number" min="0.001" step="0.001" required class="h2o-field mt-1 w-full"></div>
@@ -196,7 +219,7 @@ const deleteSelectedTemplate = (): void => {
 
             <section class="mt-5 grid gap-5 lg:grid-cols-2">
                 <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><label for="quote-note" class="h2o-label">Quote note</label><textarea id="quote-note" v-model="form.note" rows="6" maxlength="1000" class="h2o-field mt-1 w-full" placeholder="Optional note shown on the quotation"></textarea></div>
-                <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><label for="quote-apr" class="h2o-label">APR option</label><select id="quote-apr" v-model="form.apr_id" class="h2o-field mt-1 w-full"><option :value="null">No finance illustration</option><option v-for="apr in aprs" :key="apr.id" :value="apr.id">{{ apr.name }}</option></select><div v-if="financePayments.length" class="mt-4 grid gap-3 sm:grid-cols-3"><div v-for="payment in financePayments" :key="payment.term" class="rounded-md border border-sky-200 bg-sky-50 px-3 py-3"><div class="text-xs font-bold uppercase text-sky-800">{{ payment.term }}</div><div class="mt-1 font-bold text-slate-950">{{ money(payment.payment) }} / month</div></div></div></div>
+                <div v-if="form.type === 'sales'" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><label for="quote-apr" class="h2o-label">APR option</label><select id="quote-apr" v-model="form.apr_id" class="h2o-field mt-1 w-full"><option :value="null">No finance illustration</option><option v-for="apr in aprs" :key="apr.id" :value="apr.id">{{ apr.name }}</option></select><div v-if="financePayments.length" class="mt-4 grid gap-3 sm:grid-cols-3"><div v-for="payment in financePayments" :key="payment.term" class="rounded-md border border-sky-200 bg-sky-50 px-3 py-3"><div class="text-xs font-bold uppercase text-sky-800">{{ payment.term }}</div><div class="mt-1 font-bold text-slate-950">{{ money(payment.payment) }} / month</div></div></div></div>
             </section>
 
             <div class="mt-5 flex flex-wrap items-center gap-3"><button type="submit" class="h2o-button-primary" :disabled="form.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : mode === 'edit' ? 'Update quote' : 'Create quote' }}</button><Link :href="quote ? `/app/quotes/${quote.id}` : '/app/quotes'" class="h2o-button-secondary">Cancel</Link></div>

@@ -134,6 +134,8 @@ final class SaveVehicleSaleRequest extends FormRequest
             'trade_in_vehicle.mpg' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'trade_in_vehicle.seats' => ['nullable', 'integer', 'min:0', 'max:99'],
             'trade_in_vehicle.transmission' => ['nullable', 'string', 'max:11'],
+            'trade_in_vehicle.road_tax' => ['nullable', 'string', 'max:4'],
+            'trade_in_vehicle.tax_class' => ['nullable', 'string', 'max:100'],
             'charges' => ['array', 'max:50'],
             'charges.*.description' => ['required', 'string', 'max:255'],
             'charges.*.net_amount' => ['required', 'numeric', 'min:0', 'max:99999999.99'],

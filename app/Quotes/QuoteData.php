@@ -13,6 +13,7 @@ final class QuoteData
     {
         return [
             'id' => (int) $quote->getKey(),
+            'type' => $quote->type ?: 'sales',
             'document' => self::documentLabel($quote),
             'document_date' => $quote->document_date?->toDateString()
                 ?? $quote->date?->toDateString(),
@@ -42,6 +43,7 @@ final class QuoteData
             'lead_email' => $quote->lead_email_snapshot,
             'lead_phone' => $quote->lead_phone_snapshot,
             'note' => $quote->note,
+            'trade_in' => $quote->trade_in,
             'apr' => $quote->apr_name_snapshot ? [
                 'name' => $quote->apr_name_snapshot,
                 'periods' => $quote->apr_periods_snapshot ?? [],
@@ -78,6 +80,8 @@ final class QuoteData
             'document' => self::documentLabel($quote),
             'lead_id' => (int) $quote->lead_id,
             'lead_name' => $quote->lead_name,
+            'type' => $quote->type ?: 'sales',
+            'trade_in' => $quote->trade_in,
             'document_date' => $quote->document_date?->toDateString()
                 ?? $quote->date?->toDateString(),
             'reference' => $quote->reference ?? '',

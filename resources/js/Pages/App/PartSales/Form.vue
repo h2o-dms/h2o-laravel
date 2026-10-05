@@ -9,7 +9,7 @@ interface CustomerMatch { id: number; name: string; email: string | null; phone:
 interface PartMatch { id: number; code: string; name: string; stock: string; unit_price_net: string; vat_rate: string; bin_number: string | null }
 interface SaleLine {
     key: string; part_id: number | null; part_code: string; part_name: string; quantity: string;
-    max_quantity: string | null; unit_price_net: string; discount_rate: string; vat_rate: string;
+    max_quantity: string | null; max_unit_price_net?: string | null; unit_price_net: string; discount_rate: string; vat_rate: string;
     additional_description: string; credited_part_sale_line_id: number | null;
 }
 interface Prefill { credited_sale_id: number; document: string; customer_id: number; customer_name: string; lines: Omit<SaleLine, 'key'>[] }
@@ -36,7 +36,7 @@ const makeLine = (line?: Partial<SaleLine>): SaleLine => {
 
     return value;
 };
-const startingLines = props.prefill?.lines.length
+const startingLines = props.prefill
     ? props.prefill.lines.map((line) => makeLine(line))
     : [makeLine(props.initial_line || undefined)];
 const form = useForm({
@@ -124,7 +124,7 @@ const submit = (): void => form.post(props.action);
                         <div class="relative"><label :for="`sale-part-${line.key}`" class="h2o-label">Part code</label><input :id="`sale-part-${line.key}`" v-model="line.part_code" type="text" required autocomplete="off" :disabled="Boolean(line.credited_part_sale_line_id)" class="h2o-field mt-1 w-full uppercase disabled:bg-slate-100" placeholder="Search code" @input="queuePartSearch(line)"><div v-if="partResults[line.key]?.length" class="absolute z-20 mt-1 max-h-56 w-80 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="part in partResults[line.key]" :key="part.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="choosePart(line, part)"><span class="block text-sm font-bold text-slate-800">{{ part.code }} · {{ part.name }}</span><span class="block text-xs text-slate-500">Stock {{ part.stock }} · {{ money(Number(part.unit_price_net)) }} ex VAT</span></button></div><span v-if="error(`lines.${index}.part_id`)" class="h2o-error">{{ error(`lines.${index}.part_id`) }}</span></div>
                         <div><label :for="`sale-description-${line.key}`" class="h2o-label">Description</label><input :id="`sale-description-${line.key}`" v-model="line.part_name" readonly class="h2o-field mt-1 w-full bg-slate-100" placeholder="Select an existing part"><input v-model="line.additional_description" type="text" maxlength="1000" placeholder="Additional description" class="h2o-field mt-2 w-full"></div>
                         <div><label :for="`sale-qty-${line.key}`" class="h2o-label">Qty</label><input :id="`sale-qty-${line.key}`" v-model="line.quantity" type="number" min="0.001" :max="line.max_quantity || undefined" step="0.001" required class="h2o-field mt-1 w-full"><div v-if="line.max_quantity" class="mt-1 text-xs text-slate-500">Max {{ line.max_quantity }}</div><span v-if="error(`lines.${index}.quantity`)" class="h2o-error">{{ error(`lines.${index}.quantity`) }}</span></div>
-                        <div><label :for="`sale-price-${line.key}`" class="h2o-label">Unit ex VAT</label><input :id="`sale-price-${line.key}`" v-model="line.unit_price_net" type="number" min="0" step="0.01" required :disabled="document_type === 'credit_note'" class="h2o-field mt-1 w-full disabled:bg-slate-100"></div>
+                        <div><label :for="`sale-price-${line.key}`" class="h2o-label">Unit ex VAT</label><input :id="`sale-price-${line.key}`" v-model="line.unit_price_net" type="number" min="0" :max="line.max_unit_price_net || undefined" step="0.01" required class="h2o-field mt-1 w-full"><span v-if="error(`lines.${index}.unit_price_net`)" class="h2o-error">{{ error(`lines.${index}.unit_price_net`) }}</span></div>
                         <div><label :for="`sale-discount-${line.key}`" class="h2o-label">Discount %</label><input :id="`sale-discount-${line.key}`" v-model="line.discount_rate" type="number" min="0" max="100" step="0.01" required :disabled="document_type === 'credit_note'" class="h2o-field mt-1 w-full disabled:bg-slate-100"></div>
                         <div><label :for="`sale-vat-${line.key}`" class="h2o-label">VAT %</label><input :id="`sale-vat-${line.key}`" v-model="line.vat_rate" type="number" min="0" max="100" step="0.01" required :disabled="document_type === 'credit_note'" list="sale-vat-rates" class="h2o-field mt-1 w-full disabled:bg-slate-100"></div>
                         <div><div class="h2o-label">Line total</div><div class="mt-2 font-bold text-slate-900">{{ money(lineNet(line) + lineVat(line)) }}</div><div class="text-xs text-slate-500">{{ money(lineNet(line)) }} net</div></div>

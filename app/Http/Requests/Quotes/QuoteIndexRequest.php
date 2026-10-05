@@ -18,6 +18,7 @@ final class QuoteIndexRequest extends FormRequest
     {
         return [
             'search' => ['nullable', 'string', 'max:255'],
+            'type' => ['nullable', Rule::in(['sales', 'service'])],
             'lead_id' => ['nullable', 'integer', 'min:1'],
             'status' => ['nullable', Rule::in(['draft', 'issued'])],
             'date_from' => ['nullable', 'date'],

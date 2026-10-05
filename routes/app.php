@@ -37,6 +37,7 @@ use App\Http\Controllers\App\ProfitLossController;
 use App\Http\Controllers\App\QuoteController;
 use App\Http\Controllers\App\QuoteDocumentController;
 use App\Http\Controllers\App\QuoteTemplateController;
+use App\Http\Controllers\App\QuoteWorkflowController;
 use App\Http\Controllers\App\ReminderController;
 use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SavedViewController;
@@ -253,6 +254,14 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/quotes/item-matches', [QuoteController::class, 'itemMatches'])
         ->name('quotes.item-matches');
     Route::post('/quotes', [QuoteController::class, 'store'])->name('quotes.store');
+    Route::post('/quotes/{quote}/copy', [QuoteWorkflowController::class, 'copy'])
+        ->whereNumber('quote')->name('quotes.copy');
+    Route::post('/quotes/{quote}/convert', [QuoteWorkflowController::class, 'convert'])
+        ->whereNumber('quote')->name('quotes.convert');
+    Route::patch('/quotes/{quote}/contact', [QuoteWorkflowController::class, 'linkContact'])
+        ->whereNumber('quote')->name('quotes.contact');
+    Route::get('/quotes/{quote}/contact-matches', [QuoteWorkflowController::class, 'contactMatches'])
+        ->whereNumber('quote')->name('quotes.contact-matches');
     Route::post('/quotes/templates', [QuoteTemplateController::class, 'store'])
         ->name('quotes.templates.store');
     Route::delete('/quotes/templates/{quoteTemplate}', [QuoteTemplateController::class, 'destroy'])

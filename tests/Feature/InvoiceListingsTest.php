@@ -66,7 +66,7 @@ class InvoiceListingsTest extends TestCase
             'type' => 'sales manager',
         ]);
         $this->assertTrue($accounts->can('view', $quote));
-        $this->assertFalse($accounts->can('update', $quote));
+        $this->assertTrue($accounts->can('update', $quote));
         $this->assertFalse($accounts->can('view', $otherQuote));
         $this->assertTrue($salesManager->can('view', $jobCard));
         $this->assertFalse($salesManager->can('view', $otherJobCard));

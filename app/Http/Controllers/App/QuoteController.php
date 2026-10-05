@@ -6,20 +6,26 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Quotes\QuoteIndexRequest;
 use App\Http\Requests\Quotes\StoreQuoteRequest;
 use App\Http\Requests\Quotes\UpdateQuoteRequest;
+use App\Integrations\DealerIntegrationSettings;
 use App\ListViews\ListViewManager;
 use App\Models\Apr;
 use App\Models\Cost;
+use App\Models\JobCard;
 use App\Models\Lead;
 use App\Models\Part;
+use App\Models\PartSale;
 use App\Models\Quote;
 use App\Models\QuoteTemplate;
+use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Quotes\Queries\QuoteIndexQuery;
+use App\Quotes\QuoteConversion;
 use App\Quotes\QuoteData;
 use App\Quotes\QuoteLineType;
 use App\Quotes\SaveQuote;
 use App\VatRates\VatRateType;
+use App\Vehicles\VehicleOptions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -44,6 +50,7 @@ final class QuoteController extends Controller
             'quotes' => $quotes,
             'filters' => [
                 'search' => $filters['search'] ?? '',
+                'type' => $filters['type'] ?? '',
                 'lead_id' => isset($filters['lead_id']) ? (int) $filters['lead_id'] : null,
                 'status' => $filters['status'] ?? '',
                 'date_from' => $filters['date_from'] ?? '',
@@ -93,6 +100,7 @@ final class QuoteController extends Controller
 
         return Inertia::render('App/Quotes/Show', [
             'quote' => QuoteData::forShow($quote),
+            'workflow' => $this->workflowData($quote),
             'actions' => [
                 'edit_url' => Gate::allows('update', $quote)
                     ? route('app.quotes.edit', $quote)
@@ -101,6 +109,7 @@ final class QuoteController extends Controller
                     ? route('app.quotes.documents.store', $quote)
                     : null,
                 'print_url' => route('app.quotes.print', $quote),
+                'copy_url' => Gate::allows('create', Quote::class) ? route('app.quotes.copy', $quote) : null,
             ],
         ]);
     }
@@ -206,8 +215,7 @@ final class QuoteController extends Controller
         ?Quote $quote = null,
         ?Lead $initialLead = null,
         ?Vehicle $initialVehicle = null,
-    ): Response
-    {
+    ): Response {
         $vatRate = VatType::query()
             ->forCurrentDealer()
             ->where('status', 'active')
@@ -248,7 +256,47 @@ final class QuoteController extends Controller
                     'delete_url' => route('app.quotes.templates.destroy', $template),
                 ]),
             'template_store_url' => route('app.quotes.templates.store'),
+            'motorcheck' => [
+                'enabled' => app(DealerIntegrationSettings::class)->motorcheckAvailable((int) auth()->user()->dealer_id),
+                'lookup_url' => route('app.vehicles.motorcheck-lookup'),
+            ],
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function workflowData(Quote $quote): array
+    {
+        $target = QuoteConversion::target($quote);
+        $route = match ($quote->converted_type) {
+            'sale' => 'app.vehicle-sales.show', 'job' => 'app.job-cards.show', 'parts' => 'app.part-sales.show', default => null,
+        };
+        $options = $quote->type === 'sales' && Gate::allows('create', Sale::class)
+            ? app(VehicleOptions::class)->forDealer((int) $quote->dealer_id) : [];
+        $customer = $quote->lead?->customer;
+
+        return [
+            'conversion' => $target ? ['type' => $quote->converted_type, 'id' => (int) $target->getKey(),
+                'url' => Gate::allows('view', $target) ? route($route, $target) : null] : null,
+            'convert_url' => ! $target ? route('app.quotes.convert', $quote) : null,
+            'contact_url' => Gate::allows('update', $quote) && $quote->lead?->status === 'open'
+                ? route('app.quotes.contact', $quote) : null,
+            'contact_matches_url' => route('app.quotes.contact-matches', $quote),
+            'contact' => $customer && (int) $customer->dealer_id === (int) $quote->dealer_id ? [
+                'id' => (int) $customer->getKey(), 'name' => trim($customer->name ?: "{$customer->first_name} {$customer->last_name}"),
+            ] : null,
+            'can_sale' => $quote->type === 'sales' && Gate::allows('create', Sale::class),
+            'can_job' => $quote->type === 'service' && Gate::allows('create', JobCard::class),
+            'can_parts' => $quote->type === 'service' && Gate::allows('create', PartSale::class),
+            'vehicles' => $quote->quoteLines->where('item_type', 'stock')->map(fn ($line): array => [
+                'id' => (int) $line->item_id, 'name' => $line->description,
+            ])->unique('id')->values()->all(),
+            'salespeople' => $options['salespeople'] ?? [],
+            'salesperson_id' => $quote->lead?->salesperson_id ?: auth()->id(),
+            'vat_types' => $options ? VatType::query()->forCurrentDealer()->where('status', 'active')
+                ->where('type', 'sales')->where('applies_to_vehicles', true)->get(['id', 'name', 'scheme']) : [],
+            'trade_in_vehicle_types' => $options['vehicle_types'] ?? [],
+            'trade_in_vat_types' => collect($options['vat_types'] ?? [])->where('scheme', 'margin')->values()->all(),
+        ];
     }
 
     /** @return array<string, mixed> */

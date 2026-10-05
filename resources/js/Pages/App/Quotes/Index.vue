@@ -9,6 +9,7 @@ import type { AppPageProps } from '../../../types/page';
 
 interface QuoteRow {
     id: number; document: string; document_date: string; lead: string; status: string; reference: string | null;
+    type: 'sales' | 'service';
     net_total: string; vat_total: string; gross_total: string; line_count: number; document_count: number;
     salesperson: string; custom_fields: Record<string, string | null>; url: string;
 }
@@ -18,7 +19,7 @@ interface PaginatedQuotes {
     links: PaginationLink[]; to: number | null; total: number;
 }
 interface Filters {
-    search: string; lead_id: number | null; status: string; date_from: string; date_to: string;
+    search: string; type: string; lead_id: number | null; status: string; date_from: string; date_to: string;
     sort: 'newest' | 'oldest' | 'lead' | 'gross_high' | 'gross_low'; per_page: number;
 }
 
@@ -38,7 +39,7 @@ const date = (value: string): string => new Intl.DateTimeFormat('en-IE', {
 }).format(new Date(`${value}T12:00:00Z`));
 const applyFilters = (): void => form.get('/app/quotes', { preserveState: true, preserveScroll: true, replace: true });
 const clearFilters = (): void => {
-    Object.assign(form, { search: '', lead_id: null, status: '', date_from: '', date_to: '', sort: 'newest', per_page: 25 });
+    Object.assign(form, { search: '', type: '', lead_id: null, status: '', date_from: '', date_to: '', sort: 'newest', per_page: 25 });
     applyFilters();
 };
 const paginationLabel = (label: string): string => label.replace('&laquo; Previous', 'Previous').replace('Next &raquo;', 'Next');
@@ -66,9 +67,10 @@ const quoteRow = (row: object): QuoteRow => row as QuoteRow;
 
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <ListViewSelector :config="list_view" />
-            <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 xl:grid-cols-[minmax(15rem,1fr)_11rem_10rem_10rem_11rem_8rem_auto]" @submit.prevent="applyFilters">
+            <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 xl:grid-cols-4" @submit.prevent="applyFilters">
                 <div class="relative"><label for="quote-search" class="sr-only">Search quotes</label><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input id="quote-search" v-model="form.search" type="search" placeholder="Quote, lead, vehicle or part" class="h2o-field block w-full pl-10"></div>
                 <select v-model="form.status" aria-label="Quote status" class="h2o-field w-full" @change="applyFilters"><option value="">All statuses</option><option value="draft">Draft</option><option value="issued">Imported / issued</option></select>
+                <select v-model="form.type" aria-label="Quote type" class="h2o-field w-full" @change="applyFilters"><option value="">All quote types</option><option value="sales">Sales</option><option value="service">Service</option></select>
                 <input v-model="form.date_from" type="date" aria-label="From date" class="h2o-field w-full" @change="applyFilters">
                 <input v-model="form.date_to" type="date" aria-label="To date" class="h2o-field w-full" @change="applyFilters">
                 <select v-model="form.sort" aria-label="Sort quotes" class="h2o-field w-full" @change="applyFilters"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="lead">Lead A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select>
@@ -77,7 +79,7 @@ const quoteRow = (row: object): QuoteRow => row as QuoteRow;
             </form>
 
             <ConfigurableListTable :columns="list_view.selected_columns" :rows="quotes.data" :row-label="(row) => quoteRow(row).document" :row-url="(row) => quoteRow(row).url">
-                <template #cell-document="{ row }"><Link :href="quoteRow(row).url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ quoteRow(row).document }}</Link></template>
+                <template #cell-document="{ row }"><Link :href="quoteRow(row).url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ quoteRow(row).document }}</Link><div class="text-xs text-slate-500">{{ quoteRow(row).type === 'service' ? 'Service' : 'Sales' }}</div></template>
                 <template #cell-document_date="{ row }">{{ date(quoteRow(row).document_date) }}</template>
                 <template #cell-status="{ row }"><span class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="quoteRow(row).status === 'draft' ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'">{{ quoteRow(row).status === 'draft' ? 'Draft' : 'Issued' }}</span></template>
                 <template #cell-net_total="{ row }">{{ money(quoteRow(row).net_total) }}</template>

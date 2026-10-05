@@ -15,6 +15,7 @@ final class QuoteIndexQuery
             ->forCurrentDealer()
             ->with('createdBy:id,name')
             ->withCount(['documents', 'quoteLines'])
+            ->when($filters['type'] ?? null, fn (Builder $query, string $type): Builder => $query->where('type', $type))
             ->when(
                 $filters['lead_id'] ?? null,
                 fn (Builder $query, int|string $leadId): Builder => $query->where('lead_id', $leadId),

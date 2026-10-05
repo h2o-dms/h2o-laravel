@@ -5,12 +5,17 @@ namespace App\Policies;
 use App\Models\FinancialDocument;
 use App\Models\Quote;
 use App\Models\User;
+use App\Quotes\QuoteConversion;
 
 final class QuotePolicy
 {
     private const ACCESS_LEVELS = [
         'sales executive',
         'sales manager',
+        'accounts',
+        'parts advisor',
+        'service advisor',
+        'service manager',
     ];
 
     public function viewAny(User $user): bool
@@ -31,6 +36,7 @@ final class QuotePolicy
 
     public function update(User $user, Quote $quote): bool
     {
-        return $this->viewAny($user) && $this->view($user, $quote);
+        return $this->viewAny($user) && $this->view($user, $quote)
+            && QuoteConversion::target($quote) === null;
     }
 }

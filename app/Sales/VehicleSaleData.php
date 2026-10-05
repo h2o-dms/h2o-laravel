@@ -60,6 +60,11 @@ final class VehicleSaleData
             'warranty_expiry' => $sale->extra?->warranty_expiry?->toDateString(),
             'payment_partner' => $sale->paymentPartner?->name,
             'finance_details' => $sale->finance_details ?? [],
+            'quote_deposit_requests' => collect($sale->extra?->deposit_payments ?? [])
+                ->filter(fn (mixed $deposit): bool => is_array($deposit) && ($deposit['source'] ?? null) === 'quote' && ! ($deposit['received'] ?? false))
+                ->values()->all(),
+            'quote_finance' => collect($sale->extra?->invoiced_method ?? [])
+                ->filter(fn (mixed $method): bool => is_array($method) && isset($method['apr']))->values()->all(),
             'trade_vehicle' => $sale->extra?->tradeVehicle ? [
                 'id' => (int) $sale->extra->tradeVehicle->getKey(),
                 'registration' => $sale->extra->tradeVehicle->registration,

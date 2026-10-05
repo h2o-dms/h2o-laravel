@@ -3,6 +3,8 @@ import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Download, FileText, Paperclip, Pencil, Printer, Trash2, Upload } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import QuoteWorkflowPanel from '../../../Components/QuoteWorkflowPanel.vue';
+import type { QuoteTradeIn, QuoteWorkflow } from '../../../types/quotes';
 import type { AppPageProps } from '../../../types/page';
 
 interface QuoteLine {
@@ -13,6 +15,7 @@ interface QuoteLine {
 interface QuoteDocument { id: number; category: string; name: string; mime: string | null; size: number | null; download_url: string; delete_url: string }
 interface Quote {
     id: number; document: string; document_date: string; lead: string; lead_id: number; lead_url: string;
+    type: 'sales' | 'service'; trade_in: QuoteTradeIn | null;
     lead_address: Record<string, string>; lead_email: string | null; lead_phone: string | null;
     status: string; reference: string | null; net_total: string; vat_total: string; gross_total: string;
     salesperson: string; note: string; currency_code: string; version: number;
@@ -22,7 +25,8 @@ interface Quote {
 
 const props = defineProps<{
     quote: Quote;
-    actions: { edit_url: string | null; document_upload_url: string | null; print_url: string };
+    workflow: QuoteWorkflow;
+    actions: { edit_url: string | null; document_upload_url: string | null; print_url: string; copy_url: string | null };
 }>();
 const page = usePage<AppPageProps>();
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -54,6 +58,7 @@ const uploadDocument = (): void => {
     <Head :title="quote.document" />
     <DealerLayout>
         <Link href="/app/quotes" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950"><ArrowLeft :size="17" /> Back to quotes</Link>
+        <div class="mt-3 flex items-center justify-between gap-3"><span class="text-xs font-bold uppercase text-h2o-700">{{ quote.type === 'service' ? 'Service quote' : 'Sales quote' }}</span><Link v-if="actions.copy_url" :href="actions.copy_url" method="post" as="button" class="h2o-button-secondary">Create new version</Link></div>
         <div class="mt-3 flex flex-wrap items-end justify-between gap-4">
             <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Sales / Quote</div><h1 class="text-2xl font-bold text-slate-950">{{ quote.document }}</h1><p class="mt-1 text-sm text-slate-500">For <Link :href="quote.lead_url" class="font-semibold text-h2o-800 hover:underline">{{ quote.lead }}</Link> · {{ date(quote.document_date) }}</p></div>
             <div class="flex flex-wrap gap-2"><a :href="actions.print_url" target="_blank" rel="noopener" class="h2o-button-secondary"><Printer :size="17" /> Print / PDF</a><Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary"><Pencil :size="17" /> Edit quote</Link></div>
@@ -74,6 +79,8 @@ const uploadDocument = (): void => {
             </div>
 
             <aside class="space-y-5">
+                <QuoteWorkflowPanel :workflow="workflow" :has-trade-in="Boolean(quote.trade_in)" />
+                <section v-if="quote.trade_in" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold text-slate-900">Trade-in</h2><div class="mt-3 text-sm font-bold">{{ quote.trade_in.reg }} · {{ quote.trade_in.make }} {{ quote.trade_in.model }}</div><p class="mt-1 text-sm text-slate-600">{{ quote.trade_in.derivative }} · {{ quote.trade_in.mileage || 0 }} {{ quote.trade_in.odometer_type || 'km' }}</p></section>
                 <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="font-bold text-slate-900">Lead snapshot</h2><Link :href="quote.lead_url" class="mt-3 block font-bold text-h2o-800 hover:underline">{{ quote.lead }}</Link><div v-if="address" class="mt-2 text-sm text-slate-600">{{ address }}</div><div v-if="quote.lead_email" class="mt-2 text-sm text-slate-600">{{ quote.lead_email }}</div><div v-if="quote.lead_phone" class="text-sm text-slate-600">{{ quote.lead_phone }}</div><dl class="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-xs"><dt class="text-slate-500">Salesperson</dt><dd class="text-right font-semibold text-slate-800">{{ quote.salesperson }}</dd><dt class="text-slate-500">Reference</dt><dd class="text-right font-semibold text-slate-800">{{ quote.reference || 'None' }}</dd><dt class="text-slate-500">Version</dt><dd class="text-right font-semibold text-slate-800">{{ quote.version }}</dd></dl></section>
 
                 <section class="rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><Paperclip :size="18" class="text-h2o-800" /><div><h2 class="font-bold text-slate-900">Documents</h2><p class="text-xs text-slate-500">Private quote attachments.</p></div></div><div class="divide-y divide-slate-100"><div v-for="document in quote.documents" :key="document.id" class="flex items-center gap-3 px-5 py-3"><FileText :size="18" class="shrink-0 text-slate-400" /><div class="min-w-0 flex-1"><div class="truncate text-sm font-semibold text-slate-800">{{ document.name }}</div><div class="text-xs text-slate-500">{{ categoryLabel(document.category) }}<template v-if="document.size"> · {{ fileSize(document.size) }}</template></div></div><a :href="document.download_url" class="grid size-9 place-items-center rounded-md text-h2o-800 hover:bg-h2o-50" title="Download document"><Download :size="17" /></a><Link v-if="actions.document_upload_url" :href="document.delete_url" method="delete" as="button" preserve-scroll class="grid size-9 place-items-center rounded-md text-red-600 hover:bg-red-50" title="Remove document"><Trash2 :size="17" /></Link></div><div v-if="!quote.documents.length" class="px-5 py-6 text-center text-sm text-slate-500">No documents attached.</div></div>

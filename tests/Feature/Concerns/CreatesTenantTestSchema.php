@@ -566,6 +566,10 @@ trait CreatesTenantTestSchema
 
         Schema::create('quotes', function (Blueprint $table): void {
             $table->id();
+            $table->string('type', 10)->default('sales');
+            $table->string('converted_type', 10)->nullable();
+            $table->integer('converted_id')->nullable();
+            $table->text('trade_in')->nullable();
             $table->unsignedBigInteger('number')->default(0);
             $table->unsignedInteger('version')->default(1);
             $table->string('status', 35)->default('draft');
