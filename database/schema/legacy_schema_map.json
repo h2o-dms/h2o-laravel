@@ -1062,7 +1062,11 @@
                 "quoteNote": "note",
                 "quoteAPR": "apr_id",
                 "quotePrintedAt": "printed_at",
-                "quoteEmailedAt": "sent_at"
+                "quoteEmailedAt": "sent_at",
+                "quoteType": "type",
+                "quoteConvertType": "converted_type",
+                "quoteConvertId": "converted_id",
+                "quoteTradeIn": "trade_in"
             },
             "auto_increment_column": "quoteId"
         },

@@ -20,6 +20,7 @@ class Quote extends LegacyModel
         return [
             'apr_id' => 'integer',
             'apr_periods_snapshot' => 'array',
+            'converted_id' => 'integer',
             'created_at' => 'datetime',
             'date' => 'datetime',
             'document_date' => 'date',
@@ -29,6 +30,7 @@ class Quote extends LegacyModel
             'number' => 'integer',
             'printed_at' => 'datetime',
             'sent_at' => 'datetime',
+            'trade_in' => 'array',
             'update_date' => 'datetime',
             'updated_at' => 'datetime',
             'vat_total' => 'decimal:2',

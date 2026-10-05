@@ -88,6 +88,10 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_quotes.quoteAPR' => 'apr_id',
         'sys_dealer_quotes.quoteEmailedAt' => 'sent_at',
         'sys_dealer_quotes.quotePrintedAt' => 'printed_at',
+        'sys_dealer_quotes.quoteType' => 'type',
+        'sys_dealer_quotes.quoteConvertType' => 'converted_type',
+        'sys_dealer_quotes.quoteConvertId' => 'converted_id',
+        'sys_dealer_quotes.quoteTradeIn' => 'trade_in',
         'sys_dealer_quotes_lines.lineLink' => 'item_id',
         'sys_dealer_quotes_lines.lineType' => 'item_type',
         'sys_dealer_reminders_users.reminderId' => 'reminder_id',
@@ -1110,6 +1114,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_dashboard_settings_to_dealers.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_system_conversations.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_vat_references_and_vehicle_images.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_legacy_quote_types_and_conversions.php');
 
         return $paths;
     }
