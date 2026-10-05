@@ -15,6 +15,7 @@ use App\Parts\DecimalQuantity;
 use App\Parts\Purchases\PartPurchaseData;
 use App\Parts\Purchases\PartPurchaseType;
 use App\Parts\Purchases\PostPartPurchase;
+use App\Parts\Purchases\PreviewPartPurchaseCsv;
 use App\Parts\Purchases\Queries\PartPurchaseIndexQuery;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -89,6 +90,14 @@ final class PartPurchaseController extends Controller
             ->with('status', $purchase->type === PartPurchaseType::CreditNote
                 ? 'Supplier credit note posted successfully.'
                 : 'Parts purchase invoice posted successfully.');
+    }
+
+    public function previewCsv(Request $request, PreviewPartPurchaseCsv $preview): JsonResponse
+    {
+        Gate::authorize('create', PartPurchase::class);
+        $request->validate(['file' => ['required', 'file', 'extensions:csv', 'max:2048']]);
+
+        return response()->json($preview->handle($request->file('file'), $request->user()));
     }
 
     public function show(int $partPurchase): Response
@@ -268,6 +277,7 @@ final class PartPurchaseController extends Controller
             'action' => route('app.part-purchases.store'),
             'supplier_matches_url' => route('app.part-purchases.supplier-matches'),
             'part_matches_url' => route('app.part-purchases.part-matches'),
+            'csv_preview_url' => route('app.part-purchases.csv-preview'),
             'vat_rates' => $vatRates !== [] ? $vatRates : ['23.00'],
         ]);
     }

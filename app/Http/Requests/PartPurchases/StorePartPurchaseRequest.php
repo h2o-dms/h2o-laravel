@@ -24,6 +24,14 @@ final class StorePartPurchaseRequest extends FormRequest
                     return $line;
                 }
 
+                if (is_array($line['new_part'] ?? null)) {
+                    foreach (['code', 'name'] as $field) {
+                        if (is_string($line['new_part'][$field] ?? null)) {
+                            $line['new_part'][$field] = trim($line['new_part'][$field]);
+                        }
+                    }
+                }
+
                 return [
                     ...$line,
                     'additional_description' => trim((string) ($line['additional_description'] ?? '')),
@@ -73,12 +81,19 @@ final class StorePartPurchaseRequest extends FormRequest
             'xero_tracking.*.option' => ['nullable', 'string', 'max:255'],
             'lines' => ['required', 'array', 'min:1', 'max:250'],
             'lines.*.part_id' => [
-                'required',
+                'required_without:lines.*.new_part',
+                'nullable',
                 'integer',
                 Rule::exists('parts', 'id')->where(fn ($query) => $query
                     ->where('dealer_id', $dealerId)
                     ->where('status', 'active')),
             ],
+            'lines.*.new_part' => ['nullable', 'prohibited_unless:type,invoice', 'array:code,name,retail_vat,service_vat'],
+            'lines.*.new_part.code' => ['required_with:lines.*.new_part', 'string', 'max:255'],
+            'lines.*.new_part.name' => ['required_with:lines.*.new_part', 'string', 'max:255'],
+            'lines.*.new_part.retail_vat' => ['required_with:lines.*.new_part', 'decimal:0,2', 'between:0,100'],
+            'lines.*.new_part.service_vat' => ['required_with:lines.*.new_part', 'decimal:0,2', 'between:0,100'],
+            'lines.*.retail_price' => ['required_with:lines.*.new_part', 'nullable', 'prohibited_unless:type,invoice', 'decimal:0,2', 'between:0,99999999.99'],
             'lines.*.qty' => ['required', 'decimal:0,3', 'min:0.001', 'max:999999999.999'],
             'lines.*.unit_cost_net' => ['required', 'decimal:0,2', 'min:0', 'max:999999999999.99'],
             'lines.*.vat_rate' => ['required', 'decimal:0,2', 'min:0', 'max:100'],

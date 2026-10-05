@@ -4,6 +4,8 @@ import { ArrowLeft, CirclePlus, PackageSearch, ReceiptText, Save, Search, Trash2
 import { computed, ref, watch } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
+import PartPurchaseCsvImport from '../../../Components/PartPurchaseCsvImport.vue';
+import type { ImportedPurchasePart, PurchaseCsvLine } from '../../../types/partPurchaseCsv';
 
 interface SupplierMatch { id: number; name: string; email: string | null; phone: string | null }
 interface PartMatch { id: number; code: string; name: string; stock: string; cost_price: string; bin_number: string | null }
@@ -18,6 +20,8 @@ interface PurchaseLine {
     vat_rate: string;
     additional_description: string;
     credited_purchase_line_id: number | null;
+    new_part?: ImportedPurchasePart | null;
+    retail_price?: string | null;
 }
 interface Prefill {
     credited_purchase_id: number;
@@ -45,6 +49,7 @@ const props = defineProps<{
     supplier_matches_url: string;
     part_matches_url: string;
     vat_rates: string[];
+    csv_preview_url: string;
 }>();
 
 const page = usePage<AppPageProps>();
@@ -127,6 +132,8 @@ const queuePartSearch = (line: PurchaseLine): void => {
     line.part_id = null;
     line.part_name = '';
     line.additional_description = '';
+    line.new_part = null;
+    line.retail_price = null;
     const existingTimer = partTimers.get(line.key);
     if (existingTimer) clearTimeout(existingTimer);
     if (line.part_code.trim().length < 2) { partResults.value[line.key] = []; return; }
@@ -150,6 +157,11 @@ const choosePart = (line: PurchaseLine, part: PartMatch): void => {
 };
 
 const addLine = (): void => { form.lines.push(blankLine()); };
+const emptyInitialLine = computed(() => form.lines.length === 1 && !form.lines[0]?.part_id && !form.lines[0]?.new_part && !form.lines[0]?.part_code && !form.lines[0]?.additional_description);
+const applyCsv = (lines: PurchaseCsvLine[]): void => {
+    if (emptyInitialLine.value) form.lines = [];
+    form.lines.push(...lines.map((line) => makeLine({ ...line, max_qty: null, credited_purchase_line_id: null })));
+};
 const removeLine = (index: number): void => {
     if (form.lines.length === 1) return;
     const [line] = form.lines.splice(index, 1);
@@ -200,13 +212,17 @@ const submit = (): void => { form.post(props.action); };
                 </div>
             </section>
 
+            <PartPurchaseCsvImport v-if="form.type === 'invoice'" :url="csv_preview_url" :disabled="form.processing" :line-count="emptyInitialLine ? 0 : form.lines.length" @apply="applyCsv" />
+
             <section class="mt-5 overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6"><div class="flex items-center gap-3"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><PackageSearch :size="19" /></div><div><h2 class="font-bold text-slate-900">Parts</h2><p class="text-xs text-slate-500">Only active parts can be posted to stock.</p></div></div><a href="/app/parts/create" target="_blank" rel="noopener" class="h2o-button-secondary"><CirclePlus :size="17" /> New part</a></div>
                 <div class="space-y-4 p-4 sm:p-6">
                     <div v-for="(line, index) in form.lines" :key="line.key" class="relative grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 lg:grid-cols-[minmax(12rem,1.1fr)_minmax(12rem,1.5fr)_7rem_9rem_7rem_9rem_2.5rem]">
                         <div class="relative">
                             <label :for="`part-code-${line.key}`" class="h2o-label">Part code</label>
-                            <input :id="`part-code-${line.key}`" v-model="line.part_code" type="text" autocomplete="off" required :disabled="Boolean(line.credited_purchase_line_id)" placeholder="Search code" class="h2o-field mt-1 w-full uppercase disabled:bg-slate-100" @input="queuePartSearch(line)">
+                            <input :id="`part-code-${line.key}`" v-model="line.part_code" type="text" autocomplete="off" required :readonly="Boolean(line.new_part)" :disabled="Boolean(line.credited_purchase_line_id)" placeholder="Search code" class="h2o-field mt-1 w-full uppercase disabled:bg-slate-100" @input="queuePartSearch(line)">
+                            <span v-if="line.new_part" class="mt-1 block text-xs text-h2o-700">New part — created on posting</span>
+                            <div v-if="line.retail_price != null" class="mt-2 text-xs text-slate-600">Catalogue retail price: {{ money(Number(line.retail_price)) }} ex VAT.<template v-if="line.new_part"> Retail VAT {{ line.new_part.retail_vat }}% · Service VAT {{ line.new_part.service_vat }}%.</template></div>
                             <div v-if="partResults[line.key]?.length" class="absolute z-20 mt-1 max-h-56 w-80 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="part in partResults[line.key]" :key="part.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="choosePart(line, part)"><span class="block text-sm font-bold text-slate-800">{{ part.code }} · {{ part.name }}</span><span class="block text-xs text-slate-500">Stock {{ part.stock }} · Cost {{ money(Number(part.cost_price)) }}<template v-if="part.bin_number"> · Bin {{ part.bin_number }}</template></span></button></div>
                             <span v-if="error(`lines.${index}.part_id`)" class="h2o-error">{{ error(`lines.${index}.part_id`) }}</span>
                         </div>
@@ -220,6 +236,7 @@ const submit = (): void => { form.post(props.action); };
                     <datalist id="purchase-vat-rates"><option v-for="rate in vat_rates" :key="rate" :value="rate" /></datalist>
                     <button type="button" class="h2o-button-secondary" @click="addLine"><CirclePlus :size="17" /> Add line</button>
                     <div v-if="form.errors.lines" class="h2o-error">{{ form.errors.lines }}</div>
+                    <div v-for="(detail, path) in form.errors" :key="path" class="h2o-error"><template v-if="String(path).includes('new_part') || String(path).includes('retail_price')">{{ detail }}</template></div>
                 </div>
                 <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4 sm:px-6"><dl class="grid w-full max-w-sm grid-cols-2 gap-x-6 gap-y-2 text-sm"><dt class="text-slate-500">Subtotal</dt><dd class="text-right font-semibold text-slate-800">{{ money(netTotal) }}</dd><dt class="text-slate-500">VAT</dt><dd class="text-right font-semibold text-slate-800">{{ money(vatTotal) }}</dd><dt class="border-t border-slate-300 pt-2 font-bold text-slate-900">Total</dt><dd class="border-t border-slate-300 pt-2 text-right text-lg font-bold text-slate-950">{{ money(grossTotal) }}</dd></dl></div>
             </section>

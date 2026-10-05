@@ -280,6 +280,27 @@ trait CreatesTenantTestSchema
             $table->string('name')->nullable();
         });
 
+        Schema::create('contact_deposits', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('contact_id');
+            $table->foreignId('user_id');
+            $table->string('user_name', 100)->nullable();
+            $table->decimal('amount', 10, 2)->default(0);
+            $table->string('note', 50)->nullable();
+            $table->string('cost_code', 50);
+            $table->string('bank_code', 50)->nullable();
+            $table->string('bank_name')->nullable();
+            $table->string('xero_id', 100)->nullable();
+            $table->string('xero_invoice_number', 100)->nullable();
+            $table->string('xero_status', 30)->default('not_sent');
+            $table->string('status', 30)->default('active');
+            $table->dateTime('created')->useCurrent();
+            $table->dateTime('sent')->nullable();
+            $table->uuid('request_uuid')->nullable();
+            $table->unique(['dealer_id', 'request_uuid']);
+        });
+
         Schema::create('leads', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('customer_id')->nullable();

@@ -57,3 +57,43 @@ O banco `cinch_legacy` disponível no Docker ainda contém o snapshot anterior a
 3. Validar visualmente os novos formulários com uma sessão autenticada no ambiente local.
 
 Esta análise passa a usar `e0fbaa7b` como baseline para a próxima comparação do legado.
+
+## Primeira entrega das funcionalidades pendentes — 2026-10-05
+
+### Depósitos de contatos
+
+- A consulta do contato agora oferece **Deposit receipts**: registro do valor recebido, nota, código contábil e conta bancária; histórico paginado com total, operador, data e referência/status do Xero.
+- Regras conferidas em `plugins/dealer/ajax/contact-deposits/save.php`, `side.php` e `xero.php` do legado. O código contábil padrão vem de `intXeroContactDepositsCode` do dealer.
+- O recebimento exige contato ativo, valor positivo com até duas casas decimais e permissão de acesso a contatos. Dealer, operador, data e status são definidos no servidor.
+- Reenvios com o mesmo UUID e conteúdo retornam o recibo original; alteração do conteúdo com o mesmo UUID é rejeitada. Lock do dealer e índice único impedem duplicação concorrente.
+- A migration `2026_10_05_010000_prepare_contact_deposit_receipts` foi aplicada no MySQL local: nota ampliada para 50 caracteres e UUID opcional para preservar registros importados. O rollback preserva o tamanho da nota.
+- Estes registros permanecem separados dos saldos das invoices e dos depósitos solicitados em quotes. A sincronização/envio ao Xero e a alocação de recebimentos a invoices ainda não foram implementados.
+
+### Importação CSV de parts purchases
+
+- Em **Parts purchases → Buy parts**, o operador pode selecionar um CSV, revisar a prévia e adicionar suas linhas à invoice antes de postar.
+- Formato compatível com o legado: `Part number,Description,Quantity,Unit price,Extended price`. **Unit price é o preço de venda ex VAT**; o custo unitário da compra é `Extended price / Quantity`.
+- Suporte a descrições entre aspas, vírgulas/quebras de linha dentro da descrição, separador vírgula ou ponto e vírgula, BOM UTF-8 e texto Windows-1252. Limites: 2 MB e 250 linhas por compra.
+- A prévia não altera o banco. Erros por linha, códigos ativos ambíguos e preços diferentes para o mesmo código impedem aplicação pela interface. Diferenças decorrentes do arredondamento do custo para centavos ficam visíveis.
+- VAT da compra e VAT retail/service de novas peças são revisáveis na prévia. As taxas padrão usam os presets do dealer; os fallbacks seguem o legado: 23% retail e 13,5% service.
+- Novas peças, alterações do preço de catálogo, documento financeiro, sequência e movimentos de estoque são gravados na transação da compra. Falhas desfazem o conjunto. Uma peça criada entre a prévia e a postagem é reutilizada pelo código do mesmo dealer.
+- Credit notes continuam vinculadas à invoice de origem e não aceitam criação de peças nem atualização do preço de catálogo.
+- Respostas de erro para requisições que solicitam JSON agora respeitam `expectsJson()`, permitindo exibir erros de upload/validação na prévia.
+
+### Validação desta entrega
+
+- 14 testes novos, 185 assertions: recebimento, reenvio, dados inválidos, contato arquivado, paginação/total, dados históricos do Xero, isolamento por dealer, CSV, arredondamento, permissões e rollback.
+- Suíte PHP completa: **338 testes e 3.255 assertions passaram**, em SQLite em memória.
+- `npm run typecheck`, `npm run build`, Pint (18 arquivos PHP) e `git diff --check` passaram.
+- MySQL local: confirmados `note varchar(50)`, `request_uuid char(36)` e índice único `contact_deposit_receipt_request`. Login HTTP respondeu 200. Não foi feita importação do snapshot nem postagem de documentos de teste no banco local.
+- A interface autenticada ainda precisa da validação visual com uma sessão de operador.
+
+### Próximas funcionalidades do legado
+
+1. Xero transacional: recibos de depósitos, invoices, credit notes e pagamentos, com reenvio seguro, estados de sincronização e tratamento de erros.
+2. Stock Check: conferência de estoque financiado pelo CSV de chassis do lender.
+3. Merge de contatos, incluindo preservação e transferência dos vínculos e dos depósitos.
+4. Documentos VRT17 e windscreen, e fluxo de assinatura DocuSign.
+5. Cobrança e gestão de planos/cartões pelo Stripe.
+
+A reconciliação com snapshot recente e a comparação visual com o legado continuam necessárias antes da troca de sistema.

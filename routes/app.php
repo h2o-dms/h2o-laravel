@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationCont
 use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\AutomationController;
 use App\Http\Controllers\App\ContactController;
+use App\Http\Controllers\App\ContactDepositController;
 use App\Http\Controllers\App\ConversationAttachmentController;
 use App\Http\Controllers\App\ConversationController;
 use App\Http\Controllers\App\ConversationMessageController;
@@ -186,6 +187,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->middleware('throttle:5,1')->whereNumber('sale')->name('vehicle-sales.simi.email');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
+    Route::post('/contacts/{contact}/deposits', [ContactDepositController::class, 'store'])
+        ->whereNumber('contact')->name('contacts.deposits.store');
     Route::post('/contacts', [ContactController::class, 'store'])->name('contacts.store');
     Route::get('/contacts/{contact}/edit', [ContactController::class, 'edit'])
         ->whereNumber('contact')
@@ -350,6 +353,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->name('part-purchases.index');
     Route::get('/parts/purchases/create', [PartPurchaseController::class, 'create'])
         ->name('part-purchases.create');
+    Route::post('/parts/purchases/csv-preview', [PartPurchaseController::class, 'previewCsv'])
+        ->name('part-purchases.csv-preview');
     Route::get('/parts/purchases/supplier-matches', [PartPurchaseController::class, 'supplierMatches'])
         ->name('part-purchases.supplier-matches');
     Route::get('/parts/purchases/part-matches', [PartPurchaseController::class, 'partMatches'])

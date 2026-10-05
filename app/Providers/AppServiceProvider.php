@@ -10,6 +10,7 @@ use App\Models\AppliedCost;
 use App\Models\Automation;
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\ContactDeposit;
 use App\Models\Conversation;
 use App\Models\Cost;
 use App\Models\CustomField;
@@ -39,6 +40,7 @@ use App\Models\VehicleType;
 use App\Policies\AppliedCostPolicy;
 use App\Policies\AutomationPolicy;
 use App\Policies\CategoryPolicy;
+use App\Policies\ContactDepositPolicy;
 use App\Policies\ContactPolicy;
 use App\Policies\ConversationPolicy;
 use App\Policies\CostPolicy;
@@ -98,6 +100,7 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Gate::policy(Contact::class, ContactPolicy::class);
+        Gate::policy(ContactDeposit::class, ContactDepositPolicy::class);
         Gate::policy(Automation::class, AutomationPolicy::class);
         Gate::policy(Conversation::class, ConversationPolicy::class);
         Gate::policy(Cost::class, CostPolicy::class);

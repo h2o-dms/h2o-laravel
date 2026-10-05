@@ -4,6 +4,7 @@ import { Archive, ArchiveRestore, ArrowLeft, BriefcaseBusiness, CalendarDays, Ch
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
+import ContactDeposits from '../../../Components/ContactDeposits.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -31,6 +32,7 @@ interface ContactDetails {
 }
 
 interface ContactActions {
+    deposit_url: string | null;
     edit_url: string | null;
     archive_url: string | null;
     restore_url: string | null;
@@ -39,6 +41,9 @@ interface ContactActions {
 const props = defineProps<{
     contact: ContactDetails;
     actions: ContactActions;
+    deposits: InstanceType<typeof ContactDeposits>['$props']['deposits'];
+    deposit_total: string;
+    deposit_defaults: { cost_code: string; request_uuid: string };
 }>();
 const page = usePage<AppPageProps>();
 const statusForm = useForm({});
@@ -300,6 +305,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
         </div>
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
+        <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 
         <ConfirmDialog
             :open="statusAction !== null"

@@ -30,6 +30,7 @@ final class PostPartPurchase
         private PartInventoryLedger $inventory,
         private DealerDocumentNumber $numbers,
         private FinancialDocumentRegistrar $documents,
+        private ResolveImportedPurchaseParts $importedParts,
     ) {}
 
     /**
@@ -41,7 +42,9 @@ final class PostPartPurchase
      *     credited_purchase_id?:int|null,
      *     xero_tracking?:array<int, mixed>,
      *     lines:array<int, array{
-     *         part_id:int,
+     *         part_id?:int|null,
+     *         new_part?:array{code:string,name:string,retail_vat:string,service_vat:string}|null,
+     *         retail_price?:string|null,
      *         qty:string,
      *         unit_cost_net:string,
      *         vat_rate:string,
@@ -56,6 +59,7 @@ final class PostPartPurchase
             $dealerId = (int) $actor->dealer_id;
             $type = PartPurchaseType::from($data['type']);
             $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            $data['lines'] = $this->importedParts->handle($data['lines'], $type, $actor);
             $family = $type === PartPurchaseType::CreditNote
                 ? FinancialDocumentFamily::SupplierCreditNote
                 : FinancialDocumentFamily::SupplierInvoice;

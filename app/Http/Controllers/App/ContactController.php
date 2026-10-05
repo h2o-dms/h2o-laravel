@@ -12,9 +12,12 @@ use App\Http\Requests\Contacts\StoreContactRequest;
 use App\Http\Requests\Contacts\UpdateContactRequest;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
+use App\Models\ContactDeposit;
+use App\Models\Integration;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -78,9 +81,26 @@ class ContactController extends Controller
 
         Gate::authorize('view', $contact);
 
+        $depositQuery = $contact->contactDeposits()->forDealer((int) $contact->dealer_id)->where('status', '!=', 'deleted');
+        $depositTotal = (clone $depositQuery)->sum('amount');
+        $deposits = $depositQuery->orderByDesc('created')->orderByDesc('id')->paginate(10, ['*'], 'deposits_page');
+        $deposits->through(fn (ContactDeposit $deposit): array => [
+            'id' => (int) $deposit->getKey(), 'amount' => $deposit->amount, 'note' => $deposit->note,
+            'cost_code' => $deposit->cost_code, 'bank_code' => $deposit->bank_code, 'bank_name' => $deposit->bank_name,
+            'user_name' => $deposit->user_name, 'created' => $deposit->created?->toIso8601String(),
+            'xero_status' => $deposit->xero_status, 'xero_reference' => $deposit->xero_invoice_number ?: $deposit->xero_id,
+            'sent' => $deposit->sent?->toIso8601String(),
+        ]);
+
         return Inertia::render('App/Contacts/Show', [
             'contact' => ContactData::forShow($contact),
+            'deposits' => $deposits,
+            'deposit_total' => (string) $depositTotal,
+            'deposit_defaults' => ['cost_code' => (string) (Integration::query()->forDealer((int) $contact->dealer_id)
+                ->where('name', 'intXeroContactDepositsCode')->value('value') ?? ''), 'request_uuid' => (string) Str::uuid()],
             'actions' => [
+                'deposit_url' => Gate::allows('create', ContactDeposit::class) && in_array($contact->status, ['active', 'contact'], true)
+                    ? route('app.contacts.deposits.store', $contact) : null,
                 'edit_url' => Gate::allows('update', $contact)
                     ? route('app.contacts.edit', $contact)
                     : null,
