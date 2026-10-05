@@ -1,0 +1,308 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Integrations\DealerIntegrationSettings;
+use App\Models\Contact;
+use App\Models\ContactDeposit;
+use App\Models\Dealer;
+use App\Models\FinancialDocument;
+use App\Models\Integration;
+use App\Models\User;
+use App\Models\XeroSync;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Factory;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\Feature\Concerns\CreatesTenantTestSchema;
+use Tests\TestCase;
+
+class XeroTransactionalSyncTest extends TestCase
+{
+    use CreatesTenantTestSchema;
+
+    private const REMOTE = '11111111-1111-4111-8111-111111111111';
+
+    private const CONTACT = '22222222-2222-4222-8222-222222222222';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->createTenantTestSchema();
+        config(['services.xero.client_id' => 'test-client', 'services.xero.client_secret' => 'test-secret']);
+        Http::preventStrayRequests();
+    }
+
+    public function test_deposit_exports_an_overpayment_and_repeat_clicks_do_not_send_again(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $this->fake();
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'synced');
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertOk();
+        Http::assertSentCount(2); // OAuth refresh and one accounting POST.
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/BankTransactions')
+            && $request['BankTransactions'][0]['Type'] === 'RECEIVE-OVERPAYMENT' && $request['BankTransactions'][0]['BankAccount']['Code'] === '090'
+            && $request['BankTransactions'][0]['LineItems'][0]['TaxType'] === 'NONE' && $request->hasHeader('Idempotency-Key'));
+        self::assertSame('sent', $deposit->refresh()->xero_status);
+        self::assertSame(self::REMOTE, $deposit->xero_id);
+        self::assertSame('250.00', $deposit->amount);
+        $this->assertDatabaseCount('xero_sync_attempts', 1);
+        $connection = app(DealerIntegrationSettings::class)->xeroConnection($dealer->id);
+        self::assertSame('rotated-token', $connection['refresh_token']);
+        self::assertStringStartsWith('encrypted:', Integration::query()->forDealer($dealer->id)->where('name', 'intXeroRefreshToken')->value('value'));
+    }
+
+    public function test_sales_purchase_invoices_and_both_credit_directions_use_snapshot_totals(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $this->fake();
+        foreach ([['receivable', 'invoice', 'ACCREC'], ['payable', 'invoice', 'ACCPAY'], ['receivable', 'credit_note', 'ACCRECCREDIT'], ['payable', 'credit_note', 'ACCPAYCREDIT']] as [$direction, $type, $remoteType]) {
+            $document = $this->document($dealer, $contact, $direction, $type);
+            $line = $document->lines()->sole();
+            $this->actingAs($user)->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])
+                ->assertOk()->assertJsonPath('status', 'synced');
+            $sync = XeroSync::query()->where('entity_type', 'document')->where('entity_id', $document->id)->sole();
+            self::assertSame($remoteType, $sync->payload[$sync->endpoint][0]['Type']);
+            self::assertSame(90, (int) $sync->payload[$sync->endpoint][0]['LineItems'][0]['UnitAmount']);
+            self::assertSame('90.00', $document->refresh()->net_total);
+            self::assertSame('20.70', $document->vat_total);
+            self::assertSame('110.70', $document->gross_total);
+            self::assertSame('synced', $document->xero_sync_status);
+        }
+    }
+
+    public function test_uncertain_result_retries_the_exact_saved_payload_and_key_within_the_window(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $fail = true;
+        $keys = $payloads = [];
+        $this->fake(function (Request $request) use (&$fail, &$keys, &$payloads) {
+            $keys[] = $request->header('Idempotency-Key')[0];
+            $payloads[] = $request->data();
+            if ($fail) {
+                throw new ConnectionException('Simulated timeout.');
+            }
+
+            return $this->success($request);
+        });
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'unknown');
+        $deposit->update(['note' => 'Changed after uncertain export']);
+        $fail = false;
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'synced');
+        self::assertSame($keys[0], $keys[1]);
+        self::assertSame($payloads[0], $payloads[1]);
+        $this->assertDatabaseCount('xero_sync_attempts', 2);
+    }
+
+    public function test_expired_uncertain_export_is_blocked_and_can_be_verified_by_remote_id(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $this->fake(fn () => throw new ConnectionException('Simulated timeout.'));
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk();
+        $sync = XeroSync::query()->sole();
+        $sync->update(['first_sent_at' => now()->subMinutes(7)]);
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertUnprocessable()->assertJsonValidationErrors('xero');
+        $record = $this->remoteRecord($sync->payload['BankTransactions'][0], 'BankTransactions');
+        $this->fake(null, $record);
+        $this->postJson(route('app.xero.inspect', $sync->id), ['remote_id' => self::REMOTE])->assertOk()->assertJsonPath('status', 'synced');
+        self::assertSame('sent', $deposit->refresh()->xero_status);
+    }
+
+    public function test_definitive_validation_error_allows_correction_with_a_new_request_key(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $reject = true;
+        $keys = [];
+        $this->fake(function (Request $request) use (&$reject, &$keys) {
+            $keys[] = $request->header('Idempotency-Key')[0];
+
+            return $reject ? Http::response(['Elements' => [['ValidationErrors' => [['Message' => 'Bank account is invalid.']]]]], 400) : $this->success($request);
+        });
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'failed');
+        $deposit->update(['bank_code' => '091']);
+        $reject = false;
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'synced');
+        self::assertNotSame($keys[0], $keys[1]);
+        $this->assertDatabaseCount('xero_sync_attempts', 2);
+    }
+
+    public function test_wrong_remote_totals_or_contact_are_never_marked_synced(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $this->fake(function (Request $request) {
+            $record = $this->remoteRecord($request['BankTransactions'][0], 'BankTransactions');
+            $record['Total'] = 1;
+
+            return Http::response(['BankTransactions' => [$record]]);
+        });
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'unknown');
+        self::assertNull($deposit->refresh()->xero_id);
+        $sync = XeroSync::query()->sole();
+        $wrong = $this->remoteRecord($sync->payload['BankTransactions'][0], 'BankTransactions');
+        $wrong['Contact']['ContactID'] = (string) Str::uuid();
+        $this->fake(null, $wrong);
+        $this->postJson(route('app.xero.inspect', $sync->id), ['remote_id' => self::REMOTE])->assertUnprocessable();
+        self::assertSame('unknown', $sync->refresh()->status);
+    }
+
+    public function test_refresh_reads_payments_without_changing_the_posted_financial_snapshot(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $document = $this->document($dealer, $contact);
+        $line = $document->lines()->sole();
+        $this->fake();
+        $this->actingAs($user)->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])->assertOk();
+        $sync = XeroSync::query()->sole();
+        $record = $this->remoteRecord($sync->payload['Invoices'][0], 'Invoices');
+        $record['AmountPaid'] = 50;
+        $record['AmountDue'] = 60.70;
+        $record['Payments'] = [['PaymentID' => (string) Str::uuid(), 'Amount' => 50, 'Reference' => 'Bank transfer']];
+        $this->fake(null, $record);
+        $this->postJson(route('app.xero.inspect', $sync->id))->assertOk()->assertJsonPath('remote_state.AmountPaid', 50)->assertJsonCount(1, 'remote_state.Payments');
+        self::assertSame('110.70', $document->refresh()->gross_total);
+    }
+
+    public function test_invalid_snapshot_tax_and_unlinked_contacts_do_not_create_exports(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $this->fake();
+        $document = $this->document($dealer, $contact);
+        $line = $document->lines()->sole();
+        $this->actingAs($user)->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'NONE']]])->assertUnprocessable();
+        $document->update(['gross_total' => '999.00']);
+        $this->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])->assertUnprocessable();
+        $contact->update(['xero_id' => null]);
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertUnprocessable();
+        $this->assertDatabaseCount('xero_syncs', 0);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), 'api.xero.com'));
+    }
+
+    public function test_inactive_connection_and_changed_tenant_cannot_send_the_saved_export(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $deposit = $this->deposit($dealer, $user, $contact);
+        $this->fake(fn () => throw new ConnectionException('Timeout'));
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk();
+        app(DealerIntegrationSettings::class)->disconnectXero($dealer->id);
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertUnprocessable();
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, (string) Str::uuid(), 'new-token');
+        $this->postJson($this->sendUrl('deposit', $deposit->id))->assertUnprocessable();
+        self::assertNull($deposit->refresh()->xero_id);
+    }
+
+    public function test_contact_links_are_verified_in_the_dealers_xero_organisation(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $this->fake();
+        $this->actingAs($user)->getJson(route('app.xero.contacts', ['search' => 'Customer']))->assertOk()->assertJsonPath('contacts.0.id', self::CONTACT);
+        $this->postJson(route('app.contacts.xero-link', $contact), ['xero_id' => self::CONTACT])->assertOk();
+        $this->postJson(route('app.contacts.xero-link', $contact), ['xero_id' => (string) Str::uuid()])->assertUnprocessable();
+        self::assertSame(self::CONTACT, $contact->refresh()->xero_id);
+        $foreign = Contact::factory()->forDealer(Dealer::factory()->create())->create();
+        $this->postJson(route('app.contacts.xero-link', $foreign), ['xero_id' => self::CONTACT])->assertNotFound();
+    }
+
+    public function test_non_admin_and_foreign_sources_are_rejected_before_accounting_requests(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $foreignDealer = Dealer::factory()->create();
+        $foreign = $this->deposit($foreignDealer, $user, Contact::factory()->forDealer($foreignDealer)->create());
+        $this->fake();
+        $this->actingAs($user)->postJson($this->sendUrl('deposit', $foreign->id))->assertNotFound();
+        $accounts = User::factory()->forDealer($dealer)->create(['type' => 'accounts', 'permissions' => 'accounts']);
+        $this->actingAs($accounts)->postJson($this->sendUrl('deposit', $foreign->id))->assertForbidden();
+        $this->get(route('app.xero.index'))->assertForbidden();
+        $this->getJson(route('app.xero.catalogue'))->assertForbidden();
+        Http::assertNothingSent();
+    }
+
+    private function context(): array
+    {
+        $dealer = Dealer::factory()->create();
+        $user = User::factory()->forDealer($dealer)->create(['type' => 'administrator', 'permissions' => 'administrator']);
+        $contact = Contact::factory()->forDealer($dealer)->create(['xero_id' => self::CONTACT]);
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, '33333333-3333-4333-8333-333333333333', 'refresh-token');
+
+        return [$dealer, $user, $contact];
+    }
+
+    private function deposit(Dealer $dealer, User $user, Contact $contact): ContactDeposit
+    {
+        return ContactDeposit::query()->create(['dealer_id' => $dealer->id, 'contact_id' => $contact->id, 'user_id' => $user->id,
+            'user_name' => $user->name, 'amount' => '250.00', 'cost_code' => '820', 'bank_code' => '090', 'note' => 'Deposit', 'created' => now()]);
+    }
+
+    private function document(Dealer $dealer, Contact $contact, string $direction = 'receivable', string $type = 'invoice'): FinancialDocument
+    {
+        $number = FinancialDocument::query()->count() + 1;
+        $document = FinancialDocument::query()->create(['dealer_id' => $dealer->id, 'family' => $type === 'credit_note' ? 'credit_note' : 'invoice',
+            'direction' => $direction, 'document_type' => $type, 'number' => $number, 'document_date' => '2026-10-05', 'counterparty_id' => $contact->id,
+            'counterparty_name_snapshot' => 'Customer', 'net_total' => '90.00', 'vat_total' => '20.70', 'gross_total' => '110.70',
+            'source_type' => 'part_sale', 'source_id' => $number]);
+        $document->lines()->create(['source_line_type' => 'test', 'source_line_id' => $number, 'description_snapshot' => 'Filter',
+            'quantity' => '2.000', 'unit_amount_net' => '50.00', 'discount_amount' => '10.00', 'vat_rate' => '23.00',
+            'net_amount' => '90.00', 'vat_amount' => '20.70', 'gross_amount' => '110.70']);
+
+        return $document;
+    }
+
+    private function sendUrl(string $type, int $id): string
+    {
+        return route('app.xero.send', ['type' => $type, 'id' => $id]);
+    }
+
+    private function fake(?callable $post = null, ?array $remote = null): void
+    {
+        Http::swap(new Factory);
+        Http::preventStrayRequests();
+        Http::fake(function (Request $request) use ($post, $remote) {
+            if (str_contains($request->url(), '/connect/token')) {
+                return Http::response(['access_token' => 'access-token', 'refresh_token' => 'rotated-token', 'expires_in' => 1800]);
+            }
+            if (str_contains($request->url(), '/Accounts')) {
+                return Http::response(['Accounts' => [['Code' => '200', 'Name' => 'Sales', 'AccountID' => self::REMOTE, 'Status' => 'ACTIVE']]]);
+            }
+            if (str_contains($request->url(), '/TaxRates')) {
+                return Http::response(['TaxRates' => [['TaxType' => 'OUTPUT23', 'Name' => 'VAT 23%', 'Status' => 'ACTIVE', 'EffectiveRate' => 23], ['TaxType' => 'NONE', 'Name' => 'Exempt', 'Status' => 'ACTIVE', 'EffectiveRate' => 0]]]);
+            }
+            if (str_contains($request->url(), '/Contacts')) {
+                return Http::response(['Contacts' => [['ContactID' => self::CONTACT, 'Name' => 'Customer', 'ContactStatus' => 'ACTIVE']]]);
+            }
+            if ($request->method() === 'GET' && $remote) {
+                $endpoint = str_contains($request->url(), '/BankTransactions') ? 'BankTransactions' : (str_contains($request->url(), '/CreditNotes') ? 'CreditNotes' : 'Invoices');
+
+                return Http::response([$endpoint => [$remote]]);
+            }
+
+            return $post ? $post($request) : $this->success($request);
+        });
+    }
+
+    private function success(Request $request)
+    {
+        $endpoint = array_key_first($request->data());
+
+        return Http::response([$endpoint => [$this->remoteRecord($request[$endpoint][0], $endpoint)]]);
+    }
+
+    private function remoteRecord(array $payload, string $endpoint): array
+    {
+        $net = $tax = 0;
+        foreach ($payload['LineItems'] as $line) {
+            $net += $line['UnitAmount'];
+            $tax += $line['TaxAmount'] ?? 0;
+        }
+        $idField = match ($endpoint) {
+            'BankTransactions' => 'BankTransactionID', 'CreditNotes' => 'CreditNoteID', default => 'InvoiceID'
+        };
+
+        return [...$payload, $idField => self::REMOTE, 'Total' => round($net + $tax, 2), 'TotalTax' => round($tax, 2), 'Status' => 'AUTHORISED'];
+    }
+}

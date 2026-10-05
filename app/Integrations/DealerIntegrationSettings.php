@@ -3,10 +3,12 @@
 namespace App\Integrations;
 
 use App\Leads\InboundEmail\ImapAccount;
+use App\Models\Dealer;
 use App\Models\Integration;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class DealerIntegrationSettings
 {
@@ -240,6 +242,7 @@ class DealerIntegrationSettings
     public function disconnectXero(int $dealerId): void
     {
         DB::transaction(function () use ($dealerId): void {
+            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $this->set($dealerId, self::XERO_KEYS['status'], 'inactive');
             $this->set($dealerId, self::XERO_KEYS['tenant'], null);
             $this->set($dealerId, self::XERO_KEYS['refresh_token'], null);
@@ -281,6 +284,7 @@ class DealerIntegrationSettings
     public function connectXero(int $dealerId, string $tenantId, string $refreshToken): void
     {
         DB::transaction(function () use ($dealerId, $refreshToken, $tenantId): void {
+            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $this->set($dealerId, self::XERO_KEYS['tenant'], $tenantId);
             $this->set(
                 $dealerId,
@@ -288,6 +292,29 @@ class DealerIntegrationSettings
                 $this->encryptSecret($refreshToken),
             );
             $this->set($dealerId, self::XERO_KEYS['status'], 'active');
+        });
+    }
+
+    public function xeroConnection(int $dealerId): ?array
+    {
+        $values = Integration::query()->forDealer($dealerId)->pluck('value', 'name');
+        $token = $this->decryptSecret((string) $values->get(self::XERO_KEYS['refresh_token']));
+        if ($values->get(self::XERO_KEYS['status']) !== 'active' || ! filled($values->get(self::XERO_KEYS['tenant'])) || ! filled($token)) {
+            return null;
+        }
+
+        return ['tenant_id' => (string) $values->get(self::XERO_KEYS['tenant']), 'refresh_token' => $token];
+    }
+
+    public function rotateXeroToken(int $dealerId, string $tenantId, string $previous, string $next): void
+    {
+        DB::transaction(function () use ($dealerId, $tenantId, $previous, $next): void {
+            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            $connection = $this->xeroConnection($dealerId);
+            if (! $connection || $connection['tenant_id'] !== $tenantId || ! hash_equals($connection['refresh_token'], $previous)) {
+                throw ValidationException::withMessages(['xero' => 'The Xero connection changed during authentication. Try again.']);
+            }
+            $this->set($dealerId, self::XERO_KEYS['refresh_token'], $this->encryptSecret($next));
         });
     }
 

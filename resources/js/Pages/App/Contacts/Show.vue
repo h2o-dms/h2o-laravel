@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import ContactDeposits from '../../../Components/ContactDeposits.vue';
+import XeroContactLink from '../../../Components/XeroContactLink.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -305,6 +306,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
         </div>
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
+        <XeroContactLink v-if="page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
         <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 
         <ConfirmDialog

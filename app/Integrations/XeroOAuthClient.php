@@ -116,6 +116,18 @@ class XeroOAuthClient
         return Http::acceptJson()->timeout(20);
     }
 
+    public function refresh(string $refreshToken): array
+    {
+        $this->ensureConfigured();
+        $token = $this->request()->asForm()->withBasicAuth($this->clientId(), $this->clientSecret())
+            ->post(self::TOKEN_URL, ['grant_type' => 'refresh_token', 'refresh_token' => $refreshToken])->throw()->json();
+        if (! is_string($token['access_token'] ?? null) || ! is_string($token['refresh_token'] ?? null)) {
+            throw new RuntimeException('Xero did not return the required OAuth tokens.');
+        }
+
+        return $token;
+    }
+
     private function clientId(): string
     {
         return $this->configurationValue('client_id', 'xero client id');

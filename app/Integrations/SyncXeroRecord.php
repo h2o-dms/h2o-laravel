@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Integrations;
+
+use App\Models\ContactDeposit;
+use App\Models\FinancialDocument;
+use App\Models\Integration;
+use App\Models\JobCard;
+use App\Models\OverheadTransaction;
+use App\Models\PartPurchase;
+use App\Models\PartSale;
+use App\Models\Sale;
+use App\Models\User;
+use App\Models\XeroSync;
+use App\Sales\Financials\DecimalMoney;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+final class SyncXeroRecord
+{
+    public function __construct(private XeroAccountingClient $client, private XeroDocumentPayload $builder) {}
+
+    public function send(string $type, int $id, User $actor, array $selections = []): XeroSync
+    {
+        Gate::forUser($actor)->authorize('updateAny', Integration::class);
+
+        return Cache::lock('xero-export:'.$actor->dealer_id.':'.$type.':'.$id, 180)->block(5, function () use ($type, $id, $actor, $selections): XeroSync {
+            $source = $this->source($type, $id, $actor);
+            $sync = XeroSync::query()->forDealer($actor->dealer_id)->where('entity_type', $type)->where('entity_id', $id)->first();
+            if ($sync?->status === 'synced') {
+                return $sync;
+            }
+            if (filled($source->xero_id)) {
+                $this->invalid('This record already has a Xero reference. Verify it in Xero; it cannot be sent again.');
+            }
+            $connection = $this->client->connection($actor->dealer_id);
+            if ($sync && $sync->tenant_id !== $connection['tenant_id']) {
+                $this->invalid('The Xero organisation changed. Reconnect the original organisation to resolve this export.');
+            }
+            if ($sync?->status === 'unknown' && $sync->first_sent_at?->lte(now()->subMinutes(5))) {
+                $this->invalid('The retry window expired. Verify and link the transaction in Xero before continuing; do not create another copy.');
+            }
+            if (! $sync || $sync->status === 'failed') {
+                $built = $type === 'deposit' ? $this->builder->deposit($source) : $this->builder->document($source->load('lines'), $selections);
+                $sync = XeroSync::query()->updateOrCreate(['dealer_id' => $actor->dealer_id, 'entity_type' => $type, 'entity_id' => $id],
+                    ['tenant_id' => $connection['tenant_id'], ...$built, 'request_key' => (string) Str::uuid(), 'status' => 'prepared', 'first_sent_at' => null, 'error' => null]);
+            }
+            // Authenticate before recording that the accounting POST may have reached Xero.
+            $token = $this->client->authenticate($actor->dealer_id, $sync->tenant_id);
+            $attempt = $sync->attempts()->create(['user_id' => $actor->id, 'status' => 'unknown']);
+            $sync->update(['status' => 'unknown', 'first_sent_at' => $sync->first_sent_at ?? now('UTC'), 'error' => null]);
+            $this->localState($source, 'unknown', null);
+            try {
+                $response = $this->client->send($actor->dealer_id, $sync->tenant_id, 'POST', $sync->endpoint, $sync->payload, $sync->request_key, $token);
+                $record = $response->json($sync->endpoint.'.0');
+                $errors = $record['ValidationErrors'] ?? $response->json('Elements.0.ValidationErrors') ?? [];
+                if ($response->status() === 400 || ($response->successful() && (($record['HasErrors'] ?? false) || $errors))) {
+                    $message = collect($errors)->pluck('Message')->filter()->implode(' ');
+                    $message = mb_substr($message ?: 'Xero rejected this record. Review the account, tax and contact settings.', 0, 1500);
+                    $sync->update(['status' => 'failed', 'error' => $message]);
+                    $attempt->update(['status' => 'failed', 'http_status' => $response->status(), 'message' => $message]);
+                    $this->localState($source, 'failed', $message);
+
+                    return $sync->refresh();
+                }
+                if (! $response->successful() || ! is_array($record)) {
+                    throw new \RuntimeException('No confirmed Xero record returned.');
+                }
+                $this->confirm($sync, $source, $record);
+                $attempt->update(['status' => 'synced', 'http_status' => $response->status()]);
+            } catch (Throwable $exception) {
+                $message = 'Xero did not confirm this export. Retry within five minutes with the same saved request, or verify its remote ID in Xero.';
+                $sync->update(['error' => $message]);
+                $attempt->update(['status' => 'unknown', 'message' => $message]);
+                $this->localState($source, 'unknown', $message);
+            }
+
+            return $sync->refresh();
+        });
+    }
+
+    public function inspect(XeroSync $sync, User $actor, ?string $remoteId = null): XeroSync
+    {
+        Gate::forUser($actor)->authorize('updateAny', Integration::class);
+        abort_unless($sync->belongsToDealer((int) $actor->dealer_id), 404);
+
+        return Cache::lock('xero-export:'.$actor->dealer_id.':'.$sync->entity_type.':'.$sync->entity_id, 180)->block(5, function () use ($sync, $actor, $remoteId): XeroSync {
+            $sync = $sync->refresh();
+            $id = $remoteId ?? $sync->remote_id;
+            if (! Str::isUuid($id ?? '')) {
+                $this->invalid('Provide the Xero record ID to verify the export.');
+            }
+            $source = $this->source($sync->entity_type, $sync->entity_id, $actor);
+            $response = $this->client->send($actor->dealer_id, $sync->tenant_id, 'GET', $sync->endpoint.'/'.$id);
+            $record = $response->successful() ? $response->json($sync->endpoint.'.0') : null;
+            if (! is_array($record)) {
+                $this->invalid('The Xero record could not be retrieved from the original organisation.');
+            }
+            $this->confirm($sync, $source, $record);
+            $sync->attempts()->create(['user_id' => $actor->id, 'status' => 'verified', 'http_status' => $response->status()]);
+
+            return $sync->refresh();
+        });
+    }
+
+    private function confirm(XeroSync $sync, ContactDeposit|FinancialDocument $source, array $record): void
+    {
+        $expected = $sync->payload[$sync->endpoint][0];
+        $idField = match ($sync->endpoint) {
+            'BankTransactions' => 'BankTransactionID', 'CreditNotes' => 'CreditNoteID', default => 'InvoiceID'
+        };
+        $net = $vat = 0;
+        foreach ($expected['LineItems'] as $line) {
+            $net += DecimalMoney::cents((string) $line['UnitAmount']);
+            $vat += DecimalMoney::cents((string) ($line['TaxAmount'] ?? 0));
+        }
+        $date = (string) ($record['DateString'] ?? $record['Date'] ?? '');
+        if (preg_match('~^/Date\((\d+)~', $date, $match)) {
+            $date = gmdate('Y-m-d', (int) ($match[1] / 1000));
+        }
+        $numberField = $sync->endpoint === 'CreditNotes' ? 'CreditNoteNumber' : 'InvoiceNumber';
+        if (! Str::isUuid($record[$idField] ?? '') || ($record['Type'] ?? '') !== $expected['Type']
+            || ($record['Contact']['ContactID'] ?? '') !== $expected['Contact']['ContactID']
+            || substr($date, 0, 10) !== $expected['Date'] || ($record['Reference'] ?? '') !== $expected['Reference']
+            || DecimalMoney::cents((string) ($record['Total'] ?? -1)) !== $net + $vat
+            || ! in_array($record['Status'] ?? '', ['AUTHORISED', 'PAID'], true)
+            || ($sync->endpoint === 'BankTransactions' && (($record['BankAccount'][array_key_first($expected['BankAccount'])] ?? '') !== current($expected['BankAccount'])
+                || DecimalMoney::cents((string) ($record['TotalTax'] ?? -1)) !== 0))
+            || ($sync->endpoint !== 'BankTransactions' && (($record[$numberField] ?? '') !== $expected[$numberField]
+                || ($record['CurrencyCode'] ?? '') !== $expected['CurrencyCode']
+                || DecimalMoney::cents((string) ($record['TotalTax'] ?? -1)) !== $vat))) {
+            $this->invalid('The Xero record does not match the saved contact, date, reference, currency and totals. Review it before linking.');
+        }
+        $state = array_intersect_key($record, array_flip(['Status', 'CurrencyCode', 'Total', 'TotalTax', 'AmountPaid', 'AmountDue', 'AmountCredited', 'Payments', 'OverpaymentID']));
+        // Synchronisation metadata may change; the posted financial amounts remain immutable.
+        DB::transaction(function () use ($sync, $source, $record, $idField, $numberField, $state): void {
+            $sync->update(['status' => 'synced', 'remote_id' => $record[$idField], 'remote_number' => $record[$numberField] ?? $record['Reference'],
+                'error' => null, 'remote_state' => $state, 'checked_at' => now('UTC')]);
+            if ($source instanceof ContactDeposit) {
+                $source->update(['xero_id' => $record['OverpaymentID'] ?? $record[$idField], 'xero_invoice_number' => $record['Reference'],
+                    'xero_status' => 'sent', 'sent' => $source->sent ?? now('UTC')]);
+            } else {
+                $source->update(['xero_id' => $record[$idField], 'xero_sync_status' => 'synced', 'xero_sync_error' => null]);
+                $model = match ($source->source_type) {
+                    'part_sale' => PartSale::class, 'part_purchase' => PartPurchase::class, 'overhead' => OverheadTransaction::class,
+                    'job_card' => JobCard::class, 'vehicle_sale' => Sale::class, default => null,
+                };
+                if ($model) {
+                    $model::query()->forDealer($source->dealer_id)->whereKey($source->source_id)
+                        ->where('financial_document_id', $source->id)->update(['xero_id' => $record[$idField]]);
+                }
+            }
+        });
+    }
+
+    private function source(string $type, int $id, User $actor): ContactDeposit|FinancialDocument
+    {
+        $model = match ($type) {
+            'deposit' => ContactDeposit::class, 'document' => FinancialDocument::class, default => abort(404)
+        };
+        $source = $model::query()->forDealer($actor->dealer_id)->findOrFail($id);
+        Gate::forUser($actor)->authorize('view', $source);
+        if ($source->status === 'deleted' || ($source instanceof FinancialDocument && $source->status !== 'posted')) {
+            $this->invalid('This record is no longer available for Xero export.');
+        }
+
+        return $source;
+    }
+
+    private function localState(ContactDeposit|FinancialDocument $source, string $state, ?string $error): void
+    {
+        $source->update($source instanceof ContactDeposit ? ['xero_status' => $state] : ['xero_sync_status' => $state, 'xero_sync_error' => $error]);
+    }
+
+    private function invalid(string $message): never
+    {
+        throw ValidationException::withMessages(['xero' => $message]);
+    }
+}

@@ -280,6 +280,8 @@ trait CreatesTenantTestSchema
             $table->string('name')->nullable();
         });
 
+        (require database_path('migrations/2026_10_05_020000_create_xero_syncs.php'))->up();
+
         Schema::create('contact_deposits', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

@@ -26,7 +26,7 @@ final class FinancialDocumentIndexRequest extends FormRequest
                 'part_sale', 'part_purchase', 'overhead', 'vehicle_sale', 'vehicle_sale_credit_note',
                 'job_card', 'job_card_credit_note', 'vehicle_supplier_credit_note',
             ])],
-            'xero' => ['nullable', Rule::in(['synced', 'not_synced', 'failed'])],
+            'xero' => ['nullable', Rule::in(['synced', 'not_synced', 'failed', 'unknown'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
             'sort' => ['nullable', Rule::in(['newest', 'oldest', 'counterparty', 'gross_high', 'gross_low'])],

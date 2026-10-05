@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import type { AppPageProps } from '../types/page';
+import XeroSyncPanel, { type XeroRecord } from './XeroSyncPanel.vue';
 
-interface Deposit { id: number; amount: string; note: string | null; cost_code: string; bank_code: string | null; bank_name: string | null; user_name: string | null; created: string | null; sent: string | null; xero_status: string; xero_reference: string | null }
+interface Deposit { id: number; amount: string; note: string | null; cost_code: string; bank_code: string | null; bank_name: string | null; user_name: string | null; created: string | null; sent: string | null; xero_status: string; xero_reference: string | null; xero_sync: XeroRecord | null }
 const props = defineProps<{ deposits: { data: Deposit[]; prev_page_url: string | null; next_page_url: string | null; total: number }; total: string; action: string | null; defaultCode: string; requestUuid: string }>();
 const page = usePage<AppPageProps>();
 const form = useForm({ amount: '', note: '', cost_code: props.defaultCode, bank_code: '', bank_name: '', request_uuid: props.requestUuid });
@@ -29,5 +30,6 @@ const submit = (): void => {
         </form>
         <div class="mt-5 overflow-x-auto"><table class="w-full text-left text-sm"><thead class="border-b border-slate-200 text-xs uppercase text-slate-500"><tr><th class="p-2">Date / recorded by</th><th class="p-2">Amount</th><th class="p-2">Note / account</th><th class="p-2">Bank</th><th class="p-2">Xero</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="deposit in deposits.data" :key="deposit.id"><td class="p-2">{{ date(deposit.created) }}<div class="text-xs text-slate-500">{{ deposit.user_name }}</div></td><td class="p-2 font-semibold">{{ money(deposit.amount) }}</td><td class="p-2">{{ deposit.note || '—' }}<div class="text-xs text-slate-500">{{ deposit.cost_code }}</div></td><td class="p-2">{{ deposit.bank_name || '—' }}<div class="text-xs text-slate-500">{{ deposit.bank_code }}</div></td><td class="p-2">{{ deposit.xero_status === 'sent' ? 'Sent' : deposit.xero_status === 'not_sent' ? 'Not sent' : deposit.xero_status }}<div class="text-xs text-slate-500">{{ deposit.xero_reference }}<template v-if="deposit.sent"> · {{ date(deposit.sent) }}</template></div></td></tr><tr v-if="!deposits.data.length"><td colspan="5" class="p-4 text-center text-slate-500">No deposits recorded.</td></tr></tbody></table></div>
         <div v-if="deposits.prev_page_url || deposits.next_page_url" class="mt-3 flex justify-between"><Link v-if="deposits.prev_page_url" :href="deposits.prev_page_url" preserve-scroll class="h2o-button-secondary">Previous</Link><Link v-if="deposits.next_page_url" :href="deposits.next_page_url" preserve-scroll class="h2o-button-secondary">Next</Link></div>
+        <div v-if="page.props.auth.can.manage_integrations" class="mt-4 space-y-2"><details v-for="deposit in deposits.data" :key="deposit.id"><summary class="cursor-pointer text-sm font-semibold text-h2o-800">Xero for receipt #{{ deposit.id }} · {{ money(deposit.amount) }}</summary><XeroSyncPanel class="mt-2" type="deposit" :entity-id="deposit.id" :status="deposit.xero_status" :initial="deposit.xero_sync" reload /></details></div>
     </section>
 </template>

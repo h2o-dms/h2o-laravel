@@ -249,6 +249,18 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_views,
     },
     {
+        label: 'Xero exports',
+        href: '/app/manage/xero',
+        icon: PlugZap,
+        visible: auth.value.can.manage_integrations,
+    },
+    {
+        label: 'Stock Check',
+        href: '/app/manage/stock-check',
+        icon: Eye,
+        visible: auth.value.can.manage_integrations,
+    },
+    {
         label: 'Integrations',
         href: '/app/manage/integrations',
         icon: PlugZap,

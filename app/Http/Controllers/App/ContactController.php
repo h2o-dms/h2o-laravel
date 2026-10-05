@@ -10,10 +10,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\StoreContactRequest;
 use App\Http\Requests\Contacts\UpdateContactRequest;
+use App\Integrations\XeroSyncData;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\ContactDeposit;
 use App\Models\Integration;
+use App\Models\XeroSync;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -84,12 +86,15 @@ class ContactController extends Controller
         $depositQuery = $contact->contactDeposits()->forDealer((int) $contact->dealer_id)->where('status', '!=', 'deleted');
         $depositTotal = (clone $depositQuery)->sum('amount');
         $deposits = $depositQuery->orderByDesc('created')->orderByDesc('id')->paginate(10, ['*'], 'deposits_page');
+        $syncs = Gate::allows('updateAny', Integration::class) ? XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'deposit')
+            ->whereIn('entity_id', $deposits->getCollection()->pluck('id'))->with('attempts')->get()->keyBy('entity_id') : collect();
         $deposits->through(fn (ContactDeposit $deposit): array => [
             'id' => (int) $deposit->getKey(), 'amount' => $deposit->amount, 'note' => $deposit->note,
             'cost_code' => $deposit->cost_code, 'bank_code' => $deposit->bank_code, 'bank_name' => $deposit->bank_name,
             'user_name' => $deposit->user_name, 'created' => $deposit->created?->toIso8601String(),
             'xero_status' => $deposit->xero_status, 'xero_reference' => $deposit->xero_invoice_number ?: $deposit->xero_id,
             'sent' => $deposit->sent?->toIso8601String(),
+            'xero_sync' => $syncs->has($deposit->id) ? XeroSyncData::forShow($syncs[$deposit->id]) : null,
         ]);
 
         return Inertia::render('App/Contacts/Show', [

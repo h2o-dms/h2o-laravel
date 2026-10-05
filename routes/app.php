@@ -44,6 +44,7 @@ use App\Http\Controllers\App\ReportController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
 use App\Http\Controllers\App\SoldStockController;
+use App\Http\Controllers\App\StockCheckController;
 use App\Http\Controllers\App\StockListController;
 use App\Http\Controllers\App\TargetController;
 use App\Http\Controllers\App\TechnicianHoursController;
@@ -61,6 +62,7 @@ use App\Http\Controllers\App\VehiclePriceCheckerController;
 use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\VehicleSaleDocumentController;
 use App\Http\Controllers\App\ViewPreferenceController;
+use App\Http\Controllers\App\XeroSyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
@@ -611,6 +613,15 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->name('integrations.imap.update');
     Route::post('/manage/integrations/imap/test', [IntegrationController::class, 'testImap'])
         ->name('integrations.imap.test');
+    Route::get('/manage/xero', [XeroSyncController::class, 'index'])->name('xero.index');
+    Route::get('/manage/xero/catalogue', [XeroSyncController::class, 'catalogue'])->name('xero.catalogue');
+    Route::get('/manage/xero/contacts', [XeroSyncController::class, 'contacts'])->name('xero.contacts');
+    Route::post('/contacts/{contact}/xero-link', [XeroSyncController::class, 'linkContact'])->whereNumber('contact')->name('contacts.xero-link');
+    Route::post('/manage/xero/{type}/{id}/send', [XeroSyncController::class, 'send'])->whereIn('type', ['deposit', 'document'])->whereNumber('id')->name('xero.send');
+    Route::post('/manage/xero/syncs/{sync}/inspect', [XeroSyncController::class, 'inspect'])->whereNumber('sync')->name('xero.inspect');
+    Route::get('/manage/stock-check', [StockCheckController::class, 'index'])->name('stock-check.index');
+    Route::post('/manage/stock-check/reconcile', [StockCheckController::class, 'reconcile'])->name('stock-check.reconcile');
+    Route::post('/manage/stock-check/apply', [StockCheckController::class, 'apply'])->name('stock-check.apply');
     Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
         ->name('integrations.xero.update');
     Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])

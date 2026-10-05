@@ -97,3 +97,42 @@ Esta análise passa a usar `e0fbaa7b` como baseline para a próxima comparação
 5. Cobrança e gestão de planos/cartões pelo Stripe.
 
 A reconciliação com snapshot recente e a comparação visual com o legado continuam necessárias antes da troca de sistema.
+
+## Segunda entrega das funcionalidades pendentes — 2026-10-05
+
+### Stock Check
+
+- Acesso pelo menu **Manage → Stock Check**, para administradores do dealer.
+- Conferência por CSV de um ou vários lenders, com aliases dos nomes das stock lists. Chassis/VIN normalizados; estoque considerado: `stock`, `awaiting approval` e `booked`, conforme o legado.
+- Prévia distingue correspondências, lender incorreto, veículos ausentes do estoque, estoque sem arquivo de lender e chassis/balances ambíguos. Filtros e exportação CSV da conferência estão disponíveis.
+- A atualização de `stocking_balance` exige seleção explícita dos veículos e saldo no CSV. Zero é um saldo válido. Duplicidades conflitantes impedem aplicação; nenhuma linha é selecionada automaticamente.
+- Prévia privada por dealer/operador, válida por uma hora. A aplicação verifica mudanças de status, chassis, categoria e saldo, sob transação e lock; um conflito desfaz o lote inteiro. Outros dados do veículo permanecem preservados.
+- CSV aceita vírgula/ponto e vírgula, BOM UTF-8, descrições entre aspas e Windows-1252. Limites: 10 arquivos, 2 MB e 5.000 chassis únicos por arquivo. Não há conversão de moeda. Excel de entrada/saída do legado ainda não foi implementado.
+
+### Xero transacional
+
+- Contatos: busca na organização Xero conectada e vínculo de ContactID validado na API, disponível na consulta do contato para administradores.
+- Recibos de depósitos: exportação manual como `RECEIVE-OVERPAYMENT`, sem VAT, usando a conta bancária do recibo ou `intXeroContactDepositsBankCode`, e seu código contábil.
+- Documentos financeiros: exportação manual de invoices e credit notes **posted**, receivable e payable, pela consulta do documento. Contato vinculado, contas ativas e taxas Xero compatíveis com o VAT são obrigatórios. Valores descontados/arredondados vêm do snapshot emitido, reconciliados antes do envio.
+- Consulta manual do status, pagamentos e saldos no Xero. Estes dados ficam no registro de sincronização; não alteram os totais financeiros emitidos no rebuild.
+- **Manage → Xero exports** apresenta exportações e tentativas, com links para o documento/contato, erro, ID remoto e verificação de um registro pela API.
+- Cada envio conserva payload, organização e chave de idempotência. Timeout ou resposta sem confirmação deixam resultado `unknown`; reenvio nesse estado reutiliza o conteúdo/chave originais. Após cinco minutos, o envio é bloqueado e exige verificação do ID remoto para evitar criar outra cópia. A [janela documentada de idempotência do Xero](https://developer.xero.com/documentation/guides/idempotent-requests/idempotency/) é de seis minutos; o limite local é conservador.
+- Erro de validação confirmado permite corrigir contas/taxas e gerar uma nova tentativa. Verificação do registro confere tipo, contato, data, referência, conta bancária ou numeração/moeda, status e totais antes de vincular.
+- Refresh tokens permanecem criptografados e sua rotação é serializada. Desconexão ou troca de organização impede envio pela conexão anterior. Autorização e isolamento por dealer são aplicados no servidor.
+- Migration `2026_10_05_020000_create_xero_syncs` aplicada no MySQL local: tabelas de exportações/tentativas e índice único por dealer/tipo/origem. Nenhum lançamento foi enviado à conta real do Xero nesta execução.
+
+### Validação desta entrega
+
+- 18 testes novos e 146 assertions: conferência, atualização seletiva e saldo zero, mudanças após prévia, duplicidades, permissões/isolamento; payloads Xero, refresh de tokens, timeout, reenvio, rejeição, verificação e consulta de pagamentos.
+- Suíte PHP completa: **356 testes e 3.401 assertions passaram**, com SQLite em memória. Após os ajustes finais de revisão, os 11 testes de Xero foram executados novamente.
+- Typecheck, build frontend, Pint e `git diff --check` passaram.
+- Confirmadas por leitura as duas novas tabelas e o índice único no MySQL local. Login HTTP respondeu 200. Sem importação de snapshot ou documentos de teste no MySQL local.
+- API Xero simulada nos testes; o fluxo com uma organização real e a revisão visual autenticada continuam pendentes.
+
+### Escopo ainda pendente
+
+1. Xero: postagem/alocação de pagamentos e depósitos em invoices, alocação de credit notes, tracking categories e validação em organização de teste. Registros antigos já vinculados ao Xero não são reenviados por este fluxo. Compras de veículos precisam de documento financeiro canônico antes de exportação.
+2. Merge de contatos, preservando vínculos e depósitos.
+3. VRT17, windscreen e DocuSign.
+4. Planos, cartões e cobrança pelo Stripe.
+5. Snapshot recente, reconciliação por dealer e validação visual dos fluxos antes da troca de sistema.
