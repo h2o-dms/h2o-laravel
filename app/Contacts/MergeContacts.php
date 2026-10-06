@@ -23,9 +23,8 @@ final class MergeContacts
             if ($sourceId === $targetId || $target->status !== 'active' || $source->merged_into_contact_id) {
                 throw ValidationException::withMessages(['target_id' => 'Choose a different active contact.']);
             }
-            if ($source->xero_id && $target->xero_id && $source->xero_id !== $target->xero_id) {
-                throw ValidationException::withMessages(['target_id' => 'These contacts have different Xero IDs. Reconcile their Xero links before merging.']);
-            }
+            $sourceXeroId = $source->xero_id;
+            $targetXeroId = $target->xero_id;
             foreach (['email', 'alt_email', 'phone_number', 'mobile', 'first_name', 'last_name', 'xero_id'] as $field) {
                 if (! $target->$field && $source->$field) {
                     $target->$field = $source->$field;
@@ -47,7 +46,10 @@ final class MergeContacts
             DB::table('emails')->where('dealer_id', $actor->dealer_id)->where('person_type', 'contact')->where('person', $sourceId)->update(['person' => $targetId]);
             $source->update(['status' => 'archived', 'merged_into_contact_id' => $targetId, 'xero_id' => null]);
             $target->notes()->create([
-                'dealer_id' => $actor->dealer_id, 'content' => 'Merged contact #'.$sourceId.' ('.ContactData::forIndex($source)['display_name'].') into this contact.',
+                'dealer_id' => $actor->dealer_id,
+                'content' => 'Merged contact #'.$sourceId.' ('.ContactData::forIndex($source)['display_name'].') into this contact.'
+                    .' Xero IDs before merge: source '.($sourceXeroId ?: 'none').'; selected contact '.($targetXeroId ?: 'none')
+                    .'. Retained Xero ID: '.($target->xero_id ?: 'none').'.',
                 'author_user_id' => $actor->id, 'author_name' => $actor->name, 'type' => 'general', 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
             ]);
 

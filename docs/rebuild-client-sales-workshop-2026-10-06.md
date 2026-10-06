@@ -23,7 +23,7 @@ Entrega local na main, em 2026-10-06. Escopo: itens 01 a 12 e 14 da auditoria de
 ## Regras preservadas
 
 - Dados separados por dealer e ações limitadas pelas permissões operacionais existentes. Templates, apontamentos e arquivamento exigem gerente de oficina ou administrador; categorias usam a permissão de atualização do dealer.
-- Mesclagem arquiva o contato de origem e impede restauração automática. Não altera nomes, endereços, preços ou valores fiscais nos snapshots de documentos emitidos, nem substitui o consentimento do contato mantido. IDs Xero conflitantes bloqueiam a mesclagem.
+- Mesclagem mantém o contato selecionado como principal, arquiva o contato da página atual e impede restauração automática. Não altera nomes, endereços, preços ou valores fiscais nos snapshots de documentos emitidos, nem substitui o consentimento do contato mantido. O principal mantém seu Xero ID; se estiver vazio, herda o da origem. IDs diferentes não bloqueiam a mesclagem; os IDs anteriores e o mantido ficam registrados na nota de auditoria.
 - Reassociação de matrícula exige confirmação explícita e conserva o vínculo anterior no histórico.
 - Pedidos repetidos de email e recebimento usam UUID para evitar duplicação. Entrega de email não confirmada permanece registrada e não é reenviada automaticamente.
 - Templates apenas preenchem faults/linhas; consumo de peças continua no fechamento normal do job card. Desativar remove o template das opções de aplicação e preserva seu cadastro.
@@ -45,3 +45,11 @@ Entrega local na main, em 2026-10-06. Escopo: itens 01 a 12 e 14 da auditoria de
 ## Próximas decisões
 
 Os demais itens da auditoria continuam disponíveis para priorização: aprovação de quotes antigos de peças, documentos/estoque, configurações adicionais, integrações e back office. Não fazem parte desta entrega.
+
+## Correção do merge de contatos
+
+- Conferido o fluxo em `plugins/dealer/ajax/contacts/merge.php` e na ficha de contato do legado: o selecionado é o principal; o contato atual é desativado. O legado não transfere o campo Xero e não rejeita IDs diferentes.
+- Removido o bloqueio de IDs Xero diferentes. O selecionado mantém seu ID ou herda o da origem quando não tem um. A nota registra os dois IDs anteriores e o ID final.
+- A confirmação identifica o contato mantido, o arquivado e o ID Xero final. Erros de validação aparecem dentro do modal. Após sucesso, a ficha e os formulários são atualizados para o contato selecionado.
+- O HTTP 302 permanece como redirecionamento normal do POST. Não indica, sozinho, sucesso ou falha; erros de validação são retornados na ficha pelo Inertia.
+- Validação desta correção: 27 testes de clientes/vendas e integração Xero, 259 assertions; typecheck, build e Pint aprovados. Nenhum contato real foi mesclado na validação.

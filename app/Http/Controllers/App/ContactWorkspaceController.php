@@ -34,7 +34,11 @@ final class ContactWorkspaceController extends Controller
             ->where(function ($query) use ($data): void {
                 $search = '%'.($data['search'] ?? '').'%';
                 $query->where('first_name', 'like', $search)->orWhere('last_name', 'like', $search)->orWhere('email', 'like', $search);
-            })->orderBy('first_name')->limit(30)->get()->map(fn (Contact $contact) => ['id' => $contact->id, 'label' => ContactData::forIndex($contact)['display_name'].' · '.$contact->email]);
+            })->orderBy('first_name')->limit(30)->get()->map(fn (Contact $contact) => [
+                'id' => $contact->id,
+                'label' => ContactData::forIndex($contact)['display_name'].' · '.$contact->email,
+                'xero_id' => $contact->xero_id,
+            ]);
     }
 
     public function note(Request $request, int $contact)

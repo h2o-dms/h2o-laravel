@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Contacts\SaleDepositData;
 use App\Documents\InvoiceData;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Mail\CustomerCorrespondenceMail;
 use App\Models\Contact;
 use App\Models\ContactDeposit;
@@ -47,8 +48,9 @@ class ClientsSalesWorkflowTest extends TestCase
     public function test_merge_moves_related_records_preserves_invoice_snapshots_and_prevents_restoring_source(): void
     {
         $dealer = Dealer::factory()->create();
-        $source = Contact::factory()->forDealer($dealer)->create(['mobile' => '0871234567']);
-        $target = Contact::factory()->forDealer($dealer)->create(['mobile' => null, 'gdpr' => ['email' => 'no']]);
+        $xeroId = (string) Str::uuid();
+        $source = Contact::factory()->forDealer($dealer)->create(['mobile' => '0871234567', 'xero_id' => $xeroId]);
+        $target = Contact::factory()->forDealer($dealer)->create(['mobile' => null, 'gdpr' => ['email' => 'no'], 'xero_id' => null]);
         $document = $this->document($dealer, $source);
         $lead = Lead::query()->create(['dealer_id' => $dealer->id, 'customer_id' => $source->id, 'status' => 'active']);
         $link = Link::query()->create(['dealer_id' => $dealer->id, 'contact_id' => $source->id, 'registration' => '162D1234', 'status' => 'active']);
@@ -59,22 +61,104 @@ class ClientsSalesWorkflowTest extends TestCase
         self::assertEquals($target->id, $lead->refresh()->customer_id);
         self::assertEquals($target->id, $link->refresh()->contact_id);
         self::assertSame('0871234567', $target->refresh()->mobile);
+        self::assertSame($xeroId, $target->xero_id);
+        self::assertNull($source->refresh()->xero_id);
         self::assertSame('no', $target->gdpr['email']);
         self::assertSame('archived', $source->refresh()->status);
         $this->actingAs($this->user($dealer, 'administrator'))->patch(route('app.contacts.restore', $source))->assertForbidden();
         $this->get(route('app.contacts.show', $target))->assertOk()->assertInertia(fn (Assert $page) => $page->has('workspace.notes.data', 1)->has('workspace.links.data', 1));
     }
 
-    public function test_merge_rejects_foreign_dealer_conflicting_xero_and_non_manager(): void
+    public function test_merge_rejects_foreign_dealer_and_non_manager(): void
     {
         $dealer = Dealer::factory()->create();
         $source = Contact::factory()->forDealer($dealer)->create(['xero_id' => 'first']);
         $target = Contact::factory()->forDealer($dealer)->create(['xero_id' => 'second']);
         $other = Contact::factory()->forDealer(Dealer::factory()->create())->create();
         $this->actingAs($this->user($dealer))->post(route('app.contacts.merge', $source), ['target_id' => $other->id])->assertNotFound();
-        $this->post(route('app.contacts.merge', $source), ['target_id' => $target->id])->assertSessionHasErrors('target_id');
         $this->actingAs($this->user($dealer, 'sales executive'))->post(route('app.contacts.merge', $source), ['target_id' => $target->id])->assertForbidden();
         self::assertSame('active', $source->refresh()->status);
+    }
+
+    public function test_merge_keeps_selected_contact_and_its_xero_id_when_both_ids_differ(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $sourceId = (string) Str::uuid();
+        $targetId = (string) Str::uuid();
+        $source = Contact::factory()->forDealer($dealer)->create(['xero_id' => $sourceId]);
+        $target = Contact::factory()->forDealer($dealer)->create(['xero_id' => $targetId]);
+        $document = $this->document($dealer, $source);
+        $this->actingAs($this->user($dealer))
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            ])
+            ->post(route('app.contacts.merge', $source), ['target_id' => $target->id])
+            ->assertSessionHasNoErrors()
+            ->assertRedirectToRoute('app.contacts.show', $target);
+
+        self::assertSame('active', $target->refresh()->status);
+        self::assertSame($targetId, $target->xero_id);
+        self::assertSame('archived', $source->refresh()->status);
+        self::assertEquals($target->id, $source->merged_into_contact_id);
+        self::assertNull($source->xero_id);
+        self::assertEquals($target->id, $document->refresh()->counterparty_id);
+        self::assertSame('Original customer', $document->counterparty_name_snapshot);
+        self::assertSame('123.00', $document->gross_total);
+        $audit = $target->notes()->sole()->content;
+        self::assertStringContainsString($sourceId, $audit);
+        self::assertStringContainsString($targetId, $audit);
+        $this->get(route('app.contacts.show', $target))->assertOk()
+            ->assertJsonPath('component', 'App/Contacts/Show')
+            ->assertJsonPath('props.contact.id', $target->id)->assertJsonPath('props.contact.xero_id', $targetId);
+    }
+
+    public function test_merge_keeps_target_xero_id_with_unlinked_source_and_accepts_identical_ids(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $xeroId = (string) Str::uuid();
+        $target = Contact::factory()->forDealer($dealer)->create(['xero_id' => $xeroId]);
+        $this->actingAs($this->user($dealer));
+        foreach ([null, $xeroId] as $sourceXeroId) {
+            $source = Contact::factory()->forDealer($dealer)->create(['xero_id' => $sourceXeroId]);
+            $this->post(route('app.contacts.merge', $source), ['target_id' => $target->id])
+                ->assertSessionHasNoErrors()->assertRedirectToRoute('app.contacts.show', $target);
+            self::assertSame($xeroId, $target->refresh()->xero_id);
+            self::assertSame('archived', $source->refresh()->status);
+        }
+    }
+
+    public function test_merge_validation_redirect_preserves_contacts_and_exposes_error(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $source = Contact::factory()->forDealer($dealer)->create();
+        $archived = Contact::factory()->forDealer($dealer)->create(['status' => 'archived']);
+        $this->actingAs($this->user($dealer))->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+        ]);
+        foreach ([$source->id, $archived->id] as $targetId) {
+            $this->from(route('app.contacts.show', $source))
+                ->post(route('app.contacts.merge', $source), ['target_id' => $targetId])
+                ->assertRedirectToRoute('app.contacts.show', $source)->assertSessionHasErrors('target_id');
+            $this->withCookie(config('session.cookie'), session()->getId())
+                ->get(route('app.contacts.show', $source))->assertOk()
+                ->assertJsonPath('props.errors.target_id', 'Choose a different active contact.')
+                ->assertJsonPath('props.contact.id', $source->id);
+            self::assertSame('active', $source->refresh()->status);
+            self::assertNull($source->merged_into_contact_id);
+        }
+        self::assertSame('archived', $archived->refresh()->status);
+    }
+
+    public function test_merge_search_returns_xero_id_for_preview_and_only_active_dealer_contacts(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $target = Contact::factory()->forDealer($dealer)->create(['first_name' => 'MergePreview', 'xero_id' => (string) Str::uuid()]);
+        Contact::factory()->forDealer($dealer)->create(['first_name' => 'MergePreview', 'status' => 'archived']);
+        Contact::factory()->forDealer(Dealer::factory()->create())->create(['first_name' => 'MergePreview']);
+        $this->actingAs($this->user($dealer))->getJson('/app/contacts/matches?search=MergePreview')
+            ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $target->id)->assertJsonPath('0.xero_id', $target->xero_id);
     }
 
     public function test_associations_require_confirmed_reassignment_and_keep_history(): void

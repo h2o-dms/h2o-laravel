@@ -91,19 +91,19 @@ const formatDate = (value: string | null): string => value
     }).format(new Date(value))
     : '-';
 
-const address = Object.values(props.contact.address).filter(Boolean).join(', ');
-const initials = props.contact.display_name
+const address = computed(() => Object.values(props.contact.address).filter(Boolean).join(', '));
+const initials = computed(() => props.contact.display_name
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
-    .join('') || 'C';
+    .join('') || 'C');
 
-const roleLabel = ({
+const roleLabel = computed(() => ({
     customer: 'Customer',
     supplier: 'Supplier',
     both: 'Customer & supplier',
-} as Record<string, string>)[props.contact.type] ?? props.contact.type;
+} as Record<string, string>)[props.contact.type] ?? props.contact.type);
 
 const activityLabels: Record<keyof ContactDetails['counts'], string> = {
     leads: 'Leads',
@@ -309,7 +309,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
         </div>
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
-        <ContactWorkspace :contact-id="contact.id" :workspace="workspace" />
+        <ContactWorkspace :key="contact.id" :contact-id="contact.id" :contact-name="contact.display_name" :xero-id="contact.xero_id" :workspace="workspace" />
         <XeroContactLink v-if="page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
         <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 

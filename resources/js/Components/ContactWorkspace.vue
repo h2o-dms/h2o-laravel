@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, useForm, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 interface Pager<T> { data: T[]; links: { url: string | null; label: string; active: boolean }[] }
 export interface ContactWorkspaceData {
@@ -10,13 +10,30 @@ export interface ContactWorkspaceData {
     history: { id: string; label: string; url: string; status: string; registration: string | null }[];
     can_edit: boolean; can_merge: boolean; merged_into: { id: number; url: string } | null;
 }
-const props = defineProps<{ contactId: number; workspace: ContactWorkspaceData }>();
+const props = defineProps<{ contactId: number; contactName: string; xeroId: string | null; workspace: ContactWorkspaceData }>();
 const note = useForm({ content: '' });
 const link = useForm({ registration: '', make: '', model: '', trim: '', vin: '', previous_registration: '', reassign: false });
 const merge = useForm({ target_id: '' });
-const search = ref(''); const matches = ref<{ id: number; label: string }[]>([]); const confirmMerge = ref(false);
+const search = ref(''); const matches = ref<{ id: number; label: string; xero_id: string | null }[]>([]); const confirmMerge = ref(false);
 const findMatches = async () => { const response = await fetch(`/app/contacts/matches?search=${encodeURIComponent(search.value)}`, { headers: { Accept: 'application/json' } }); if (response.ok) matches.value = (await response.json()).filter((c: { id: number }) => c.id !== props.contactId); };
 const mergeLabel = () => matches.value.find(c => String(c.id) === String(merge.target_id))?.label ?? merge.target_id;
+const selectedContact = computed(() => matches.value.find(c => String(c.id) === String(merge.target_id)));
+const retainedXeroId = computed(() => selectedContact.value?.xero_id || props.xeroId);
+const xeroMergeLabel = computed(() => selectedContact.value?.xero_id
+    ? "Keep the selected contact's Xero ID:"
+    : retainedXeroId.value ? "Inherit this contact's Xero ID:" : 'Neither contact has a Xero ID.');
+watch(() => merge.target_id, () => merge.clearErrors());
+const reviewMerge = () => {
+    merge.clearErrors();
+    confirmMerge.value = true;
+};
+const submitMerge = () => {
+    if (!merge.target_id || merge.processing) return;
+    merge.post(`/app/contacts/${props.contactId}/merge`, {
+        preserveScroll: true,
+        onSuccess: () => { confirmMerge.value = false; },
+    });
+};
 </script>
 <template>
     <div class="mt-6 space-y-6">
@@ -42,7 +59,36 @@ const mergeLabel = () => matches.value.find(c => String(c.id) === String(merge.t
         </section>
         <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Vehicle sales & warranties</h2><p v-if="!workspace.vehicles.length" class="mt-3 text-sm text-slate-500">No vehicle sales recorded.</p><Link v-for="vehicle in workspace.vehicles" :key="vehicle.id" :href="vehicle.url" class="mt-3 block rounded border p-3 text-sm hover:bg-slate-50"><strong>{{ vehicle.registration }}</strong> · {{ vehicle.description }}<p>{{ vehicle.date }}<span v-if="vehicle.warranty"> · Warranty: {{ vehicle.warranty }}</span></p><p v-for="(cost, index) in vehicle.warranty_costs" :key="index" class="mt-1 text-xs text-slate-500">Warranty: {{ cost.description }} · {{ cost.amount }} · {{ cost.date }}</p></Link></section>
         <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Sales, purchases & job cards</h2><p v-if="!workspace.history.length" class="mt-3 text-sm text-slate-500">No records available.</p><div class="mt-3 grid gap-2 md:grid-cols-3"><Link v-for="record in workspace.history" :key="record.id" :href="record.url" class="rounded border p-3 text-sm hover:bg-slate-50"><strong>{{ record.label }}</strong><p>{{ record.registration }} · {{ record.status }}</p></Link></div><p class="mt-3 text-xs text-slate-500">Most recent 100 records in each category.</p></section>
-        <section v-if="workspace.can_merge" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><h2 class="text-lg font-bold">Merge duplicate contact</h2><p class="mt-2 text-sm text-slate-600">Choose the contact to keep. This contact will be archived and its records moved to the selected contact. Issued invoice details and consent preferences are retained.</p><form class="mt-4 flex flex-wrap gap-3" @submit.prevent="findMatches"><input v-model="search" class="h2o-field" placeholder="Name or email" aria-label="Find destination contact" /><button class="h2o-button-secondary">Search contacts</button></form><label class="mt-3 block text-sm">Contact to keep<select v-model="merge.target_id" class="h2o-field mt-1 w-full"><option value="">Select contact</option><option v-for="entry in matches" :key="entry.id" :value="entry.id">{{ entry.label }}</option></select></label><p v-if="merge.errors.target_id" class="mt-2 text-sm text-red-700">{{ merge.errors.target_id }}</p><button :disabled="!merge.target_id" class="h2o-button-secondary mt-3" @click="confirmMerge = true">Review merge</button></section>
+        <section v-if="workspace.can_merge" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 class="text-lg font-bold">Merge duplicate contact</h2>
+            <p class="mt-2 text-sm text-slate-600">Choose the contact to keep. This contact will be archived and its records moved to the selected contact. Issued invoice details and consent preferences are retained.</p>
+            <p class="mt-2 text-sm text-slate-600">The selected contact keeps its Xero ID. If it has no Xero ID, it inherits this contact's Xero ID.</p>
+            <form class="mt-4 flex flex-wrap gap-3" @submit.prevent="findMatches">
+                <input v-model="search" class="h2o-field" placeholder="Name or email" aria-label="Find destination contact" maxlength="100" />
+                <button class="h2o-button-secondary">Search contacts</button>
+            </form>
+            <label class="mt-3 block text-sm">Contact to keep
+                <select v-model="merge.target_id" class="h2o-field mt-1 w-full" :disabled="merge.processing">
+                    <option value="">Select contact</option>
+                    <option v-for="entry in matches" :key="entry.id" :value="entry.id">{{ entry.label }} (#{{ entry.id }})</option>
+                </select>
+            </label>
+            <p v-if="merge.errors.target_id" role="alert" class="mt-2 text-sm text-red-700">{{ merge.errors.target_id }}</p>
+            <button :disabled="!selectedContact || merge.processing" class="h2o-button-secondary mt-3" @click="reviewMerge">Review merge</button>
+        </section>
     </div>
-    <ConfirmDialog :open="confirmMerge" title="Merge these contacts?" :description="`Keep ${mergeLabel()} and archive contact #${contactId}. The relationship transfer cannot be automatically undone.`" confirm-label="Merge contacts" :processing="merge.processing" danger @close="confirmMerge = false" @confirm="merge.post(`/app/contacts/${contactId}/merge`, { onSuccess: () => confirmMerge = false })" />
+    <ConfirmDialog
+        :open="confirmMerge"
+        title="Merge these contacts?"
+        :description="`Keep ${mergeLabel()} (#${merge.target_id}) and archive ${contactName} (#${contactId}). After merging, you will be taken to the selected contact. The relationship transfer cannot be automatically undone.`"
+        confirm-label="Merge contacts"
+        :processing="merge.processing"
+        danger
+        @close="!merge.processing && (confirmMerge = false)"
+        @confirm="submitMerge"
+    >
+        <p class="text-sm text-slate-600">{{ xeroMergeLabel }}</p>
+        <p v-if="retainedXeroId" class="mt-1 break-all text-sm font-semibold">{{ retainedXeroId }}</p>
+        <p v-for="error in merge.errors" :key="error" role="alert" class="mt-3 rounded bg-red-50 p-3 text-sm text-red-700">{{ error }}</p>
+    </ConfirmDialog>
 </template>
