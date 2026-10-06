@@ -43,6 +43,7 @@ export interface AuthProps {
         view_vehicles: boolean;
         create_vehicles: boolean;
         manage_views: boolean;
+        manage_uploader: boolean;
         manage_integrations: boolean;
         manage_users: boolean;
         manage_technicians: boolean;

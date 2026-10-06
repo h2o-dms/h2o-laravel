@@ -22,7 +22,7 @@ class VehicleData
             'status' => $vehicle->status,
             'status_label' => self::statusLabel($vehicle->status),
             'year' => $vehicle->extra?->year,
-            'image' => $vehicle->extra?->image,
+            'image' => VehiclePhotos::url($vehicle, $vehicle->extra?->image),
             'odometer' => $vehicle->extra?->odometer,
             'odometer_type' => $vehicle->extra?->odometer_type,
             'ready_for_sale' => $vehicle->ready_for_sale === 'yes',

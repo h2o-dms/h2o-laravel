@@ -255,6 +255,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_integrations,
     },
     {
+        label: 'Uploader',
+        href: '/app/manage/uploader',
+        icon: CarFront,
+        visible: auth.value.can.manage_uploader,
+    },
+    {
         label: 'Stock Check',
         href: '/app/manage/stock-check',
         icon: Eye,

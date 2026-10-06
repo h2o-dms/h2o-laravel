@@ -20,6 +20,7 @@ use App\Models\Lead;
 use App\Models\Quote;
 use App\Models\Vehicle;
 use App\Tenancy\DealerContext;
+use App\Vehicles\VehiclePhotos;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -277,7 +278,7 @@ class LeadController extends Controller
                 'trim' => $vehicle->trim,
                 'status' => $vehicle->status,
                 'year' => $vehicle->extra?->year,
-                'image' => $vehicle->extra?->image,
+                'image' => VehiclePhotos::url($vehicle, $vehicle->extra?->image),
             ]);
 
         return response()->json(['vehicles' => $vehicles]);

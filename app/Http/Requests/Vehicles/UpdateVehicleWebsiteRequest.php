@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
-final class UpdateVehicleWebsiteRequest extends FormRequest
+class UpdateVehicleWebsiteRequest extends FormRequest
 {
     public function authorize(): bool
     {

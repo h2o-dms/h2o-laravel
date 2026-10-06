@@ -156,3 +156,20 @@ A reconciliação com snapshot recente e a comparação visual com o legado cont
 - Suíte completa: **363 testes e 3.575 assertions passaram**, em SQLite em memória. Ajustes finais de validação do JSON e registro do preço pelo formulário completo foram conferidos novamente em 8 testes (182 assertions).
 - Typecheck, build, Pint e `git diff --check` passaram. O build inclui a seção nova e o tratamento de datas inválidas nos logs históricos.
 - MySQL local: leitura dos campos/tabela existentes e geração de um PDF de um veículo real confirmadas, sem alterar dados de negócio. A interface autenticada ainda precisa de revisão visual pelo operador.
+
+## Uploader — 2026-10-06
+
+- Adicionado **Manage → Uploader**, em `/app/manage/uploader`, com pesquisa por marca/modelo/matrícula/stock number, ordenação, paginação e filtros **All / Advertised / Not Advertised**. Inclui veículos em estoque, aguardando invoice ou aprovação, sem arquivados ou vendidos.
+- Edição de anúncio reúne fotos, dados do veículo, localização de chaves, vendedor, opção Advertise, Website Details e financiamento. Valida dealer, chassis duplicado, posição de chave ocupada e limites das colunas; preserva outros metadados importados. Os papéis do Uploader legado podem editar este módulo; o formulário financeiro geral mantém suas próprias permissões. Margem continua limitada a sales manager e administradores.
+- Upload múltiplo de JPEG/PNG/WebP (5 MB por arquivo, 20 por envio, 100 por veículo), imagem principal, ordenação por arrastar ou botões e exclusão individual/todas com confirmação. Arquivos novos ficam no storage privado por dealer/veículo e são entregues por rota autenticada. Revisão da lista bloqueia mudanças feitas sobre fotos desatualizadas; falhas de upload limpam os arquivos novos.
+- Referências de imagens importadas são preservadas. URLs HTTP(S) são exibidas diretamente, sem download pelo servidor; nomes locais são lidos no disco `legacy_uploads`, dentro de `sys_dealers/{dealer}/cars/{vehicle}`. Remover uma foto importada desassocia a referência no rebuild e preserva o arquivo de origem. Arquivos novos do rebuild são apagados ao remover a foto.
+- Imagem principal atualizada também é resolvida na consulta/listagem de estoque e na seleção/consulta de veículos em leads.
+- Finance deposit e seleção de APR usam `finance_option_api`. O catálogo APR é global, como no legado. Prestações de 3/4/5 anos seguem `(retail_price - deposit) / 1000 × fator configurado`; entrada não pode superar o preço. Não altera invoices, financiamento da venda ou pagamentos. Website Details reutiliza a mesma gravação e histórico de preço já implementados.
+- Nenhuma migration adicional e nenhum envio a serviços externos de publicação. PDFs de windscreen mantêm o escopo documentado na entrega anterior.
+
+### Validação
+
+- Oito testes novos cobrem filtros, funções permitidas, bloqueio de vendidos/arquivados, isolamento por dealer, financiamento, preservação dos dados financeiros, upload/ordenação/exclusão, fotos importadas, limite de fotos e alterações concorrentes.
+- Suíte PHP completa: **372 testes e 3.749 assertions passaram**, com SQLite em memória. Ajustes finais de Uploader e leads passaram novamente em **20 testes e 253 assertions**. Typecheck, build frontend, Pint e `git diff --check` passaram.
+- MySQL local: listagem e edição conferidas por leitura com usuário/dealer existentes, retornando 233 veículos elegíveis e seis opções de APR, sem alterar registros de negócio.
+- Revisão visual autenticada pendente: o navegador integrado abriu `/login` e não apresentou sessão autenticada.

@@ -183,6 +183,9 @@ class HandleInertiaRequests extends Middleware
                     'create_vehicles' => $area === 'app'
                         && $user
                         && $user->can('create', Vehicle::class),
+                    'manage_uploader' => $area === 'app'
+                        && $user
+                        && $user->can('viewUploader', Vehicle::class),
                     'manage_views' => $area === 'app'
                         && $user
                         && $user->can('viewAny', SavedView::class),

@@ -59,6 +59,17 @@ class VehiclePolicy
         return $user->hasOperationalPermission(self::WRITE_ACCESS_LEVELS);
     }
 
+    public function viewUploader(User $user): bool
+    {
+        return $user->hasOperationalPermission(array_diff(self::VIEW_ACCESS_LEVELS, ['technician']));
+    }
+
+    public function manageUploader(User $user, Vehicle $vehicle): bool
+    {
+        return $this->viewUploader($user) && $this->view($user, $vehicle)
+            && ! $vehicle->archive && in_array($vehicle->status, VehicleStatus::activeValues(), true);
+    }
+
     public function viewInvoice(User $user, Vehicle $vehicle): bool
     {
         return $this->view($user, $vehicle)

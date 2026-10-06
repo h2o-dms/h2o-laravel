@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Lead;
 use App\Models\LeadVehicle;
 use App\Models\Note;
+use App\Vehicles\VehiclePhotos;
 
 class LeadData
 {
@@ -85,7 +86,9 @@ class LeadData
                     'make' => $leadVehicle->make,
                     'model' => $leadVehicle->model,
                     'trim' => $leadVehicle->trim,
-                    'image' => $leadVehicle->image ?: $leadVehicle->vehicle?->extra?->image,
+                    'image' => $leadVehicle->vehicle
+                        ? VehiclePhotos::url($leadVehicle->vehicle, $leadVehicle->vehicle->extra?->image ?: $leadVehicle->image)
+                        : $leadVehicle->image,
                     'viewed_at' => $leadVehicle->saved?->toIso8601String(),
                 ])
                 ->values(),
