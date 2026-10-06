@@ -141,6 +141,35 @@ class AnalyticsReportingAutomationTest extends TestCase
         $this->actingAs($unshared)->get(route('app.profit-loss.index'))->assertForbidden();
     }
 
+    public function test_profit_loss_csv_download_respects_the_period_dealer_and_financial_permissions(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        foreach ([[$dealer, '2026-02-10', 1000], [$dealer, '2026-03-10', 9000], [$otherDealer, '2026-02-10', 8000]] as [$owner, $date, $amount]) {
+            $vehicle = Vehicle::query()->create([
+                'dealer_id' => $owner->id, 'registration' => 'CSV-'.$amount, 'chassis' => 'VIN-'.$amount,
+                'make_name' => 'Toyota', 'model_name' => 'Corolla', 'trim' => 'Luna', 'status' => 'sold',
+                'purchase_price' => 600, 'vat' => 0,
+            ]);
+            DB::table('sales')->insert([
+                'dealer_id' => $owner->id, 'vehicle_id' => $vehicle->id, 'date' => $date.' 12:00:00',
+                'status' => 'sold', 'retail_price' => $amount, 'net_invoice' => $amount, 'vat' => 0,
+            ]);
+        }
+        $url = route('app.profit-loss.export', ['from' => '2026-02-01', 'to' => '2026-02-28']);
+        $response = $this->actingAs($this->dealerUser($dealer, 'accounts'))->get($url);
+        $response->assertOk()->assertDownload('profit-loss-2026-02-01-2026-02-28.csv');
+        $response->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+        $csv = $response->streamedContent();
+        self::assertStringStartsWith("\xEF\xBB\xBF", $csv);
+        $rows = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), explode("\n", trim(substr($csv, 3))));
+        self::assertSame(['Section', 'Account', 'Total', 'Sales Department', 'Service Department'], $rows[0]);
+        self::assertContains(['Income', 'Vehicle sales', '1000', '1000', '0'], $rows);
+        self::assertContains(['Cost of Sales', 'Vehicles sold: acquisition cost', '-600', '-600', '0'], $rows);
+        self::assertContains(['Net Profit', 'Total', '400', '400', '0'], $rows);
+        $this->actingAs($this->dealerUser($dealer, 'sales executive'))->get($url)->assertForbidden();
+    }
+
     public function test_dashboard_compares_the_previous_period_with_dealer_scoped_sales(): void
     {
         $dealer = Dealer::factory()->create();
