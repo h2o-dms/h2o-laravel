@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Analytics\DateRange;
 use App\Analytics\DealerPerformanceMetrics;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
@@ -148,6 +149,51 @@ class WorkshopAdministrationTest extends TestCase
         $this->getJson(route('app.job-card-templates.show', $template))->assertOk()->assertJsonPath('lines.0.quantity', '3')->assertJsonPath('lines.0.unit_price_net', '65');
         $this->actingAs($this->user(Dealer::factory()->create()))->getJson(route('app.job-card-templates.show', $template))->assertNotFound();
         $this->assertDatabaseCount('part_inventory_movements', 0);
+        $this->assertDatabaseCount('job_cards', 0);
+    }
+
+    public function test_new_job_card_can_save_current_lines_and_faults_as_template_without_creating_job(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $this->actingAs($this->user($dealer));
+        $this->get(route('app.job-cards.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('App/JobCards/Form')->where('mode', 'create')->where('job_card', null)
+            ->where('template_store_url', route('app.job-card-templates.store'))->has('templates', 0));
+        $cost = Cost::query()->create(['dealer_id' => $dealer->id, 'category' => 'Service & Aftersales', 'category_key' => 'service_aftersales', 'name' => 'Labour', 'description' => 'Labour', 'default_amount' => '50.00', 'vat_rate' => '13.50']);
+        $line = ['item_type' => 'cost', 'item_id' => $cost->id, 'description' => 'Labour', 'additional_description' => 'Inspect brakes', 'quantity' => '2.50', 'unit_price_net' => '60.00', 'discount_rate' => '10.00', 'vat_rate' => '13.50', 'vat_type_id' => null];
+        $this->from(route('app.job-cards.create'))->post(route('app.job-card-templates.store'), [
+            'title' => 'Brake inspection', 'status' => 'active', 'lines' => [$line], 'faults' => ['Brake noise'],
+        ])->assertSessionHasNoErrors()->assertRedirectToRoute('app.job-cards.create');
+        $template = JobCardTemplate::query()->sole();
+        self::assertEquals($dealer->id, $template->dealer_id);
+        self::assertEquals([$line], json_decode($template->lines, true));
+        self::assertSame(['Brake noise'], json_decode($template->faults, true));
+        $this->assertDatabaseCount('job_cards', 0);
+        $this->assertDatabaseCount((new ScheduleEntry)->getTable(), 0);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+        $this->get(route('app.job-cards.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('job_card', null)->has('templates', 1)->where('templates.0.id', $template->id)->where('templates.0.title', 'Brake inspection'));
+        $this->getJson(route('app.job-card-templates.show', $template))->assertOk()
+            ->assertJsonPath('lines.0.additional_description', 'Inspect brakes')->assertJsonPath('lines.0.quantity', '2.50');
+    }
+
+    public function test_draft_template_permissions_and_validation_are_separate_from_job_card_creation(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $payload = ['title' => '', 'status' => 'active', 'lines' => [], 'faults' => []];
+        $this->actingAs($this->user($dealer, 'service advisor'));
+        $this->get(route('app.job-cards.create'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('template_store_url', null));
+        $this->post(route('app.job-card-templates.store'), $payload)->assertForbidden();
+
+        $this->actingAs($this->user($dealer))->withHeaders([
+            'X-Inertia' => 'true',
+            'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+            'X-Inertia-Error-Bag' => 'jobCardTemplate',
+        ])->from(route('app.job-cards.create'))->post(route('app.job-card-templates.store'), $payload)
+            ->assertRedirectToRoute('app.job-cards.create')->assertSessionHasErrors('title')->assertSessionDoesntHaveErrors(['registration', 'date', 'contact_id']);
+        $this->withCookie(config('session.cookie'), session()->getId())->get(route('app.job-cards.create'))->assertOk()
+            ->assertJsonStructure(['props' => ['errors' => ['jobCardTemplate' => ['title']]]]);
+        $this->assertDatabaseCount('job_cards_templates', 0);
         $this->assertDatabaseCount('job_cards', 0);
     }
 

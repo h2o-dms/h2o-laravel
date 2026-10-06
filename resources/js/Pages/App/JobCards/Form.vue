@@ -2,6 +2,7 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarClock, Car, CirclePlus, ClipboardList, LoaderCircle, Save, Search, Trash2, UserRound, Wrench } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
+import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
@@ -24,12 +25,33 @@ interface StoredJobCard {
 }
 
 const props = defineProps<{
-    templates: { id: number; title: string }[]; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
+    templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
     item_matches_url: string; job_date: string; pipelines: Option[]; work_categories: Option[]; warranty_partners: Option[]; technicians: Option[];
     motorcheck: { enabled: boolean; lookup_url: string };
 }>();
 const templateId = ref('');
 const templateError = ref('');
+const saveTemplateOpen = ref(false);
+const templateForm = useForm({ title: '', status: 'active', lines: [] as Omit<Line, 'key' | 'item_search'>[], faults: [] as string[] });
+const reviewTemplate = (): void => {
+    templateForm.clearErrors();
+    saveTemplateOpen.value = true;
+};
+const saveTemplate = (): void => {
+    if (!props.template_store_url || templateForm.processing || form.processing) return;
+    templateForm.title = templateForm.title.trim();
+    templateForm.lines = form.lines.map(({ key, item_search, ...line }) => ({ ...line }));
+    templateForm.faults = form.faults.map(fault => fault.trim()).filter(Boolean);
+    templateForm.post(props.template_store_url, {
+        errorBag: 'jobCardTemplate',
+        preserveState: true,
+        preserveScroll: true,
+        onSuccess: () => {
+            saveTemplateOpen.value = false;
+            templateForm.reset();
+        },
+    });
+};
 const applyTemplate = async () => {
     templateError.value = '';
     const response = await fetch(`/app/service/job-card-templates/${templateId.value}`, { headers: { Accept: 'application/json' } });
@@ -155,18 +177,23 @@ const submit = (): void => { form.transform((data) => ({ ...data, faults: data.f
                             <p class="text-xs text-slate-500">Parts leave stock when the job card is closed.</p>
                         </div>
                     </div>
-                    <details v-if="templates.length" class="w-full rounded-md border border-slate-200 bg-slate-50 p-3 md:ml-auto md:w-96">
-                        <summary class="cursor-pointer text-sm font-semibold">Apply job card template</summary>
-                        <p class="mt-2 text-sm text-slate-500">Replaces the current faults and lines. Customer, vehicle and appointments remain as entered.</p>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            <select v-model="templateId" class="h2o-field min-w-0 flex-1" aria-label="Job card template">
-                                <option value="">Choose template</option>
-                                <option v-for="template in templates" :key="template.id" :value="template.id">{{ template.title }}</option>
-                            </select>
-                            <button type="button" class="h2o-button-secondary" :disabled="!templateId" @click="applyTemplate">Apply template</button>
+                    <div v-if="templates.length || template_store_url" class="w-full space-y-2 md:ml-auto md:w-96">
+                        <details v-if="templates.length" class="rounded-md border border-slate-200 bg-slate-50 p-3">
+                            <summary class="cursor-pointer text-sm font-semibold">Apply job card template</summary>
+                            <p class="mt-2 text-sm text-slate-500">Replaces the current faults and lines. Customer, vehicle and appointments remain as entered.</p>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <select v-model="templateId" class="h2o-field min-w-0 flex-1" aria-label="Job card template">
+                                    <option value="">Choose template</option>
+                                    <option v-for="template in templates" :key="template.id" :value="template.id">{{ template.title }}</option>
+                                </select>
+                                <button type="button" class="h2o-button-secondary" :disabled="!templateId" @click="applyTemplate">Apply template</button>
+                            </div>
+                            <p v-if="templateError" class="mt-2 text-sm text-amber-700">{{ templateError }}</p>
+                        </details>
+                        <div v-if="template_store_url" class="flex justify-end">
+                            <button type="button" class="h2o-button-secondary" :disabled="form.processing || templateForm.processing" @click="reviewTemplate"><Save :size="17" /> Save as template</button>
                         </div>
-                        <p v-if="templateError" class="mt-2 text-sm text-amber-700">{{ templateError }}</p>
-                    </details>
+                    </div>
                 </div>
                 <div class="space-y-4 p-4 sm:p-5"><p v-if="!form.lines.length" class="text-sm text-slate-500">No parts or labour added.</p><div v-for="(line, index) in form.lines" :key="line.key" class="grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 xl:grid-cols-[7rem_minmax(12rem,1fr)_minmax(12rem,1.2fr)_6rem_8rem_6rem_6rem_7rem_2.5rem]">
                     <div><label class="h2o-label">Type</label><select v-model="line.item_type" class="h2o-field mt-1 w-full" @change="resetLine(line)"><option value="cost">Cost</option><option value="part">Part</option></select></div>
@@ -183,7 +210,21 @@ const submit = (): void => { form.transform((data) => ({ ...data, faults: data.f
 
             <details class="rounded-lg border border-slate-200 bg-white shadow-sm"><summary class="cursor-pointer px-5 py-4 font-bold text-slate-900">Workshop inspection and service details</summary><div class="grid gap-4 border-t p-5 sm:grid-cols-2 lg:grid-cols-4"><div><label class="h2o-label">Odometer</label><div class="mt-1 flex gap-2"><input v-model="form.odometer" type="number" min="0" class="h2o-field min-w-0 flex-1"><select v-model="form.odometer_type" class="h2o-field w-24"><option value="km">km</option><option value="miles">miles</option></select></div></div><div><label class="h2o-label">Next service</label><input v-model="form.next_service" type="date" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Next service odometer</label><input v-model="form.next_service_odometer" type="number" min="0" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Tyre size</label><input v-model="form.vehicle_detail.tyre_size" class="h2o-field mt-1 w-full"></div><div v-for="field in inspectionFields" :key="field"><label class="h2o-label">{{ field.toUpperCase() }}</label><input v-model="form.vehicle_detail[field]" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Wheel nut location</label><input v-model="form.vehicle_detail.nut_location" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Oil type</label><input v-model="form.vehicle_detail.oil_type" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Oil amount</label><input v-model="form.vehicle_detail.oil_amount" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Gear oil</label><input v-model="form.vehicle_detail.gear_oil" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Coolant</label><input v-model="form.vehicle_detail.coolant_amount" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">AdBlue</label><input v-model="form.vehicle_detail.ad_blue_amount" class="h2o-field mt-1 w-full"></div></div></details>
             <div v-if="Object.keys(form.errors).length" class="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">Please review the highlighted fields. {{ Object.values(form.errors)[0] }}</div>
-            <div class="flex gap-3"><button type="submit" class="h2o-button-primary" :disabled="form.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : mode === 'edit' ? 'Update job card' : 'Create job card' }}</button><Link href="/app/service/job-cards" class="h2o-button-secondary">Cancel</Link></div>
+            <div class="flex gap-3"><button type="submit" class="h2o-button-primary" :disabled="form.processing || templateForm.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : mode === 'edit' ? 'Update job card' : 'Create job card' }}</button><Link href="/app/service/job-cards" class="h2o-button-secondary">Cancel</Link></div>
         </form>
+        <ConfirmDialog
+            :open="saveTemplateOpen"
+            title="Save as template"
+            description="Save the current parts, labour and reported faults as a reusable template. You can continue filling in this job card after saving the template."
+            confirm-label="Save template"
+            :processing="templateForm.processing"
+            @close="!templateForm.processing && (saveTemplateOpen = false)"
+            @confirm="saveTemplate"
+        >
+            <label for="job-card-template-title" class="h2o-label block">Template title</label>
+            <input id="job-card-template-title" v-model="templateForm.title" type="text" required maxlength="255" class="h2o-field mt-1 w-full" :disabled="templateForm.processing" @keydown.enter.prevent="saveTemplate" />
+            <p class="mt-3 text-sm text-slate-500">{{ form.lines.length }} lines and {{ form.faults.filter(fault => fault.trim()).length }} reported faults.</p>
+            <p v-for="error in templateForm.errors" :key="error" role="alert" class="mt-3 text-sm text-red-700">{{ error }}</p>
+        </ConfirmDialog>
     </DealerLayout>
 </template>

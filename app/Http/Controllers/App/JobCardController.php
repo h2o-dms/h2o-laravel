@@ -665,6 +665,9 @@ final class JobCardController extends Controller
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
             'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),
+            'template_store_url' => Gate::allows('create', JobCard::class) && request()->user()->hasOperationalPermission('service manager')
+                ? route('app.job-card-templates.store')
+                : null,
             'motorcheck' => [
                 'enabled' => $integrationSettings->motorcheckAvailable($dealerId),
                 'lookup_url' => route('app.vehicles.motorcheck-lookup'),

@@ -12,7 +12,7 @@ Entrega local na main, em 2026-10-06. Escopo: itens 01 a 12 e 14 da auditoria de
 | 04 | Compositor manual, templates, CC, reply-to e histórico de envios para contatos, leads e usuários | Email & sent history nas respectivas fichas; usuários exigem administração do dealer |
 | 05 | Email de invoices e créditos de veículos, peças, compras e serviços, com PDF anexado | Ação Email invoice nas fichas e nos financial documents |
 | 06 | PDF comercial individual e PDF único de múltiplas invoices/créditos | Ação Invoice PDF; seleção de até 50 documentos na listagem Invoices |
-| 07 | Criar/editar/desativar templates, salvar job card como template e aplicar faults/linhas em outro | Job cards > Templates; administração da ficha; formulário de job card |
+| 07 | Criar/editar/desativar templates, salvar as linhas/falhas durante a criação do job card e aplicar templates em outro | Job cards > Templates; administração da ficha; formulário de job card > Parts and labour > Save as template |
 | 08 | Adicionar/corrigir/remover intervalos concluídos, inclusive corrigir técnico, com motivo e histórico | Job card administration > Technician time |
 | 09 | Arrastar agendamento entre técnicos; dias na visão semanal; horários na visão diária; revisar antes de salvar | Scheduler |
 | 10 | Arquivar/restaurar job cards sem apagar histórico ou documentos | Ficha e listagens Current/Archived job cards |
@@ -53,3 +53,10 @@ Os demais itens da auditoria continuam disponíveis para priorização: aprovaç
 - A confirmação identifica o contato mantido, o arquivado e o ID Xero final. Erros de validação aparecem dentro do modal. Após sucesso, a ficha e os formulários são atualizados para o contato selecionado.
 - O HTTP 302 permanece como redirecionamento normal do POST. Não indica, sozinho, sucesso ou falha; erros de validação são retornados na ficha pelo Inertia.
 - Validação desta correção: 27 testes de clientes/vendas e integração Xero, 259 assertions; typecheck, build e Pint aprovados. Nenhum contato real foi mesclado na validação.
+
+## Salvar template durante a criação do job card
+
+- No formulário de criação/edição, “Save as template” fica à direita de “Parts and labour”, junto de “Apply job card template”. Também aparece quando ainda não existem templates.
+- O modal solicita o título e salva as linhas e falhas atuais, seguindo o fluxo do legado. O salvamento mantém os dados e a posição do formulário; o novo template aparece nas opções de aplicação.
+- A ação não exige cliente, veículo ou agendamento preenchidos, nem cria o job card ou movimenta estoque. A validação do template aparece no modal, separada dos erros do job card. Mantém as permissões existentes de gerente de oficina/administrador para salvar templates.
+- Validação: 11 testes de oficina, 170 assertions; typecheck, build e Pint aprovados.
