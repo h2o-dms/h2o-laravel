@@ -304,6 +304,8 @@ class JobCardClosureTest extends TestCase
     private function createClosureSchema(): void
     {
         Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->unsignedBigInteger('dealer_id')->nullable();
+            $table->string('billing_category', 50)->nullable();
             $table->id();
             $table->string('name');
             $table->string('status')->default('active');
@@ -319,7 +321,6 @@ class JobCardClosureTest extends TestCase
             $table->string('vehicle_model')->nullable();
             $table->string('vehicle_trim')->default('');
             $table->string('vehicle_vin')->nullable();
-            $table->boolean('archived')->default(false);
             $table->foreignId('financial_document_id')->nullable();
             $table->timestamp('submitted_for_approval_at')->nullable();
             $table->timestamp('closed_at')->nullable();

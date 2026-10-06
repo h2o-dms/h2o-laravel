@@ -99,6 +99,7 @@ final class JobCardData
             ), 2, '.', ''),
             'pipeline' => $jobCard->pipeline?->name,
             'work_category' => $jobCard->workCategory?->name,
+            'closed_work_category' => $jobCard->closedWorkCategory && (int) $jobCard->closedWorkCategory->dealer_id === (int) $jobCard->dealer_id ? $jobCard->closedWorkCategory->name : null,
             'warranty_partner' => $jobCard->warrantyPartner?->name,
             'created_by' => $jobCard->created_by,
             'created_date' => $jobCard->created_date?->toIso8601String(),

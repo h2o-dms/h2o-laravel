@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Contacts\ActiveContactEmail;
 use App\Contacts\ContactData;
+use App\Contacts\ContactWorkspaceData;
 use App\Contacts\Queries\ContactIndexQuery;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
@@ -99,6 +100,7 @@ class ContactController extends Controller
 
         return Inertia::render('App/Contacts/Show', [
             'contact' => ContactData::forShow($contact),
+            'workspace' => ContactWorkspaceData::forShow($contact),
             'deposits' => $deposits,
             'deposit_total' => (string) $depositTotal,
             'deposit_defaults' => ['cost_code' => (string) (Integration::query()->forDealer((int) $contact->dealer_id)

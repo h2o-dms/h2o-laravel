@@ -33,6 +33,12 @@ final class SaveJobCard
     {
         return DB::transaction(function () use ($data, $actor, $jobCard): JobCard {
             $dealerId = (int) $actor->dealer_id;
+            if ($jobCard?->exists) {
+                $jobCard = JobCard::query()->forDealer($dealerId)->lockForUpdate()->findOrFail($jobCard->id);
+                if ($jobCard->archived || ! in_array($jobCard->status, ['active', 'awaiting approval'], true)) {
+                    throw ValidationException::withMessages(['job_card' => 'Only current open job cards can be edited.']);
+                }
+            }
             $existing = $jobCard?->exists ? JobCardData::forForm($jobCard) : null;
             $before = $jobCard?->exists ? $this->auditSnapshot->capture($jobCard) : [];
             $contact = $this->contact($data['contact_id'] ?? null, $dealerId);
@@ -181,7 +187,7 @@ final class SaveJobCard
 
         $checks = [
             'job_card_pipeline_id' => JobCardPipeline::query()->forDealer($dealerId)->where('status', 'active'),
-            'job_card_work_category_id' => JobCardWorkCategory::query()->canonical()->where('status', 'active'),
+            'job_card_work_category_id' => JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active')),
             'warranty_partner_id' => PaymentPartner::query()->forDealer($dealerId)->warrantyProviders(),
         ];
 

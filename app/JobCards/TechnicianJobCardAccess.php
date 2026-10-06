@@ -12,6 +12,7 @@ final class TechnicianJobCardAccess
     {
         $query = JobCard::query()
             ->where('dealer_id', $technician->dealer_id)
+            ->where('archived', false)
             ->whereIn('status', ['active', 'awaiting approval'])
             ->whereHas('extra', fn (Builder $query) => $query->where('sent_to_technician', true))
             ->where(function (Builder $query) use ($technician): void {

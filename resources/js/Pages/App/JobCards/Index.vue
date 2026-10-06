@@ -58,7 +58,7 @@ interface JobCardFilters {
     per_page: number;
 }
 
-const props = defineProps<{
+const props = defineProps<{ archived: boolean; management: { templates: boolean; categories: boolean };
     job_cards: PaginatedJobCards;
     filters: JobCardFilters;
     filter_options: {
@@ -70,7 +70,7 @@ const props = defineProps<{
     actions: { create_url: string | null };
 }>();
 
-const form = useForm<JobCardFilters>({ ...props.filters });
+const form = useForm<JobCardFilters & { archived: number }>({ ...props.filters, archived: props.archived ? 1 : 0 });
 
 const hasActiveFilters = computed(() => Boolean(
     form.search
@@ -121,7 +121,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
 <template>
     <Head title="Job Cards" />
 
-    <DealerLayout>
+    <DealerLayout><div class="mb-4 flex flex-wrap gap-3"><Link href="/app/service/job-cards" class="h2o-button-secondary">Current job cards</Link><Link href="/app/service/job-cards?archived=1" class="h2o-button-secondary">Archived job cards</Link><Link v-if="management.templates" href="/app/manage/job-card-templates" class="h2o-button-secondary">Templates</Link><Link v-if="management.categories" href="/app/manage/work-categories" class="h2o-button-secondary">Work categories</Link></div>
         <header class="flex flex-wrap items-end justify-between gap-4">
             <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Service</div><h1 class="text-2xl font-bold text-slate-950">Job Cards</h1><p class="mt-1 text-sm text-slate-500">Workshop jobs, estimates and technician assignments.</p></div>
             <Link v-if="actions.create_url" :href="actions.create_url" class="h2o-button-primary"><Plus :size="18" /> New job card</Link>

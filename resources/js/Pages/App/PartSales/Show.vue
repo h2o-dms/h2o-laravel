@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InvoiceActions from "../../../Components/InvoiceActions.vue";
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, BadgePoundSterling, Link2, ReceiptText, Undo2, UserRound } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -55,5 +56,6 @@ const address = Object.values(props.sale.customer_address).filter(Boolean).join(
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><BadgePoundSterling :size="18" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Document details</h2></div><dl class="space-y-3 p-5 text-sm"><div><dt class="text-xs font-bold uppercase text-slate-500">Reference</dt><dd class="mt-1 text-slate-700">{{ sale.reference || '-' }}</dd></div><div><dt class="text-xs font-bold uppercase text-slate-500">Xero</dt><dd class="mt-1 text-slate-700">{{ sale.xero_id ? 'Synced' : 'Not synced' }}</dd></div><div v-if="sale.credited_sale"><dt class="text-xs font-bold uppercase text-slate-500">Credits invoice</dt><dd class="mt-1"><Link :href="sale.credited_sale.url" class="inline-flex items-center gap-1 font-semibold text-h2o-800 hover:text-h2o-950"><Link2 :size="15" /> {{ sale.credited_sale.document }}</Link></dd></div><div v-if="sale.legacy_document_number"><dt class="text-xs font-bold uppercase text-slate-500">Legacy document</dt><dd class="mt-1 text-slate-700">{{ sale.legacy_document_number }}</dd></div></dl></section>
             </aside>
         </div>
+    <InvoiceActions type="part_sale" :id="sale.id" :available="sale.type !== 'quote'" />
     </DealerLayout>
 </template>

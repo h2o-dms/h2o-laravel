@@ -226,6 +226,7 @@ const addVehicle = (): void => {
     <Head :title="lead.display_name" />
 
     <DealerLayout>
+        <Link :href="`/app/correspondence/lead/${lead.id}`" class="h2o-button-secondary">Email / history</Link>
         <Link href="/app/leads" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950">
             <ArrowLeft :size="17" />
             Back to Lead Manager

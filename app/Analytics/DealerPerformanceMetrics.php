@@ -3,6 +3,7 @@
 namespace App\Analytics;
 
 use App\Models\Dealer;
+use App\Models\User;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -10,6 +11,28 @@ use Illuminate\Support\Facades\DB;
 
 final class DealerPerformanceMetrics
 {
+    public function personal(User $user, DateRange $range): ?array
+    {
+        if ($user->operationalRole() === 'technician') {
+            $dealer = Dealer::query()->findOrFail($user->dealer_id);
+            if (! in_array(strtolower((string) $dealer->tech_profile_data), ['on', '1', 'yes', 'true'], true)) {
+                return null;
+            }
+            $rows = $this->serviceRows($user->dealer_id, $range, ['technician_id' => $user->id]);
+            $metrics = $this->attendance($user->dealer_id, $range, $rows, $user->id)->first();
+
+            return ['role' => 'technician', 'range' => $range->data(), 'metrics' => collect($metrics ?? [])->except(['id', 'name'])->all()];
+        }
+        if (! in_array($user->operationalRole(), ['salesperson', 'sales executive', 'sales manager'], true)) {
+            return null;
+        }
+        $rows = $this->salesRows($user->dealer_id, $range, ['salesperson_id' => $user->id]);
+        $sales = $this->sales($user->dealer_id, $rows);
+        $sales['total_profit'] = round($rows->sum(fn ($row) => (float) ($row->actual_net_profit ?? $row->net_profit ?? 0)), 2);
+
+        return ['role' => 'sales', 'range' => $range->data(), 'metrics' => collect($sales)->only(['total_profit', 'total_units', 'revenue_net', 'average_actual_profit', 'average_retail_profit', 'average_days_in_stock', 'finance_penetration', 'finance_subsidy_per_deal', 'profit_including_subsidy'])->all()];
+    }
+
     public function __construct(
         private readonly TargetProgress $targets,
         private readonly WarrantyExposure $warrantyExposure,
@@ -219,6 +242,7 @@ final class DealerPerformanceMetrics
             ->leftJoin('job_cards_extras as je', 'je.id', '=', 'j.id')
             ->leftJoin('users as u', 'u.id', '=', 'je.technician_id')
             ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
+            ->leftJoin('job_card_work_categories as cwc', fn ($join) => $join->on('cwc.id', '=', 'j.closed_work_category_id')->where('cwc.dealer_id', $dealerId))
             ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
             ->where('j.dealer_id', $dealerId)
             ->where('j.status', 'closed')
@@ -229,6 +253,7 @@ final class DealerPerformanceMetrics
             ->select([
                 'j.id', 'j.number', 'j.date', 'j.vehicle_id', 'j.registration',
                 'j.job_card_work_category_id', 'wc.name as work_category', 'wc.status as work_category_status', 'p.name as pipeline',
+                'cwc.name as closed_category', DB::raw('COALESCE(wc.billing_category, wc.name) billing_category'),
                 'je.technician_id', 'u.name as technician',
                 DB::raw('COALESCE(lt.labour_net, 0) labour_net'),
                 DB::raw('COALESCE(lt.parts_net, 0) parts_net'),
@@ -244,8 +269,8 @@ final class DealerPerformanceMetrics
     /** @param Collection<int, object> $rows */
     private function service(int $dealerId, DateRange $range, Collection $rows, array $counterParts, array $filters, bool $includeCurrentSnapshot): array
     {
-        $external = $rows->reject(fn (object $row): bool => in_array($row->work_category, ['Internal Work', 'Internal Warranty'], true));
-        $internalWarranty = $rows->where('work_category', 'Internal Warranty');
+        $external = $rows->reject(fn (object $row): bool => in_array($row->billing_category, ['Internal Work', 'Internal Warranty'], true));
+        $internalWarranty = $rows->where('billing_category', 'Internal Warranty');
         $labour = (float) $external->sum('labour_net');
         $parts = (float) $external->sum('parts_net');
         $hoursSold = (float) $external->sum('hours_sold');
@@ -292,7 +317,7 @@ final class DealerPerformanceMetrics
             'parts' => round((float) $closed->sum('parts_net'), 2),
             'reconditioning' => round((float) $closed->sum('reconditioning_net'), 2),
         ];
-        $breakdown = $closed->groupBy(fn (object $row): string => $row->work_category_status === 'active' && $row->work_category ? $row->work_category : 'Other')
+        $breakdown = $closed->groupBy(fn (object $row): string => $row->closed_category ?: ($row->work_category_status === 'active' && $row->work_category ? $row->work_category : 'Other'))
             ->map(function (Collection $group, string $name) use ($totalHours): array {
                 $hours = (float) $group->sum('aftersales_hours');
 
@@ -321,6 +346,7 @@ final class DealerPerformanceMetrics
             ->when($technicianId, fn ($query) => $query->where('id', $technicianId))
             ->orderBy('name')->get(['id', 'name']);
         $clocked = DB::table('schedule_time_logs')->whereIn('user_id', $users->pluck('id'))
+            ->whereIn('job_card_id', DB::table('job_cards')->where('dealer_id', $dealerId)->select('id'))
             ->whereNotNull('end')->whereBetween('start', [$range->startUtc(), $range->endUtc()])
             ->get()->groupBy('user_id')->map(fn (Collection $logs): float => round($logs->sum(fn (object $log): float => max(0, Carbon::parse($log->start)->diffInMinutes(Carbon::parse($log->end), false)) / 60), 2));
         $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)
@@ -339,6 +365,7 @@ final class DealerPerformanceMetrics
             };
             $available = (float) $hours->where('type', 'Available')->sum($duration);
             $holiday = (float) $hours->where('type', 'Holiday')->sum($duration);
+            $unavailable = (float) $hours->where('type', 'Unavailable')->sum($duration);
             $sold = (float) $assigned->sum('hours_sold');
             $clockedHours = (float) ($clocked[$user->id] ?? 0);
 
@@ -350,6 +377,11 @@ final class DealerPerformanceMetrics
                 'hours_clocked' => round($clockedHours, 2),
                 'hours_available' => round($available, 2),
                 'holiday_hours' => round($holiday, 2),
+                'unavailable_hours' => round($unavailable, 2),
+                'capacity_utilisation' => round($available - $holiday > 0 ? $sold / ($available - $holiday) * 100 : 0, 1),
+                'utilisation' => round($available > 0 ? $clockedHours / $available * 100 : 0, 1),
+                'parts_per_hour' => round($sold > 0 ? $assigned->sum('parts_net') / $sold : 0, 2),
+                'lost_opportunity' => round($sold > 0 ? $unavailable * ($assigned->sum('parts_net') + $assigned->sum('labour_net')) / $sold : 0, 2),
                 'labour_sales' => round((float) $assigned->sum('labour_net'), 2),
                 'parts_sales' => round((float) $assigned->sum('parts_net'), 2),
                 'productivity' => round($clockedHours > 0 ? ($sold / $clockedHours) * 100 : 0, 1),
@@ -374,7 +406,7 @@ final class DealerPerformanceMetrics
     private function futureServiceRevenue(int $dealerId): array
     {
         $row = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
-            ->where('j.dealer_id', $dealerId)->whereIn('j.status', ['active', 'awaiting approval'])
+            ->where('j.dealer_id', $dealerId)->where('j.archived', false)->whereIn('j.status', ['active', 'awaiting approval'])
             ->selectRaw('COUNT(DISTINCT j.id) count, SUM(COALESCE(l.net_amount_snapshot, l.total, 0)) net')
             ->first();
 

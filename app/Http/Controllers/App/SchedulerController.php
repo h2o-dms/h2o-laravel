@@ -44,6 +44,7 @@ final class SchedulerController extends Controller
         $technicians = $this->technicians($dealerId);
         $events = ScheduleEntry::query()->forDealer($dealerId)
             ->whereIn('status', ['active', 'complete'])
+            ->whereHas('jobCard', fn ($query) => $query->where('dealer_id', $dealerId)->where('archived', false))
             ->whereBetween('start', [$rangeStart->utc(), $rangeEnd->utc()])
             ->whereIn('user_id', $technicians->pluck('id'))
             ->with([
@@ -86,7 +87,7 @@ final class SchedulerController extends Controller
             return response()->json(['job_cards' => []]);
         }
 
-        $jobs = JobCard::query()->forCurrentDealer()
+        $jobs = JobCard::query()->forCurrentDealer()->where('archived', false)
             ->whereIn('status', ['active', 'awaiting approval'])
             ->where(function (Builder $query) use ($search): void {
                 $query->where('number', 'like', "%{$search}%")

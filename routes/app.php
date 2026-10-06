@@ -5,9 +5,11 @@ use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\AutomationController;
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\ContactDepositController;
+use App\Http\Controllers\App\ContactWorkspaceController;
 use App\Http\Controllers\App\ConversationAttachmentController;
 use App\Http\Controllers\App\ConversationController;
 use App\Http\Controllers\App\ConversationMessageController;
+use App\Http\Controllers\App\CorrespondenceController;
 use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\CustomFieldController;
 use App\Http\Controllers\App\DashboardController;
@@ -18,9 +20,12 @@ use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
 use App\Http\Controllers\App\GlobalSearchController;
 use App\Http\Controllers\App\IntegrationController;
+use App\Http\Controllers\App\InvoicePdfController;
 use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardDocumentController;
+use App\Http\Controllers\App\JobCardMaintenanceController;
 use App\Http\Controllers\App\JobCardPipelineController;
+use App\Http\Controllers\App\JobCardTemplateController;
 use App\Http\Controllers\App\KeyboardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadDocumentController;
@@ -41,6 +46,7 @@ use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\QuoteWorkflowController;
 use App\Http\Controllers\App\ReminderController;
 use App\Http\Controllers\App\ReportController;
+use App\Http\Controllers\App\SaleDepositController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
 use App\Http\Controllers\App\SoldStockController;
@@ -65,12 +71,17 @@ use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\VehicleSaleDocumentController;
 use App\Http\Controllers\App\VehicleWebsiteController;
 use App\Http\Controllers\App\ViewPreferenceController;
+use App\Http\Controllers\App\WorkCategoryController;
 use App\Http\Controllers\App\XeroSyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('/search', GlobalSearchController::class)->name('global-search');
+    Route::get('/correspondence/{type}/{id}', [CorrespondenceController::class, 'show'])->whereNumber('id')->name('correspondence.show');
+    Route::post('/correspondence/{type}/{id}', [CorrespondenceController::class, 'send'])->middleware('throttle:10,1')->whereNumber('id')->name('correspondence.send');
+    Route::get('/invoice-pdf/batch', [InvoicePdfController::class, 'batch'])->name('invoice-pdf.batch');
+    Route::get('/invoice-pdf/{type}/{id}', [InvoicePdfController::class, 'show'])->whereNumber('id')->name('invoice-pdf.show');
     Route::get('/dashboard-2', PerformanceDashboardController::class)->name('dashboard.performance');
     Route::get('/profit-loss', [ProfitLossController::class, 'index'])->name('profit-loss.index');
     Route::get('/profit-loss/export', [ProfitLossController::class, 'export'])->name('profit-loss.export');
@@ -111,6 +122,10 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::delete('/chat/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->whereNumber('conversation')->name('conversations.leave');
     Route::get('/chat/attachments/{attachment}', [ConversationAttachmentController::class, 'show'])->whereNumber('attachment')->name('conversation-attachments.show');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
+    Route::patch('/service/job-cards/{jobCard}/archive', [JobCardMaintenanceController::class, 'archive'])->whereNumber('jobCard')->name('job-cards.archive');
+    Route::post('/service/job-cards/{jobCard}/time', [JobCardMaintenanceController::class, 'saveTime'])->whereNumber('jobCard')->name('job-cards.time.store');
+    Route::put('/service/job-cards/{jobCard}/time/{timeLog}', [JobCardMaintenanceController::class, 'saveTime'])->whereNumber(['jobCard', 'timeLog'])->name('job-cards.time.update');
+    Route::delete('/service/job-cards/{jobCard}/time/{timeLog}', [JobCardMaintenanceController::class, 'deleteTime'])->whereNumber(['jobCard', 'timeLog'])->name('job-cards.time.destroy');
     Route::get('/service/scheduler', [SchedulerController::class, 'index'])->name('scheduler.index');
     Route::get('/service/scheduler/job-matches', [SchedulerController::class, 'jobMatches'])
         ->name('scheduler.job-matches');
@@ -120,6 +135,14 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::delete('/service/scheduler/{scheduleEntry}', [SchedulerController::class, 'destroy'])
         ->whereNumber('scheduleEntry')->name('scheduler.destroy');
     Route::get('/service/job-cards/create', [JobCardController::class, 'create'])->name('job-cards.create');
+    Route::get('/manage/job-card-templates', [JobCardTemplateController::class, 'index'])->name('job-card-templates.index');
+    Route::get('/manage/work-categories', [WorkCategoryController::class, 'index'])->name('work-categories.index');
+    Route::post('/manage/work-categories', [WorkCategoryController::class, 'store'])->name('work-categories.store');
+    Route::put('/manage/work-categories/{category}', [WorkCategoryController::class, 'store'])->whereNumber('category')->name('work-categories.update');
+    Route::post('/manage/job-card-templates', [JobCardTemplateController::class, 'store'])->name('job-card-templates.store');
+    Route::put('/manage/job-card-templates/{template}', [JobCardTemplateController::class, 'store'])->whereNumber('template')->name('job-card-templates.update');
+    Route::get('/service/job-card-templates/{template}', [JobCardTemplateController::class, 'show'])->whereNumber('template')->name('job-card-templates.show');
+    Route::post('/service/job-cards/{jobCard}/template', [JobCardTemplateController::class, 'fromJob'])->whereNumber('jobCard')->name('job-card-templates.from-job');
     Route::get('/service/job-cards/contact-matches', [JobCardController::class, 'contactMatches'])
         ->name('job-cards.contact-matches');
     Route::get('/service/job-cards/vehicle-matches', [JobCardController::class, 'vehicleMatches'])
@@ -184,6 +207,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('sale')->name('vehicle-sales.cancel');
     Route::get('/vehicle-sales/{sale}', [VehicleSaleController::class, 'show'])
         ->whereNumber('sale')->name('vehicle-sales.show');
+    Route::post('/vehicle-sales/{sale}/deposits', [SaleDepositController::class, 'store'])->whereNumber('sale')->name('vehicle-sales.deposits.store');
     Route::get('/vehicle-sales/{sale}/sales-sheet', [VehicleSaleDocumentController::class, 'salesSheet'])
         ->whereNumber('sale')->name('vehicle-sales.sales-sheet');
     Route::get('/vehicle-sales/{sale}/simi', [VehicleSaleDocumentController::class, 'simi'])
@@ -191,6 +215,13 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::post('/vehicle-sales/{sale}/simi/email', [VehicleSaleDocumentController::class, 'emailSimi'])
         ->middleware('throttle:5,1')->whereNumber('sale')->name('vehicle-sales.simi.email');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
+    Route::get('/contacts/matches', [ContactWorkspaceController::class, 'matches'])->name('contacts.matches');
+    Route::get('/contacts/{contact}/vehicles', [ContactWorkspaceController::class, 'vehicles'])->whereNumber('contact')->name('contacts.vehicles');
+    Route::post('/contacts/{contact}/merge', [ContactWorkspaceController::class, 'merge'])->whereNumber('contact')->name('contacts.merge');
+    Route::post('/contacts/{contact}/notes', [ContactWorkspaceController::class, 'note'])->whereNumber('contact')->name('contacts.notes.store');
+    Route::delete('/contacts/{contact}/notes/{note}', [ContactWorkspaceController::class, 'deleteNote'])->whereNumber(['contact', 'note'])->name('contacts.notes.destroy');
+    Route::post('/contacts/{contact}/links', [ContactWorkspaceController::class, 'link'])->whereNumber('contact')->name('contacts.links.store');
+    Route::delete('/contacts/{contact}/links/{link}', [ContactWorkspaceController::class, 'unlink'])->whereNumber(['contact', 'link'])->name('contacts.links.destroy');
     Route::get('/contacts/create', [ContactController::class, 'create'])->name('contacts.create');
     Route::post('/contacts/{contact}/deposits', [ContactDepositController::class, 'store'])
         ->whereNumber('contact')->name('contacts.deposits.store');

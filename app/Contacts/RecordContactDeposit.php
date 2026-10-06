@@ -7,6 +7,7 @@ use App\Models\ContactDeposit;
 use App\Models\Dealer;
 use App\Models\User;
 use App\Sales\Financials\DecimalMoney;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -25,6 +26,12 @@ final class RecordContactDeposit
                 'note' => $data['note'] ?? '', 'cost_code' => $data['cost_code'],
                 'bank_code' => $data['bank_code'] ?? '', 'bank_name' => $data['bank_name'] ?? '',
             ];
+            if (isset($data['sale_id'])) {
+                $attributes['sale_id'] = (int) $data['sale_id'];
+            }
+            if (! empty($data['received_at'])) {
+                $attributes['created'] = CarbonImmutable::parse($data['received_at'], config('h2o.display_timezone'))->utc()->format('Y-m-d H:i:s');
+            }
             $existing = ContactDeposit::query()->forDealer((int) $actor->dealer_id)
                 ->where('request_uuid', $data['request_uuid'])->first();
             if ($existing) {
@@ -42,7 +49,7 @@ final class RecordContactDeposit
 
             return ContactDeposit::query()->create([...$attributes, 'dealer_id' => $actor->dealer_id,
                 'user_id' => $actor->getKey(), 'user_name' => $actor->name, 'request_uuid' => $data['request_uuid'],
-                'created' => now('UTC'), 'status' => 'active', 'xero_status' => 'not_sent']);
+                'created' => $attributes['created'] ?? now('UTC'), 'status' => 'active', 'xero_status' => 'not_sent']);
         }, 3);
     }
 }

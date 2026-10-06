@@ -251,6 +251,8 @@ class TargetManagementTest extends TestCase
     private function createTargetSchema(): void
     {
         Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->unsignedBigInteger('dealer_id')->nullable();
+            $table->string('billing_category', 50)->nullable();
             $table->id();
             $table->string('name');
             $table->foreignId('legacy_dealer_id')->nullable();

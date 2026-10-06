@@ -13,6 +13,7 @@ use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\JobCardLine;
+use App\Models\JobCardWorkCategory;
 use App\Models\Part;
 use App\Models\PaymentPartner;
 use App\Models\User;
@@ -42,16 +43,16 @@ final class CloseJobCard
         private readonly JobCardActivityLogger $activity,
     ) {}
 
-    public function handle(JobCard $jobCard, User $actor, string $documentDate): JobCard
+    public function handle(JobCard $jobCard, User $actor, string $documentDate, ?int $closedCategoryId = null): JobCard
     {
-        return DB::transaction(function () use ($jobCard, $actor, $documentDate): JobCard {
+        return DB::transaction(function () use ($jobCard, $actor, $documentDate, $closedCategoryId): JobCard {
             $jobCard = JobCard::query()
                 ->where('dealer_id', $actor->dealer_id)
                 ->with(['contact', 'dealer', 'jobCardLines', 'vehicle', 'workCategory', 'warrantyPartner'])
                 ->lockForUpdate()
                 ->findOrFail($jobCard->getKey());
 
-            if (strtolower(trim((string) $jobCard->status)) !== 'awaiting approval') {
+            if ($jobCard->archived || strtolower(trim((string) $jobCard->status)) !== 'awaiting approval') {
                 throw ValidationException::withMessages([
                     'job_card' => 'Only job cards awaiting approval can be closed.',
                 ]);
@@ -65,7 +66,14 @@ final class CloseJobCard
 
             $dealer = Dealer::query()->lockForUpdate()->findOrFail($jobCard->dealer_id);
             $this->validateDocumentDate($dealer, $documentDate);
-            $category = trim((string) $jobCard->workCategory?->name);
+            $closedCategories = JobCardWorkCategory::query()->where('dealer_id', $dealer->id)->where('status', 'active')->where('job_status', 'closed')->get();
+            if ($dealer->closed_pipeline_enabled && $closedCategories->contains(fn ($category) => in_array((string) $category->mandatory, ['yes', '1', 'on'], true)) && ! $closedCategoryId) {
+                throw ValidationException::withMessages(['closed_work_category_id' => 'Select a closed pipeline category before closing this job card.']);
+            }
+            if ($closedCategoryId && (! $dealer->closed_pipeline_enabled || ! $closedCategories->contains('id', $closedCategoryId))) {
+                throw ValidationException::withMessages(['closed_work_category_id' => 'Select an active closed category in this dealer.']);
+            }
+            $category = $jobCard->workCategory?->billingCategory() ?? '';
 
             if ($category === '') {
                 throw ValidationException::withMessages([
@@ -173,6 +181,7 @@ final class CloseJobCard
             }
 
             $jobCard->update([
+                'closed_work_category_id' => $closedCategoryId,
                 'closure_document_date' => $documentDate,
                 'closure_net_total' => DecimalMoney::decimal($netTotal),
                 'closure_vat_total' => DecimalMoney::decimal($vatTotal),

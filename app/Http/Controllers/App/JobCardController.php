@@ -19,8 +19,10 @@ use App\JobCards\TechnicianTimerManager;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
+use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\JobCardPipeline;
+use App\Models\JobCardTemplate;
 use App\Models\JobCardWorkCategory;
 use App\Models\Part;
 use App\Models\PaymentPartner;
@@ -70,6 +72,18 @@ final class JobCardController extends Controller
                 'documents' => JobCardDocumentData::collection($jobCard),
             ],
             'activity' => JobCardActivityData::forShow($jobCard),
+            'closed_categories' => Dealer::query()->findOrFail($jobCard->dealer_id)->closed_pipeline_enabled ? JobCardWorkCategory::query()->where('dealer_id', $jobCard->dealer_id)->where('status', 'active')->where('job_status', 'closed')->orderBy('name')->get(['id', 'name', 'mandatory']) : [],
+            'maintenance' => [
+                'archived' => (bool) $jobCard->archived, 'can_archive' => Gate::allows('archive', $jobCard),
+                'can_manage_time' => Gate::allows('manageTime', $jobCard), 'can_manage_templates' => request()->user()->hasOperationalPermission('service manager'),
+                'technicians' => User::query()->where('dealer_id', $jobCard->dealer_id)->where('status', 'active')->get()->filter(fn ($user) => $user->operationalRole() === 'technician')->map(fn ($user) => ['id' => $user->id, 'name' => $user->name])->values(),
+                'logs' => $jobCard->technicianTimeLogs()->whereHas('user', fn ($query) => $query->where('dealer_id', $jobCard->dealer_id))->with('user')->orderBy('start')->get()->map(fn ($log) => [
+                    'id' => $log->id, 'user_id' => $log->user_id, 'technician' => $log->user?->name,
+                    'start' => $log->start?->clone()->setTimezone(config('h2o.display_timezone'))->format('Y-m-d\TH:i'),
+                    'end' => $log->end?->clone()->setTimezone(config('h2o.display_timezone'))->format('Y-m-d\TH:i'),
+                    'hours' => $log->end && $log->start ? max(0, $log->start->diffInSeconds($log->end) / 3600) : 0,
+                ]),
+            ],
             'actions' => [
                 'edit_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.edit', $jobCard)
@@ -154,7 +168,7 @@ final class JobCardController extends Controller
     ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard);
         Gate::authorize('approve', $jobCard);
-        $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'));
+        $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'), $request->validated('closed_work_category_id'));
 
         return redirect()->route('app.job-cards.show', $jobCard)
             ->with('status', $jobCard->financial_document_id
@@ -399,7 +413,7 @@ final class JobCardController extends Controller
 
         $workCategories = JobCardWorkCategory::query()
             ->select(['id', 'name'])
-            ->canonical()
+            ->availableToDealer($dealerId)->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active'))
             ->where('status', 'active')
             ->orderBy('name')
             ->orderBy('id')
@@ -448,6 +462,7 @@ final class JobCardController extends Controller
                 'id',
                 'dealer_id',
                 'contact_id',
+                'archived',
                 'vehicle_id',
                 'job_card_pipeline_id',
                 'job_card_work_category_id',
@@ -463,6 +478,7 @@ final class JobCardController extends Controller
             ])
             ->where('dealer_id', $dealerId)
             ->whereIn('status', ['active', 'awaiting approval', 'closed'])
+            ->where('archived', request()->boolean('archived'))
             ->with([
                 'pipeline' => fn ($query) => $query
                     ->select(['id', 'dealer_id', 'name'])
@@ -582,6 +598,8 @@ final class JobCardController extends Controller
             });
 
         return Inertia::render('App/JobCards/Index', [
+            'archived' => request()->boolean('archived'),
+            'management' => ['templates' => Gate::allows('create', JobCard::class) && request()->user()->hasOperationalPermission('service manager'), 'categories' => Gate::allows('update', Dealer::query()->findOrFail($dealerId))],
             'job_cards' => $jobCards,
             'filters' => [
                 'search' => $search,
@@ -646,6 +664,7 @@ final class JobCardController extends Controller
             'contact_matches_url' => route('app.job-cards.contact-matches'),
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
+            'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),
             'motorcheck' => [
                 'enabled' => $integrationSettings->motorcheckAvailable($dealerId),
                 'lookup_url' => route('app.vehicles.motorcheck-lookup'),
@@ -654,7 +673,7 @@ final class JobCardController extends Controller
             'pipelines' => JobCardPipeline::query()->forDealer($dealerId)
                 ->where('status', 'active')->orderByDesc('is_default')->orderBy('name')
                 ->get(['id', 'name', 'is_default']),
-            'work_categories' => JobCardWorkCategory::query()->canonical()->where('status', 'active')
+            'work_categories' => JobCardWorkCategory::query()->availableToDealer($dealerId)->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active'))->where('status', 'active')
                 ->orderBy('name')->get(['id', 'name', 'mandatory']),
             'warranty_partners' => PaymentPartner::query()->forDealer($dealerId)
                 ->warrantyProviders()->orderBy('name')->get(['id', 'name']),

@@ -3,12 +3,14 @@
 namespace App\Scheduler;
 
 use App\JobCards\JobCardActivityLogger;
+use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\ScheduleEntry;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final class SaveScheduleEntry
@@ -20,11 +22,20 @@ final class SaveScheduleEntry
     {
         return DB::transaction(function () use ($data, $actor, $entry): ScheduleEntry {
             $dealerId = (int) $actor->dealer_id;
+            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            if ($entry) {
+                $entry = ScheduleEntry::query()->forDealer($dealerId)->lockForUpdate()->findOrFail($entry->id);
+                Gate::forUser($actor)->authorize('update', $entry);
+                if (! empty($data['expected_start']) && $entry->start->clone()->setTimezone(config('h2o.display_timezone'))->format('Y-m-d\TH:i') !== $data['expected_start']) {
+                    throw ValidationException::withMessages(['start' => 'This appointment moved since you opened it. Reload the scheduler before saving.']);
+                }
+            }
             $existing = $entry?->exists === true;
             $entry?->loadMissing(['jobCard', 'user']);
             $previousJobCard = $entry?->jobCard;
             $before = $entry ? $this->snapshot($entry) : [];
             $jobCard = JobCard::query()->forDealer($dealerId)
+                ->where('archived', false)
                 ->whereIn('status', ['active', 'awaiting approval', 'closed'])
                 ->find($data['job_card_id']);
             $technician = User::query()->forDealer($dealerId)

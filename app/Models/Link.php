@@ -2,10 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToDealer;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Link extends LegacyModel
 {
+    use BelongsToDealer;
+
+    protected function casts(): array
+    {
+        return ['saved' => 'datetime'];
+    }
+
     protected $table = 'links';
 
     public function contact(): BelongsTo

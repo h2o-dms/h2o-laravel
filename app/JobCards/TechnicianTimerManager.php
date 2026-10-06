@@ -28,9 +28,13 @@ final class TechnicianTimerManager
     public function update(JobCard $jobCard, User $technician, string $action): array
     {
         DB::transaction(function () use ($jobCard, $technician, $action): void {
+            User::query()->where('dealer_id', $technician->dealer_id)->whereKey($technician->id)->lockForUpdate()->firstOrFail();
+            $jobCard = JobCard::query()->forDealer($technician->dealer_id)->lockForUpdate()->findOrFail($jobCard->id);
+            abort_if($jobCard->archived, 422, 'Restore this job card before changing technician time.');
             $now = now('UTC');
             $openLogs = ScheduleTimeLog::query()
                 ->where('user_id', $technician->getKey())
+                ->whereHas('jobCard', fn ($query) => $query->where('dealer_id', $technician->dealer_id))
                 ->whereNull('end')
                 ->lockForUpdate()
                 ->get();

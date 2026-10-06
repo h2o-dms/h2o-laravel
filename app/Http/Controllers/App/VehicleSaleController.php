@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Contacts\ContactData;
+use App\Contacts\SaleDepositData;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VehicleSales\CancelVehicleSaleRequest;
@@ -88,6 +89,7 @@ final class VehicleSaleController extends Controller
 
         return Inertia::render('App/VehicleSales/Show', [
             'sale' => VehicleSaleData::forShow($sale),
+            'sale_deposits' => SaleDepositData::forShow($sale),
             'vehicle_details' => $vehicleDetails,
             'actions' => [
                 'edit_url' => Gate::allows('update', $sale) ? route('app.vehicle-sales.edit', $sale) : null,

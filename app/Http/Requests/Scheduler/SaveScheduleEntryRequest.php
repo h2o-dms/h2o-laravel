@@ -18,6 +18,7 @@ final class SaveScheduleEntryRequest extends FormRequest
             'job_card_id' => ['required', 'integer', 'min:1'],
             'technician_id' => ['required', 'integer', 'min:1'],
             'start' => ['required', 'date_format:Y-m-d\TH:i'],
+            'expected_start' => ['nullable', 'date_format:Y-m-d\TH:i'],
             'length' => ['required', 'integer', 'between:5,1440'],
             'details' => ['nullable', 'string', 'max:200'],
             'status' => ['required', 'in:active,complete'],

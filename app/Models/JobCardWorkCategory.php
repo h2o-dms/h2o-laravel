@@ -24,6 +24,16 @@ class JobCardWorkCategory extends LegacyModel
         return $query->whereIn('name', self::CANONICAL_NAMES);
     }
 
+    public function scopeAvailableToDealer(Builder $query, int $dealerId): Builder
+    {
+        return $query->where(fn ($scope) => $scope->where('dealer_id', $dealerId)->orWhere(fn ($global) => $global->whereNull('dealer_id')->whereIn('name', self::CANONICAL_NAMES)));
+    }
+
+    public function billingCategory(): string
+    {
+        return $this->billing_category ?: (in_array($this->name, self::CANONICAL_NAMES, true) ? $this->name : 'Other');
+    }
+
     public function jobCards(): HasMany
     {
         return $this->hasMany(JobCard::class, 'job_card_work_category_id', 'id');

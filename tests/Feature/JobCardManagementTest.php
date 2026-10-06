@@ -383,6 +383,8 @@ class JobCardManagementTest extends TestCase
         });
 
         Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->unsignedBigInteger('dealer_id')->nullable();
+            $table->string('billing_category', 50)->nullable();
             $table->id();
             $table->string('name', 100);
             $table->foreignId('legacy_dealer_id')->nullable();

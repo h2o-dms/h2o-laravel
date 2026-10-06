@@ -22,7 +22,6 @@ trait CreatesJobCardWorkflowSchema
             $table->date('date_first_reg')->nullable();
             $table->string('previous_registration')->nullable();
             $table->text('address')->nullable();
-            $table->boolean('archived')->default(false);
             $table->string('xero_id')->nullable();
             $table->integer('legacy_type_id')->nullable();
         });

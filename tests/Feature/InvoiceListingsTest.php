@@ -31,7 +31,6 @@ class InvoiceListingsTest extends TestCase
             $table->string('vehicle_trim')->nullable();
             $table->string('xero_id')->nullable();
             $table->decimal('closure_gross_total', 14, 2)->nullable();
-            $table->boolean('archived')->default(false);
         });
         $this->withHeaders([
             'X-Inertia' => 'true',

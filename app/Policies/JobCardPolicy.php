@@ -38,6 +38,7 @@ final class JobCardPolicy
     {
         return $this->create($user)
             && $this->view($user, $jobCard)
+            && ! $jobCard->archived
             && strtolower(trim((string) $jobCard->status)) === 'active';
     }
 
@@ -45,6 +46,7 @@ final class JobCardPolicy
     {
         return $this->create($user)
             && $this->view($user, $jobCard)
+            && ! $jobCard->archived
             && strtolower(trim((string) $jobCard->status)) === 'active';
     }
 
@@ -52,6 +54,7 @@ final class JobCardPolicy
     {
         return $user->hasOperationalPermission('service manager')
             && $this->view($user, $jobCard)
+            && ! $jobCard->archived
             && strtolower(trim((string) $jobCard->status)) === 'awaiting approval';
     }
 
@@ -61,5 +64,15 @@ final class JobCardPolicy
             && $this->view($user, $jobCard)
             && strtolower(trim((string) $jobCard->status)) === 'closed'
             && (int) $jobCard->financial_document_id > 0;
+    }
+
+    public function archive(User $user, JobCard $jobCard): bool
+    {
+        return $this->view($user, $jobCard) && $user->hasOperationalPermission('service manager');
+    }
+
+    public function manageTime(User $user, JobCard $jobCard): bool
+    {
+        return $this->archive($user, $jobCard) && ! $jobCard->archived;
     }
 }

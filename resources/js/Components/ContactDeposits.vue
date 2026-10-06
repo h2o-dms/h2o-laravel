@@ -4,9 +4,9 @@ import type { AppPageProps } from '../types/page';
 import XeroSyncPanel, { type XeroRecord } from './XeroSyncPanel.vue';
 
 interface Deposit { id: number; amount: string; note: string | null; cost_code: string; bank_code: string | null; bank_name: string | null; user_name: string | null; created: string | null; sent: string | null; xero_status: string; xero_reference: string | null; xero_sync: XeroRecord | null }
-const props = defineProps<{ deposits: { data: Deposit[]; prev_page_url: string | null; next_page_url: string | null; total: number }; total: string; action: string | null; defaultCode: string; requestUuid: string }>();
+const props = defineProps<{ deposits: { data: Deposit[]; prev_page_url: string | null; next_page_url: string | null; total: number }; total: string; action: string | null; defaultCode: string; requestUuid: string; forSale?: boolean }>();
 const page = usePage<AppPageProps>();
-const form = useForm({ amount: '', note: '', cost_code: props.defaultCode, bank_code: '', bank_name: '', request_uuid: props.requestUuid });
+const form = useForm({ amount: '', note: '', cost_code: props.defaultCode, bank_code: '', bank_name: '', received_at: '', request_uuid: props.requestUuid });
 const money = (value: string): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(Number(value));
 const date = (value: string | null): string => value ? new Intl.DateTimeFormat('en-IE', { dateStyle: 'medium', timeStyle: 'short', timeZone: page.props.locale.timezone }).format(new Date(value)) : '—';
 const submit = (): void => {
@@ -18,8 +18,9 @@ const submit = (): void => {
 <template>
     <section class="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="font-bold text-slate-900">Deposit receipts</h2><span class="text-sm font-semibold">{{ deposits.total }} receipts · {{ money(total) }}</span></div>
-        <p class="mt-1 text-sm text-slate-500">Deposits recorded for this contact. These receipts are tracked separately from vehicle invoice balances.</p>
+        <p class="mt-1 text-sm text-slate-500">{{ forSale ? 'Deposits received for this booking or sale.' : 'Deposits recorded for this contact.' }} Each receipt can be sent to Xero separately. Receipts do not change the issued invoice totals.</p>
         <form v-if="action" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3" @submit.prevent="submit">
+            <div><label for="deposit-received-at" class="h2o-label">Date received (blank = now)</label><input id="deposit-received-at" v-model="form.received_at" type="datetime-local" class="h2o-field mt-1 w-full"></div>
             <div><label for="deposit-amount" class="h2o-label">Amount received</label><input id="deposit-amount" v-model="form.amount" type="number" min="0.01" max="99999999.99" step="0.01" required class="h2o-field mt-1 w-full"></div>
             <div><label for="deposit-note" class="h2o-label">Note</label><input id="deposit-note" v-model="form.note" maxlength="50" class="h2o-field mt-1 w-full"></div>
             <div><label for="deposit-code" class="h2o-label">Accounts receivable code</label><input id="deposit-code" v-model="form.cost_code" maxlength="50" required class="h2o-field mt-1 w-full"></div>

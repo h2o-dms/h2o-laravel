@@ -25,7 +25,7 @@ final class DashboardOptions
             'fuel_types' => DB::table('vehicle_extras as ve')->join('vehicles as v', 'v.id', '=', 've.id')
                 ->where('v.dealer_id', $dealerId)->whereNotNull('ve.fuel')->where('ve.fuel', '!=', '')
                 ->distinct()->orderBy('ve.fuel')->pluck('ve.fuel')->values(),
-            'work_categories' => JobCardWorkCategory::query()->canonical()->where('status', 'active')
+            'work_categories' => JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active'))
                 ->get()->map(fn (JobCardWorkCategory $category): array => [
                     'id' => (int) $category->getKey(),
                     'label' => $category->name,

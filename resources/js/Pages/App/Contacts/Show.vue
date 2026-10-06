@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import ContactDeposits from '../../../Components/ContactDeposits.vue';
+import ContactWorkspace, { type ContactWorkspaceData } from '../../../Components/ContactWorkspace.vue';
 import XeroContactLink from '../../../Components/XeroContactLink.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -41,6 +42,7 @@ interface ContactActions {
 
 const props = defineProps<{
     contact: ContactDetails;
+    workspace: ContactWorkspaceData;
     actions: ContactActions;
     deposits: InstanceType<typeof ContactDeposits>['$props']['deposits'];
     deposit_total: string;
@@ -157,6 +159,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                     <Pencil :size="17" />
                     Edit
                 </Link>
+                <Link :href="`/app/correspondence/contact/${contact.id}`" class="h2o-button-secondary">Email / history</Link>
                 <button
                     v-if="actions.archive_url"
                     type="button"
@@ -306,6 +309,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
         </div>
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
+        <ContactWorkspace :contact-id="contact.id" :workspace="workspace" />
         <XeroContactLink v-if="page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
         <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 

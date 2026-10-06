@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ContactDeposits from "../../../Components/ContactDeposits.vue";
+import InvoiceActions from "../../../Components/InvoiceActions.vue";
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText, Mail, Pencil, ReceiptText, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -27,6 +29,7 @@ interface Sale {
 
 const props = defineProps<{
     sale: Sale;
+    sale_deposits: { deposits: InstanceType<typeof ContactDeposits>['$props']['deposits']; total: string; action: string | null; default_code: string; request_uuid: string };
     vehicle_details: InstanceType<typeof VehicleStockDetails>['$props']['vehicle'] | null;
     actions: { edit_url: string | null; invoice_url: string | null; sales_sheet_url: string | null; simi_pdf_url: string | null; simi_email_url: string | null; simi_recipient: string | null; credit_note_url: string | null; cancel_url: string | null };
 }>();
@@ -294,5 +297,7 @@ const submitCancellation = (): void => {
                 </div>
             </form>
         </div>
+    <InvoiceActions type="vehicle_sale" :id="sale.id" :available="sale.status === 'sold'" />
+    <ContactDeposits :deposits="sale_deposits.deposits" :total="sale_deposits.total" :action="sale_deposits.action" :default-code="sale_deposits.default_code" :request-uuid="sale_deposits.request_uuid" for-sale />
     </DealerLayout>
 </template>

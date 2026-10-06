@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import InvoiceActions from "../../../Components/InvoiceActions.vue";
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Building2, CalendarDays, CirclePoundSterling, FileMinus2, ReceiptText } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -102,5 +103,6 @@ const address = Object.values(props.purchase.supplier_address).filter(Boolean).j
                 </table>
             </div>
         </section>
+    <InvoiceActions type="part_purchase" :id="purchase.id" :available="true" />
     </DealerLayout>
 </template>

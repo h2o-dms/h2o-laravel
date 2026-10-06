@@ -54,6 +54,11 @@ class JobCard extends LegacyModel
         return $this->belongsTo(User::class, 'closed_by_user_id', 'id');
     }
 
+    public function closedWorkCategory(): BelongsTo
+    {
+        return $this->belongsTo(JobCardWorkCategory::class, 'closed_work_category_id', 'id');
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');

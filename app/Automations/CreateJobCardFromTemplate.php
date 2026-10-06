@@ -79,12 +79,12 @@ final class CreateJobCardFromTemplate
                 if ($item instanceof Cost) {
                     $item->loadMissing('salesVatType');
                 }
-                $quantity = (float) ($line['lineQTY'] ?? $line['qty'] ?? 1);
-                $price = (float) ($line['linePrice'] ?? $line['price'] ?? 0);
-                $discount = (float) ($line['lineDiscount'] ?? $line['discount'] ?? 0);
+                $quantity = (float) ($line['quantity'] ?? $line['lineQTY'] ?? $line['qty'] ?? 1);
+                $price = (float) ($line['unit_price_net'] ?? $line['linePrice'] ?? $line['price'] ?? 0);
+                $discount = (float) ($line['discount_rate'] ?? $line['lineDiscount'] ?? $line['discount'] ?? 0);
                 $net = round($quantity * $price * (1 - ($discount / 100)), 2);
                 $vatType = $item instanceof Cost ? $item->salesVatType : $item->extra?->serviceVatType;
-                $vatRate = (float) ($vatType?->rate ?? $line['lineVAT'] ?? $line['vat'] ?? 0);
+                $vatRate = (float) ($vatType?->rate ?? $line['vat_rate'] ?? $line['lineVAT'] ?? $line['vat'] ?? 0);
                 $description = trim((string) $item->name);
 
                 return [

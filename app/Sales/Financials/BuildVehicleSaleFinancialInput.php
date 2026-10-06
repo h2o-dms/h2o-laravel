@@ -93,7 +93,7 @@ final class BuildVehicleSaleFinancialInput
         ));
         $internalWorkParts = $vehicle->jobCards
             ->filter(fn ($jobCard): bool => strtolower(trim((string) $jobCard->status)) === 'closed'
-                && trim((string) $jobCard->workCategory?->name) === 'Internal Work')
+                && ($jobCard->workCategory?->billingCategory() ?? '') === 'Internal Work')
             ->sum(fn ($jobCard): float => (float) ($jobCard->closure_parts_cost_net ?? 0));
 
         return new SaleFinancialInput(

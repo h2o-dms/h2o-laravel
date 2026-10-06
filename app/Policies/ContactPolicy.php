@@ -46,10 +46,17 @@ class ContactPolicy
             && ($user->isDealerAdministrator() || $user->isSuperAdmin());
     }
 
+    public function merge(User $user, Contact $contact): bool
+    {
+        return $this->update($user, $contact)
+            && $user->hasOperationalPermission(['accounts', 'sales manager', 'service manager']);
+    }
+
     public function restore(User $user, Contact $contact): bool
     {
         return $this->view($user, $contact)
             && $contact->status === 'archived'
+            && ! $contact->merged_into_contact_id
             && ($user->isDealerAdministrator() || $user->isSuperAdmin());
     }
 }

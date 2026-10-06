@@ -153,6 +153,7 @@ const resetPassword = (): void => {
     <Head :title="title" />
 
     <DealerLayout>
+        <Link v-if="managed_user" :href="`/app/correspondence/user/${managed_user.id}`" class="h2o-button-secondary mb-4">Email &amp; sent history</Link>
         <Link href="/app/manage/users" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950">
             <ArrowLeft :size="17" />
             Back to users

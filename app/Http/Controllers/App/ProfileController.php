@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Analytics\DateRange;
+use App\Analytics\DealerPerformanceMetrics;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Profile\UpdateProfilePasswordRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
@@ -16,6 +18,8 @@ final class ProfileController extends Controller
     public function edit(): Response
     {
         $user = request()->user();
+        $dates = request()->validate(['date_from' => ['nullable', 'date_format:Y-m-d'], 'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from']]);
+        $range = DateRange::make($dates['date_from'] ?? now(config('h2o.display_timezone'))->startOfMonth()->toDateString(), $dates['date_to'] ?? now(config('h2o.display_timezone'))->toDateString());
 
         return Inertia::render('App/Profile/Edit', [
             'profile' => [
@@ -29,6 +33,7 @@ final class ProfileController extends Controller
                     'url' => $user->getAttribute("favourite_{$index}_url") ?? '',
                 ])->all(),
             ],
+            'statistics' => app(DealerPerformanceMetrics::class)->personal($user, $range),
             'landing_pages' => AppLandingPage::options($user),
             'action' => route('app.profile.update'),
             'password_action' => route('app.profile.password'),

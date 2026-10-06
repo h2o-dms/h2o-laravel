@@ -678,15 +678,9 @@ class AnalyticsReportingAutomationTest extends TestCase
 
     private function createAnalyticsSchema(): void
     {
-        Schema::create('job_cards_templates', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('dealer_id');
-            $table->string('title');
-            $table->string('status')->default('active');
-            $table->json('lines')->nullable();
-            $table->json('faults')->nullable();
-        });
         Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->unsignedBigInteger('dealer_id')->nullable();
+            $table->string('billing_category', 50)->nullable();
             $table->id();
             $table->string('name');
             $table->string('status')->default('active');
@@ -707,7 +701,6 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->string('vehicle_fuel')->nullable();
             $table->string('contact_email')->nullable();
             $table->date('date_first_reg')->nullable();
-            $table->boolean('archived')->default(false);
         });
         Schema::table('job_cards_lines', function (Blueprint $table): void {
             $table->string('description')->nullable();

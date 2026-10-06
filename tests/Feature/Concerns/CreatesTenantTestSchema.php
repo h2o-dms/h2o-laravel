@@ -937,6 +937,8 @@ trait CreatesTenantTestSchema
         });
 
         Schema::create('job_cards', function (Blueprint $table): void {
+            $table->boolean('archived')->default(false);
+            $table->unsignedBigInteger('closed_work_category_id')->nullable();
             $table->id();
             $table->foreignId('dealer_id')->nullable();
             $table->foreignId('contact_id')->nullable();
@@ -1396,5 +1398,7 @@ trait CreatesTenantTestSchema
             $table->foreignId('dealer_id');
             $table->timestamps();
         });
+
+        (require database_path('migrations/2026_10_06_100000_add_client_workshop_features.php'))->up();
     }
 }
