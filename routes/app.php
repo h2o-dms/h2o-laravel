@@ -665,6 +665,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/manage/stock-check', [StockCheckController::class, 'index'])->name('stock-check.index');
     Route::post('/manage/stock-check/reconcile', [StockCheckController::class, 'reconcile'])->name('stock-check.reconcile');
     Route::post('/manage/stock-check/apply', [StockCheckController::class, 'apply'])->name('stock-check.apply');
+    Route::get('/manage/stock-check/export', [StockCheckController::class, 'export'])->name('stock-check.export');
     Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
         ->name('integrations.xero.update');
     Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])
