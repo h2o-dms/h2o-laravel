@@ -27,6 +27,7 @@ A implementação anterior não era equivalente: faltavam entrada XLS/XLSX, expo
 | Ordem e filtros | Vermelho, laranja, verde, azul; ordem original preservada dentro de cada grupo. Filtros de cores podem ser combinados. |
 | Resultados | Descrição do lender tem prioridade; matrícula do estoque tem prioridade; notas explicam cada classificação. |
 | Exportação | Excel e PDF seguem os filtros visíveis. Excel inclui Days In Stock, Odometer e Colour; PDF é A4 landscape com cores e notas. CSV adicional continua disponível. |
+| Botões | `Run Reconciliation`, `Download Excel`, `Download PDF` e `Update Stock Balances` ficam visíveis desde a abertura, na seção Reconcile. Downloads e atualização ficam desabilitados até existir uma reconciliação válida; atualizar também exige saldo elegível. |
 | Atualização | `Update Stock Balances` usa todos os veículos elegíveis, independentemente do filtro. Inclui correspondências laranja com saldo; não é limitado aos verdes. A seleção individual continua disponível. Retorno conta apenas saldos efetivamente alterados. |
 
 ## Diferenças mantidas conscientemente

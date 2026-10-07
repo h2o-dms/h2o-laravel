@@ -113,53 +113,57 @@ const downloadReport = async (format: 'xlsx' | 'pdf'): Promise<void> => {
             <input id="lender-files" type="file" multiple accept=".csv,.xls,.xlsx" :disabled="busy" class="mt-2" @change="add">
             <p class="mt-2 text-sm text-slate-500">Add multiple files for the same lender. Use “Also covers” for stock-list aliases. Excel files use the first worksheet.</p>
             <datalist id="stock-check-lenders"><option v-for="name in lenderNames" :key="name" :value="name" /></datalist>
-            <form class="mt-4 space-y-3" @submit.prevent="reconcile">
+            <form id="stock-check-upload" class="mt-4 space-y-3" @submit.prevent="reconcile">
                 <div v-for="(upload, index) in uploads" :key="upload.key" class="grid gap-3 rounded border bg-slate-50 p-3 sm:grid-cols-4">
                     <div class="text-sm">{{ upload.file.name }}<div v-if="upload.count !== undefined" class="mt-1 text-xs text-slate-500">{{ upload.count }} chassis numbers</div></div>
                     <label class="text-sm font-semibold">Lender name<input v-model="upload.lender" list="stock-check-lenders" required maxlength="255" :disabled="busy" class="h2o-field w-full" @input="reset"></label>
                     <label class="text-sm font-semibold">Also covers (comma separated)<input v-model="upload.aliases" list="stock-check-lenders" maxlength="1000" :disabled="busy" class="h2o-field w-full" @input="reset"></label>
                     <button type="button" class="h2o-button-secondary self-end" :disabled="busy" @click="uploads.splice(index, 1); reset()">Remove</button>
                 </div>
-                <button class="h2o-button-primary" :disabled="busy || !uploads.length || uploads.length > 10">{{ busy ? 'Processing...' : 'Run Reconciliation' }}</button>
             </form>
         </section>
         <p v-if="error" role="alert" class="mt-4 text-red-700">{{ error }}</p>
         <p v-if="message" role="status" class="mt-4 text-emerald-700">{{ message }}</p>
-        <section v-if="rows.length" class="mt-5 rounded-lg border bg-white p-5">
-            <div class="grid gap-3 sm:grid-cols-4">
-                <div v-for="flag in flags" :key="flag" class="rounded border p-3" :class="colours[flag]">
-                    <div class="text-sm font-semibold">{{ glyphs[flag] }} {{ labels[flag] }}</div><div class="mt-1 text-2xl font-bold">{{ summary[flag] ?? 0 }}</div>
-                </div>
-            </div>
-            <p v-if="summary.ambiguous" class="mt-3 text-sm text-amber-800">{{ summary.ambiguous }} ambiguous matches cannot update balances. Check duplicate chassis or conflicting lender balances.</p>
-            <div class="mt-4 flex flex-wrap items-center gap-3">
-                <label v-for="flag in flags" :key="flag" class="flex items-center gap-1.5 text-sm"><input v-model="shownFlags" type="checkbox" :value="flag">{{ glyphs[flag] }} {{ labels[flag] }}</label>
-            </div>
+        <section class="mt-5 rounded-lg border bg-white p-5">
+            <h2 class="text-lg font-bold">Reconcile</h2>
             <div class="mt-4 flex flex-wrap gap-2">
-                <button type="button" class="h2o-button-secondary" :disabled="busy || !visible.length" @click="downloadReport('xlsx')">Download Excel</button>
-                <button type="button" class="h2o-button-secondary" :disabled="busy || !visible.length" @click="downloadReport('pdf')">Download PDF</button>
+                <button type="submit" form="stock-check-upload" class="h2o-button-primary" :disabled="busy || !uploads.length || uploads.length > 10">{{ busy ? 'Processing...' : 'Run Reconciliation' }}</button>
+                <button type="button" class="h2o-button-secondary" :disabled="busy || !token || !visible.length" @click="downloadReport('xlsx')">Download Excel</button>
+                <button type="button" class="h2o-button-secondary" :disabled="busy || !token || !visible.length" @click="downloadReport('pdf')">Download PDF</button>
                 <button type="button" class="h2o-button-secondary" :disabled="busy || !visible.length" @click="downloadCsv">Download CSV</button>
-                <button type="button" class="h2o-button-primary sm:ml-auto" :disabled="busy || applied || !eligible.length" @click="requestApply(eligible)">Update Stock Balances ({{ eligible.length }})</button>
+                <button type="button" class="h2o-button-primary sm:ml-auto" :disabled="busy || !token || applied || !eligible.length" @click="requestApply(eligible)">Update Stock Balances<span v-if="token"> ({{ eligible.length }})</span></button>
             </div>
-            <div class="mt-4 overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead><tr><th class="p-2">Select</th><th class="p-2">Flag</th><th class="p-2">Stock No</th><th class="p-2">Description</th><th class="p-2">Vehicle Reg</th><th class="p-2">Chassis</th><th class="p-2">Stock List</th><th class="p-2">Note</th><th class="p-2">Stock Balance</th><th class="p-2">Current Balance</th></tr></thead>
-                    <tbody>
-                        <tr v-for="row in visible" :key="row.key" class="border-t" :class="colours[row.flag]">
-                            <td class="p-2"><input v-if="row.can_apply && row.vehicle_id" v-model="selected" type="checkbox" :value="row.vehicle_id" :disabled="busy || applied" :aria-label="'Update balance for ' + row.chassis"></td>
-                            <td class="p-2 whitespace-nowrap">{{ glyphs[row.flag] }} {{ labels[row.flag] }}</td><td class="p-2">{{ row.stock_number || '—' }}</td>
-                            <td class="p-2">{{ row.description }}</td>
-                            <td class="p-2"><Link v-if="row.vehicle_id" :href="'/app/vehicles/' + row.vehicle_id" class="font-semibold text-h2o-800">{{ row.registration || '—' }}</Link><span v-else>{{ row.registration || '—' }}</span></td>
-                            <td class="p-2 font-mono text-xs">{{ row.chassis || '—' }}</td><td class="p-2">{{ row.stock_list || '—' }}</td>
-                            <td class="p-2 text-xs">{{ row.note }}<strong v-if="row.ambiguous" class="mt-1 block text-amber-800">Ambiguous match — update blocked</strong></td>
-                            <td class="p-2">{{ row.balance ?? '—' }}</td><td class="p-2">{{ row.current_balance ?? '—' }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="mt-3 flex flex-wrap items-center gap-3">
-                <p class="text-sm text-slate-500">Showing {{ visible.length }} of {{ rows.length }} rows.</p>
-                <button v-if="selected.length" type="button" class="h2o-button-secondary ml-auto" :disabled="busy || applied" @click="requestApply(selected)">Update {{ selected.length }} selected balances</button>
+            <p v-if="!rows.length" class="mt-3 text-sm text-slate-500">Upload lender files and run reconciliation to enable downloads and balance updates.</p>
+            <div v-if="rows.length" class="mt-5">
+                <div class="grid gap-3 sm:grid-cols-4">
+                    <div v-for="flag in flags" :key="flag" class="rounded border p-3" :class="colours[flag]">
+                        <div class="text-sm font-semibold">{{ glyphs[flag] }} {{ labels[flag] }}</div><div class="mt-1 text-2xl font-bold">{{ summary[flag] ?? 0 }}</div>
+                    </div>
+                </div>
+                <p v-if="summary.ambiguous" class="mt-3 text-sm text-amber-800">{{ summary.ambiguous }} ambiguous matches cannot update balances. Check duplicate chassis or conflicting lender balances.</p>
+                <div class="mt-4 flex flex-wrap items-center gap-3">
+                    <label v-for="flag in flags" :key="flag" class="flex items-center gap-1.5 text-sm"><input v-model="shownFlags" type="checkbox" :value="flag">{{ glyphs[flag] }} {{ labels[flag] }}</label>
+                </div>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr><th class="p-2">Select</th><th class="p-2">Flag</th><th class="p-2">Stock No</th><th class="p-2">Description</th><th class="p-2">Vehicle Reg</th><th class="p-2">Chassis</th><th class="p-2">Stock List</th><th class="p-2">Note</th><th class="p-2">Stock Balance</th><th class="p-2">Current Balance</th></tr></thead>
+                        <tbody>
+                            <tr v-for="row in visible" :key="row.key" class="border-t" :class="colours[row.flag]">
+                                <td class="p-2"><input v-if="row.can_apply && row.vehicle_id" v-model="selected" type="checkbox" :value="row.vehicle_id" :disabled="busy || applied" :aria-label="'Update balance for ' + row.chassis"></td>
+                                <td class="p-2 whitespace-nowrap">{{ glyphs[row.flag] }} {{ labels[row.flag] }}</td><td class="p-2">{{ row.stock_number || '—' }}</td>
+                                <td class="p-2">{{ row.description }}</td>
+                                <td class="p-2"><Link v-if="row.vehicle_id" :href="'/app/vehicles/' + row.vehicle_id" class="font-semibold text-h2o-800">{{ row.registration || '—' }}</Link><span v-else>{{ row.registration || '—' }}</span></td>
+                                <td class="p-2 font-mono text-xs">{{ row.chassis || '—' }}</td><td class="p-2">{{ row.stock_list || '—' }}</td>
+                                <td class="p-2 text-xs">{{ row.note }}<strong v-if="row.ambiguous" class="mt-1 block text-amber-800">Ambiguous match — update blocked</strong></td>
+                                <td class="p-2">{{ row.balance ?? '—' }}</td><td class="p-2">{{ row.current_balance ?? '—' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center gap-3">
+                    <p class="text-sm text-slate-500">Showing {{ visible.length }} of {{ rows.length }} rows.</p>
+                    <button v-if="selected.length" type="button" class="h2o-button-secondary ml-auto" :disabled="busy || applied" @click="requestApply(selected)">Update {{ selected.length }} selected balances</button>
+                </div>
             </div>
         </section>
         <ConfirmDialog :open="confirmOpen" title="Update stock balances" :description="'Apply lender balances to ' + confirmIds.length + ' vehicles? This updates stocking balances only. The batch includes the selected eligible vehicles regardless of the colour filters.'" confirm-label="Update balances" :processing="busy" @close="confirmOpen = false" @confirm="apply" />
