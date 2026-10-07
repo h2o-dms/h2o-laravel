@@ -71,18 +71,38 @@ const applyFilters = (): void => router.get('/app/dashboard-2', filters, { prese
             <Link href="/app" class="h2o-button-secondary">Classic dashboard</Link>
         </div>
 
-        <form class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="applyFilters">
-            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-10">
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">From<input v-model="filters.from" class="h2o-field" type="date" /></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">To<input v-model="filters.to" class="h2o-field" type="date" /></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Compare to<select v-model="filters.compare" class="h2o-field"><option value="target">Targets</option><option value="previous_period">Previous period</option><option value="previous_year">Previous year</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Salesperson<select v-model="filters.salesperson_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.salespeople" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Technician<select v-model="filters.technician_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.technicians" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Vehicle category<select v-model="filters.vehicle_type_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.vehicle_types" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Fuel<select v-model="filters.fuel" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.fuel_types" :key="option" :value="option">{{ option }}</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Work category<select v-model="filters.work_category_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.work_categories" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
-                <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Pipeline<select v-model="filters.pipeline_id" class="h2o-field"><option value="">All</option><option v-for="option in page.props.options.pipelines" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
-                <div class="flex items-end"><button class="h2o-button-primary w-full" type="submit">Apply filters</button></div>
+        <form class="mt-5 min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Dashboard filters" @submit.prevent="applyFilters">
+            <fieldset class="min-w-0">
+                <legend class="mb-3 text-sm font-bold text-slate-900">Period and comparison</legend>
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">From<input v-model="filters.from" class="h2o-field min-w-0 w-full" type="date" /></label>
+                    <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">To<input v-model="filters.to" class="h2o-field min-w-0 w-full" type="date" /></label>
+                    <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500 sm:col-span-2 lg:col-span-1">Compare to<select v-model="filters.compare" class="h2o-field min-w-0 w-full"><option value="target">Targets</option><option value="previous_period">Previous period</option><option value="previous_year">Previous year</option></select></label>
+                </div>
+            </fieldset>
+            <fieldset class="mt-5 min-w-0 border-t border-slate-200 pt-4">
+                <legend class="sr-only">Sales and workshop</legend>
+                <div class="grid gap-5 lg:grid-cols-2 lg:gap-6">
+                    <div class="min-w-0">
+                        <h2 class="mb-3 text-sm font-bold text-slate-900">Sales</h2>
+                        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-3">
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">Salesperson<select v-model="filters.salesperson_id" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.salespeople" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">Vehicle category<select v-model="filters.vehicle_type_id" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.vehicle_types" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500 sm:col-span-2 lg:col-span-1">Fuel<select v-model="filters.fuel" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.fuel_types" :key="option" :value="option">{{ option }}</option></select></label>
+                        </div>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="mb-3 text-sm font-bold text-slate-900">Workshop</h2>
+                        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-3">
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">Technician<select v-model="filters.technician_id" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.technicians" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500">Work category<select v-model="filters.work_category_id" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.work_categories" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
+                            <label class="flex min-w-0 flex-col gap-1.5 text-xs font-bold uppercase text-slate-500 sm:col-span-2 lg:col-span-1">Pipeline<select v-model="filters.pipeline_id" class="h2o-field min-w-0 w-full"><option value="">All</option><option v-for="option in page.props.options.pipelines" :key="option.id" :value="option.id">{{ option.label }}</option></select></label>
+                        </div>
+                    </div>
+                </div>
+            </fieldset>
+            <div class="mt-5 flex justify-end border-t border-slate-200 pt-4">
+                <button class="h2o-button-primary w-full whitespace-nowrap sm:w-auto" type="submit">Apply filters</button>
             </div>
         </form>
 
