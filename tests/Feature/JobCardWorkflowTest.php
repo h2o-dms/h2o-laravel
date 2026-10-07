@@ -11,6 +11,9 @@ use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleExtra;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
@@ -31,6 +34,83 @@ class JobCardWorkflowTest extends TestCase
         parent::setUp();
         $this->createTenantTestSchema();
         $this->createWorkflowSchema();
+    }
+
+    public function test_stock_vehicle_opens_a_prefilled_job_card_and_saves_the_vehicle_link(): void
+    {
+        $this->createWorkCategoriesForForm();
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'registration' => '26-D-321', 'make_name' => 'Toyota',
+            'model_name' => 'Corolla', 'trim' => 'Hybrid', 'chassis' => 'VIN321', 'status' => 'stock',
+        ]);
+        VehicleExtra::query()->create([
+            'id' => $vehicle->id, 'engine' => '1800', 'fuel' => 'Hybrid', 'first_reg' => '2026-01-15',
+            'odometer' => 12345, 'odometer_type' => 'm', 'import_data' => ['original registration' => 'AB12CDE'],
+        ]);
+        $createUrl = route('app.job-cards.create', ['vehicle_id' => $vehicle->id]);
+        $this->actingAs($actor)->get(route('app.vehicles.show', $vehicle))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', $createUrl));
+        $response = $this->actingAs($actor)->get($createUrl)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('App/JobCards/Form')
+                ->where('mode', 'create')->where('job_card', null)
+                ->where('vehicle_defaults.vehicle_id', $vehicle->id)
+                ->where('vehicle_defaults.registration', '26-D-321')
+                ->where('vehicle_defaults.vehicle_make', 'Toyota')->where('vehicle_defaults.vehicle_model', 'Corolla')
+                ->where('vehicle_defaults.vehicle_trim', 'Hybrid')->where('vehicle_defaults.vehicle_vin', 'VIN321')
+                ->where('vehicle_defaults.vehicle_engine', '1800')->where('vehicle_defaults.vehicle_fuel', 'Hybrid')
+                ->where('vehicle_defaults.date_first_reg', '2026-01-15')->where('vehicle_defaults.previous_registration', 'AB12CDE')
+                ->where('vehicle_defaults.odometer', 12345)->where('vehicle_defaults.odometer_type', 'miles'));
+        $this->assertDatabaseCount('job_cards', 0);
+        $defaults = $response->inertiaProps('vehicle_defaults');
+        $this->actingAs($actor)->post(route('app.job-cards.store'), $this->payload($defaults))
+            ->assertRedirectToRoute('app.job-cards.show', JobCard::query()->sole());
+        $job = JobCard::query()->sole();
+        $this->assertSame($vehicle->id, $job->vehicle_id);
+        $this->assertSame('26-D-321', $job->registration);
+        $this->assertNull($job->contact_id);
+        $this->assertDatabaseHas('job_cards_extras', ['id' => $job->id, 'odometer' => 12345, 'odometer_type' => 'miles']);
+    }
+
+    public function test_vehicle_job_card_action_respects_stock_states_and_permissions(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'STOCK1', 'make_name' => 'Ford', 'model_name' => 'Focus']);
+        $url = route('app.job-cards.create', ['vehicle_id' => $vehicle->id]);
+        foreach (['stock', 'awaiting invoice', 'awaiting approval', 'sold', 'archived', 'tradein'] as $status) {
+            $vehicle->update(['status' => $status]);
+            $expected = in_array($status, ['stock', 'awaiting invoice', 'awaiting approval'], true) ? $url : null;
+            $this->actingAs($actor)->get(route('app.vehicles.show', $vehicle))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', $expected));
+        }
+        $vehicle->update(['status' => 'stock', 'archive' => true]);
+        $this->actingAs($actor)->get(route('app.vehicles.show', $vehicle))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', null));
+        $vehicle->update(['archive' => false]);
+        $salesperson = User::factory()->forDealer($dealer)->create(['type' => 'sales executive', 'permissions' => 'sales executive']);
+        $this->actingAs($salesperson)->get(route('app.vehicles.show', $vehicle))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', null));
+        $this->actingAs($salesperson)->get($url)->assertForbidden();
+    }
+
+    public function test_vehicle_prefill_is_dealer_scoped_and_generic_creation_remains_blank(): void
+    {
+        $this->createWorkCategoriesForForm();
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        $foreign = Vehicle::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'registration' => 'OTHER', 'make_name' => 'Ford', 'model_name' => 'Focus']);
+        $this->actingAs($actor)->get(route('app.job-cards.create', ['vehicle_id' => $foreign->id]))->assertNotFound();
+        $this->actingAs($actor)->get(route('app.job-cards.create', ['vehicle_id' => 999999]))->assertNotFound();
+        $deleted = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'DELETED', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'deleted']);
+        $this->actingAs($actor)->get(route('app.job-cards.create', ['vehicle_id' => $deleted->id]))->assertNotFound();
+        $this->actingAs($actor)->get(route('app.job-cards.create'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('mode', 'create')->where('job_card', null)->where('vehicle_defaults', null));
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'NOEXTRA', 'make_name' => 'Ford', 'model_name' => 'Focus']);
+        $this->actingAs($actor)->get(route('app.job-cards.create', ['vehicle_id' => $vehicle->id]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('vehicle_defaults.registration', 'NOEXTRA')
+                ->where('vehicle_defaults.odometer', null)->where('vehicle_defaults.odometer_type', 'km'));
     }
 
     public function test_job_card_is_saved_transactionally_with_server_totals_and_snapshots(): void
@@ -474,6 +554,18 @@ class JobCardWorkflowTest extends TestCase
             ->assertSessionHasNoErrors();
         Storage::disk('local')->assertMissing($document->file);
         $this->assertDatabaseMissing('job_cards_documents', ['id' => $document->id]);
+    }
+
+    private function createWorkCategoriesForForm(): void
+    {
+        Schema::create('job_card_work_categories', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('dealer_id')->nullable();
+            $table->string('name');
+            $table->string('status')->default('active');
+            $table->string('job_status')->nullable();
+            $table->boolean('mandatory')->default(false);
+        });
     }
 
     /** @param array<string, mixed> $overrides */

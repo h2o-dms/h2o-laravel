@@ -44,11 +44,20 @@ use Inertia\Response;
 
 final class JobCardController extends Controller
 {
-    public function create(DealerContext $dealerContext): Response
+    public function create(Request $request, DealerContext $dealerContext): Response
     {
         Gate::authorize('create', JobCard::class);
 
-        return $this->formResponse(null, $dealerContext->id());
+        $validated = $request->validate(['vehicle_id' => ['nullable', 'integer', 'min:1']]);
+        $vehicle = isset($validated['vehicle_id'])
+            ? Vehicle::query()->forDealer($dealerContext->id())->with('extra')
+                ->where('status', '!=', 'deleted')->findOrFail($validated['vehicle_id'])
+            : null;
+        if ($vehicle) {
+            Gate::authorize('view', $vehicle);
+        }
+
+        return $this->formResponse(null, $dealerContext->id(), $vehicle);
     }
 
     public function store(SaveJobCardRequest $request, SaveJobCard $save): RedirectResponse
@@ -651,13 +660,28 @@ final class JobCardController extends Controller
             ->findOrFail($id);
     }
 
-    private function formResponse(?JobCard $jobCard, int $dealerId): Response
+    private function formResponse(?JobCard $jobCard, int $dealerId, ?Vehicle $vehicle = null): Response
     {
         $integrationSettings = app(DealerIntegrationSettings::class);
 
         return Inertia::render('App/JobCards/Form', [
             'mode' => $jobCard ? 'edit' : 'create',
             'job_card' => $jobCard ? JobCardData::forForm($jobCard) : null,
+            'vehicle_defaults' => $vehicle ? [
+                'vehicle_id' => (int) $vehicle->getKey(),
+                'registration' => $vehicle->registration,
+                'vehicle_make' => $vehicle->make_name,
+                'vehicle_model' => $vehicle->model_name,
+                'vehicle_trim' => $vehicle->trim,
+                'vehicle_vin' => $vehicle->chassis,
+                'vehicle_engine' => $vehicle->extra?->engine,
+                'vehicle_fuel' => $vehicle->extra?->fuel,
+                'date_first_reg' => $vehicle->extra?->first_reg?->toDateString(),
+                'previous_registration' => $vehicle->extra?->import_data['original registration']
+                    ?? $vehicle->extra?->import_data['original_registration'] ?? null,
+                'odometer' => $vehicle->extra?->odometer !== null ? (int) $vehicle->extra->odometer : null,
+                'odometer_type' => in_array(strtolower(trim((string) $vehicle->extra?->odometer_type)), ['m', 'mi', 'mile', 'miles'], true) ? 'miles' : 'km',
+            ] : null,
             'action' => $jobCard
                 ? route('app.job-cards.update', $jobCard)
                 : route('app.job-cards.store'),

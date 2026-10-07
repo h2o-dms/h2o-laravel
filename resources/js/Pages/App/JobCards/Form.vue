@@ -26,6 +26,7 @@ interface StoredJobCard {
 
 const props = defineProps<{
     templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
+    vehicle_defaults: Pick<StoredJobCard, 'vehicle_id' | 'registration' | 'vehicle_make' | 'vehicle_model' | 'vehicle_trim' | 'vehicle_vin' | 'vehicle_engine' | 'vehicle_fuel' | 'date_first_reg' | 'previous_registration' | 'odometer' | 'odometer_type'> | null;
     item_matches_url: string; job_date: string; pipelines: Option[]; work_categories: Option[]; warranty_partners: Option[]; technicians: Option[];
     motorcheck: { enabled: boolean; lookup_url: string };
 }>();
@@ -67,15 +68,16 @@ const makeLine = (line?: Partial<Line>): Line => ({ key: crypto.randomUUID(), it
 const makeAppointment = (entry?: Partial<Appointment>): Appointment => ({ key: crypto.randomUUID(), id: entry?.id || null, user_id: entry?.user_id || null, start: entry?.start || props.job_date, length: entry?.length || 60, details: entry?.details || '' });
 const emptyVehicleDetail = { mileage: '', odometer_type: 'km', tyre_size: '', lf: '', rf: '', lr: '', rr: '', spare: '', nut_location: '', fb: '', rb: '', oil_type: '', oil_amount: '', gear_oil: '', coolant_amount: '', ad_blue_amount: '' };
 const inspectionFields = ['lf', 'rf', 'lr', 'rr', 'spare', 'fb', 'rb'] as const;
+const initialVehicle = props.job_card ?? props.vehicle_defaults;
 const form = useForm({
     contact_id: props.job_card?.contact_id || null as number | null,
-    vehicle_id: props.job_card?.vehicle_id || null as number | null,
-    registration: props.job_card?.registration || '', vehicle_make: props.job_card?.vehicle_make || '', vehicle_model: props.job_card?.vehicle_model || '', vehicle_trim: props.job_card?.vehicle_trim || '', vehicle_vin: props.job_card?.vehicle_vin || '', vehicle_engine: props.job_card?.vehicle_engine || '', vehicle_fuel: props.job_card?.vehicle_fuel || '', date_first_reg: props.job_card?.date_first_reg || '', previous_registration: props.job_card?.previous_registration || '',
+    vehicle_id: initialVehicle?.vehicle_id || null as number | null,
+    registration: initialVehicle?.registration || '', vehicle_make: initialVehicle?.vehicle_make || '', vehicle_model: initialVehicle?.vehicle_model || '', vehicle_trim: initialVehicle?.vehicle_trim || '', vehicle_vin: initialVehicle?.vehicle_vin || '', vehicle_engine: initialVehicle?.vehicle_engine || '', vehicle_fuel: initialVehicle?.vehicle_fuel || '', date_first_reg: initialVehicle?.date_first_reg || '', previous_registration: initialVehicle?.previous_registration || '',
     date: props.job_card?.date || props.job_date, status: props.job_card?.status || 'active' as 'active' | 'awaiting approval', priority: props.job_card?.priority || 0,
     job_card_pipeline_id: props.job_card?.job_card_pipeline_id || firstPipeline, job_card_work_category_id: props.job_card?.job_card_work_category_id || null as number | null, warranty_partner_id: props.job_card?.warranty_partner_id || null as number | null,
     technician_id: props.job_card?.technician_id || null as number | null,
     reference: props.job_card?.reference || '', claim_number: props.job_card?.claim_number || '', instructions: props.job_card?.instructions || '', job_description: props.job_card?.job_description || '', advisor_notes: props.job_card?.advisor_notes || '',
-    odometer: props.job_card?.odometer || null as number | null, odometer_type: props.job_card?.odometer_type || 'km', next_service: props.job_card?.next_service || '', next_service_odometer: props.job_card?.next_service_odometer || null as number | null, next_service_odometer_type: props.job_card?.next_service_odometer_type || 'km',
+    odometer: initialVehicle?.odometer ?? null as number | null, odometer_type: initialVehicle?.odometer_type || 'km', next_service: props.job_card?.next_service || '', next_service_odometer: props.job_card?.next_service_odometer || null as number | null, next_service_odometer_type: props.job_card?.next_service_odometer_type || 'km',
     faults: props.job_card?.faults.length ? [...props.job_card.faults] : [''],
     lines: props.job_card?.lines.length ? props.job_card.lines.map(makeLine) : [] as Line[],
     schedules: props.job_card?.schedules.length ? props.job_card.schedules.map(makeAppointment) : [] as Appointment[],

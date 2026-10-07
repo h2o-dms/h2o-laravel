@@ -16,6 +16,7 @@ use App\Models\AppliedCost;
 use App\Models\Category;
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\JobCard;
 use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
@@ -245,6 +246,11 @@ class VehicleController extends Controller
                     : null,
                 'sell_url' => $saleActionUrl,
                 'sell_label' => $saleActionLabel,
+                'job_card_create_url' => ! $vehicle->archive
+                    && in_array($vehicle->status, VehicleStatus::activeValues(), true)
+                    && Gate::allows('create', JobCard::class)
+                    ? route('app.job-cards.create', ['vehicle_id' => $vehicle->getKey()])
+                    : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
                     : null,

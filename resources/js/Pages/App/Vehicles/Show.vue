@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import VehiclePurchaseXero from "../../../Components/VehiclePurchaseXero.vue";
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, Mail, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
+import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, Mail, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch, Wrench } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
@@ -259,6 +259,7 @@ const props = defineProps<{
         edit_url: string | null;
         sell_url: string | null;
         sell_label: string | null;
+        job_card_create_url: string | null;
         archive_url: string | null;
         supplier_credit_note_url: string | null;
         cost_create_url: string | null;
@@ -605,6 +606,7 @@ const confirmPriceCheck = (): void => {
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                <Link v-if="actions.job_card_create_url" :href="actions.job_card_create_url" class="h2o-button-secondary"><Wrench :size="17" /> Create job card</Link>
                 <a v-if="actions.sales_sheet_url" :href="actions.sales_sheet_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> Sales sheet</a>
                 <a v-if="actions.simi_pdf_url" :href="actions.simi_pdf_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> SIMI form</a>
                 <Link v-if="actions.simi_send_url" :href="actions.simi_send_url" class="h2o-button-secondary"><Mail :size="17" /> Send SIMI</Link>
