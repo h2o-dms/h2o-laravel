@@ -719,10 +719,10 @@ const confirmPriceCheck = (): void => {
                             <dd class="mt-1 break-words text-sm font-semibold text-slate-800">{{ displayValue(item.value) }}</dd>
                         </div>
                     </dl>
-                    <div v-if="vehicle.vehicle_description" class="border-t border-slate-200 px-5 py-4">
+                    <!-- <div v-if="vehicle.vehicle_description" class="border-t border-slate-200 px-5 py-4">
                         <div class="text-xs font-bold uppercase text-slate-500">Vehicle description</div>
                         <p class="mt-2 whitespace-pre-line text-sm leading-6 text-slate-700">{{ vehicle.vehicle_description }}</p>
-                    </div>
+                    </div> -->
                 </section>
 
                 <VehicleWebsiteDetails :website="vehicle.website" />
