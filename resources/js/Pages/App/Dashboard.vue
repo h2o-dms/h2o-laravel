@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { CalendarClock, CarFront, CircleCheck, PackageX, ReceiptText, UserRoundSearch, Wrench } from '@lucide/vue';
-import { computed } from 'vue';
-import DateRangeForm from '../../Components/Analytics/DateRangeForm.vue';
+import { computed, ref, watch } from 'vue';
+import DashboardSection, { type DashboardColumn, type DashboardRow } from '../../Components/Analytics/DashboardSection.vue';
+import DateRangePicker from '../../Components/DateRangePicker.vue';
 import MetricCard from '../../Components/Analytics/MetricCard.vue';
 import DealerLayout from '../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../types/page';
@@ -10,6 +11,16 @@ import type { AppPageProps } from '../../types/page';
 interface DashboardProps extends AppPageProps {
     range: { from: string; to: string; label: string };
     summary: Record<string, number>;
+    date_presets: Array<{ label: string; from: string; to: string }>;
+    dashboard: {
+        current_stock: Record<string, number> & { categories: DashboardRow[] };
+        sold_stock: Record<string, number> & { categories: DashboardRow[] };
+        job_cards: Record<string, number>;
+        parts: Record<string, number>;
+        closed_pipeline: { rows: DashboardRow[]; totals: DashboardRow };
+        technicians: { rows: DashboardRow[]; totals: DashboardRow };
+        salespeople: { rows: DashboardRow[]; totals: DashboardRow };
+    };
     recent_sales: Array<{ id: number; date: string; registration: string; vehicle: string; salesperson: string; amount: number; url: string }>;
     upcoming_appointments: Array<{ id: number; start: string; job_number: number; registration: string; customer: string; technician: string; url: string | null }>;
 }
@@ -17,8 +28,66 @@ interface DashboardProps extends AppPageProps {
 const page = usePage<DashboardProps>();
 const dealer = computed(() => page.props.dealer);
 const currency = computed(() => dealer.value?.currency || 'EUR');
+const dashboard = computed(() => page.props.dashboard);
 const money = (value: number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: currency.value }).format(value);
+const number = (value: number): string => new Intl.NumberFormat('en-IE', { maximumFractionDigits: 2 }).format(value);
+const percent = (value: number): string => `${number(value)}%`;
 const dateTime = (value: string): string => new Intl.DateTimeFormat('en-IE', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+const from = ref(page.props.range.from);
+const to = ref(page.props.range.to);
+watch(() => page.props.range, (range) => { from.value = range.from; to.value = range.to; });
+const applyRange = (): void => { router.get('/app', { from: from.value, to: to.value }, { preserveState: true, preserveScroll: true }); };
+const applyPreset = (event: Event): void => {
+    const preset = page.props.date_presets[Number((event.target as HTMLSelectElement).value)];
+    if (!preset) return;
+    from.value = preset.from;
+    to.value = preset.to;
+    applyRange();
+};
+type MetricDefinition = [string, string, ('money' | 'percent' | 'number')?];
+const metrics = (values: Record<string, number>, definitions: MetricDefinition[]) => definitions.map(([key, label, format]) => ({ label, value: format === 'money' ? money(values[key]) : format === 'percent' ? percent(values[key]) : number(values[key]) }));
+const stockMetrics: MetricDefinition[] = [
+    ['average_days', 'Average days in stock'], ['units', 'Vehicles in stock'], ['awaiting_invoice', 'Awaiting invoice'],
+    ['value_net', 'Stock value (net)', 'money'], ['advertised', 'Advertised'],
+];
+const soldMetrics: MetricDefinition[] = [
+    ['units', 'Vehicles sold'], ['actual_net_profit', 'Actual net profit', 'money'], ['average_days', 'Average days in stock'],
+    ['finance_penetration', 'Finance penetration', 'percent'], ['finance_subsidy', 'Finance subsidy', 'money'], ['retail_average_profit', 'Retail net profit average', 'money'],
+];
+const jobMetrics: MetricDefinition[] = [
+    ['reconditioning_internal', 'Reconditioning sales internal', 'money'], ['reconditioning_retail', 'Reconditioning sales retail', 'money'],
+    ['labour_sales', 'Labour sales', 'money'], ['hours_sold', 'Hours sold'], ['recovery_rate', 'Recovery rate', 'money'],
+    ['closed_job_cards', 'Closed job cards'], ['hours_per_job', 'Hours sold per job card'], ['active_job_cards', 'Active job cards'],
+    ['efficiency', 'Efficiency', 'percent'], ['productivity', 'Productivity', 'percent'], ['utilisation', 'Utilisation', 'percent'],
+];
+const partMetrics: MetricDefinition[] = [
+    ['total_sales', 'Part sales total', 'money'], ['job_card_sales', 'Parts sold on job cards', 'money'],
+    ['retail_job_card_sales', 'Parts sold on retail job cards', 'money'], ['internal_job_card_sales', 'Parts sold on internal job cards', 'money'],
+    ['counter_sales', 'Parts sold over counter', 'money'], ['per_job_card', 'Parts sold per job card', 'money'],
+    ['job_card_margin', 'Parts margin (job card)', 'percent'], ['counter_margin', 'Parts margin (counter)', 'percent'],
+    ['stock_value', 'Total parts stock value', 'money'], ['depreciated_value', 'Depreciated parts value', 'money'], ['accumulated_depreciation', 'Accumulated depreciation value', 'money'],
+];
+const stockColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'units', label: 'Vehicles', format: 'number' }];
+const soldColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'average_profit', label: 'Average actual net profit', format: 'money' }, { key: 'units', label: 'Vehicles sold', format: 'number' }];
+const pipelineColumns: DashboardColumn[] = [
+    { key: 'name', label: 'Closed pipeline' }, { key: 'jobs', label: 'JC', format: 'number' }, { key: 'hours', label: 'Hours', format: 'number' },
+    { key: 'hours_percent', label: '%', format: 'percent' }, { key: 'labour', label: 'Labour', format: 'money' },
+    { key: 'parts', label: 'Parts', format: 'money' }, { key: 'reconditioning', label: 'Recon', format: 'money' },
+];
+const technicianColumns: DashboardColumn[] = [
+    { key: 'name', label: 'Technician' }, { key: 'workshop_hours', label: 'Workshop hours', format: 'number' },
+    { key: 'holiday_hours', label: 'Holiday hours', format: 'number' }, { key: 'unavailable_hours', label: 'Unavailable hours', format: 'number' },
+    { key: 'hours_available', label: 'Tech hours available', format: 'number' }, { key: 'job_cards', label: 'Closed job cards', format: 'number' },
+    { key: 'hours_clocked', label: 'Hours clocked', format: 'number' }, { key: 'hours_sold', label: 'Hours sold', format: 'number' },
+    { key: 'parts_per_hour', label: 'Parts sold/hour', format: 'money' }, { key: 'efficiency', label: 'Efficiency', format: 'percent' },
+    { key: 'utilisation', label: 'Utilisation', format: 'percent' }, { key: 'productivity', label: 'Productivity', format: 'percent' },
+    { key: 'lost_opportunity', label: 'Lost opportunity', format: 'money' }, { key: 'capacity_utilisation', label: 'Capacity utilisation', format: 'percent' },
+];
+const salespersonColumns: DashboardColumn[] = [
+    { key: 'name', label: 'Salesperson' }, { key: 'units', label: 'Units', format: 'number' }, { key: 'profit', label: 'Total profit', format: 'money' },
+    { key: 'average_profit', label: 'Average profit', format: 'money' }, { key: 'average_days', label: 'Average days in stock', format: 'number' },
+    { key: 'finance_penetration', label: 'Finance penetration', format: 'percent' },
+];
 </script>
 
 <template>
@@ -32,7 +101,11 @@ const dateTime = (value: string): string => new Intl.DateTimeFormat('en-IE', { d
             </div>
             <div class="flex flex-wrap items-end gap-3">
                 <Link v-if="page.props.auth.can.view_performance_dashboard" href="/app/dashboard-2" class="h2o-button-secondary">Dashboard 2.0</Link>
-                <DateRangeForm action="/app" :from="page.props.range.from" :to="page.props.range.to" />
+                <div class="w-64"><DateRangePicker v-model:from="from" v-model:to="to" title="Dashboard date range" @change="applyRange" /></div>
+                <select class="h2o-field w-auto" aria-label="Choose dashboard period" value="" @change="applyPreset">
+                    <option value="" disabled>Choose period</option>
+                    <option v-for="(preset, index) in page.props.date_presets" :key="preset.label" :value="index">{{ preset.label }}</option>
+                </select>
             </div>
         </div>
 
@@ -46,6 +119,17 @@ const dateTime = (value: string): string => new Intl.DateTimeFormat('en-IE', { d
             <MetricCard label="Service revenue" :value="money(page.props.summary.service_revenue)" :icon="Wrench" />
             <MetricCard label="Parts out of stock" :value="page.props.summary.parts_out_of_stock" :icon="PackageX" :tone="page.props.summary.parts_out_of_stock ? 'negative' : 'positive'" />
         </section>
+
+        <div class="mt-6 grid gap-5 xl:grid-cols-2">
+            <DashboardSection title="Current Stock" detail="Current stock position" :currency="currency" :metrics="metrics(dashboard.current_stock, stockMetrics)" :columns="stockColumns" :rows="dashboard.current_stock.categories" />
+            <DashboardSection title="Sold Stock" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.sold_stock, soldMetrics)" :columns="soldColumns" :rows="dashboard.sold_stock.categories" />
+            <DashboardSection title="Job Cards" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.job_cards, jobMetrics)" :columns="pipelineColumns" :rows="dashboard.closed_pipeline.rows" :totals="dashboard.closed_pipeline.totals" table-title="Closed pipeline" />
+            <DashboardSection title="Parts" :detail="`${page.props.range.label} · Stock values show the current position`" :currency="currency" :metrics="metrics(dashboard.parts, partMetrics)" />
+        </div>
+        <div class="mt-5 space-y-5">
+            <DashboardSection title="Technicians" :detail="page.props.range.label" :currency="currency" :columns="technicianColumns" :rows="dashboard.technicians.rows" :totals="dashboard.technicians.totals" />
+            <DashboardSection title="Salespeople" :detail="page.props.range.label" :currency="currency" :columns="salespersonColumns" :rows="dashboard.salespeople.rows" :totals="dashboard.salespeople.totals" />
+        </div>
 
         <div class="mt-6 grid gap-5 xl:grid-cols-2">
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

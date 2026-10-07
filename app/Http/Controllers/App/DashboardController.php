@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Analytics\DateRange;
-use App\Analytics\DealerPerformanceMetrics;
+use App\Analytics\DealerDashboardMetrics;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Analytics\AnalyticsFilterRequest;
 use App\Models\JobCard;
@@ -12,6 +12,7 @@ use App\Models\Part;
 use App\Models\Sale;
 use App\Models\ScheduleEntry;
 use App\Tenancy\DealerContext;
+use Carbon\CarbonImmutable;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -20,24 +21,34 @@ class DashboardController extends Controller
     public function __invoke(
         AnalyticsFilterRequest $request,
         DealerContext $dealerContext,
-        DealerPerformanceMetrics $metrics,
+        DealerDashboardMetrics $metrics,
     ): Response {
         $filters = $request->filters();
-        $range = DateRange::make($filters['from'] ?? null, $filters['to'] ?? null);
+        $today = CarbonImmutable::now(config('h2o.display_timezone', 'Europe/Dublin'));
+        $range = DateRange::make($filters['from'] ?? $today->startOfMonth()->toDateString(), $filters['to'] ?? $today->endOfMonth()->toDateString());
         $dealerId = $dealerContext->id();
-        $performance = $metrics->build($dealerId, $range, $filters);
+        $performance = $metrics->build($dealerId, $range);
 
         return Inertia::render('App/Dashboard', [
             'range' => $range->data(),
+            'dashboard' => $performance,
+            'date_presets' => collect([
+                ['Today', $today, $today],
+                ['Yesterday', $today->subDay(), $today->subDay()],
+                ['Last 7 days', $today->subDays(6), $today],
+                ['Last 30 days', $today->subDays(29), $today],
+                ['This month', $today->startOfMonth(), $today->endOfMonth()],
+                ['Last month', $today->subMonthNoOverflow()->startOfMonth(), $today->subMonthNoOverflow()->endOfMonth()],
+            ])->map(fn (array $preset): array => ['label' => $preset[0], 'from' => $preset[1]->toDateString(), 'to' => $preset[2]->toDateString()]),
             'summary' => [
-                'current_stock' => $performance['stock']['units'],
-                'awaiting_invoice' => $performance['stock']['awaiting_invoice'],
+                'current_stock' => $performance['current_stock']['units'],
+                'awaiting_invoice' => $performance['current_stock']['awaiting_invoice'],
                 'active_job_cards' => JobCard::query()->forDealer($dealerId)
                     ->whereIn('status', ['active', 'awaiting approval'])->count(),
                 'open_leads' => Lead::query()->forDealer($dealerId)->where('status', 'open')->count(),
-                'units_sold' => $performance['sales']['total_units'],
-                'sales_revenue' => $performance['sales']['revenue_net'],
-                'service_revenue' => $performance['service']['total_revenue'],
+                'units_sold' => $performance['sold_stock']['units'],
+                'sales_revenue' => $performance['sold_stock']['revenue_net'],
+                'service_revenue' => $performance['job_cards']['labour_sales'] + $performance['parts']['retail_job_card_sales'] + $performance['parts']['counter_sales'],
                 'parts_out_of_stock' => Part::query()->forDealer($dealerId)->where('status', 'active')
                     ->where('stock', '<=', 0)->count(),
             ],

@@ -2,6 +2,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 
+const props = withDefaults(defineProps<{ title?: string }>(), { title: 'Sale date range' });
+
 const from = defineModel<string>('from', { required: true });
 const to = defineModel<string>('to', { required: true });
 const emit = defineEmits<{ change: [] }>();
@@ -21,7 +23,7 @@ const label = computed(() => {
     if (from.value && to.value) return `${formatDate(from.value)} – ${formatDate(to.value)}`;
     if (from.value) return `From ${formatDate(from.value)}`;
     if (to.value) return `Until ${formatDate(to.value)}`;
-    return 'Sale date range';
+    return props.title;
 });
 const monthLabel = computed(() => new Intl.DateTimeFormat('en-IE', { month: 'long', year: 'numeric' }).format(month.value));
 const days = computed(() => {
@@ -73,15 +75,15 @@ const endpoint = (date: string): boolean => date === draftFrom.value || date ===
 </script>
 
 <template>
-    <button type="button" class="h2o-field flex w-full items-center gap-2 text-left" aria-haspopup="dialog" :aria-label="`Sale date range: ${label}`" @click="open">
+    <button type="button" class="h2o-field flex w-full items-center gap-2 text-left" aria-haspopup="dialog" :aria-label="`${title}: ${label}`" @click="open">
         <CalendarDays :size="17" class="shrink-0 text-slate-400" />
         <span class="truncate" :class="from || to ? 'text-slate-900' : 'text-slate-500'">{{ label }}</span>
     </button>
 
     <Teleport to="body">
-        <dialog ref="dialog" aria-label="Select sale date range" class="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/40" @click="($event.target === dialog) && dialog?.close()">
+        <dialog ref="dialog" :aria-label="`Select ${title.toLowerCase()}`" class="m-auto w-[calc(100%_-_2rem)] max-w-sm rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/40" @click="($event.target === dialog) && dialog?.close()">
             <div class="flex items-start justify-between gap-3 border-b border-slate-200 p-4">
-                <div><h2 class="font-bold">Sale date range</h2><p class="mt-1 text-sm text-slate-500">Select the start date, then the end date.</p></div>
+                <div><h2 class="font-bold">{{ title }}</h2><p class="mt-1 text-sm text-slate-500">Select the start date, then the end date.</p></div>
                 <button type="button" class="rounded-md p-1 text-slate-500 hover:bg-slate-100" aria-label="Close date range" @click="dialog?.close()"><X :size="19" /></button>
             </div>
             <div class="p-4">
