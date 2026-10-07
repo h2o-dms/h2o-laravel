@@ -82,6 +82,13 @@ class VehiclePolicy
             && $user->hasOperationalPermission(self::FINANCIAL_ACCESS_LEVELS);
     }
 
+    public function sendSupplierInvoiceToXero(User $user, Vehicle $vehicle): bool
+    {
+        return $this->viewPurchaseAccounting($user, $vehicle)
+            && ! $vehicle->archive
+            && ! in_array($vehicle->status, ['archived', 'credited', 'deleted'], true);
+    }
+
     public function viewWebsiteMargin(User $user, Vehicle $vehicle): bool
     {
         return $this->view($user, $vehicle) && $user->hasOperationalPermission(['sales manager']);

@@ -251,6 +251,9 @@ class VehicleController extends Controller
                     && Gate::allows('create', JobCard::class)
                     ? route('app.job-cards.create', ['vehicle_id' => $vehicle->getKey()])
                     : null,
+                'supplier_invoice_xero_url' => Gate::allows('sendSupplierInvoiceToXero', $vehicle)
+                    ? route('app.vehicles.purchase-bill.show', $vehicle)
+                    : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
                     ? route('app.vehicles.archive', $vehicle)
                     : null,

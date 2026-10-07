@@ -260,6 +260,7 @@ const props = defineProps<{
         sell_url: string | null;
         sell_label: string | null;
         job_card_create_url: string | null;
+        supplier_invoice_xero_url: string | null;
         archive_url: string | null;
         supplier_credit_note_url: string | null;
         cost_create_url: string | null;
@@ -274,6 +275,7 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const archiveDialogOpen = ref(false);
+const supplierInvoiceXeroOpen = ref(false);
 const archiveForm = useForm({ reason: '' });
 const supplierCreditDialogOpen = ref(false);
 const supplierCreditForm = useForm({
@@ -607,6 +609,7 @@ const confirmPriceCheck = (): void => {
             </div>
             <div class="flex flex-wrap gap-2">
                 <Link v-if="actions.job_card_create_url" :href="actions.job_card_create_url" class="h2o-button-secondary"><Wrench :size="17" /> Create job card</Link>
+                <button v-if="actions.supplier_invoice_xero_url" type="button" class="h2o-button-secondary" :aria-expanded="supplierInvoiceXeroOpen" aria-controls="supplier-invoice-xero" @click="supplierInvoiceXeroOpen = !supplierInvoiceXeroOpen"><Upload :size="17" /> Resend Supplier Invoice To Xero</button>
                 <a v-if="actions.sales_sheet_url" :href="actions.sales_sheet_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> Sales sheet</a>
                 <a v-if="actions.simi_pdf_url" :href="actions.simi_pdf_url" target="_blank" rel="noopener" class="h2o-button-secondary"><FileText :size="17" /> SIMI form</a>
                 <Link v-if="actions.simi_send_url" :href="actions.simi_send_url" class="h2o-button-secondary"><Mail :size="17" /> Send SIMI</Link>
@@ -641,6 +644,8 @@ const confirmPriceCheck = (): void => {
                 </Link>
             </div>
         </div>
+
+        <VehiclePurchaseXero v-if="supplierInvoiceXeroOpen && actions.supplier_invoice_xero_url" id="supplier-invoice-xero" :url="actions.supplier_invoice_xero_url" :allow-management="page.props.auth.can.manage_integrations" class="mt-5" />
 
         <div v-if="vehicle.status === 'archived'" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             <div class="font-bold">This vehicle is archived.</div>
@@ -1299,6 +1304,5 @@ const confirmPriceCheck = (): void => {
             @close="closeRelatedDelete"
             @confirm="deleteRelated"
         />
-        <VehiclePurchaseXero v-if="page.props.auth.can.manage_integrations" :vehicle-id="vehicle.id" class="mt-6" />
     </DealerLayout>
 </template>

@@ -10,7 +10,6 @@ use App\FinancialDocuments\FinancialDocumentRegistrar;
 use App\FinancialDocuments\FinancialDocumentType;
 use App\Models\Contact;
 use App\Models\Dealer;
-use App\Models\Integration;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePurchaseBill;
@@ -23,12 +22,10 @@ final class PrepareVehiclePurchaseBill
 {
     public function handle(int $vehicleId, User $actor): VehiclePurchaseBill
     {
-        Gate::forUser($actor)->authorize('updateAny', Integration::class);
-
         return DB::transaction(function () use ($vehicleId, $actor): VehiclePurchaseBill {
             $dealer = Dealer::query()->whereKey($actor->dealer_id)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->with(['extra', 'vatType', 'vehicleType'])->lockForUpdate()->findOrFail($vehicleId);
-            Gate::forUser($actor)->authorize('view', $vehicle);
+            Gate::forUser($actor)->authorize('sendSupplierInvoiceToXero', $vehicle);
             if ($existing = VehiclePurchaseBill::query()->forDealer($actor->dealer_id)->where('vehicle_id', $vehicle->id)->first()) {
                 return $existing;
             }

@@ -13,3 +13,8 @@ Route::put('/manage/xero/contact-settings', [XeroContactSyncController::class, '
 Route::post('/manage/xero/contacts/{contact}/sync', [XeroContactSyncController::class, 'send'])->whereNumber('contact')->name('xero.contacts.sync');
 Route::get('/vehicles/{vehicle}/purchase-bill', [VehiclePurchaseXeroController::class, 'show'])->whereNumber('vehicle')->name('vehicles.purchase-bill.show');
 Route::post('/vehicles/{vehicle}/purchase-bill', [VehiclePurchaseXeroController::class, 'store'])->whereNumber('vehicle')->name('vehicles.purchase-bill.store');
+Route::post('/vehicles/{vehicle}/purchase-bill/send', [VehiclePurchaseXeroController::class, 'send'])->whereNumber('vehicle')->name('vehicles.purchase-bill.send');
+Route::post('/vehicles/{vehicle}/purchase-bill/inspect', [VehiclePurchaseXeroController::class, 'inspect'])->whereNumber('vehicle')->name('vehicles.purchase-bill.inspect');
+Route::post('/vehicles/{vehicle}/purchase-bill/verify-existing', [VehiclePurchaseXeroController::class, 'verify'])->whereNumber('vehicle')->name('vehicles.purchase-bill.verify');
+Route::get('/vehicles/{vehicle}/purchase-bill/catalogue', [VehiclePurchaseXeroController::class, 'catalogue'])->whereNumber('vehicle')->name('vehicles.purchase-bill.catalogue');
+Route::get('/vehicles/{vehicle}/purchase-bill/tracking', [VehiclePurchaseXeroController::class, 'tracking'])->whereNumber('vehicle')->name('vehicles.purchase-bill.tracking');

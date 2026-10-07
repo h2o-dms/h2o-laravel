@@ -30,6 +30,18 @@ final class SyncXeroRecord
     {
         Gate::forUser($actor)->authorize('updateAny', Integration::class);
 
+        return $this->sendRecord($type, $id, $actor, $selections);
+    }
+
+    public function sendVehiclePurchase(int $vehicleId, User $actor, array $selections = []): XeroSync
+    {
+        $bill = $this->vehiclePurchase($vehicleId, $actor);
+
+        return $this->sendRecord('document', $bill->financial_document_id, $actor, $selections);
+    }
+
+    private function sendRecord(string $type, int $id, User $actor, array $selections): XeroSync
+    {
         return Cache::lock('xero-export:'.$actor->dealer_id.':'.$type.':'.$id, 180)->block(5, function () use ($type, $id, $actor, $selections): XeroSync {
             $source = $this->source($type, $id, $actor);
             $sync = XeroSync::query()->forDealer($actor->dealer_id)->where('entity_type', $type)->where('entity_id', $id)->first();
@@ -90,6 +102,28 @@ final class SyncXeroRecord
         Gate::forUser($actor)->authorize('updateAny', Integration::class);
         abort_unless($sync->belongsToDealer((int) $actor->dealer_id), 404);
 
+        return $this->inspectRecord($sync, $actor, $remoteId);
+    }
+
+    public function inspectVehiclePurchase(int $vehicleId, User $actor, ?string $remoteId = null): XeroSync
+    {
+        $bill = $this->vehiclePurchase($vehicleId, $actor);
+        $sync = XeroSync::query()->forDealer($actor->dealer_id)->where('entity_type', 'document')
+            ->where('entity_id', $bill->financial_document_id)->firstOrFail();
+
+        return $this->inspectRecord($sync, $actor, $remoteId);
+    }
+
+    private function vehiclePurchase(int $vehicleId, User $actor): VehiclePurchaseBill
+    {
+        $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->findOrFail($vehicleId);
+        Gate::forUser($actor)->authorize('sendSupplierInvoiceToXero', $vehicle);
+
+        return VehiclePurchaseBill::query()->forDealer($actor->dealer_id)->where('vehicle_id', $vehicleId)->firstOrFail();
+    }
+
+    private function inspectRecord(XeroSync $sync, User $actor, ?string $remoteId): XeroSync
+    {
         return Cache::lock('xero-export:'.$actor->dealer_id.':'.$sync->entity_type.':'.$sync->entity_id, 180)->block(5, function () use ($sync, $actor, $remoteId): XeroSync {
             $sync = $sync->refresh();
             $id = $remoteId ?? $sync->remote_id;

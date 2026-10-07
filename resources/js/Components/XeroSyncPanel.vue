@@ -4,7 +4,7 @@ import { router } from '@inertiajs/vue3';
 import { http, HttpError } from '../http';
 export interface XeroRecord { id: number; pdf_url?: string | null; source_url: string | null; status: string; stale?: boolean; remote_id: string | null; remote_number: string | null; error: string | null; retry_allowed: boolean; remote_state: { Status?: string; CurrencyCode?: string; AmountPaid?: number; AmountDue?: number; AmountCredited?: number; Payments?: Array<{ PaymentID: string; Date?: string; Amount: number; Reference?: string }> } | null; checked_at: string | null; attempts: Array<{ user_id: number; status: string; message: string | null; created: string }> }
 interface Line { id: number; description: string; vat_rate: string; xero_code: string | null }
-const props = defineProps<{ type: 'document' | 'deposit' | 'contact'; entityId: number; initial?: XeroRecord | null; status: string; lines?: Line[]; reload?: boolean }>();
+const props = defineProps<{ type: 'document' | 'deposit' | 'contact'; entityId: number; initial?: XeroRecord | null; status: string; lines?: Line[]; reload?: boolean; endpoints?: { send: string; inspect: string; catalogue: string; tracking: string }; hideManagementLinks?: boolean }>();
 const state = ref<XeroRecord | null>(props.initial ?? null);
 const busy = ref(false);
 const error = ref('');
@@ -25,13 +25,13 @@ const failed = (caught: unknown): void => {
 };
 const catalogue = async (): Promise<void> => {
     busy.value = true; error.value = '';
-    try { const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value }>('/app/manage/xero/catalogue'); accounts.value = result.accounts; taxes.value = result.rates; const categories = await http<{ categories: typeof tracking.value }>('/app/manage/xero/tracking'); tracking.value = categories.categories; }
+    try { const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value }>(props.endpoints?.catalogue ?? '/app/manage/xero/catalogue'); accounts.value = result.accounts; taxes.value = result.rates; const categories = await http<{ categories: typeof tracking.value }>(props.endpoints?.tracking ?? '/app/manage/xero/tracking'); tracking.value = categories.categories; }
     catch (caught) { failed(caught); } finally { busy.value = false; }
 };
 const send = async (): Promise<void> => {
     busy.value = true; error.value = '';
     try {
-        state.value = await http<XeroRecord>(props.type === 'contact' ? `/app/manage/xero/contacts/${props.entityId}/sync` : `/app/manage/xero/${props.type}/${props.entityId}/send`, { method: 'POST', body: JSON.stringify({ lines: selections.value }) });
+        state.value = await http<XeroRecord>(props.endpoints?.send ?? (props.type === 'contact' ? `/app/manage/xero/contacts/${props.entityId}/sync` : `/app/manage/xero/${props.type}/${props.entityId}/send`), { method: 'POST', body: JSON.stringify({ lines: selections.value }) });
         if (state.value.status === 'synced' && props.reload) router.reload();
     } catch (caught) { failed(caught); } finally { busy.value = false; }
 };
@@ -39,14 +39,14 @@ const inspect = async (): Promise<void> => {
     if (!state.value || props.type === 'contact') return;
     busy.value = true; error.value = '';
     try {
-        state.value = await http<XeroRecord>(`/app/manage/xero/syncs/${state.value.id}/inspect`, { method: 'POST', body: JSON.stringify({ remote_id: remoteId.value || null }) });
+        state.value = await http<XeroRecord>(props.endpoints?.inspect ?? `/app/manage/xero/syncs/${state.value.id}/inspect`, { method: 'POST', body: JSON.stringify({ remote_id: remoteId.value || null }) });
         if (props.reload) router.reload();
     } catch (caught) { failed(caught); } finally { busy.value = false; }
 };
 </script>
 <template>
     <section class="rounded border border-slate-200 bg-white p-4 text-sm">
-        <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold">Xero · {{ state?.status || status.replaceAll('_', ' ') }}</h3><a href="/app/manage/xero" class="text-h2o-800 underline">Export history</a></div>
+        <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold">Xero · {{ state?.status || status.replaceAll('_', ' ') }}</h3><a v-if="!hideManagementLinks" href="/app/manage/xero" class="text-h2o-800 underline">Export history</a></div>
         <p v-if="error || state?.error" role="alert" class="mt-2 text-red-700">{{ error || state?.error }}</p>
         <p v-if="state?.stale" class="mt-2 text-amber-800">The saved request was confirmed. Send the latest contact details to update changes made after that request.</p>
         <p v-if="state?.remote_id" class="mt-2 break-all font-mono text-xs">{{ state.remote_number }} · {{ state.remote_id }}</p>
@@ -58,8 +58,8 @@ const inspect = async (): Promise<void> => {
         <div v-if="!synced" class="mt-3"><p v-if="state?.status === 'unknown'" class="mb-2 text-amber-800">The result is uncertain. Retry uses the saved request. After five minutes, verify the record ID in Xero before continuing.</p><p v-if="requiresLineReview" class="mb-2 text-amber-800">Open the source document to review accounts and tax rates before retrying.</p><button v-if="(!state || state.retry_allowed) && !requiresLineReview" type="button" class="h2o-button-primary" :disabled="busy" @click="send">{{ busy ? 'Processing...' : state?.stale ? 'Send updated contact' : state ? 'Retry export' : 'Send to Xero' }}</button></div>
         <form v-if="state && !synced && type !== 'contact'" class="mt-3 flex flex-wrap gap-2" @submit.prevent="inspect"><label>Xero record ID<input v-model="remoteId" required class="h2o-field ml-2" placeholder="Record UUID"></label><button class="h2o-button-secondary" :disabled="busy">Verify and link</button></form>
         <button v-if="state?.status === 'synced' && type !== 'contact'" type="button" class="h2o-button-secondary mt-3" :disabled="busy" @click="inspect">Refresh Xero status and payments</button>
-        <a v-if="state?.pdf_url" :href="state.pdf_url" class="h2o-button-secondary mt-3">Download original Xero PDF</a>
-        <a v-if="type === 'document' && synced && !state?.pdf_url" :href="`/app/manage/xero/documents/${entityId}/pdf`" class="h2o-button-secondary mt-3">Download original Xero PDF</a>
+        <a v-if="!hideManagementLinks && state?.pdf_url" :href="state.pdf_url" class="h2o-button-secondary mt-3">Download original Xero PDF</a>
+        <a v-if="!hideManagementLinks && type === 'document' && synced && !state?.pdf_url" :href="`/app/manage/xero/documents/${entityId}/pdf`" class="h2o-button-secondary mt-3">Download original Xero PDF</a>
         <p v-if="type === 'contact' && state?.status === 'unknown' && !state.retry_allowed" class="mt-2 text-amber-800">Open the contact and find its existing Xero contact to verify and link it before sending again.</p>
         <div v-if="state?.remote_state" class="mt-3"><span>{{ state.remote_state.Status }} {{ state.remote_state.CurrencyCode || '' }}</span><span v-if="state.remote_state.AmountPaid != null"> · Paid: {{ state.remote_state.AmountPaid }}</span><span v-if="state.remote_state.AmountDue != null"> · Outstanding: {{ state.remote_state.AmountDue }}</span><span v-if="state.remote_state.AmountCredited != null"> · Credited: {{ state.remote_state.AmountCredited }}</span><ul v-if="state.remote_state.Payments?.length" class="mt-2 space-y-1"><li v-for="payment in state.remote_state.Payments" :key="payment.PaymentID">{{ paymentDate(payment.Date) }} · Payment {{ payment.Amount }} · {{ payment.Reference || payment.PaymentID }}</li></ul><p class="mt-1 text-xs text-slate-500">These are Xero values from the last refresh.</p></div>
         <a v-if="state?.source_url" :href="state.source_url" class="mt-2 block text-h2o-800 underline">Open source record to review accounts and tax settings</a>

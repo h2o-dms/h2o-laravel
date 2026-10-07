@@ -251,6 +251,137 @@ class XeroAdditionalFeaturesTest extends TestCase
         return [$dealer, $user, $contact];
     }
 
+    public function test_vehicle_supplier_invoice_actions_allow_accounts_and_sales_managers_without_integration_management(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        foreach (['accounts', 'sales manager'] as $role) {
+            $user->update(['type' => $role, 'permissions' => $role]);
+            $vehicle = $this->purchaseVehicle($dealer, $contact);
+            $this->actingAs($user)->getJson(route('app.vehicles.purchase-bill.show', $vehicle))->assertOk()->assertJsonPath('document', null);
+            Http::assertNothingSent();
+            $this->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk()->assertJsonCount(1, 'document.lines');
+            $bill = VehiclePurchaseBill::query()->where('vehicle_id', $vehicle->id)->sole();
+            $line = $bill->financialDocument->lines()->sole();
+            $this->fake();
+            $this->getJson(route('app.vehicles.purchase-bill.catalogue', $vehicle))->assertOk()->assertJsonPath('accounts.0.code', '200');
+            $this->getJson(route('app.vehicles.purchase-bill.tracking', $vehicle))->assertOk()->assertJsonPath('categories.0.name', 'Branch');
+            $url = route('app.vehicles.purchase-bill.send', $vehicle);
+            $this->postJson($url, ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])->assertOk()->assertJsonPath('status', 'synced');
+            self::assertSame(self::REMOTE, $vehicle->refresh()->xero_id);
+            self::assertSame(self::REMOTE, $bill->refresh()->xero_id);
+            $count = count(Http::recorded());
+            $this->postJson($url)->assertOk()->assertJsonPath('status', 'synced');
+            self::assertCount($count, Http::recorded());
+            $sync = XeroSync::query()->where('entity_id', $bill->financial_document_id)->sole();
+            $this->fake(remote: $this->remoteRecord($sync->payload['Invoices'][0], 'Invoices'));
+            $this->postJson(route('app.vehicles.purchase-bill.inspect', $vehicle))->assertOk()->assertJsonPath('remote_id', self::REMOTE);
+            $this->postJson($this->sendUrl('document', $bill->financial_document_id))->assertForbidden();
+            $this->getJson(route('app.xero.catalogue'))->assertForbidden();
+            $this->fake();
+        }
+    }
+
+    public function test_vehicle_supplier_invoice_retry_reuses_saved_payload_and_key(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $vehicle = $this->purchaseVehicle($dealer, $contact);
+        $this->actingAs($user)->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk();
+        $bill = VehiclePurchaseBill::query()->sole();
+        $line = $bill->financialDocument->lines()->sole();
+        $captured = [];
+        $fail = true;
+        $this->fake(function (Request $request) use (&$captured, &$fail) {
+            $captured[] = [$request->data(), $request->header('Idempotency-Key')];
+            if ($fail) {
+                throw new ConnectionException('Timeout');
+            }
+
+            return $this->success($request);
+        });
+        $url = route('app.vehicles.purchase-bill.send', $vehicle);
+        $this->postJson($url, ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])->assertOk()->assertJsonPath('status', 'unknown');
+        $vehicle->update(['purchase_price' => '246.00', 'vat' => '46.00']);
+        $fail = false;
+        $this->postJson($url, ['lines' => [$line->id => ['account' => '900', 'tax_type' => 'CHANGED']]])->assertOk()->assertJsonPath('status', 'synced');
+        self::assertSame($captured[0], $captured[1]);
+        self::assertSame('123.00', $bill->financialDocument->gross_total);
+        $this->assertDatabaseCount('vehicle_purchase_bills', 1);
+    }
+
+    public function test_vehicle_supplier_invoice_endpoints_reject_other_dealers_roles_and_archived_vehicles(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $vehicle = $this->purchaseVehicle($dealer, $contact);
+        $other = $this->purchaseVehicle(Dealer::factory()->create(), $contact);
+        $read = ['show', 'catalogue', 'tracking'];
+        $write = ['store', 'send', 'inspect', 'verify'];
+        $this->actingAs($user);
+        foreach ($read as $action) {
+            $this->getJson(route('app.vehicles.purchase-bill.'.$action, $other))->assertNotFound();
+        }
+        foreach ($write as $action) {
+            $this->postJson(route('app.vehicles.purchase-bill.'.$action, $other))->assertNotFound();
+        }
+        $user->update(['type' => 'sales executive', 'permissions' => 'sales executive']);
+        foreach ($read as $action) {
+            $this->getJson(route('app.vehicles.purchase-bill.'.$action, $vehicle))->assertForbidden();
+        }
+        foreach ($write as $action) {
+            $this->postJson(route('app.vehicles.purchase-bill.'.$action, $vehicle))->assertForbidden();
+        }
+        $user->update(['type' => 'accounts', 'permissions' => 'accounts']);
+        $this->postJson(route('app.vehicles.purchase-bill.send', $vehicle))->assertNotFound();
+        $this->postJson(route('app.vehicles.purchase-bill.inspect', $vehicle))->assertNotFound();
+        $vehicle->update(['archive' => true]);
+        foreach ($write as $action) {
+            $this->postJson(route('app.vehicles.purchase-bill.'.$action, $vehicle))->assertForbidden();
+        }
+        $this->assertDatabaseCount('vehicle_purchase_bills', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_legacy_vehicle_supplier_invoice_is_verified_without_creating_another_bill(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $vehicle = $this->purchaseVehicle($dealer, $contact);
+        $vehicle->update(['xero_id' => self::REMOTE]);
+        $this->actingAs($user)->getJson(route('app.vehicles.purchase-bill.show', $vehicle))->assertOk()->assertJsonPath('legacy_xero_id', self::REMOTE)->assertJsonPath('document', null);
+        Http::assertNothingSent();
+        $remote = ['InvoiceID' => self::REMOTE, 'InvoiceNumber' => 'Original supplier bill', 'Type' => 'ACCPAY', 'Contact' => ['ContactID' => self::CONTACT],
+            'CurrencyCode' => 'EUR', 'Total' => 123, 'DateString' => '2026-10-04T00:00:00', 'Status' => 'SUBMITTED'];
+        $this->fake(remote: $remote);
+        $url = route('app.vehicles.purchase-bill.verify', $vehicle);
+        $this->postJson($url)->assertOk()->assertJsonPath('remote_id', self::REMOTE)->assertJsonPath('status', 'SUBMITTED');
+        foreach ([['Total' => 124], ['Type' => 'ACCREC'], ['CurrencyCode' => 'GBP'], ['DateString' => '2026-10-03'], ['Status' => 'VOIDED'], ['Contact' => ['ContactID' => self::REMOTE]]] as $mismatch) {
+            $this->fake(remote: array_replace($remote, $mismatch));
+            $this->postJson($url)->assertUnprocessable()->assertJsonValidationErrors('xero');
+            Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/Invoices'));
+        }
+        self::assertSame(self::REMOTE, $vehicle->refresh()->xero_id);
+        $this->assertDatabaseCount('vehicle_purchase_bills', 0);
+        $this->assertDatabaseCount('xero_syncs', 0);
+    }
+
+    public function test_disconnected_xero_reports_validation_error_without_sending_the_supplier_invoice(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $vehicle = $this->purchaseVehicle($dealer, $contact);
+        $this->actingAs($user)->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk();
+        Integration::query()->forDealer($dealer->id)->where('name', 'intXeroStatus')->update(['value' => 'inactive']);
+        $this->postJson(route('app.vehicles.purchase-bill.send', $vehicle))->assertUnprocessable()->assertJsonValidationErrors('xero');
+        $this->assertDatabaseCount('xero_syncs', 0);
+        Http::assertNothingSent();
+    }
+
+    private function purchaseVehicle(Dealer $dealer, Contact $contact): Vehicle
+    {
+        $contact->update(['type' => 'supplier']);
+        $vat = VatType::query()->create(['dealer_id' => $dealer->id, 'name' => 'Purchase VAT', 'type' => 'purchases', 'rate' => 23, 'scheme' => 'qualifying', 'parts' => false]);
+
+        return Vehicle::query()->create(['dealer_id' => $dealer->id, 'supplier_id' => $contact->id, 'vat_type_id' => $vat->id, 'status' => 'stock',
+            'registration' => 'TEST123', 'make_name' => 'Ford', 'model_name' => 'Focus', 'purchase_price' => '123.00', 'vat' => '23.00', 'date_bought' => '2026-10-04']);
+    }
+
     private function deposit(Dealer $dealer, User $user, Contact $contact): ContactDeposit
     {
         return ContactDeposit::query()->create(['dealer_id' => $dealer->id, 'contact_id' => $contact->id, 'user_id' => $user->id,
