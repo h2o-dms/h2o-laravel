@@ -18,6 +18,9 @@ export interface AuthProps {
         admin_view_dealers: boolean;
         admin_manage_plans: boolean;
         admin_manage_mail: boolean;
+        admin_manage_catalogue: boolean;
+        admin_manage_dealer_imports: boolean;
+        admin_manage_dealers: boolean;
         view_contacts: boolean;
         create_contacts: boolean;
         view_costs: boolean;

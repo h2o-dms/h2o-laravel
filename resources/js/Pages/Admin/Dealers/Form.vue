@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Building2, LogIn, Mail, Save, Settings2, Users } from '@lucide/vue';
 import BackofficeLayout from '../../../Layouts/BackofficeLayout.vue';
 
@@ -14,12 +14,14 @@ const form = useForm({
     trial_end: props.dealer?.trial_end ?? '', period_start: props.dealer?.period_start ?? new Date().toISOString().slice(0, 10), period_end: props.dealer?.period_end ?? '', subscription_notes: props.dealer?.subscription_notes ?? '',
 });
 const submit = (): void => props.mode === 'create' ? form.post(props.action) : form.put(props.action, { preserveScroll: true });
+const page = usePage<import("../../../types/page").AppPageProps>();
 </script>
 
 <template>
     <Head :title="mode === 'create' ? 'Add Dealer' : `Edit ${dealer?.name}`" />
     <BackofficeLayout>
         <div><p class="text-xs font-bold uppercase text-h2o-700">Dealers</p><h1 class="mt-1 text-2xl font-bold text-slate-950">{{ mode === 'create' ? 'Add dealer' : dealer?.name }}</h1></div>
+        <Link v-if="dealer && page.props.auth.can.admin_manage_dealers" :href="`/admin/dealers/${dealer.id}/xero-contacts`" class="h2o-button-secondary mt-5">Bulk Xero contact sync</Link>
         <form class="mt-6 space-y-5" @submit.prevent="submit">
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><Building2 :size="19" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Company access</h2></div><div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3"><div><label class="h2o-label">Dealer name *</label><input v-model="form.name" class="h2o-field mt-1 w-full"><span v-if="form.errors.name" class="h2o-error">{{ form.errors.name }}</span></div><div><label class="h2o-label">Company email *</label><input v-model="form.email" type="email" class="h2o-field mt-1 w-full"><span v-if="form.errors.email" class="h2o-error">{{ form.errors.email }}</span></div><div><label class="h2o-label">Contact number *</label><input v-model="form.contact_number" class="h2o-field mt-1 w-full"><span v-if="form.errors.contact_number" class="h2o-error">{{ form.errors.contact_number }}</span></div><div><label class="h2o-label">Status</label><select v-model="form.status" class="h2o-field mt-1 w-full"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></div><div><label class="h2o-label">Currency</label><select v-model="form.currency" class="h2o-field mt-1 w-full"><option>EUR</option><option>GBP</option><option>USD</option></select></div></div></section>
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

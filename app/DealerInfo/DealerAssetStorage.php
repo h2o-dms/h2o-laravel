@@ -38,7 +38,8 @@ final class DealerAssetStorage
         $path = trim((string) $path);
         $prefix = "dealers/{$dealer->getKey()}/dealer-info/";
 
-        if ($path !== '' && str_starts_with($path, $prefix)) {
+        if ($this->safeRelativePath($path) && str_starts_with($path, $prefix)
+            && $this->withinDirectory('local', $path, $prefix)) {
             Storage::disk('local')->delete($path);
         }
     }
@@ -46,16 +47,17 @@ final class DealerAssetStorage
     /** @return array{disk:string,path:string,name:string}|null */
     private function locate(Dealer $dealer, string $storedPath): ?array
     {
-        $storedPath = trim(str_replace('\\', '/', $storedPath));
+        $storedPath = trim($storedPath);
 
-        if ($storedPath === '') {
+        if (! $this->safeRelativePath($storedPath)) {
             return null;
         }
 
         $managedPrefix = "dealers/{$dealer->getKey()}/dealer-info/";
 
         if (str_starts_with($storedPath, $managedPrefix)
-            && Storage::disk('local')->exists($storedPath)) {
+            && Storage::disk('local')->exists($storedPath)
+            && $this->withinDirectory('local', $storedPath, $managedPrefix)) {
             return $this->asset('local', $storedPath);
         }
 
@@ -65,12 +67,31 @@ final class DealerAssetStorage
         ]);
 
         foreach ($legacyCandidates as $candidate) {
-            if (Storage::disk('legacy_uploads')->exists($candidate)) {
+            if (Storage::disk('legacy_uploads')->exists($candidate)
+                && $this->withinDirectory('legacy_uploads', $candidate, "sys_dealers/{$dealer->getKey()}/")) {
                 return $this->asset('legacy_uploads', $candidate);
             }
         }
 
         return null;
+    }
+
+    private function safeRelativePath(string $path): bool
+    {
+        if ($path === '' || preg_match('/[\x00-\x1f\x7f\\\\:]/', $path) || str_starts_with($path, '/')) {
+            return false;
+        }
+
+        return ! array_intersect(explode('/', $path), ['', '.', '..']);
+    }
+
+    private function withinDirectory(string $disk, string $path, string $directory): bool
+    {
+        $root = realpath(Storage::disk($disk)->path($directory));
+        $file = realpath(Storage::disk($disk)->path($path));
+
+        return $root !== false && $file !== false && is_file($file)
+            && str_starts_with($file, rtrim($root, DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR);
     }
 
     private function store(Dealer $dealer, UploadedFile $file, string $type): string

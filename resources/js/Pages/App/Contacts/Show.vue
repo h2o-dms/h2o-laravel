@@ -6,6 +6,7 @@ import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import CustomFieldsDisplay from '../../../Components/CustomFieldsDisplay.vue';
 import ContactDeposits from '../../../Components/ContactDeposits.vue';
 import ContactWorkspace, { type ContactWorkspaceData } from '../../../Components/ContactWorkspace.vue';
+import XeroSyncPanel, { type XeroRecord } from '../../../Components/XeroSyncPanel.vue';
 import XeroContactLink from '../../../Components/XeroContactLink.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -43,6 +44,7 @@ interface ContactActions {
 const props = defineProps<{
     contact: ContactDetails;
     workspace: ContactWorkspaceData;
+    contact_xero_sync: XeroRecord | null;
     actions: ContactActions;
     deposits: InstanceType<typeof ContactDeposits>['$props']['deposits'];
     deposit_total: string;
@@ -310,6 +312,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
         <ContactWorkspace :key="contact.id" :contact-id="contact.id" :contact-name="contact.display_name" :xero-id="contact.xero_id" :workspace="workspace" />
+        <XeroSyncPanel v-if="page.props.auth.can.manage_integrations && contact.status === 'active'" :key="`xero-contact-${contact.id}`" type="contact" :entity-id="contact.id" :initial="contact_xero_sync" :status="contact_xero_sync?.status ?? 'not_synced'" reload />
         <XeroContactLink v-if="page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
         <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 

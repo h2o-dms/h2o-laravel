@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocuSignDocumentAction from "../../../Components/DocuSignDocumentAction.vue";
 import ContactDeposits from "../../../Components/ContactDeposits.vue";
 import InvoiceActions from "../../../Components/InvoiceActions.vue";
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
@@ -299,5 +300,6 @@ const submitCancellation = (): void => {
         </div>
     <InvoiceActions type="vehicle_sale" :id="sale.id" :available="sale.status === 'sold'" />
     <ContactDeposits :deposits="sale_deposits.deposits" :total="sale_deposits.total" :action="sale_deposits.action" :default-code="sale_deposits.default_code" :request-uuid="sale_deposits.request_uuid" for-sale />
+        <DocuSignDocumentAction v-if="actions.simi_pdf_url" type="simi" :source-id="sale.id" :recipient-name="sale.customer" :recipient-email="actions.simi_recipient ?? undefined" class="mt-6" />
     </DealerLayout>
 </template>

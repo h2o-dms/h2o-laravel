@@ -11,6 +11,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\StoreContactRequest;
 use App\Http\Requests\Contacts\UpdateContactRequest;
+use App\Integrations\SyncXeroContact;
 use App\Integrations\XeroSyncData;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
@@ -73,9 +74,12 @@ class ContactController extends Controller
             'comms' => [],
         ]);
 
+        $warning = app(SyncXeroContact::class)->afterSave($contact, (int) $request->user()->id);
+
         return redirect()
             ->route('app.contacts.show', $contact)
-            ->with('status', 'Contact created successfully.');
+            ->with('status', 'Contact created successfully.')
+            ->with('error', $warning);
     }
 
     public function show(int $contact): Response
@@ -100,6 +104,8 @@ class ContactController extends Controller
 
         return Inertia::render('App/Contacts/Show', [
             'contact' => ContactData::forShow($contact),
+            'contact_xero_sync' => Gate::allows('updateAny', Integration::class) && ($contactSync = XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->with('attempts')->first())
+                ? XeroSyncData::forShow($contactSync) : null,
             'workspace' => ContactWorkspaceData::forShow($contact),
             'deposits' => $deposits,
             'deposit_total' => (string) $depositTotal,
@@ -143,9 +149,12 @@ class ContactController extends Controller
 
         $contact->update($request->contactAttributes());
 
+        $warning = app(SyncXeroContact::class)->afterSave($contact, (int) $request->user()->id);
+
         return redirect()
             ->route('app.contacts.show', $contact)
-            ->with('status', 'Contact updated successfully.');
+            ->with('status', 'Contact updated successfully.')
+            ->with('error', $warning);
     }
 
     public function archive(int $contact): RedirectResponse

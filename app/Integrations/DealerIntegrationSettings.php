@@ -318,6 +318,16 @@ class DealerIntegrationSettings
         });
     }
 
+    public function syncContactsOnSave(int $dealerId): bool
+    {
+        return Integration::query()->forDealer($dealerId)->where('name', 'intXeroContactsOnSave')->value('value') !== 'no';
+    }
+
+    public function updateContactSync(int $dealerId, bool $enabled): void
+    {
+        $this->set($dealerId, 'intXeroContactsOnSave', $enabled ? 'yes' : 'no');
+    }
+
     private function set(int $dealerId, string $name, ?string $value): void
     {
         Integration::query()->updateOrCreate(

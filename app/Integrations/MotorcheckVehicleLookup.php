@@ -44,7 +44,7 @@ class MotorcheckVehicleLookup
     /** @param array<string, mixed> $vehicle */
     private function mapVehicle(array $vehicle, string $registration): array
     {
-        $models = VehicleModel::query()->get(['id', 'make', 'name']);
+        $models = VehicleModel::query()->selectable()->get();
         $make = $this->matchMake($models, $this->text($vehicle, 'make'));
         $model = $this->matchModel($models, $make, $this->text($vehicle, 'model'));
         $modelId = $models->first(fn (VehicleModel $option): bool => strcasecmp($option->make, $make) === 0
@@ -89,7 +89,8 @@ class MotorcheckVehicleLookup
     private function matchMake(Collection $models, string $make): string
     {
         return (string) ($models
-            ->first(fn (VehicleModel $model): bool => strcasecmp($model->make, $make) === 0)
+            ->first(fn (VehicleModel $model): bool => strcasecmp($model->make, $make) === 0
+                || strcasecmp((string) $model->motorcheck_make, $make) === 0)
             ?->make ?? $make);
     }
 
@@ -98,7 +99,7 @@ class MotorcheckVehicleLookup
     {
         return (string) ($models
             ->first(fn (VehicleModel $option): bool => strcasecmp($option->make, $make) === 0
-                && strcasecmp($option->name, $model) === 0
+                && (strcasecmp($option->name, $model) === 0 || strcasecmp((string) $option->motorcheck_model, $model) === 0)
             )?->name ?? $model);
     }
 
@@ -115,7 +116,7 @@ class MotorcheckVehicleLookup
         }
 
         foreach ($options as $option) {
-            if (! is_array($option) || ! is_string($option['name'] ?? null)) {
+            if (! is_array($option) || ! is_string($option['name'] ?? null) || ($option['status'] ?? 'active') !== 'active') {
                 continue;
             }
 

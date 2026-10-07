@@ -10,6 +10,7 @@ final class VehicleAdvertFinance
     public static function options(Vehicle $vehicle): array
     {
         return Apr::query()
+            ->selectable()
             ->orderBy('name')->get()->map(fn ($apr) => [
                 'id' => (int) $apr->id, 'name' => $apr->name, 'periods' => self::periods($apr),
             ])->all();

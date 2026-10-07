@@ -89,6 +89,15 @@ services:
     stop_grace_period: 30s
     restart: unless-stopped
 
+  integrations-worker:
+    <<: *app-service
+    command: php artisan queue:work integrations-long --queue=integrations-long --sleep=2 --tries=1 --timeout=1800
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 1850s
+    restart: unless-stopped
+
   scheduler:
     <<: *app-service
     command: php artisan schedule:work

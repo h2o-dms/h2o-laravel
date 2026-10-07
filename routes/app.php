@@ -673,4 +673,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->name('integrations.xero.callback');
     Route::delete('/manage/integrations/xero', [IntegrationController::class, 'disconnectXero'])
         ->name('integrations.xero.disconnect');
+    require __DIR__.'/xero-additions.php';
+    require __DIR__.'/docusign.php';
+    require __DIR__.'/external-integrations.php';
 });

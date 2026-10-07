@@ -5,6 +5,7 @@ namespace App\FinancialDocuments;
 use App\Models\FinancialDocument;
 use App\Models\FinancialDocumentLine;
 use App\Models\JobCardCreditNote;
+use App\Models\VehiclePurchaseBill;
 use App\Models\VehicleSaleCreditNote;
 use App\Models\VehicleSupplierCreditNote;
 
@@ -105,6 +106,7 @@ final class FinancialDocumentData
     {
         return match ($document->source_type) {
             'part_sale' => route('app.part-sales.show', $document->source_id),
+            'vehicle_purchase' => route('app.vehicles.show', VehiclePurchaseBill::query()->forDealer($document->dealer_id)->whereKey($document->source_id)->value('vehicle_id')),
             'part_purchase' => route('app.part-purchases.show', $document->source_id),
             'overhead' => route('app.overheads.show', $document->source_id),
             'job_card' => route('app.job-cards.show', $document->source_id),

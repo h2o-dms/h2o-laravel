@@ -51,6 +51,8 @@ final class XeroDocumentPayload
         $accounts = collect($catalogue['accounts'])->keyBy('Code');
         $taxes = collect($catalogue['rates'])->keyBy('TaxType');
         $items = [];
+        $trackingCatalogue = collect($selections)->contains(fn ($selection) => ! empty($selection['tracking']))
+            ? $this->client->tracking($document->dealer_id) : [];
         $net = $vat = 0;
         foreach ($document->lines as $line) {
             $account = trim((string) ($selections[$line->id]['account'] ?? $line->xero_code_snapshot));
@@ -64,8 +66,10 @@ final class XeroDocumentPayload
             $net += DecimalMoney::cents($line->net_amount);
             $vat += DecimalMoney::cents($line->vat_amount);
             // Send the discounted, rounded snapshot amounts; do not recalculate catalogue prices.
+            $tracking = $this->tracking($selections[$line->id]['tracking'] ?? [], $trackingCatalogue);
             $items[] = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
-                'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount];
+                'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount,
+                ...($tracking ? ['Tracking' => $tracking] : [])];
         }
         if (! $items || $net !== DecimalMoney::cents($document->net_total) || $vat !== DecimalMoney::cents($document->vat_total)
             || $net + $vat !== DecimalMoney::cents($document->gross_total)) {
@@ -82,6 +86,27 @@ final class XeroDocumentPayload
         }
 
         return ['endpoint' => $endpoint, 'payload' => [$endpoint => [$record]]];
+    }
+
+    private function tracking(array $selections, array $catalogue): array
+    {
+        if (count($selections) > 2) {
+            $this->invalid('A Xero line supports at most two tracking categories.');
+        }
+        $result = [];
+        foreach ($selections as $categoryId => $optionId) {
+            if (! filled($optionId)) {
+                continue;
+            }
+            $category = collect($catalogue)->firstWhere('id', $categoryId);
+            $option = collect($category['options'] ?? [])->firstWhere('id', $optionId);
+            if (! $category || ! $option) {
+                $this->invalid('Select an active tracking option from this Xero organisation.');
+            }
+            $result[] = ['TrackingCategoryID' => $categoryId, 'TrackingOptionID' => $optionId, 'Name' => $category['name'], 'Option' => $option['name']];
+        }
+
+        return $result;
     }
 
     private function contactId(Contact $contact): void

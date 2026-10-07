@@ -1,0 +1,9 @@
+<script setup lang="ts">
+import { Link, useForm } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmDialog from './ConfirmDialog.vue';
+const props=defineProps<{type:'simi'|'job_card';sourceId:number;recipientName?:string|null;recipientEmail?:string|null;subject?:string}>();
+const open=ref(false);const form=useForm({request_uuid:crypto.randomUUID(),recipient_name:props.recipientName??'',recipient_email:props.recipientEmail??'',subject:props.subject??(props.type==='simi'?'SIMI form':'Service invoice')});
+function submit(){form.post(`/app/signatures/${props.type}/${props.sourceId}`,{errorBag:'signature',preserveScroll:true,onSuccess:()=>open.value=false});}
+</script>
+<template><span class="inline-flex items-center gap-3"><button type="button" class="rounded-lg border px-3 py-2 text-sm" @click="open=true">Send via DocuSign</button><Link href="/app/integrations/docusign" class="text-sm text-blue-600">Signature history</Link><ConfirmDialog :open="open" title="Send for customer signature" description="DocuSign will email the customer a request to sign this document." confirm-label="Send for signature" :processing="form.processing" @close="!form.processing && (open=false)" @confirm="submit"><div class="space-y-3"><label class="block text-sm">Customer name<input v-model="form.recipient_name" class="mt-1 w-full rounded-lg border p-2" maxlength="255"/></label><label class="block text-sm">Customer email<input v-model="form.recipient_email" type="email" class="mt-1 w-full rounded-lg border p-2" maxlength="255"/></label><label class="block text-sm">Subject<input v-model="form.subject" class="mt-1 w-full rounded-lg border p-2" maxlength="100"/></label><p v-for="(error,key) in form.errors" :key="key" role="alert" class="text-sm text-red-700">{{error}}</p></div></ConfirmDialog></span></template>

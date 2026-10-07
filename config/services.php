@@ -41,6 +41,12 @@ return [
         'redirect_uri' => env('XERO_REDIRECT_URI'),
     ],
 
+    'docusign' => [
+        'client_id' => env('DOCUSIGN_CLIENT_ID'),
+        'client_secret' => env('DOCUSIGN_CLIENT_SECRET'),
+        'environment' => env('DOCUSIGN_ENVIRONMENT', 'demo'),
+        'redirect_uri' => env('DOCUSIGN_REDIRECT_URI'),
+    ],
     'motorcheck' => [
         'base_url' => env('MOTORCHECK_BASE_URL', 'https://api.motorcheck.ie'),
         'timeout' => (int) env('MOTORCHECK_TIMEOUT', 15),

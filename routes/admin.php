@@ -29,4 +29,6 @@ Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.
 
     Route::get('/email-settings', [MailSettingController::class, 'edit'])->name('mail-settings.edit');
     Route::put('/email-settings', [MailSettingController::class, 'update'])->name('mail-settings.update');
+    require __DIR__.'/admin-rebuild.php';
+    require __DIR__.'/xero-admin.php';
 });

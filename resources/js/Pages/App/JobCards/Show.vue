@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DocuSignDocumentAction from "../../../Components/DocuSignDocumentAction.vue";
 import JobCardMaintenance, { type MaintenanceData } from "../../../Components/JobCardMaintenance.vue";
 import InvoiceActions from "../../../Components/InvoiceActions.vue";
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';

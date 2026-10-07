@@ -1,0 +1,2 @@
+<script setup lang="ts">import { Link } from '@inertiajs/vue3';</script>
+<template><section class="rounded-xl border bg-white p-5"><h2 class="text-lg font-semibold">DocuSign signatures</h2><p class="my-2 text-sm text-slate-500">Connect the dealer account, track signature requests and download completed SIMI forms and service invoices.</p><Link href="/app/integrations/docusign" class="text-sm font-medium text-blue-600">Manage DocuSign</Link></section></template>

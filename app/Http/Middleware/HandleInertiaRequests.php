@@ -102,6 +102,9 @@ class HandleInertiaRequests extends Middleware
                     'admin_manage_plans' => $area === 'admin'
                         && $user
                         && $user->hasAdminPermission('plans.manage'),
+                    'admin_manage_catalogue' => $area === 'admin' && $user && $user->hasAdminPermission('catalogue.manage'),
+                    'admin_manage_dealer_imports' => $area === 'admin' && $user && $user->hasAdminPermission('dealer-imports.manage'),
+                    'admin_manage_dealers' => $area === 'admin' && $user && $user->hasAdminPermission('dealers.manage'),
                     'admin_manage_mail' => $area === 'admin'
                         && $user
                         && $user->hasAdminPermission('mail.manage'),

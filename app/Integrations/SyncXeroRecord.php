@@ -11,6 +11,8 @@ use App\Models\PartPurchase;
 use App\Models\PartSale;
 use App\Models\Sale;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehiclePurchaseBill;
 use App\Models\XeroSync;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Support\Facades\Cache;
@@ -147,8 +149,12 @@ final class SyncXeroRecord
                 $source->update(['xero_id' => $record[$idField], 'xero_sync_status' => 'synced', 'xero_sync_error' => null]);
                 $model = match ($source->source_type) {
                     'part_sale' => PartSale::class, 'part_purchase' => PartPurchase::class, 'overhead' => OverheadTransaction::class,
-                    'job_card' => JobCard::class, 'vehicle_sale' => Sale::class, default => null,
+                    'job_card' => JobCard::class, 'vehicle_sale' => Sale::class, 'vehicle_purchase' => VehiclePurchaseBill::class, default => null,
                 };
+                if ($source->source_type === 'vehicle_purchase') {
+                    $bill = VehiclePurchaseBill::query()->forDealer($source->dealer_id)->findOrFail($source->source_id);
+                    Vehicle::query()->forDealer($source->dealer_id)->whereKey($bill->vehicle_id)->update(['xero_id' => $record[$idField]]);
+                }
                 if ($model) {
                     $model::query()->forDealer($source->dealer_id)->whereKey($source->source_id)
                         ->where('financial_document_id', $source->id)->update(['xero_id' => $record[$idField]]);

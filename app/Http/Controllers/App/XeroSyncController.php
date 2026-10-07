@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\App;
 
+use App\FinancialDocuments\FinancialDocumentDirection;
+use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\SyncXeroRecord;
@@ -9,11 +11,15 @@ use App\Integrations\XeroAccountingClient;
 use App\Integrations\XeroSyncData;
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\FinancialDocument;
 use App\Models\Integration;
 use App\Models\XeroSync;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -31,7 +37,7 @@ final class XeroSyncController extends Controller
     public function send(Request $request, string $type, int $id, SyncXeroRecord $service)
     {
         Gate::authorize('updateAny', Integration::class);
-        $data = $request->validate(['lines' => ['sometimes', 'array', 'max:500'], 'lines.*.account' => ['nullable', 'string', 'max:50'], 'lines.*.tax_type' => ['nullable', 'string', 'max:50']]);
+        $data = $request->validate(['lines' => ['sometimes', 'array', 'max:500'], 'lines.*.account' => ['nullable', 'string', 'max:50'], 'lines.*.tax_type' => ['nullable', 'string', 'max:50'], 'lines.*.tracking' => ['sometimes', 'array', 'max:2'], 'lines.*.tracking.*' => ['nullable', 'uuid']]);
         $sync = $service->send($type, $id, $request->user(), $data['lines'] ?? []);
 
         return response()->json(XeroSyncData::forShow($sync->load('attempts')));
@@ -53,6 +59,64 @@ final class XeroSyncController extends Controller
 
         return response()->json(['accounts' => collect($catalogue['accounts'])->map(fn ($row) => ['code' => $row['Code'] ?? '', 'name' => $row['Name'] ?? '', 'id' => $row['AccountID'], 'type' => $row['Type'] ?? ''])->values(),
             'rates' => collect($catalogue['rates'])->map(fn ($row) => ['code' => $row['TaxType'], 'name' => $row['Name'], 'rate' => (string) ($row['EffectiveRate'] ?? $row['DisplayTaxRate'] ?? 0)])->values()]);
+    }
+
+    public function tracking(Request $request, XeroAccountingClient $client)
+    {
+        Gate::authorize('updateAny', Integration::class);
+
+        return response()->json(['categories' => $client->tracking((int) $request->user()->dealer_id)]);
+    }
+
+    public function pdf(int $sync, XeroAccountingClient $client)
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $record = XeroSync::query()->forCurrentDealer()->where('status', 'synced')->findOrFail($sync);
+        abort_unless($record->entity_type === 'document', 404);
+        $document = FinancialDocument::query()->forCurrentDealer()->findOrFail($record->entity_id);
+        Gate::authorize('view', $document);
+
+        return response($client->pdf((int) $record->dealer_id, $record->tenant_id, $record->endpoint, $record->remote_id), 200,
+            ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="xero-'.$record->id.'.pdf"', 'Cache-Control' => 'private, no-store']);
+    }
+
+    public function documentPdf(int $document, XeroAccountingClient $client)
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $document = FinancialDocument::query()->forCurrentDealer()->where('status', 'posted')->findOrFail($document);
+        Gate::authorize('view', $document);
+        $sync = XeroSync::query()->forDealer($document->dealer_id)->where('entity_type', 'document')->where('entity_id', $document->id)->first();
+        if ($sync) {
+            abort_unless($sync->status === 'synced', 422);
+
+            return $this->pdf($sync->id, $client);
+        }
+        $id = $document->xero_id;
+        if (! Str::isUuid($id ?? '')) {
+            throw ValidationException::withMessages(['xero' => 'This document has no linked Xero invoice.']);
+        }
+        abort_unless(in_array($document->document_type, [FinancialDocumentType::Invoice, FinancialDocumentType::CreditNote], true), 404);
+        $tenant = $client->connection($document->dealer_id)['tenant_id'];
+        $endpoint = $document->document_type === FinancialDocumentType::CreditNote ? 'CreditNotes' : 'Invoices';
+        try {
+            $response = $client->send($document->dealer_id, $tenant, 'GET', $endpoint.'/'.$id)->throw();
+        } catch (ConnectionException|RequestException $exception) {
+            throw ValidationException::withMessages(['xero' => 'The linked Xero document could not be verified before downloading.']);
+        }
+        $remote = $response->successful() ? $response->json($endpoint.'.0') : null;
+        $contact = Contact::query()->forDealer($document->dealer_id)->find($document->counterparty_id);
+        $type = $document->direction === FinancialDocumentDirection::Payable ? 'ACCPAY' : 'ACCREC';
+        if ($endpoint === 'CreditNotes') {
+            $type .= 'CREDIT';
+        }
+        if (! $contact || ! is_array($remote) || ($remote[$endpoint === 'CreditNotes' ? 'CreditNoteID' : 'InvoiceID'] ?? '') !== $id || ($remote['Contact']['ContactID'] ?? '') !== $contact->xero_id || ($remote['Type'] ?? '') !== $type
+            || ($remote['CurrencyCode'] ?? '') !== $document->currency || ($remote['Status'] ?? '') === 'DELETED'
+            || abs((float) ($remote['Total'] ?? -1) - (float) $document->gross_total) > 0.005) {
+            throw ValidationException::withMessages(['xero' => 'The linked Xero document does not match this contact, currency and total. Verify its organisation and link before downloading.']);
+        }
+
+        return response($client->pdf($document->dealer_id, $tenant, $endpoint, $id), 200,
+            ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="xero-document-'.$document->id.'.pdf"', 'Cache-Control' => 'private, no-store']);
     }
 
     public function contacts(Request $request, XeroAccountingClient $client)
@@ -83,6 +147,8 @@ final class XeroSyncController extends Controller
                 throw ValidationException::withMessages(['xero_id' => 'The Xero organisation changed. Search and select the contact again.']);
             }
             $contact->update(['xero_id' => $data['xero_id']]);
+            XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->where('tenant_id', $tenant)
+                ->update(['status' => 'synced', 'remote_id' => $data['xero_id'], 'error' => null, 'checked_at' => now('UTC')]);
         });
 
         return response()->json(['id' => $data['xero_id'], 'name' => $remote['Name']]);

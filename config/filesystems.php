@@ -55,6 +55,19 @@ return [
             'report' => false,
         ],
 
+        'gowan' => [
+            'driver' => 'sftp',
+            'host' => env('GOWAN_SFTP_HOST'),
+            'username' => env('GOWAN_SFTP_USERNAME'),
+            'password' => env('GOWAN_SFTP_PASSWORD'),
+            'privateKey' => env('GOWAN_SFTP_PRIVATE_KEY'),
+            'passphrase' => env('GOWAN_SFTP_PASSPHRASE'),
+            'hostFingerprint' => env('GOWAN_SFTP_HOST_FINGERPRINT'),
+            'port' => (int) env('GOWAN_SFTP_PORT', 22),
+            'root' => env('GOWAN_SFTP_ROOT', '/'),
+            'timeout' => 30,
+            'throw' => true,
+        ],
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

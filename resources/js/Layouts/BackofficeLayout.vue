@@ -19,6 +19,8 @@ const navigation = computed<NavigationItem[]>(() => [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, visible: true },
     { label: 'Dealers', href: '/admin/dealers', icon: Building2, visible: auth.value.can.admin_view_dealers },
     { label: 'Plans', href: '/admin/plans', icon: CreditCard, visible: auth.value.can.admin_manage_plans },
+    { label: 'Catalogue', href: '/admin/catalogue', icon: Building2, visible: auth.value.can.admin_manage_catalogue },
+    { label: 'Dealer imports', href: '/admin/dealer-imports', icon: Building2, visible: auth.value.can.admin_manage_dealer_imports },
     { label: 'Email', href: '/admin/email-settings', icon: Mail, visible: auth.value.can.admin_manage_mail },
 ]);
 const isActive = (href: string): boolean => href === '/admin'
@@ -30,9 +32,9 @@ const isActive = (href: string): boolean => href === '/admin'
     <div class="min-h-screen bg-[#f4f7f8]">
         <header class="border-b border-slate-800 bg-slate-950 text-white">
             <div class="mx-auto flex min-h-18 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-                <div class="flex items-center gap-8">
+                <div class="flex min-w-0 flex-wrap items-center gap-4">
                     <Link :href="auth.home_url"><BrandMark inverse /></Link>
-                    <nav aria-label="Backoffice navigation" class="hidden items-center gap-1 md:flex">
+                    <nav aria-label="Backoffice navigation" class="hidden flex-wrap items-center gap-1 md:flex">
                         <Link v-for="item in navigation.filter((entry) => entry.visible)" :key="item.href" :href="item.href" class="flex items-center gap-2 border-b-2 px-3 py-6 text-sm font-semibold transition" :class="isActive(item.href) ? 'border-h2o-400 text-white' : 'border-transparent text-slate-300 hover:text-white'">
                             <component :is="item.icon" :size="18" /> {{ item.label }}
                         </Link>

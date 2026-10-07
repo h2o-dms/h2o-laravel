@@ -18,6 +18,7 @@ class VehicleOptions
     {
         return [
             'models' => VehicleModel::query()
+                ->selectable()
                 ->orderBy('make')
                 ->orderBy('name')
                 ->get(['id', 'make', 'name'])
@@ -101,6 +102,7 @@ class VehicleOptions
         }
 
         return collect($decoded)
+            ->filter(fn (mixed $row): bool => is_array($row) && ($row['status'] ?? 'active') === 'active')
             ->pluck('name')
             ->filter(fn (mixed $name): bool => is_string($name) && trim($name) !== '')
             ->map(fn (string $name): string => trim($name))

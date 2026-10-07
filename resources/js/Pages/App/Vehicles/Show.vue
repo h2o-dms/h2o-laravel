@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VehiclePurchaseXero from "../../../Components/VehiclePurchaseXero.vue";
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, ArrowLeft, BriefcaseBusiness, CarFront, CircleDollarSign, Download, FileMinus2, FileText, Mail, NotebookPen, Pencil, Plus, ReceiptText, Trash2, Upload, UserSearch } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -1296,5 +1297,6 @@ const confirmPriceCheck = (): void => {
             @close="closeRelatedDelete"
             @confirm="deleteRelated"
         />
+        <VehiclePurchaseXero v-if="page.props.auth.can.manage_integrations" :vehicle-id="vehicle.id" class="mt-6" />
     </DealerLayout>
 </template>

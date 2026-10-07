@@ -237,6 +237,7 @@ final class QuoteController extends Controller
             'default_vat_rate' => (string) $vatRate,
             'document_date' => now(config('h2o.display_timezone'))->toDateString(),
             'aprs' => Apr::query()
+                ->selectable()
                 ->orderBy('name')
                 ->get()
                 ->map(fn (Apr $apr): array => [

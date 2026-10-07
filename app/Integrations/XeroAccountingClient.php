@@ -6,6 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 final class XeroAccountingClient
@@ -63,6 +64,45 @@ final class XeroAccountingClient
 
         return $method === 'GET' ? $request->get('https://api.xero.com/api.xro/2.0/'.$endpoint, $data)
             : $request->post('https://api.xero.com/api.xro/2.0/'.$endpoint, $data);
+    }
+
+    public function tracking(int $dealerId): array
+    {
+        $tenant = $this->connection($dealerId)['tenant_id'];
+        try {
+            $rows = $this->send($dealerId, $tenant, 'GET', 'TrackingCategories')->throw()->json('TrackingCategories') ?? [];
+        } catch (ConnectionException|RequestException $exception) {
+            throw ValidationException::withMessages(['xero' => 'Xero tracking categories could not be loaded.']);
+        }
+
+        return collect($rows)->where('Status', 'ACTIVE')->map(fn ($row) => [
+            'id' => $row['TrackingCategoryID'], 'name' => $row['Name'],
+            'options' => collect($row['Options'] ?? [])->where('Status', 'ACTIVE')->map(fn ($option) => [
+                'id' => $option['TrackingOptionID'], 'name' => $option['Name'],
+            ])->values()->all(),
+        ])->filter(fn ($row) => count($row['options']))->values()->all();
+    }
+
+    public function pdf(int $dealerId, string $tenant, string $endpoint, string $id): string
+    {
+        if (! in_array($endpoint, ['Invoices', 'CreditNotes'], true) || ! Str::isUuid($id)) {
+            throw ValidationException::withMessages(['xero' => 'This Xero record has no downloadable PDF.']);
+        }
+        $token = $this->authenticate($dealerId, $tenant);
+        if ($this->connection($dealerId)['tenant_id'] !== $tenant) {
+            throw ValidationException::withMessages(['xero' => 'Reconnect the original Xero organisation before downloading.']);
+        }
+        try {
+            $response = Http::withToken($token)->withHeaders(['Accept' => 'application/pdf', 'xero-tenant-id' => $tenant])
+                ->connectTimeout(10)->timeout(25)->get('https://api.xero.com/api.xro/2.0/'.$endpoint.'/'.$id)->throw();
+        } catch (ConnectionException|RequestException $exception) {
+            throw ValidationException::withMessages(['xero' => 'The original Xero PDF could not be downloaded.']);
+        }
+        if (! str_starts_with($response->body(), '%PDF-')) {
+            throw ValidationException::withMessages(['xero' => 'Xero did not return a PDF document.']);
+        }
+
+        return $response->body();
     }
 
     public function catalogue(int $dealerId): array
