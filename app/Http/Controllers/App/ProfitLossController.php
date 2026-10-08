@@ -47,14 +47,30 @@ final class ProfitLossController extends Controller
         return response()->streamDownload(function () use ($statement): void {
             $output = fopen('php://output', 'wb');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['Section', 'Account', 'Total', 'Sales Department', 'Service Department']);
+            fputcsv($output, ['Section', 'Account', 'Total', 'Sales Department', 'Service Department', 'Row type']);
             foreach ($statement['sections'] as $section) {
-                foreach ($section['rows'] as $row) {
-                    fputcsv($output, [$section['label'], $row['label'], $row['total'], $row['sales'], $row['service']]);
-                }
-                fputcsv($output, [$section['label'], 'Total', $section['totals']['total'], $section['totals']['sales'], $section['totals']['service']]);
+                $this->writeRows($output, $section['label'], $section['rows']);
+                fputcsv($output, [$section['label'], 'Total', $section['totals']['total'], $section['totals']['sales'], $section['totals']['service'], 'Total']);
+            }
+            foreach ($statement['activity'] as $activity) {
+                fputcsv($output, [$activity['label'], $activity['description'], '', '', '', 'Note']);
+                $this->writeRows($output, $activity['label'], $activity['rows'], reference: true);
             }
             fclose($output);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /** @param resource $output */
+    private function writeRows($output, string $section, iterable $rows, string $parent = '', bool $reference = false): void
+    {
+        foreach ($rows as $row) {
+            $label = $parent === '' ? $row['label'] : $parent.' > '.$row['label'];
+            $subtotal = ! empty($row['children']);
+            fputcsv($output, [$section, $label, $row['total'], $row['sales'], $row['service'],
+                $reference ? 'Reference' : ($subtotal ? 'Subtotal' : 'Detail')]);
+            if ($subtotal) {
+                $this->writeRows($output, $section, $row['children'], $label, $reference);
+            }
+        }
     }
 }

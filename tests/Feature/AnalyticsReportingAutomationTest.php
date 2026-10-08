@@ -18,6 +18,7 @@ use App\Models\JobCardTemplate;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Reports\ReportRunner;
 use App\Scheduler\SaveScheduleEntry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -127,7 +128,7 @@ class AnalyticsReportingAutomationTest extends TestCase
                 'status' => 'active', 'fields' => ['registration', 'vehicle_equity'], 'rules' => [], 'share' => []]);
             foreach ([[null, 32241.2], ['', 32241.2], [0, 32241.2], [10000, 22241.2]] as [$balance, $expected]) {
                 DB::table('vehicle_extras')->where('id', $vehicle->id)->update(['stocking_balance' => $balance]);
-                $runner = app(\App\Reports\ReportRunner::class);
+                $runner = app(ReportRunner::class);
                 $result = $runner->run($report, from: '2026-08-01', to: '2026-08-31');
                 self::assertSame($expected, (float) $result['rows']->items()[0]['vehicle_equity']);
                 $export = $runner->export($report, '2026-08-01', '2026-08-31');
@@ -186,10 +187,11 @@ class AnalyticsReportingAutomationTest extends TestCase
         $csv = $response->streamedContent();
         self::assertStringStartsWith("\xEF\xBB\xBF", $csv);
         $rows = array_map(fn ($line) => str_getcsv($line, ',', '"', ''), explode("\n", trim(substr($csv, 3))));
-        self::assertSame(['Section', 'Account', 'Total', 'Sales Department', 'Service Department'], $rows[0]);
-        self::assertContains(['Income', 'Vehicle sales', '1000', '1000', '0'], $rows);
-        self::assertContains(['Cost of Sales', 'Vehicles sold: acquisition cost', '-600', '-600', '0'], $rows);
-        self::assertContains(['Net Profit', 'Total', '400', '400', '0'], $rows);
+        self::assertSame(['Section', 'Account', 'Total', 'Sales Department', 'Service Department', 'Row type'], $rows[0]);
+        self::assertContains(['Income', 'Vehicle sales', '1000', '1000', '0', 'Subtotal'], $rows);
+        self::assertContains(['Income', 'Vehicle sales > Unspecified vehicle type', '1000', '1000', '0', 'Detail'], $rows);
+        self::assertContains(['Cost of Sales', 'Vehicles sold: acquisition cost', '-600', '-600', '0', 'Subtotal'], $rows);
+        self::assertContains(['Net Profit', 'Total', '400', '400', '0', 'Total'], $rows);
         $this->actingAs($this->dealerUser($dealer, 'sales executive'))->get($url)->assertForbidden();
     }
 
@@ -697,6 +699,200 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(75.0, (float) collect($income)->firstWhere('label', 'Workshop labour')['total']);
         self::assertSame(60.0, (float) collect($income)->firstWhere('label', 'Workshop parts')['total']);
         self::assertSame(-20.0, (float) collect($costs)->firstWhere('label', 'Workshop parts at acquisition cost')['total']);
+    }
+
+    public function test_profit_loss_details_vehicle_types_and_snapshot_preparation_without_counting_children_twice(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $types = [];
+        foreach ([['Retail', $dealer], ['Trade', $dealer], ['Foreign type', $otherDealer]] as [$name, $owner]) {
+            $types[$name] = DB::table('vehicle_types')->insertGetId(['dealer_id' => $owner->id, 'type' => 'used vehicle', 'name' => $name]);
+        }
+        $sales = [];
+        foreach ([
+            [$dealer, $types['Retail'], '2026-02-05', 1000, 600],
+            [$dealer, $types['Trade'], '2026-02-10', 2000, 1000],
+            [$dealer, null, '2026-02-12', 300, 100],
+            [$dealer, $types['Foreign type'], '2026-02-13', 200, 100],
+            [$dealer, $types['Retail'], '2026-01-10', 9000, 1000],
+            [$otherDealer, $types['Foreign type'], '2026-02-15', 8000, 1000],
+        ] as [$owner, $type, $date, $net, $cost]) {
+            $vehicle = Vehicle::query()->create([
+                'dealer_id' => $owner->id, 'type_id' => $type, 'registration' => 'TYPE-'.$net,
+                'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'sold',
+                'purchase_price' => $cost, 'vat' => 0, 'date_bought' => '2026-01-01 12:00:00',
+            ]);
+            $sales[] = DB::table('sales')->insertGetId([
+                'dealer_id' => $owner->id, 'vehicle_id' => $vehicle->id, 'date' => $date.' 12:00:00',
+                'status' => 'sold', 'net_invoice' => $net, 'retail_price' => $net,
+            ]);
+        }
+        DB::table('sale_financials')->insert([
+            'sale_id' => $sales[0], 'dealer_id' => $dealer->id, 'invoice_net' => 1100,
+            'purchase_net' => 650, 'reconditioning_cost_net' => 50, 'aftersales_cost_net' => 20,
+            'parts_cost_net' => 30, 'warranty_cost_net' => 10,
+        ]);
+        DB::table('applied_costs')->insert([
+            'dealer_id' => $dealer->id, 'vehicle_id' => DB::table('sales')->where('id', $sales[0])->value('vehicle_id'),
+            'amount' => 999, 'cost_category_key_snapshot' => 'reconditioning', 'date_applied' => '2026-02-10 10:00:00',
+        ]);
+        foreach ([[$sales[4], $dealer, 100], [$sales[5], $otherDealer, 777]] as [$sale, $owner, $net]) {
+            DB::table('vehicle_sale_credit_notes')->insert([
+                'dealer_id' => $owner->id, 'sale_id' => $sale, 'number' => 1, 'document_date' => '2026-02-20',
+                'net_total' => $net, 'vat_total' => 0, 'gross_total' => $net, 'reason' => 'Correction',
+                'posted_at' => '2026-02-20 10:00:00', 'posted_by_user_id' => $user->id,
+            ]);
+        }
+        $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-02-01', '2026-02-28'));
+        $income = collect($statement['sections'])->firstWhere('key', 'income');
+        $vehicleSales = collect($income['rows'])->firstWhere('label', 'Vehicle sales');
+        self::assertSame(['Retail' => 1000.0, 'Trade' => 2000.0, 'Unspecified vehicle type' => 500.0], array_column($vehicleSales['children'], 'total', 'label'));
+        self::assertSame(3500.0, $income['totals']['total']);
+        self::assertSame(4, $statement['source_counts']['vehicle_sales']);
+        $costs = collect($statement['sections'])->firstWhere('key', 'cost_of_sales');
+        $preparation = collect($costs['rows'])->firstWhere('label', 'Vehicles sold: preparation and other costs');
+        self::assertSame(-110.0, $preparation['total']);
+        self::assertSame(-50.0, collect($preparation['children'])->firstWhere('label', 'Reconditioning (Internal)')['total']);
+        self::assertSame(-1960.0, $costs['totals']['total']);
+        self::assertSame(1540.0, collect($statement['sections'])->firstWhere('key', 'net_profit')['totals']['total']);
+
+        $this->actingAs($user)->get(route('app.profit-loss.index', ['from' => '2026-02-01', 'to' => '2026-02-28']))
+            ->assertOk()->assertInertia(fn (Assert $page): Assert => $page->component('App/ProfitLoss/Index')
+            ->where('statement.sections.0.rows.0.children.0.label', 'Retail')->has('statement.activity', 2));
+        $csv = $this->actingAs($user)->get(route('app.profit-loss.export', ['from' => '2026-02-01', 'to' => '2026-02-28']))->streamedContent();
+        self::assertStringContainsString('Vehicle sales > Retail', $csv);
+        self::assertStringNotContainsString('Foreign type', $csv);
+        self::assertStringContainsString('Reconditioning (Internal)', $csv);
+    }
+
+    public function test_profit_loss_details_labour_reconditioning_and_internal_work_with_scoped_credits(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $labour = Cost::query()->create(['dealer_id' => $dealer->id, 'category' => 'Service Aftersales', 'category_key' => 'service_aftersales', 'name' => 'Mechanical labour', 'description' => '', 'default_amount' => 0, 'vat_rate' => 0]);
+        $reconditioning = Cost::query()->create(['dealer_id' => $dealer->id, 'category' => 'Reconditioning', 'category_key' => 'reconditioning', 'name' => 'Valeting', 'description' => '', 'default_amount' => 0, 'vat_rate' => 0]);
+        $lines = [];
+        foreach ([
+            [$dealer, 'Retail Work', null, $labour->id, 'cost', 100, '2026-02-05', 1],
+            [$dealer, 'Retail Work', null, $reconditioning->id, 'cost', 70, '2026-02-05', 1],
+            [$dealer, 'Retail Work', null, null, 'part', 80, '2026-02-05', 1],
+            [$dealer, 'Stock preparation', 'Internal Work', $labour->id, 'cost', 200, '2026-02-06', 0],
+            [$dealer, 'Stock preparation', 'Internal Work', null, 'part', 90, '2026-02-06', 0],
+            [$dealer, 'Dealer warranty', 'Internal Warranty', $labour->id, 'cost', 50, '2026-02-07', 1],
+            [$dealer, 'Retail Work', null, $reconditioning->id, 'cost', 500, '2026-01-20', 1],
+            [$otherDealer, 'Retail Work', null, null, 'cost', 999, '2026-02-08', 1],
+        ] as [$owner, $name, $billing, $item, $type, $net, $date, $contact]) {
+            $category = DB::table('job_card_work_categories')->insertGetId(['dealer_id' => $owner->id, 'name' => $name, 'billing_category' => $billing]);
+            $job = DB::table('job_cards')->insertGetId(['dealer_id' => $owner->id, 'contact_id' => $contact, 'date' => $date.' 12:00:00', 'status' => 'closed', 'job_card_work_category_id' => $category, 'closed_work_category_id' => $category, 'closure_document_date' => $date]);
+            $lines[] = ['job' => $job, 'line' => DB::table('job_cards_lines')->insertGetId(['job_card_id' => $job, 'item_id' => $item, 'item_type' => $type, 'qty' => 1, 'total' => $net, 'net_amount_snapshot' => $net, 'unit_cost_net_snapshot' => 20, 'description' => 'Deleted or unnamed service'])];
+        }
+        foreach ([[0, 25], [1, 10], [2, 20], [3, 40], [5, 5], [6, 15], [7, 100]] as [$index, $net]) {
+            $credit = DB::table('job_card_credit_notes')->insertGetId([
+                'dealer_id' => $index === 7 ? $otherDealer->id : $dealer->id, 'job_card_id' => $lines[$index]['job'],
+                'number' => $index, 'document_date' => '2026-02-20', 'reason' => 'Correction',
+                'net_total' => $net, 'vat_total' => 0, 'gross_total' => $net, 'posted_at' => '2026-02-20 12:00:00', 'posted_by_user_id' => $user->id,
+            ]);
+            DB::table('job_card_credit_note_lines')->insert(['job_card_credit_note_id' => $credit, 'job_card_line_id' => $lines[$index]['line'], 'quantity' => 0.25, 'net_amount' => $net, 'vat_amount' => 0, 'gross_amount' => $net, 'return_to_stock' => true]);
+        }
+        // A closed pipeline category is independent from the work category used for billing.
+        DB::table('job_cards')->where('id', $lines[3]['job'])->update(['closed_work_category_id' => DB::table('job_cards')->where('id', $lines[0]['job'])->value('job_card_work_category_id')]);
+        $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-02-01', '2026-02-28'));
+        $income = collect($statement['sections'])->firstWhere('key', 'income');
+        $workshop = collect($income['rows'])->firstWhere('label', 'Workshop labour');
+        self::assertSame(120.0, $workshop['total']);
+        $groups = collect($workshop['children'])->keyBy('label');
+        self::assertSame(75.0, $groups['Labour sales']['total']);
+        self::assertSame('Mechanical labour', $groups['Labour sales']['children'][0]['label']);
+        self::assertSame(45.0, $groups['Reconditioning sales']['total']);
+        self::assertSame('Valeting', $groups['Reconditioning sales']['children'][0]['label']);
+        $parts = collect($income['rows'])->firstWhere('label', 'Workshop parts');
+        self::assertSame(60.0, $parts['total']);
+        self::assertSame('Job card part sales retail', $parts['children'][0]['label']);
+        self::assertSame(180.0, $income['totals']['total']);
+        $costs = collect($statement['sections'])->firstWhere('key', 'cost_of_sales');
+        self::assertSame(-15.0, collect($costs['rows'])->firstWhere('label', 'Workshop parts at acquisition cost')['total']);
+        self::assertSame(-45.0, collect($costs['rows'])->firstWhere('label', 'Internal warranty work')['total']);
+        self::assertSame(120.0, collect($statement['sections'])->firstWhere('key', 'net_profit')['totals']['total']);
+        $internal = collect($statement['activity'])->firstWhere('key', 'internal_workshop');
+        self::assertSame(250.0, collect($internal['rows'])->firstWhere('label', 'Internal Work')['total']);
+        self::assertSame(45.0, collect($internal['rows'])->firstWhere('label', 'Internal Warranty')['total']);
+        $csv = $this->actingAs($user)->get(route('app.profit-loss.export', ['from' => '2026-02-01', 'to' => '2026-02-28']))->streamedContent();
+        self::assertStringContainsString('Workshop labour > Labour sales > Mechanical labour', $csv);
+        self::assertStringContainsString('Workshop labour > Reconditioning sales > Valeting', $csv);
+        self::assertStringContainsString('Job card part sales internal', $csv);
+        self::assertStringContainsString('Reference', $csv);
+    }
+
+    public function test_profit_loss_reports_period_purchases_stock_and_preparation_as_reference_only(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $vehicles = [];
+        foreach ([[$dealer, '2026-01-10', 600], [$dealer, '2026-02-10', 400], [$otherDealer, '2026-01-10', 999]] as [$owner, $date, $net]) {
+            $vehicles[] = Vehicle::query()->create(['dealer_id' => $owner->id, 'registration' => 'STOCK-'.$net, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'date_bought' => $date.' 12:00:00', 'purchase_price' => $net, 'status' => 'stock']);
+        }
+        DB::table('sales')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicles[0]->id, 'date' => '2026-02-15 12:00:00', 'status' => 'sold', 'net_invoice' => 1000]);
+        foreach ([['invoice', $dealer, '2026-02-10', 200], ['credit_note', $dealer, '2026-02-11', 50], ['invoice', $dealer, '2026-03-01', 900], ['invoice', $otherDealer, '2026-02-10', 999]] as [$type, $owner, $date, $net]) {
+            $purchase = DB::table('parts_purchases')->insertGetId(['dealer_id' => $owner->id, 'document_date' => $date, 'added_by' => 'Accounts', 'supplier_id' => 1, 'supplier_name_snapshot' => 'Supplier', 'type' => $type, 'net_total' => $net]);
+            DB::table('parts_purchases_lines')->insert(['purchase_id' => $purchase, 'part_id' => 1, 'part_code_snapshot' => 'PART', 'description_snapshot' => 'Part', 'qty' => 1, 'unit_cost_net' => $net, 'vat_rate' => 0, 'net_amount' => $net, 'vat_amount' => 0, 'gross_amount' => $net]);
+        }
+        DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicles[1]->id, 'amount' => 40, 'cost_category_key_snapshot' => 'reconditioning', 'date_applied' => '2026-02-10 12:00:00']);
+        $category = DB::table('job_card_work_categories')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Internal Work']);
+        foreach ([[null, 30, 1], [25, 100, 2]] as [$snapshot, $retail, $count]) {
+            $job = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicles[1]->id, 'contact_id' => 0, 'status' => 'closed', 'date' => '2026-02-12 12:00:00', 'job_card_work_category_id' => $category, 'closure_parts_cost_net' => $snapshot]);
+            for ($i = 0; $i < $count; $i++) {
+                DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'part', 'qty' => 1, 'total' => $retail]);
+            }
+        }
+        $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-02-01', '2026-02-28'));
+        $activity = collect($statement['activity'])->firstWhere('key', 'purchases_stock');
+        $rows = collect($activity['rows'])->keyBy('label');
+        self::assertSame(400.0, $rows['Vehicle purchases']['total']);
+        self::assertSame(150.0, $rows['Parts purchased']['total']);
+        self::assertSame(600.0, $rows['Opening stock']['total']);
+        self::assertSame(400.0, $rows['Closing stock']['total']);
+        self::assertSame(200.0, $rows['Vehicle stock movement']['total']);
+        self::assertSame(95.0, $rows['Vehicle preparation costs']['total']);
+        self::assertSame(55.0, collect($rows['Vehicle preparation costs']['children'])->firstWhere('label', 'Parts (Internal)')['total']);
+        self::assertSame(400.0, collect($statement['sections'])->firstWhere('key', 'net_profit')['totals']['total']);
+        $csv = $this->actingAs($user)->get(route('app.profit-loss.export', ['from' => '2026-02-01', 'to' => '2026-02-28']))->streamedContent();
+        self::assertStringContainsString('Opening stock', $csv);
+        self::assertStringContainsString('Closing stock', $csv);
+        self::assertStringContainsString('Parts purchased', $csv);
+    }
+
+    public function test_profit_loss_stock_dates_include_supplier_returns_but_do_not_treat_invoice_credits_as_stock_returns(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'New Vehicle', 'type' => 'new vehicle']);
+        $returned = Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $type, 'registration' => 'RETURN', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'archived', 'date_bought' => '2026-01-10 12:00:00', 'purchase_price' => 500]);
+        DB::table('vehicle_supplier_credit_notes')->insert([
+            'dealer_id' => $dealer->id, 'vehicle_id' => $returned->id, 'supplier_id' => 1, 'vat_type_id' => 1,
+            'number' => 1, 'document_date' => '2026-02-28', 'reason' => 'Returned to supplier',
+            'vat_rate' => 0, 'net_total' => 500, 'vat_total' => 0, 'gross_total' => 500,
+            'posted_at' => '2026-02-28 10:00:00', 'posted_by_user_id' => $user->id,
+        ]);
+        $sold = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'CREDIT', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'sold', 'date_bought' => '2026-01-10 12:00:00', 'purchase_price' => 600]);
+        $sale = DB::table('sales')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => $sold->id, 'date' => '2026-02-01 00:00:00', 'status' => 'sold', 'net_invoice' => 1000]);
+        DB::table('vehicle_sale_credit_notes')->insert([
+            'dealer_id' => $dealer->id, 'sale_id' => $sale, 'number' => 1, 'document_date' => '2026-02-28',
+            'reason' => 'Invoice corrected', 'net_total' => 1000, 'vat_total' => 0, 'gross_total' => 1000,
+            'is_full_credit' => true, 'posted_at' => '2026-02-28 12:00:00', 'posted_by_user_id' => $user->id,
+        ]);
+        Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'PENDING', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'awaiting invoice', 'date_bought' => '2026-02-28 23:59:59', 'purchase_price' => 400]);
+        Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'FUTURE', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-03-01 00:00:00', 'purchase_price' => 900]);
+        $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-02-01', '2026-02-28'));
+        $rows = collect(collect($statement['activity'])->firstWhere('key', 'purchases_stock')['rows'])->keyBy('label');
+        self::assertSame(1100.0, $rows['Opening stock']['total']);
+        self::assertSame(400.0, $rows['Closing stock']['total']);
+        self::assertSame(700.0, $rows['Vehicle stock movement']['total']);
+        self::assertSame(-100.0, $rows['Vehicle purchases']['total']);
+        self::assertSame(-500.0, collect($rows['Vehicle purchases']['children'])->firstWhere('label', 'New Vehicle')['total']);
     }
 
     private function createAnalyticsSchema(): void
