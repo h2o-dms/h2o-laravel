@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\IrishMarginVatRate;
+use App\Vehicles\VehicleWorkshopCosts;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -72,7 +73,7 @@ final class BuildVehicleSaleFinancialInput
         MoneyBreakdown $saleCharges,
         string $financeSubsidy,
     ): SaleFinancialInput {
-        $vehicle->loadMissing(['appliedCosts', 'jobCards.workCategory']);
+        $vehicle->loadMissing('appliedCosts');
         $costs = $vehicle->appliedCosts->where('status', 'active');
         $categories = $costs->groupBy(fn ($cost): string => $cost->is_internal_warranty_snapshot
             ? CostCategory::Warranty->value
@@ -91,10 +92,8 @@ final class BuildVehicleSaleFinancialInput
             $mappedCategories,
             true,
         ));
-        $internalWorkParts = $vehicle->jobCards
-            ->filter(fn ($jobCard): bool => strtolower(trim((string) $jobCard->status)) === 'closed'
-                && ($jobCard->workCategory?->billingCategory() ?? '') === 'Internal Work')
-            ->sum(fn ($jobCard): float => (float) ($jobCard->closure_parts_cost_net ?? 0));
+        $parts = app(VehicleWorkshopCosts::class)->totals((int) $vehicle->dealer_id, [(int) $vehicle->id])
+            ->get($vehicle->id, MoneyBreakdown::zero());
 
         return new SaleFinancialInput(
             vatScheme: $scheme,
@@ -111,7 +110,7 @@ final class BuildVehicleSaleFinancialInput
             administrationCost: $this->breakdown($categories->get(CostCategory::Administration->value, collect())),
             reconditioningCost: $this->breakdown($categories->get(CostCategory::Reconditioning->value, collect())),
             aftersalesCost: $this->breakdown($categories->get(CostCategory::ServiceAftersales->value, collect())),
-            partsCost: $this->amounts($internalWorkParts, 0),
+            partsCost: $parts,
             otherCost: $this->breakdown($otherCosts),
             financeSubsidy: $financeSubsidy,
             vatTypeId: (int) $vatType->getKey(),

@@ -4,6 +4,8 @@ namespace App\Reports;
 
 use App\Analytics\DateRange;
 use App\Models\Report;
+use App\Sales\Financials\MoneyBreakdown;
+use App\Vehicles\VehicleWorkshopCosts;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator as LengthAwarePaginatorContract;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -858,19 +860,7 @@ final class ReportRunner
                     'cost.category_key',
                 )->get()->groupBy('vehicle_id');
 
-        $vehicleParts = $vehicleIds->isEmpty()
-            ? collect()
-            : DB::table('job_cards as cost_job')
-                ->join('job_card_work_categories as cost_category', 'cost_category.id', '=', 'cost_job.job_card_work_category_id')
-                ->where('cost_job.dealer_id', $dealerId)->where('cost_job.status', 'closed')
-                ->where('cost_category.name', 'Internal Work')->whereIn('cost_job.vehicle_id', $vehicleIds)
-                ->when($historicalAsOf, fn (Builder $query, string $date) => $query->whereDate(
-                    DB::raw('COALESCE(cost_job.closure_document_date, cost_job.date)'),
-                    '<=',
-                    $date,
-                ))
-                ->selectRaw('cost_job.vehicle_id, SUM(COALESCE(cost_job.closure_parts_cost_net, 0)) amount')
-                ->groupBy('cost_job.vehicle_id')->pluck('amount', 'vehicle_id');
+        $vehicleParts = app(VehicleWorkshopCosts::class)->totals($dealerId, $vehicleIds->all(), $historicalAsOf);
 
         $jobCosts = $jobCardIds->isEmpty()
             ? collect()
@@ -910,7 +900,10 @@ final class ReportRunner
             $costGross = (float) $costRows->sum('gross_amount');
             $taxNet = (float) $costRows->where('category_key', 'taxes_and_charges')->sum('amount');
             $taxGross = (float) $costRows->where('category_key', 'taxes_and_charges')->sum('gross_amount');
-            $partsNet = (float) $vehicleParts->get((int) ($values['vehicle_id'] ?? 0), 0);
+            $parts = $vehicleParts->get((int) ($values['vehicle_id'] ?? 0), MoneyBreakdown::zero());
+            $partsNet = (float) $parts->net;
+            $partsVat = (float) $parts->vat;
+            $partsGross = (float) $parts->gross;
 
             $values['purchase_net'] ??= round((float) ($values['purchase_gross'] ?? 0) - (float) ($values['purchase_vat'] ?? 0), 2);
             $stockEnd = $values['sale_date'] ?? $values['_sold_date'] ?? $values['_historical_as_of'] ?? null;
@@ -952,17 +945,17 @@ final class ReportRunner
                 $purchaseNet = (float) ($values['purchase_net'] ?? 0);
                 $purchaseVat = (float) ($values['purchase_vat'] ?? 0);
                 $values['total_cost_net'] = round($purchaseNet + $costNet + $partsNet, 2);
-                $values['total_cost_vat'] = round($purchaseVat + $costVat, 2);
-                $values['total_cost_gross'] = round($purchaseGross + $costGross + $partsNet, 2);
+                $values['total_cost_vat'] = round($purchaseVat + $costVat + $partsVat, 2);
+                $values['total_cost_gross'] = round($purchaseGross + $costGross + $partsGross, 2);
                 $values['taxes_and_charges_net'] = round($taxNet, 2);
-                $values['total_excluding_taxes'] = round($purchaseGross + $costGross + $partsNet - $taxGross, 2);
-                $values['total_including_taxes'] = round($purchaseGross + $costGross + $partsNet, 2);
+                $values['total_excluding_taxes'] = round($purchaseGross + $costGross + $partsGross - $taxGross, 2);
+                $values['total_including_taxes'] = round($purchaseGross + $costGross + $partsGross, 2);
                 $values['warranty_cost_net'] = round((float) $costRows->where('category_key', 'warranty')->sum('amount'), 2);
                 $values['administration_cost_net'] = round((float) $costRows->where('category_key', 'administration')->sum('amount'), 2);
                 $values['reconditioning_cost_net'] = round((float) $costRows->where('category_key', 'reconditioning')->sum('amount'), 2);
                 $values['aftersales_cost_net'] = round((float) $costRows->where('category_key', 'service_aftersales')->sum('amount'), 2);
                 $values['parts_cost_net'] = round($partsNet, 2);
-                $values['parts_cost_gross'] = round($partsNet, 2);
+                $values['parts_cost_gross'] = round($partsGross, 2);
                 $values['vehicle_equity'] = round($values['total_cost_gross'] - (float) ($values['stocking_balance'] ?? 0), 2);
                 $values['margin'] = round((float) ($values['sticker_price'] ?? 0) - $values['total_cost_gross'], 2);
             } elseif ($section === ReportSection::SoldVehicles) {
@@ -971,7 +964,7 @@ final class ReportRunner
                     2,
                 );
             } elseif ($section === ReportSection::StockNumber) {
-                $values['vehicle_equity'] = round((float) ($values['purchase_gross'] ?? 0) + $costGross + $partsNet - (float) ($values['stocking_balance'] ?? 0), 2);
+                $values['vehicle_equity'] = round((float) ($values['purchase_gross'] ?? 0) + $costGross + $partsGross - (float) ($values['stocking_balance'] ?? 0), 2);
                 $values['vehicle_status'] = $this->vehicleStatusLabel((string) ($values['_vehicle_status'] ?? ''));
             }
 

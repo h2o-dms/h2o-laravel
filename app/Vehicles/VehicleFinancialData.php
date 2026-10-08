@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\Vehicle;
+use App\Sales\Financials\MoneyBreakdown;
 
 final class VehicleFinancialData
 {
@@ -14,6 +15,7 @@ final class VehicleFinancialData
     {
         $extra = $vehicle->extra;
         $costs = self::activeCostTotals($vehicle);
+        $parts = app(VehicleWorkshopCosts::class)->totals((int) $vehicle->dealer_id, [(int) $vehicle->id])->get($vehicle->id, MoneyBreakdown::zero());
         $purchaseGross = self::money($vehicle->purchase_price);
         $purchaseVat = self::money($vehicle->vat);
         $purchaseNet = self::money($purchaseGross - $purchaseVat);
@@ -34,8 +36,11 @@ final class VehicleFinancialData
             'applied_costs_excluding_vat' => $costs['net'],
             'applied_costs_vat' => $costs['vat'],
             'applied_costs_including_vat' => $costs['gross'],
-            'cost_excluding_taxes' => self::money($purchaseNet + $costs['net']),
-            'cost_including_taxes' => self::money($purchaseGross + $costs['gross']),
+            'parts_cost_excluding_vat' => self::money($parts->net),
+            'parts_cost_vat' => self::money($parts->vat),
+            'parts_cost_including_vat' => self::money($parts->gross),
+            'cost_excluding_taxes' => self::money($purchaseNet + $costs['net'] + self::money($parts->net)),
+            'cost_including_taxes' => self::money($purchaseGross + $costs['gross'] + self::money($parts->gross)),
             'imported' => $extra?->imported === 'yes',
             'original_registration' => self::arrayValue($importData, ['original registration', 'original_registration']),
             'import_currency' => self::arrayValue($importData, ['currency']),
