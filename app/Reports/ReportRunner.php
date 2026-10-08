@@ -18,6 +18,7 @@ final class ReportRunner
     public function __construct(
         private readonly ReportCatalog $catalog,
         private readonly SpecialReportData $special,
+        private readonly ReportSummary $summaries,
     ) {}
 
     /** @return array<string, mixed> */
@@ -32,17 +33,18 @@ final class ReportRunner
 
         if ($section === ReportSection::Attendance) {
             $rows = $this->special->attendance((int) $report->dealer_id, $range, $rules);
-            $summary = $this->specialSummary($rows, $section);
+            $summary = $this->summaries->build($section, (int) $report->dealer_id, $rows, $range, $rules);
             $paginator = $this->paginateCollection($this->selectValues($rows, $columns), $page, $perPage);
         } elseif ($section === ReportSection::Tax) {
             $rows = $this->special->tax((int) $report->dealer_id, $range, $rules);
-            $summary = $this->specialSummary($rows, $section);
+            $summary = $this->summaries->build($section, (int) $report->dealer_id, $rows, $range, $rules);
             $paginator = $this->paginateCollection($this->selectValues($rows, $columns), $page, $perPage);
         } elseif (in_array($section, [ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase], true)) {
             $query = $this->query($section, $report, $range);
             $unmappedRules = $this->applyRules($query, $report, $section);
             $this->sort($query, $section);
             $rows = $query->get()->unique('contact_id')->values();
+            $summary = $this->summaries->build($section, (int) $report->dealer_id, $rows, $range, $rules);
             $rows = $this->transform($rows, $columns, $section, (int) $report->dealer_id);
             $paginator = $this->paginateCollection($rows, $page, $perPage);
         } else {
@@ -50,6 +52,10 @@ final class ReportRunner
             $unmappedRules = $this->applyRules($query, $report, $section);
             $this->applyOverrideRange($query, $section, $from, $to);
             $this->sort($query, $section);
+            if ($section !== ReportSection::Contacts) {
+                $summaryRows = $this->transform((clone $query)->get(), [], $section, (int) $report->dealer_id, true);
+                $summary = $this->summaries->build($section, (int) $report->dealer_id, $summaryRows, $range, $rules);
+            }
             $paginator = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
             $paginator->setCollection($this->transform($paginator->getCollection(), $columns, $section, (int) $report->dealer_id));
         }
@@ -76,22 +82,29 @@ final class ReportRunner
 
         if ($section === ReportSection::Attendance) {
             $raw = $this->special->attendance((int) $report->dealer_id, $range, $rules);
-            $summary = $this->specialSummary($raw, $section);
+            $summary = $this->summaries->build($section, (int) $report->dealer_id, $raw, $range, $rules);
             $rows = $this->selectValues($raw, $columns);
         } elseif ($section === ReportSection::Tax) {
             $raw = $this->special->tax((int) $report->dealer_id, $range, $rules);
-            $summary = $this->specialSummary($raw, $section);
+            $summary = $this->summaries->build($section, (int) $report->dealer_id, $raw, $range, $rules);
             $rows = $this->selectValues($raw, $columns);
         } else {
             $query = $this->query($section, $report, $range);
             $unmappedRules = $this->applyRules($query, $report, $section);
             $this->applyOverrideRange($query, $section, $from, $to);
             $this->sort($query, $section);
-            $raw = $query->limit(100001)->get();
+            $raw = (clone $query)->limit(100001)->get();
             if (in_array($section, [ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase], true)) {
                 $raw = $raw->unique('contact_id')->values();
             }
             $truncated = $raw->count() > 100000;
+            if ($section !== ReportSection::Contacts) {
+                $summaryRaw = $truncated ? $query->get() : $raw;
+                $summaryRows = in_array($section, [ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase], true)
+                    ? $summaryRaw->unique('contact_id')->values()
+                    : $this->transform($summaryRaw, [], $section, (int) $report->dealer_id, true);
+                $summary = $this->summaries->build($section, (int) $report->dealer_id, $summaryRows, $range, $rules);
+            }
             $rows = $this->transform($raw->take(100000), $columns, $section, (int) $report->dealer_id);
         }
 
@@ -293,23 +306,30 @@ final class ReportRunner
             })
             ->leftJoin('users as salesperson', 'salesperson.id', '=', 's.salesperson_id')
             ->where('v.dealer_id', $dealerId)->where('v.status', '!=', 'deleted')
-            ->whereBetween('v.date_bought', [$range->startUtc(), $range->endUtc()]);
+            ->whereIn('v.status', ['stock', 'booked', 'awaiting invoice', 'awaiting approval', 'sold', 'credited'])
+            ->where('v.date_bought', '<=', $range->endUtc())
+            ->where(function (Builder $query) use ($range): void {
+                $query->whereNull('s.date')->orWhere('s.date', '>=', $range->startUtc())
+                    ->orWhereNotIn('s.status', ['sold', 'credited']);
+            });
+
+        $effectiveStatus = "CASE WHEN s.date <= '".$range->endUtc()->format('Y-m-d H:i:s')."' THEN s.status WHEN v.status IN ('sold', 'credited') THEN 'stock' ELSE v.status END";
 
         $statuses = collect($rules->values('Vehicle Status'))->flatten()->map(
             fn (mixed $status): string => $this->vehicleStatusValue((string) $status),
         )->filter()->unique()->values()->all();
         if ($statuses !== []) {
-            $query->whereIn('v.status', $statuses);
+            $query->whereIn(DB::raw($effectiveStatus), $statuses);
         }
 
         return $query->select([
             'v.id as record_id', 'v.id as vehicle_id', 'v.stock_number', 'v.registration', 'v.chassis',
-            'v.make_name as make', 'v.model_name as model', 'v.trim as derivative', 'v.status as _vehicle_status',
+            'v.make_name as make', 'v.model_name as model', 'v.trim as derivative', DB::raw("({$effectiveStatus}) _vehicle_status"), 's.status as _sale_status',
             'v.type_id as vehicle_type_id', 'vt.name as vehicle_type', 've.colour', 've.year as vehicle_year',
             've.imported', 've.last_check', 've.stocking_balance', 've.import_data as _import_data', 'v.date_bought as date_purchased',
             'v.supplier_name as supplier', 'purchase_vat.name as purchase_vat_type', 'v.purchase_price as purchase_gross',
             DB::raw('(v.purchase_price - v.vat) purchase_net'),
-            's.date as sale_date', DB::raw('COALESCE(sf.invoice_net, s.net_invoice) invoice_net'),
+            DB::raw("CASE WHEN s.date <= '".$range->endUtc()->format('Y-m-d H:i:s')."' THEN s.date ELSE NULL END sale_date"), DB::raw('COALESCE(sf.invoice_net, s.net_invoice) invoice_net'),
             DB::raw('COALESCE(sf.invoice_gross, s.net_invoice + s.vat) invoice_gross'),
             's.customer_name as customer', DB::raw('COALESCE(salesperson.name, s.salesperson_name) salesperson'),
             'sale_vat.name as sale_vat_type', 's.xero_id as xero_invoice_number',
@@ -330,6 +350,8 @@ final class ReportRunner
                 SUM(CASE WHEN report_line.item_type = 'cost' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) labour_net,
                 SUM(CASE WHEN report_line.item_type = 'part' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) parts_net,
                 SUM(CASE WHEN report_line.item_type = 'cost' THEN report_line.qty ELSE 0 END) hours_sold,
+                SUM(CASE WHEN report_cost.category_key = 'service_aftersales' THEN report_line.qty ELSE 0 END) aftersales_hours,
+                SUM(CASE WHEN report_cost.category_key = 'service_aftersales' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) aftersales_labour,
                 SUM(CASE WHEN report_cost.category_key = 'administration' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) administration_net,
                 SUM(CASE WHEN report_cost.category_key = 'reconditioning' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) reconditioning_net,
                 SUM(CASE WHEN report_cost.category_key = 'warranty' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) warranty_net,
@@ -337,13 +359,14 @@ final class ReportRunner
                 SUM(COALESCE(report_line.net_amount_snapshot, report_line.total, 0)) line_net,
                 SUM(COALESCE(report_line.vat_amount_snapshot, COALESCE(report_line.total, 0) * COALESCE(report_line.vat, 0) / 100)) line_vat")
             ->groupBy('report_line.job_card_id');
+        $sqlite = DB::connection()->getDriverName() === 'sqlite';
         $clocked = DB::table('schedule_time_logs')->whereNotNull('end')
-            ->selectRaw('job_card_id, SUM(TIMESTAMPDIFF(SECOND, start, end)) / 3600 hours_clocked')
+            ->selectRaw($sqlite ? 'job_card_id, SUM((julianday(end) - julianday(start)) * 24) hours_clocked' : 'job_card_id, SUM(TIMESTAMPDIFF(SECOND, start, end)) / 3600 hours_clocked')
             ->groupBy('job_card_id');
         $scheduledTechnicians = DB::table('schedules as schedule')
             ->join('users as schedule_user', 'schedule_user.id', '=', 'schedule.user_id')
             ->where('schedule.dealer_id', $dealerId)->where('schedule.status', '!=', 'archived')
-            ->selectRaw("schedule.job_id, GROUP_CONCAT(DISTINCT schedule_user.name ORDER BY schedule_user.name SEPARATOR ', ') technician_names,
+            ->selectRaw($sqlite ? 'schedule.job_id, GROUP_CONCAT(DISTINCT schedule_user.name) technician_names, GROUP_CONCAT(DISTINCT schedule.user_id) technician_ids' : "schedule.job_id, GROUP_CONCAT(DISTINCT schedule_user.name ORDER BY schedule_user.name SEPARATOR ', ') technician_names,
                 GROUP_CONCAT(DISTINCT schedule.user_id ORDER BY schedule.user_id) technician_ids")
             ->groupBy('schedule.job_id');
 
@@ -405,6 +428,7 @@ final class ReportRunner
                 'j.date_first_reg as date_first_registered', 'je.odometer', 'je.instructions',
                 DB::raw('COALESCE(totals.labour_net, 0) labour_net'),
                 DB::raw('COALESCE(totals.parts_net, 0) parts_net'), DB::raw('COALESCE(totals.hours_sold, 0) hours_sold'),
+                DB::raw('COALESCE(totals.aftersales_hours, 0) aftersales_hours'), DB::raw('COALESCE(totals.aftersales_labour, 0) aftersales_labour'),
                 DB::raw('COALESCE(totals.administration_net, 0) administration_net'),
                 DB::raw('COALESCE(totals.reconditioning_net, 0) reconditioning_net'),
                 DB::raw('COALESCE(totals.warranty_net, 0) warranty_net'),
@@ -532,6 +556,12 @@ final class ReportRunner
             'supplier.name as _supplier_company', 'supplier.first_name as _supplier_first_name',
             'supplier.last_name as _supplier_last_name', 'pe.custom as _custom',
             DB::raw("({$quantitySql}) total_sold_quantity"), DB::raw("({$valueSql}) total_sold_value"),
+            DB::raw(($retail ? '(COALESCE(job_period.retail_value, 0) - COALESCE(job_credit_period.retail_value, 0))' : '0').' retail_sold_value'),
+            DB::raw(($internal ? '(COALESCE(job_period.internal_value, 0) - COALESCE(job_credit_period.internal_value, 0))' : '0').' internal_sold_value'),
+            DB::raw(($counter ? 'COALESCE(counter_period.value, 0)' : '0').' counter_sold_value'),
+            DB::raw(($retail ? '(COALESCE(job_period.retail_qty, 0) - COALESCE(job_credit_period.retail_qty, 0))' : '0').' retail_sold_quantity'),
+            DB::raw(($internal ? '(COALESCE(job_period.internal_qty, 0) - COALESCE(job_credit_period.internal_qty, 0))' : '0').' internal_sold_quantity'),
+            DB::raw(($counter ? 'COALESCE(counter_period.quantity, 0)' : '0').' counter_sold_quantity'),
             DB::raw('(COALESCE(job_historic.quantity, 0) - COALESCE(job_credit_historic.quantity, 0) + COALESCE(counter_historic.quantity, 0)) historic_sold_quantity'),
             DB::raw('(COALESCE(job_historic.value, 0) - COALESCE(job_credit_historic.value, 0) + COALESCE(counter_historic.value, 0)) historic_sold_value'),
             DB::raw('COALESCE(purchase_historic.quantity, 0) historic_purchase_quantity'),
@@ -833,7 +863,7 @@ final class ReportRunner
     }
 
     /** @param Collection<int, object> $rows @param array<int, array<string,mixed>> $columns */
-    private function transform(Collection $rows, array $columns, ReportSection $section, int $dealerId): Collection
+    private function transform(Collection $rows, array $columns, ReportSection $section, int $dealerId, bool $forSummary = false): Collection
     {
         $fields = collect($columns);
         $vehicleIds = $rows->pluck('vehicle_id')->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values();
@@ -884,8 +914,10 @@ final class ReportRunner
             $jobCosts,
             $priceHistory,
             $depreciation,
+            $forSummary,
         ): array {
             $values = (array) $row;
+            $values['_vehicle_type_id'] = $values['vehicle_type_id'] ?? null;
             // Saved category filters use IDs; report cells show the corresponding dealer category name.
             if (array_key_exists('vehicle_type_id', $values)) {
                 $values['vehicle_type_id'] = $values['vehicle_type'] ?? null;
@@ -1026,6 +1058,9 @@ final class ReportRunner
             foreach (['dealer_comms', 'dealer_courtesy', 'dealer_marketing', 'dealer_promo', 'dealer_sales', 'dealer_service', 'dealer_survey', 'manufacturer_comms', 'manufacturer_survey', 'manufacturer_marketing', 'consent_phone', 'consent_post', 'consent_sms', 'consent_email'] as $key) {
                 $lookup = str_replace(['consent_', 'manufacturer_marketing'], ['', 'manufacturing marketing'], $key);
                 $values[$key] = $this->lookup($comms, [str_replace('_', ' ', $lookup), $lookup]);
+            }
+            if ($forSummary) {
+                return $values;
             }
             $output = [];
             foreach ($columns as $column) {
@@ -1254,41 +1289,6 @@ final class ReportRunner
             'archived' => 'Archived',
             default => ucfirst(trim($value)),
         };
-    }
-
-    /** @param Collection<int, array<string, mixed>> $rows @return array<int, array{key:string,label:string,value:float,type:string}> */
-    private function specialSummary(Collection $rows, ReportSection $section): array
-    {
-        if ($section === ReportSection::Tax) {
-            $included = $rows->filter(fn (array $row): bool => (bool) ($row['included_in_tax_report'] ?? true));
-            $vat = (float) $included->sum('vat_amount');
-
-            return [
-                ['key' => 'taxable_net', 'label' => 'Net movement', 'value' => round((float) $included->sum('net_amount'), 2), 'type' => 'money'],
-                ['key' => 'vat_to_pay', 'label' => 'VAT to pay', 'value' => round((float) $included->where('vat_amount', '>', 0)->sum('vat_amount'), 2), 'type' => 'money'],
-                ['key' => 'vat_credits', 'label' => 'VAT credits', 'value' => round(abs((float) $included->where('vat_amount', '<', 0)->sum('vat_amount')), 2), 'type' => 'money'],
-                ['key' => 'vat_due', 'label' => $vat >= 0 ? 'Net VAT due' : 'Net VAT credit', 'value' => round(abs($vat), 2), 'type' => 'money'],
-            ];
-        }
-
-        if ($section === ReportSection::Attendance) {
-            $attended = (float) $rows->sum('hours_attended');
-            $clocked = (float) $rows->sum('hours_clocked');
-            $sold = (float) $rows->sum('hours_sold');
-            $holiday = (float) $rows->sum('holiday_hours');
-
-            return [
-                ['key' => 'hours_attended', 'label' => 'Hours attended', 'value' => round($attended, 2), 'type' => 'hours'],
-                ['key' => 'hours_clocked', 'label' => 'Hours clocked', 'value' => round($clocked, 2), 'type' => 'hours'],
-                ['key' => 'hours_sold', 'label' => 'Hours sold', 'value' => round($sold, 2), 'type' => 'hours'],
-                ['key' => 'productivity', 'label' => 'Productivity', 'value' => round($clocked > 0 ? $sold / $clocked * 100 : 0, 2), 'type' => 'percentage'],
-                ['key' => 'efficiency', 'label' => 'Efficiency', 'value' => round($attended > 0 ? $sold / $attended * 100 : 0, 2), 'type' => 'percentage'],
-                ['key' => 'capacity', 'label' => 'Capacity utilisation', 'value' => round(($attended - $holiday) > 0 ? $sold / ($attended - $holiday) * 100 : 0, 2), 'type' => 'percentage'],
-                ['key' => 'opportunity_lost', 'label' => 'Lost opportunity', 'value' => round((float) $rows->sum('opportunity_lost'), 2), 'type' => 'money'],
-            ];
-        }
-
-        return [];
     }
 
     /** @return array<int,string> */

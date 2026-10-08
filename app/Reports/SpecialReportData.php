@@ -116,6 +116,7 @@ final class SpecialReportData
                 'unavailable_hours' => round($unavailable, 2),
                 'hours_clocked' => round($clockedHours, 2),
                 'hours_sold' => round($hoursSold, 2),
+                '_labour_net' => (float) $totals['labour_net'],
                 'parts_sold' => round($parts, 2),
                 'parts_per_hour' => round($partsPerHour, 2),
                 'parts_per_job_card' => round($totals['job_count'] > 0 ? $parts / $totals['job_count'] : 0, 2),

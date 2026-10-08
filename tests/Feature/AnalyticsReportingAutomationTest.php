@@ -18,7 +18,10 @@ use App\Models\JobCardTemplate;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Reports\ReportRules;
 use App\Reports\ReportRunner;
+use App\Reports\ReportSection;
+use App\Reports\ReportSummary;
 use App\Scheduler\SaveScheduleEntry;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -174,6 +177,144 @@ class AnalyticsReportingAutomationTest extends TestCase
         }
         $this->get(route('app.reports.show', $reports['numeric']))->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page->where('actions.edit_url', fn ($url): bool => is_string($url) && $url !== ''));
+    }
+
+    public function test_stock_report_cards_use_all_filtered_rows_and_category_flags_independently_of_columns(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Retail']);
+        $ignored = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'trade vehicle', 'name' => 'Trade', 'include_current_stock_calc' => false, 'include_vehicle_stock_calc' => false, 'include_days_in_stock_calc' => false]);
+        foreach ([[$dealer, $type, 'A', 1000], [$dealer, $type, 'B', 2000], [$dealer, $ignored, 'Ignored', 9000], [$other, $type, 'Foreign', 7000]] as [$owner, $category, $registration, $purchase]) {
+            Vehicle::query()->create(['dealer_id' => $owner->id, 'type_id' => $category, 'registration' => $registration, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-01', 'purchase_price' => $purchase, 'vat' => 0]);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'title' => 'Stock cards', 'section' => 'stock', 'status' => 'active', 'fields' => ['registration'], 'rules' => [], 'share' => []]);
+        $runner = app(ReportRunner::class);
+        $first = $runner->run($report, page: 1, perPage: 1);
+        $second = $runner->run($report, page: 2, perPage: 1);
+        $cards = collect($first['summary'])->keyBy('key');
+        self::assertSame(3, $first['rows']->total());
+        self::assertSame(2.0, $cards['vehicles_in_stock']['value']);
+        self::assertSame(3000.0, $cards['stock_value']['value']);
+        self::assertSame($first['summary'], $second['summary']);
+        self::assertSame($first['summary'], $runner->export($report)['summary']);
+        $report->rules = [['field' => 'vehicle_type_id', 'operator' => '=', 'value' => [(string) $ignored], 'boolean' => 'and']];
+        $filtered = $runner->run($report);
+        self::assertSame(1, $filtered['rows']->total());
+        self::assertSame(0.0, collect($filtered['summary'])->firstWhere('key', 'stock_value')['value']);
+    }
+
+    public function test_sold_vehicle_report_cards_include_categories_profit_and_finance_with_legacy_flags(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Retail']);
+        $excluded = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'trade vehicle', 'name' => 'Trade', 'include_vehicle_stock_calc' => false, 'include_retail_average_calc' => false]);
+        foreach ([[$type, 100, 50], [$type, 300, 0], [$excluded, 200, 0]] as [$category, $profit, $finance]) {
+            $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $category, 'registration' => 'SALE'.$profit, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'sold', 'purchase_price' => 8000]);
+            DB::table('sales')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'date' => '2026-08-10', 'status' => 'sold', 'net_invoice' => 10000, 'net_profit' => $profit, 'finance_subsidy' => $finance]);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'title' => 'Sale cards', 'section' => 'sold vehicles', 'status' => 'active', 'fields' => ['registration'], 'rules' => [], 'share' => []]);
+        $result = app(ReportRunner::class)->run($report, perPage: 1, from: '2026-08-01', to: '2026-08-31');
+        $cards = collect($result['summary'])->keyBy('key');
+        self::assertSame(2.0, $cards['vehicles_sold']['value']);
+        self::assertSame(2.0, collect($result['summary'])->firstWhere('label', 'Retail')['value']);
+        self::assertSame(600.0, $cards['actual_net_profit']['value']);
+        self::assertSame(2.0, $cards['actual_net_profit']['percentage']);
+        self::assertSame(300.0, $cards['average_net_profit']['value']);
+        self::assertSame(200.0, $cards['retail_average_net_profit']['value']);
+        self::assertSame(50.0, $cards['finance_penetration']['value']);
+        self::assertSame($result['summary'], app(ReportRunner::class)->export($report, '2026-08-01', '2026-08-31')['summary']);
+    }
+
+    public function test_stock_number_report_cards_reconstruct_opening_closing_and_period_movements(): void
+    {
+        $dealer = Dealer::factory()->create();
+        foreach ([
+            ['Opening', '2026-06-01', null, 'stock'],
+            ['Opening sold', '2026-06-01', '2026-08-10', 'sold'],
+            ['Purchased', '2026-08-01', null, 'awaiting approval'],
+            ['Purchased sold', '2026-08-01', '2026-08-10', 'sold'],
+            ['Previously sold', '2026-06-01', '2026-07-10', 'sold'],
+            ['Future sale', '2026-08-01', '2026-09-10', 'sold'],
+            ['Future purchase', '2026-09-01', null, 'stock'],
+            ['Archived', '2026-06-01', null, 'archived'],
+            ['Trade in', '2026-06-01', null, 'tradein'],
+        ] as [$registration, $bought, $sold, $status]) {
+            $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => $registration, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => $status, 'date_bought' => $bought, 'purchase_price' => 1000]);
+            if ($sold) {
+                DB::table('sales')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'date' => $sold, 'status' => 'sold']);
+            }
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'title' => 'Stock movement', 'section' => 'stock number', 'status' => 'active', 'fields' => ['registration'], 'rules' => [], 'share' => []]);
+        $result = app(ReportRunner::class)->run($report, perPage: 1, from: '2026-08-01', to: '2026-08-31');
+        $cards = collect($result['summary'])->keyBy('key');
+        self::assertSame(5, $result['rows']->total());
+        self::assertSame(2.0, $cards['opening_stock']['value']);
+        self::assertSame(3.0, $cards['closing_stock']['value']);
+        self::assertSame(1.0, $cards['awaiting_invoice']['value']);
+        self::assertSame(2.0, $cards['sold_stock']['value']);
+        self::assertSame(3.0, $cards['vehicles_purchased']['value']);
+    }
+
+    public function test_workshop_and_attendance_report_cards_use_weighted_totals_and_dealer_capacity(): void
+    {
+        $dealer = Dealer::factory()->create(['lifts' => 2]);
+        $tech = $this->dealerUser($dealer, 'technician');
+        $range = DateRange::make('2026-08-01', '2026-08-31');
+        DB::table('opening_times')->insert(['dealer_id' => $dealer->id, 'start' => '2026-08-10 08:00:00', 'end' => '2026-08-10 16:00:00', 'type' => 'open']);
+        foreach ([['Available', '08:00', '16:00'], ['Holiday', '16:00', '17:00'], ['Unavailable', '17:00', '18:00']] as [$type, $start, $end]) {
+            DB::table('target_hours')->insert(['dealer_id' => $dealer->id, 'user_id' => $tech->id, 'type' => $type, 'start' => '2026-08-10 '.$start, 'end' => '2026-08-10 '.$end]);
+        }
+        foreach ([10, 20] as $id) {
+            DB::table('schedule_time_logs')->insert(['job_card_id' => $id, 'user_id' => $tech->id, 'start' => '2026-08-10 09:00:00', 'end' => '2026-08-10 11:00:00']);
+        }
+        $rows = collect([
+            ['record_id' => 10, 'job_status' => 'closed', 'work_category' => 'Retail Work', 'aftersales_hours' => 1, 'aftersales_labour' => 100, 'parts_net' => 40],
+            ['record_id' => 20, 'job_status' => 'closed', 'work_category' => 'Internal Work', 'aftersales_hours' => 3, 'aftersales_labour' => 200, 'parts_net' => 60],
+        ]);
+        $builder = app(ReportSummary::class);
+        $cards = collect($builder->build(ReportSection::JobCards, $dealer->id, $rows, $range, new ReportRules([])))->keyBy('key');
+        foreach (['workshop_hours_open' => 16.0, 'hours_available' => 8.0, 'hours_clocked' => 4.0, 'hours_sold' => 4.0, 'recovery_rate' => 75.0, 'efficiency' => 50.0, 'productivity' => 100.0, 'parts_per_job' => 50.0, 'parts_per_hour' => 25.0] as $key => $expected) {
+            self::assertSame($expected, $cards[$key]['value']);
+        }
+        self::assertSame(25.0, collect($cards)->firstWhere('label', 'Retail Work')['value']);
+        self::assertSame(75.0, collect($cards)->firstWhere('label', 'Internal Work')['value']);
+        $attendance = collect([['hours_attended' => 8, 'hours_clocked' => 4, 'hours_sold' => 4, 'holiday_hours' => 1, '_labour_net' => 300, 'idle_time' => 4, 'opportunity_lost' => 100]]);
+        $cards = collect($builder->build(ReportSection::Attendance, $dealer->id, $attendance, $range, new ReportRules([])))->keyBy('key');
+        self::assertSame(50.0, $cards['utilisation']['value']);
+        self::assertSame(16.0, $cards['workshop_hours_open']['value']);
+        self::assertSame(75.0, $cards['recovery_rate']['value']);
+        self::assertSame(4.0, $cards['idle_time']['value']);
+        self::assertSame(100.0, $cards['opportunity_lost']['value']);
+    }
+
+    public function test_parts_and_tax_report_cards_keep_modes_margins_and_signed_credits(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $range = DateRange::make('2026-08-01', '2026-08-31');
+        $rows = collect([['part_id' => 1, 'stock' => 5, 'cost_price' => 10, 'depreciation_cost' => 40,
+            'retail_sold_value' => 100, 'internal_sold_value' => 20, 'counter_sold_value' => 80,
+            'retail_sold_quantity' => 4, 'internal_sold_quantity' => 1, 'counter_sold_quantity' => 4]]);
+        $builder = app(ReportSummary::class);
+        $cards = collect($builder->build(ReportSection::Parts, $dealer->id, $rows, $range, new ReportRules([])))->keyBy('key');
+        self::assertSame(200.0, $cards['total_part_sales']['value']);
+        self::assertSame(120.0, $cards['job_card_parts']['value']);
+        self::assertSame(110.0, $cards['parts_profit']['value']);
+        self::assertSame(58.33, $cards['job_card_margin']['value']);
+        self::assertSame(50.0, $cards['counter_margin']['value']);
+        $cards = collect($builder->build(ReportSection::Parts, $dealer->id, $rows, $range, new ReportRules([['title' => 'Status parts', 'value' => ['Current Stock']]])))->keyBy('key');
+        self::assertSame(50.0, $cards['stock_value']['value']);
+        self::assertSame(1.0, $cards['parts_in_stock']['value']);
+        self::assertSame(40.0, $cards['depreciated_value']['value']);
+        self::assertSame(10.0, $cards['accumulated_depreciation']['value']);
+        $tax = collect([['vat_amount' => 100], ['vat_amount' => -30], ['vat_amount' => 999, 'included_in_tax_report' => false]]);
+        $cards = collect($builder->build(ReportSection::Tax, $dealer->id, $tax, $range, new ReportRules([])))->keyBy('key');
+        self::assertSame(100.0, $cards['vat_to_pay']['value']);
+        self::assertSame(-30.0, $cards['vat_credits']['value']);
+        self::assertSame(70.0, $cards['vat_due']['value']);
+        foreach ([ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase] as $section) {
+            self::assertSame(1.0, $builder->build($section, $dealer->id, $rows, $range, new ReportRules([]))[0]['value']);
+        }
     }
 
     public function test_vehicle_equity_reports_treat_blank_balances_as_zero_and_include_vehicle_costs(): void
