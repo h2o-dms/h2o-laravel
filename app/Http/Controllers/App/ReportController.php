@@ -269,7 +269,7 @@ final class ReportController extends Controller
             'id' => (int) $report->getKey(), 'title' => $report->title, 'description' => $report->description,
             'section' => $report->section, 'section_label' => ReportSection::tryFrom($report->section)?->label() ?? ucfirst($report->section),
             'status' => $report->status, 'is_system' => (bool) $report->is_system,
-            'created_by' => $report->creator?->name ?: $report->created_by,
+            'created_by' => $report->creator?->name ?: (ctype_digit(trim((string) $report->created_by)) ? 'Unknown user' : $report->created_by),
             'created_date' => $report->created_date?->toDateString(),
             'url' => route('app.reports.show', $report),
             'edit_url' => Gate::allows('update', $report) ? route('app.reports.edit', $report) : null,

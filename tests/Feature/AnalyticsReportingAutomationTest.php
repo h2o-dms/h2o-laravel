@@ -114,6 +114,68 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertStringContainsString('10/01/2026', $response->streamedContent());
     }
 
+    public function test_vehicle_reports_display_category_names_and_keep_saved_id_filters(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'new vehicle', 'name' => 'New Vehicle']);
+        $excludedType = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Used Vehicle']);
+        $foreignType = DB::table('vehicle_types')->insertGetId(['dealer_id' => $otherDealer->id, 'type' => 'used vehicle', 'name' => 'Other dealer category']);
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $type, 'registration' => 'NAMED-CATEGORY', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-05', 'purchase_price' => 0]);
+        foreach ([$excludedType, $foreignType] as $otherType) {
+            Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $otherType, 'registration' => 'EXCLUDED-'.$otherType, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-05', 'purchase_price' => 0]);
+        }
+        foreach (['stock', 'sold vehicles', 'stock number'] as $section) {
+            if ($section === 'sold vehicles') {
+                $vehicle->update(['status' => 'sold']);
+                DB::table('sales')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'date' => '2026-08-10', 'status' => 'sold', 'retail_price' => 0]);
+            }
+            $report = Report::query()->create(['dealer_id' => $dealer->id, 'title' => 'Named category '.$section, 'section' => $section,
+                'created_date' => now('UTC'), 'created_by' => $user->name, 'created_by_user_id' => $user->id, 'status' => 'active',
+                'fields' => ['Registration', 'Vehicle Category'], 'rules' => [['title' => 'Vehicle Category', 'option' => '=', 'value' => [(string) $type]]], 'share' => []]);
+            $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
+            self::assertSame(1, $result['rows']->total());
+            self::assertSame('New Vehicle', $result['rows']->items()[0]['vehicle_type_id']);
+            self::assertSame('text', collect($result['columns'])->firstWhere('key', 'vehicle_type_id')['type']);
+            $csv = $this->actingAs($user)->get(route('app.reports.export', ['report' => $report->id, 'from' => '2026-08-01', 'to' => '2026-08-31']))->streamedContent();
+            self::assertStringContainsString('New Vehicle', $csv);
+            self::assertStringNotContainsString('EXCLUDED-', $csv);
+        }
+        $report->update(['rules' => []]);
+        $rows = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31')['rows']->getCollection()->keyBy('registration');
+        self::assertNull($rows['EXCLUDED-'.$foreignType]['vehicle_type_id']);
+        self::assertSame('Used Vehicle', $rows['EXCLUDED-'.$excludedType]['vehicle_type_id']);
+    }
+
+    public function test_imported_report_creators_are_resolved_from_legacy_ids_within_the_dealer(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $owner = $this->dealerUser($dealer, 'accounts');
+        $otherOwner = $this->dealerUser(Dealer::factory()->create(), 'accounts');
+        $reports = [];
+        foreach (['numeric' => (string) $owner->id, 'name' => 'Legacy author', 'foreign' => (string) $otherOwner->id, 'missing' => '99999999', 'linked' => (string) $otherOwner->id] as $key => $creator) {
+            $reports[$key] = Report::query()->create(['dealer_id' => $dealer->id, 'title' => 'Legacy creator '.$key, 'section' => 'contacts', 'created_date' => now('UTC'), 'created_by' => $creator,
+                'created_by_user_id' => $key === 'linked' ? $owner->id : null, 'status' => 'active', 'fields' => ['First Name'], 'rules' => [], 'share' => []]);
+        }
+        $migration = require database_path('migrations/2026_10_08_120000_link_legacy_report_creators.php');
+        $migration->up();
+        $migration->up();
+        self::assertSame($owner->id, $reports['numeric']->fresh()->created_by_user_id);
+        self::assertSame($owner->id, $reports['linked']->fresh()->created_by_user_id);
+        foreach (['name', 'foreign', 'missing'] as $key) {
+            self::assertNull($reports[$key]->fresh()->created_by_user_id);
+        }
+        $this->actingAs($owner)->get(route('app.reports.index', ['search' => 'Legacy creator numeric']))->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page->where('reports.data.0.created_by', $owner->name));
+        foreach (['numeric' => $owner->name, 'name' => 'Legacy author', 'foreign' => 'Unknown user', 'missing' => 'Unknown user'] as $key => $expected) {
+            $this->get(route('app.reports.show', $reports[$key]))->assertOk()
+                ->assertInertia(fn (Assert $page): Assert => $page->where('report.created_by', $expected));
+        }
+        $this->get(route('app.reports.show', $reports['numeric']))->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page->where('actions.edit_url', fn ($url): bool => is_string($url) && $url !== ''));
+    }
+
     public function test_vehicle_equity_reports_treat_blank_balances_as_zero_and_include_vehicle_costs(): void
     {
         $dealer = Dealer::factory()->create();

@@ -132,7 +132,7 @@ final class ReportRunner
             ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
             ->leftJoin('users as u', 'u.id', '=', 's.salesperson_id')
             ->leftJoin('contacts as customer', 'customer.id', '=', 's.customer_id')
-            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
+            ->leftJoin('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId))
             ->leftJoin('categories as cat', 'cat.id', '=', 'v.category_id')
             ->leftJoin('payment_partners as pp', 'pp.id', '=', 's.payment_partner_id')
             ->leftJoin('vehicles as trade_vehicle', 'trade_vehicle.id', '=', 'se.trade_vehicle_id')
@@ -212,7 +212,7 @@ final class ReportRunner
             ->selectRaw('vehicle_id, MAX(id) pending_sale_id')->groupBy('vehicle_id');
 
         $query = DB::table('vehicles as v')->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
-            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
+            ->leftJoin('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId))
             ->leftJoin('categories as cat', 'cat.id', '=', 'v.category_id')
             ->leftJoin('users as u', 'u.id', '=', 'v.salesperson_id')
             ->leftJoin('vat_types as purchase_vat', 'purchase_vat.id', '=', 'v.vat_type_id')
@@ -282,7 +282,7 @@ final class ReportRunner
             ->selectRaw('vehicle_id, MAX(id) latest_sale_id')->groupBy('vehicle_id');
         $query = DB::table('vehicles as v')
             ->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
-            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
+            ->leftJoin('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId))
             ->leftJoin('vat_types as purchase_vat', 'purchase_vat.id', '=', 'v.vat_type_id')
             ->leftJoinSub($latestSales, 'latest_sales', 'latest_sales.vehicle_id', '=', 'v.id')
             ->leftJoin('sales as s', 's.id', '=', 'latest_sales.latest_sale_id')
@@ -886,6 +886,10 @@ final class ReportRunner
             $depreciation,
         ): array {
             $values = (array) $row;
+            // Saved category filters use IDs; report cells show the corresponding dealer category name.
+            if (array_key_exists('vehicle_type_id', $values)) {
+                $values['vehicle_type_id'] = $values['vehicle_type'] ?? null;
+            }
             $custom = $this->json($values['_custom'] ?? null);
             $address = $this->json($values['_address'] ?? null);
             $customerAddress = $this->json($values['_customer_address'] ?? null);
