@@ -342,14 +342,15 @@ final class ReportRunner
 
     private function jobCardsQuery(int $dealerId, ReportRules $rules): Builder
     {
+        $lineType = 'COALESCE(report_line.legacy_item_type, report_line.item_type)';
         $totals = DB::table('job_cards_lines as report_line')
-            ->leftJoin('costs as report_cost', function ($join): void {
+            ->leftJoin('costs as report_cost', function ($join) use ($lineType): void {
                 $join->on('report_cost.id', '=', 'report_line.item_id')
-                    ->where('report_line.item_type', '=', 'cost');
+                    ->whereRaw($lineType.' = ?', ['cost']);
             })->selectRaw("report_line.job_card_id,
-                SUM(CASE WHEN report_line.item_type = 'cost' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) labour_net,
-                SUM(CASE WHEN report_line.item_type = 'part' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) parts_net,
-                SUM(CASE WHEN report_line.item_type = 'cost' THEN report_line.qty ELSE 0 END) hours_sold,
+                SUM(CASE WHEN {$lineType} = 'cost' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) labour_net,
+                SUM(CASE WHEN {$lineType} = 'part' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) parts_net,
+                SUM(CASE WHEN {$lineType} = 'cost' THEN report_line.qty ELSE 0 END) hours_sold,
                 SUM(CASE WHEN report_cost.category_key = 'service_aftersales' THEN report_line.qty ELSE 0 END) aftersales_hours,
                 SUM(CASE WHEN report_cost.category_key = 'service_aftersales' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) aftersales_labour,
                 SUM(CASE WHEN report_cost.category_key = 'administration' THEN COALESCE(report_line.net_amount_snapshot, report_line.total, 0) ELSE 0 END) administration_net,
@@ -379,7 +380,7 @@ final class ReportRunner
             ->leftJoin('users as submitted', 'submitted.id', '=', 'je.send_to_approval_by_id')
             ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
             ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', '!=', 'archived')
+            ->where('j.dealer_id', $dealerId)->where('j.status', '!=', 'archived')->where('j.total', '>', 0)
             ->when($rules->values('Technician'), function (Builder $query, array $values): void {
                 $ids = collect($values)->map(fn (mixed $value): int => (int) $value)->unique()->values();
                 $partsOnly = $ids->contains(0);
@@ -772,7 +773,7 @@ final class ReportRunner
                 continue;
             }
             $condition = $this->conditionSql(
-                (string) $field['filter'],
+                $field['type'] === 'date' ? 'DATE('.$field['filter'].')' : (string) $field['filter'],
                 (string) ($rule['operator'] ?? $rule['option'] ?? '='),
                 $rule['value'] ?? null,
                 $bindings,

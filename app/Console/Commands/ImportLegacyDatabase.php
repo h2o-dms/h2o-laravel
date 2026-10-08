@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\JobCards\LegacyJobCardLineTypes;
+use App\JobCards\LegacyTimeLogDates;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -300,6 +302,13 @@ class ImportLegacyDatabase extends Command
 
             if (! $this->option('schema-only')) {
                 $this->runApplicationMigrations($target['database']);
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_job_cards_lines')) {
+                    app(LegacyJobCardLineTypes::class)->preserve($source['database']);
+                }
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_schedule_timelog')) {
+                    $normalized = app(LegacyTimeLogDates::class)->normalize($source['database'].'.sys_dealer_schedule_timelog');
+                    $this->info("Normalized {$normalized} imported technician timer end dates to UTC.");
+                }
                 $this->preserveLegacyPartPurchaseTotals(
                     $pdo,
                     $source['database'],

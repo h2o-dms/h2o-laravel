@@ -101,16 +101,16 @@ final class ReportSummary
             $this->item('recovery_rate', 'Recovery Rate', $this->ratio((float) $rows->sum('aftersales_labour'), $sold), 'money'),
             $this->item('unavailable', 'Unavailable', $unavailable, 'hours'),
             $this->item('holidays', 'Holidays', $holiday, 'hours'),
-            $this->item('efficiency', 'Workshop Efficiency', $this->ratio($sold, $available) * 100, 'percentage'),
-            $this->item('productivity', 'Workshop Productivity', $this->ratio($sold, (float) $clocked) * 100, 'percentage'),
-            $this->item('utilisation', 'Workshop Utilisation', $this->ratio((float) $clocked, $available) * 100, 'percentage'),
+            $this->item('efficiency', 'Workshop Efficiency', $this->ratio($sold, $available) * 100, 'percentage', 0),
+            $this->item('productivity', 'Workshop Productivity', $this->ratio($sold, (float) $clocked) * 100, 'percentage', 0),
+            $this->item('utilisation', 'Workshop Utilisation', $this->ratio((float) $clocked, $available) * 100, 'percentage', 0),
         ];
         foreach (['Internal Work', 'Manufacturer Warranty', '3rd Party Warranty', 'Internal Warranty', 'Retail Work'] as $name) {
             $cards[] = $this->item('work_'.sha1($name), $name, $this->ratio((float) $rows->where('work_category', $name)->sum('aftersales_hours'), $sold) * 100, 'percentage');
         }
 
         return [...$cards,
-            $this->item('job_cards_closed', 'Jobcards Closed', $rows->where('job_status', 'closed')->count()),
+            $this->item('job_cards_closed', 'Jobcards Closed', $rows->count()),
             $this->item('parts_sold', 'Parts Sold', $parts, 'money'),
             $this->item('parts_per_job', 'Parts Sold per Jobcard', $this->ratio($parts, $rows->count()), 'money'),
             $this->item('parts_per_hour', 'Parts Sold per Hour', $this->ratio($parts, $sold), 'money'),

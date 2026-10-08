@@ -256,6 +256,34 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(3.0, $cards['vehicles_purchased']['value']);
     }
 
+    public function test_job_card_report_includes_the_full_last_day_and_excludes_zero_value_jobs(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $cost = DB::table('costs')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Labour', 'category' => 'Service Aftersales', 'category_key' => 'service_aftersales', 'description' => '', 'default_amount' => 100, 'vat_rate' => 0]);
+        foreach ([['2026-07-01 10:00:00', 100], ['2026-07-31 23:59:59', 200], ['2026-08-01 00:00:00', 900], ['2026-07-15 10:00:00', 0]] as [$date, $total]) {
+            $id = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'status' => 'closed', 'date' => $date, 'total' => $total]);
+            DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'cost', 'item_id' => $cost, 'qty' => 1, 'total' => $total]);
+            DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'part', 'item_id' => 10, 'qty' => 1, 'total' => $total]);
+            // An inferred import type must not add hours or parts the legacy report omitted.
+            DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'cost', 'legacy_item_type' => '', 'item_id' => $cost, 'qty' => 3.75, 'total' => 345.94]);
+            DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'part', 'legacy_item_type' => '', 'item_id' => 10, 'qty' => 1, 'total' => 999]);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'job cards', 'fields' => ['job_number'], 'rules' => [
+            ['title' => 'Job Date', 'option' => '>=', 'value' => '2026-07-01', 'condition' => 'and'],
+            ['title' => 'Job Date', 'option' => '<=', 'value' => '2026-07-31', 'condition' => 'and'],
+            ['title' => 'Job Status', 'option' => '=', 'value' => 'closed', 'condition' => 'and'],
+        ]]);
+        $runner = app(ReportRunner::class);
+        $result = $runner->run($report, perPage: 1);
+        $cards = collect($result['summary'])->keyBy('key');
+        self::assertSame(2, $result['rows']->total());
+        self::assertSame(2.0, $cards['job_cards_closed']['value']);
+        self::assertSame(2.0, $cards['hours_sold']['value']);
+        self::assertSame(300.0, $cards['parts_sold']['value']);
+        self::assertSame(150.0, $cards['parts_per_job']['value']);
+        self::assertSame($result['summary'], $runner->export($report)['summary']);
+    }
+
     public function test_workshop_and_attendance_report_cards_use_weighted_totals_and_dealer_capacity(): void
     {
         $dealer = Dealer::factory()->create(['lifts' => 2]);
@@ -1200,10 +1228,13 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->string('vehicle_engine')->nullable();
             $table->string('vehicle_fuel')->nullable();
             $table->string('contact_email')->nullable();
+            $table->string('contact_phone')->nullable();
+            $table->string('xero_id')->nullable();
             $table->date('date_first_reg')->nullable();
         });
         Schema::table('job_cards_lines', function (Blueprint $table): void {
             $table->string('description')->nullable();
+            $table->string('legacy_item_type', 20)->nullable();
             $table->string('additional_description')->nullable();
             $table->decimal('price', 14, 2)->default(0);
             $table->decimal('vat', 5, 2)->default(0);
@@ -1219,6 +1250,10 @@ class AnalyticsReportingAutomationTest extends TestCase
         Schema::create('job_cards_extras', function (Blueprint $table): void {
             $table->foreignId('id')->primary();
             $table->foreignId('technician_id')->default(0);
+            $table->string('technician_name')->nullable();
+            $table->foreignId('approved_by_id')->nullable();
+            $table->foreignId('send_to_approval_by_id')->nullable();
+            $table->string('reference')->nullable();
             $table->integer('odometer')->nullable();
             $table->string('odometer_type')->nullable();
             $table->text('instructions')->nullable();
