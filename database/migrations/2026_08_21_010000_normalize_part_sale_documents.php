@@ -1,5 +1,6 @@
 <?php
 
+use App\Parts\Sales\LegacyPartSaleDates;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,8 @@ return new class extends Migration
             $table->renameColumn('xero_id', 'legacy_document_number');
             $table->renameColumn('xero_code', 'xero_id');
         });
+
+        app(LegacyPartSaleDates::class)->normalize();
 
         Schema::table('parts_sales', function (Blueprint $table): void {
             $table->date('document_date')->nullable()->change();
