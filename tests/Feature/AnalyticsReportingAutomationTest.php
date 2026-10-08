@@ -113,6 +113,29 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertStringContainsString('10/01/2026', $response->streamedContent());
     }
 
+    public function test_vehicle_equity_reports_treat_blank_balances_as_zero_and_include_vehicle_costs(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'EQUITY42185', 'chassis' => 'EQUITYVIN', 'make_name' => 'Ford', 'model_name' => 'Focus',
+            'status' => 'stock', 'stock_number' => 42185, 'date_bought' => '2026-08-01', 'purchase_price' => '31000.00']);
+        DB::table('vehicle_extras')->insert(['id' => $vehicle->id]);
+        DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'status' => 'active',
+            'amount' => '1044.64', 'vat' => '196.56', 'gross_amount' => '1241.20', 'date_applied' => '2026-08-01']);
+        foreach (['stock', 'stock number'] as $section) {
+            $report = Report::query()->create(['dealer_id' => $dealer->id, 'title' => 'Vehicle equity', 'section' => $section,
+                'created_by' => 'Test accounts', 'created_date' => now('UTC'),
+                'status' => 'active', 'fields' => ['registration', 'vehicle_equity'], 'rules' => [], 'share' => []]);
+            foreach ([[null, 32241.2], ['', 32241.2], [0, 32241.2], [10000, 22241.2]] as [$balance, $expected]) {
+                DB::table('vehicle_extras')->where('id', $vehicle->id)->update(['stocking_balance' => $balance]);
+                $runner = app(\App\Reports\ReportRunner::class);
+                $result = $runner->run($report, from: '2026-08-01', to: '2026-08-31');
+                self::assertSame($expected, (float) $result['rows']->items()[0]['vehicle_equity']);
+                $export = $runner->export($report, '2026-08-01', '2026-08-31');
+                self::assertSame($expected, (float) $export['rows']->first()['vehicle_equity']);
+            }
+        }
+    }
+
     public function test_shared_report_permissions_and_financial_reporting_roles_are_enforced(): void
     {
         $dealer = Dealer::factory()->create();
@@ -692,6 +715,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             $table->date('closure_document_date')->nullable();
             $table->decimal('closure_net_total', 14, 2)->nullable();
             $table->decimal('closure_vat_total', 14, 2)->nullable();
+            $table->decimal('closure_parts_cost_net', 14, 2)->nullable();
             $table->integer('legacy_type_id')->nullable();
             $table->string('vehicle_make')->nullable();
             $table->string('vehicle_trim')->nullable();

@@ -304,7 +304,7 @@ final class ReportRunner
             'v.id as record_id', 'v.id as vehicle_id', 'v.stock_number', 'v.registration', 'v.chassis',
             'v.make_name as make', 'v.model_name as model', 'v.trim as derivative', 'v.status as _vehicle_status',
             'v.type_id as vehicle_type_id', 'vt.name as vehicle_type', 've.colour', 've.year as vehicle_year',
-            've.imported', 've.last_check', 've.import_data as _import_data', 'v.date_bought as date_purchased',
+            've.imported', 've.last_check', 've.stocking_balance', 've.import_data as _import_data', 'v.date_bought as date_purchased',
             'v.supplier_name as supplier', 'purchase_vat.name as purchase_vat_type', 'v.purchase_price as purchase_gross',
             DB::raw('(v.purchase_price - v.vat) purchase_net'),
             's.date as sale_date', DB::raw('COALESCE(sf.invoice_net, s.net_invoice) invoice_net'),
@@ -963,9 +963,7 @@ final class ReportRunner
                 $values['aftersales_cost_net'] = round((float) $costRows->where('category_key', 'service_aftersales')->sum('amount'), 2);
                 $values['parts_cost_net'] = round($partsNet, 2);
                 $values['parts_cost_gross'] = round($partsNet, 2);
-                $values['vehicle_equity'] = isset($values['stocking_balance']) && $values['stocking_balance'] !== null
-                    ? round($values['total_cost_gross'] - (float) $values['stocking_balance'], 2)
-                    : null;
+                $values['vehicle_equity'] = round($values['total_cost_gross'] - (float) ($values['stocking_balance'] ?? 0), 2);
                 $values['margin'] = round((float) ($values['sticker_price'] ?? 0) - $values['total_cost_gross'], 2);
             } elseif ($section === ReportSection::SoldVehicles) {
                 $values['total_excluding_taxes'] = round(
@@ -973,9 +971,7 @@ final class ReportRunner
                     2,
                 );
             } elseif ($section === ReportSection::StockNumber) {
-                $values['vehicle_equity'] = isset($values['stocking_balance']) && $values['stocking_balance'] !== null
-                    ? round((float) ($values['purchase_gross'] ?? 0) - (float) $values['stocking_balance'], 2)
-                    : null;
+                $values['vehicle_equity'] = round((float) ($values['purchase_gross'] ?? 0) + $costGross + $partsNet - (float) ($values['stocking_balance'] ?? 0), 2);
                 $values['vehicle_status'] = $this->vehicleStatusLabel((string) ($values['_vehicle_status'] ?? ''));
             }
 

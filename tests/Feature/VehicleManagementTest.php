@@ -410,6 +410,7 @@ class VehicleManagementTest extends TestCase
                 ->where('vehicle.purchase.cost_excluding_taxes', 20500)
                 ->where('vehicle.purchase.cost_including_taxes', 25215)
                 ->where('vehicle.accounting.source', 'normalized')
+                ->where('vehicle.accounting.vehicle_equity', 13167)
                 ->where('vehicle.accounting.actual_net_profit', 3048)
                 ->where('vehicle.accounting.profit_including_finance_subsidy', 3398)
                 ->where('vehicle.accounting.balance_due', 24000)
@@ -418,6 +419,12 @@ class VehicleManagementTest extends TestCase
                 ->where('vehicle.invoice.trade_in_vehicle.registration', '221-D-4000')
                 ->where('vehicle.invoice.charges.0.description', 'Paint protection')
                 ->where('vehicle.invoice.calculation_source', 'normalized'));
+
+        VehicleExtra::query()->whereKey($vehicle->id)->update(['stocking_balance' => null]);
+        $this->get(route('app.vehicles.show', $vehicle))->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.accounting.source', 'normalized')
+                ->where('vehicle.accounting.vehicle_equity', 31167));
     }
 
     public function test_vehicle_financial_sections_follow_legacy_role_visibility(): void

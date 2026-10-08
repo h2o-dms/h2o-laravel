@@ -116,8 +116,12 @@ class VehiclePriceCheckerTest extends TestCase
     public function test_vehicle_details_tolerate_blank_legacy_financial_text_values(): void
     {
         $dealer = Dealer::factory()->create();
-        $vehicle = $this->vehicle($dealer);
+        $vehicle = $this->vehicle($dealer, ['purchase_price' => '31000.00']);
         $this->extra($vehicle, 'green', '2026-09-10');
+        DB::table('applied_costs')->insert([
+            'dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'status' => 'active',
+            'amount' => '1044.64', 'vat' => '196.56', 'gross_amount' => '1241.20',
+        ]);
 
         DB::table('vehicle_extras')->where('id', $vehicle->id)->update([
             'stocking_balance' => '',
@@ -129,7 +133,22 @@ class VehiclePriceCheckerTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('vehicle.accounting.stocking_balance', null)
-                ->where('vehicle.accounting.vehicle_equity', null));
+                ->where('vehicle.accounting.vehicle_equity', 32241.2));
+    }
+
+    public function test_vehicle_equity_uses_zero_for_missing_balances_and_deducts_finance_balances(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $vehicle = $this->vehicle($dealer, ['purchase_price' => '32241.20']);
+        $this->actingAs($this->user($dealer, 'accounts'));
+        $this->get(route('app.vehicles.show', $vehicle))->assertOk()
+            ->assertInertia(fn (Assert $page): Assert => $page->where('vehicle.accounting.vehicle_equity', 32241.2));
+        $extra = $this->extra($vehicle, 'green', '2026-09-10');
+        foreach ([[null, 32241.2], [0, 32241.2], [10000, 22241.2], [32241.20, 0], [33000, -758.8]] as [$balance, $expected]) {
+            $extra->update(['stocking_balance' => $balance]);
+            $this->get(route('app.vehicles.show', $vehicle))->assertOk()
+                ->assertInertia(fn (Assert $page): Assert => $page->where('vehicle.accounting.vehicle_equity', $expected));
+        }
     }
 
     /** @param array<string, mixed> $overrides */

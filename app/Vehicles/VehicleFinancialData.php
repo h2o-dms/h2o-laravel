@@ -394,9 +394,10 @@ final class VehicleFinancialData
         return $status === 'booked' ? 'awaiting invoice' : strtolower(trim((string) $status));
     }
 
-    private static function equity(float $totalCostGross, ?float $stockingBalance): ?float
+    private static function equity(float $totalCostGross, ?float $stockingBalance): float
     {
-        return $stockingBalance === null ? null : self::money($totalCostGross - $stockingBalance);
+        // The legacy calculation treats an empty stocking balance as zero.
+        return self::money($totalCostGross - ($stockingBalance ?? 0.0));
     }
 
     private static function percentage(mixed $amount, mixed $base): ?float
