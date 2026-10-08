@@ -870,6 +870,32 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertStringContainsString('Parts purchased', $csv);
     }
 
+    public function test_profit_loss_preparation_uses_dublin_period_boundaries_for_utc_costs(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'accounts');
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'UTC-COSTS', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2025-01-01', 'purchase_price' => 0]);
+        $cost = Cost::query()->create(['dealer_id' => $dealer->id, 'category' => 'Reconditioning', 'category_key' => 'reconditioning', 'name' => 'Preparation', 'description' => '', 'default_amount' => 0, 'vat_rate' => 0]);
+        foreach ([
+            ['2026-06-30 22:59:59', 900],
+            ['2026-06-30 23:00:00', 10],
+            ['2026-08-31 22:59:59', 213893.02],
+            ['2026-08-31 23:00:00', 2552],
+            ['2026-01-31 23:30:00', 20],
+        ] as [$timestamp, $amount]) {
+            DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'cost_id' => $cost->id, 'amount' => $amount, 'date_applied' => $timestamp]);
+        }
+
+        foreach ([['2026-07-01', '2026-08-31', 213903.02], ['2026-09-01', '2026-09-30', 2552.0], ['2026-01-01', '2026-01-31', 20.0]] as [$from, $to, $expected]) {
+            $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make($from, $to, 'Europe/Dublin'));
+            $preparation = collect($statement['sections'][1]['rows'])->firstWhere('label', 'Vehicle preparation costs');
+            self::assertSame($expected, collect($preparation['children'])->firstWhere('label', 'Reconditioning (Internal)')['total']);
+        }
+        $csv = $this->actingAs($user)->get(route('app.profit-loss.export', ['from' => '2026-07-01', 'to' => '2026-08-31']))->streamedContent();
+        self::assertContains(['Cost of Sales', 'Vehicle preparation costs > Reconditioning (Internal)', '213903.02', '213903.02', '0', 'Detail'], array_map('str_getcsv', explode("\n", trim($csv))));
+        $this->assertDatabaseHas('applied_costs', ['vehicle_id' => $vehicle->id, 'date_applied' => '2026-08-31 23:00:00', 'amount' => 2552]);
+    }
+
     public function test_profit_loss_stock_dates_include_supplier_returns_but_do_not_treat_invoice_credits_as_stock_returns(): void
     {
         $dealer = Dealer::factory()->create();
