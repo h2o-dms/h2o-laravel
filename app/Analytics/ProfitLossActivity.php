@@ -3,17 +3,16 @@
 namespace App\Analytics;
 
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Purchases and internal transfers complement the statement; they are not additional expenses. */
+/** Period purchases, preparation and stock movement used by the legacy Profit & Loss report. */
 final class ProfitLossActivity
 {
-    public function build(int $dealerId, DateRange $range, array $internalCategories): array
+    public function values(int $dealerId, DateRange $range): array
     {
         $purchases = $this->vehicles($dealerId)
-            ->leftJoin('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId))
-            ->whereBetween('v.date_bought', [$range->startUtc(), $range->endUtc()])
+            ->join('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId)->where('vt.status', 'active'))
+            ->whereBetween('v.date_bought', [$range->from->format('Y-m-d H:i:s'), $range->to->format('Y-m-d H:i:s')])
             ->get(['vt.name', 'v.purchase_price', 'v.vat']);
         $purchaseAmounts = [];
         foreach ($purchases as $purchase) {
@@ -30,6 +29,15 @@ final class ProfitLossActivity
             $label = trim((string) $credit->name) ?: 'Unspecified vehicle type';
             $purchaseAmounts[$label] = ($purchaseAmounts[$label] ?? 0) - (float) $credit->net_total;
         }
+        $legacyCredits = DB::table('sales as s')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
+            ->join('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId)->where('vt.status', 'active'))
+            ->where('s.dealer_id', $dealerId)->where('v.dealer_id', $dealerId)->where('s.status', 'credited')
+            ->whereIn('v.status', ['credited', 'archived'])
+            ->whereBetween('s.date', [$range->from->format('Y-m-d H:i:s'), $range->to->format('Y-m-d H:i:s')])
+            ->get(['vt.name', 's.retail_price', 's.vat']);
+        foreach ($legacyCredits as $credit) {
+            $purchaseAmounts[$credit->name] = ($purchaseAmounts[$credit->name] ?? 0) - abs((float) $credit->retail_price) + abs((float) $credit->vat);
+        }
         $partPurchases = DB::table('parts_purchases as p')->join('parts_purchases_lines as l', 'l.purchase_id', '=', 'p.id')
             ->where('p.dealer_id', $dealerId)->where('p.status', 'posted')
             ->whereBetween('p.document_date', [$range->from->toDateString(), $range->to->toDateString()])
@@ -38,32 +46,17 @@ final class ProfitLossActivity
         $opening = $this->stock($dealerId, $range, true);
         $closing = $this->stock($dealerId, $range, false);
 
-        $internalRows = collect($internalCategories)->map(fn (array $category): array => $this->group($category['label'], $category['categories'], 'service'))->all();
-
         return [
-            [
-                'key' => 'purchases_stock', 'label' => 'Purchases, preparation & stock movement',
-                'description' => 'Activity in the selected period. Purchases and opening/closing stock are shown for reference. Profit above uses the costs of vehicles and parts sold; these figures are not added again.',
-                'rows' => [
-                    $this->group('Vehicle purchases', $this->categories($purchaseAmounts), 'sales'),
-                    $this->row('Parts purchased', (float) $partPurchases, 'service'),
-                    $this->group('Vehicle preparation costs', $this->preparation($dealerId, $range), 'sales'),
-                    $this->row('Opening stock', $opening, 'sales'),
-                    $this->row('Closing stock', $closing, 'sales'),
-                    $this->row('Vehicle stock movement', $opening - $closing, 'sales'),
-                ],
-            ],
-            [
-                'key' => 'internal_workshop', 'label' => 'Internal workshop activity',
-                'description' => 'Internal labour, reconditioning and parts transferred to stock or warranty work. Internal transfers are not customer income; preparation is included in vehicle costs and warranty labour is shown in Cost of Sales.',
-                'rows' => $internalRows,
-            ],
+            'vehicle_purchases' => $this->categories($purchaseAmounts),
+            'parts_purchases' => (float) $partPurchases,
+            'preparation' => $this->preparation($dealerId, $range),
+            'opening_stock' => $opening, 'closing_stock' => $closing, 'stock_movement' => $opening - $closing,
         ];
     }
 
     private function stock(int $dealerId, DateRange $range, bool $opening): float
     {
-        $cutoff = $opening ? $range->startUtc() : $range->endUtc();
+        $cutoff = $opening ? $range->from->format('Y-m-d H:i:s') : $range->to->format('Y-m-d H:i:s');
         $date = $opening ? $range->from->toDateString() : $range->to->toDateString();
         $operator = $opening ? '<' : '<=';
 
@@ -88,9 +81,14 @@ final class ProfitLossActivity
             ->where(function ($query) use ($dealerId): void {
                 $query->whereIn('v.status', ['stock', 'booked', 'awaiting invoice', 'awaiting approval', 'sold', 'credited'])
                     ->orWhere(function ($returned) use ($dealerId): void {
-                        $returned->where('v.status', 'archived')->whereExists(function ($credits) use ($dealerId): void {
-                            $credits->selectRaw('1')->from('vehicle_supplier_credit_notes as credit')
-                                ->whereColumn('credit.vehicle_id', 'v.id')->where('credit.dealer_id', $dealerId);
+                        $returned->where('v.status', 'archived')->where(function ($query) use ($dealerId): void {
+                            $query->whereExists(function ($credits) use ($dealerId): void {
+                                $credits->selectRaw('1')->from('vehicle_supplier_credit_notes as credit')
+                                    ->whereColumn('credit.vehicle_id', 'v.id')->where('credit.dealer_id', $dealerId);
+                            })->orWhereExists(function ($credits) use ($dealerId): void {
+                                $credits->selectRaw('1')->from('sales as credit')->whereColumn('credit.vehicle_id', 'v.id')
+                                    ->where('credit.dealer_id', $dealerId)->where('credit.status', 'credited');
+                            });
                         });
                     });
             });
@@ -99,17 +97,16 @@ final class ProfitLossActivity
     private function preparation(int $dealerId, DateRange $range): array
     {
         $rows = DB::table('applied_costs as ac')
-            ->leftJoin('costs as c', fn ($join) => $join->on('c.id', '=', 'ac.cost_id')->where('c.dealer_id', $dealerId))
+            ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'ac.cost_id')->where('c.dealer_id', $dealerId))
             ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')
-            ->whereBetween('ac.date_applied', [$range->startUtc(), $range->endUtc()])
-            ->get(['ac.amount', 'ac.cost_category_key_snapshot', 'c.category_key', 'c.category']);
+            ->whereBetween('ac.date_applied', [$range->from->format('Y-m-d H:i:s'), $range->to->format('Y-m-d H:i:s')])
+            ->get(['ac.amount', 'c.category']);
         $amounts = ['Labour (Internal)' => 0.0, 'Reconditioning (Internal)' => 0.0, 'Parts (Internal)' => 0.0];
         foreach ($rows as $row) {
-            $key = $row->cost_category_key_snapshot ?? $row->category_key;
-            $label = match (true) {
-                $key === 'service_aftersales' || $row->category === 'Service Aftersales' => 'Labour (Internal)',
-                $key === 'reconditioning' || $row->category === 'Reconditioning' => 'Reconditioning (Internal)',
-                $key === 'parts' || $row->category === 'Parts' => 'Parts (Internal)',
+            $label = match ($row->category) {
+                'Service Aftersales' => 'Labour (Internal)',
+                'Reconditioning' => 'Reconditioning (Internal)',
+                'Parts' => 'Parts (Internal)',
                 default => null,
             };
             if ($label !== null) {
@@ -117,23 +114,12 @@ final class ProfitLossActivity
             }
         }
         $jobs = DB::table('job_cards as j')
-            ->leftJoin('job_card_work_categories as wc', function ($join) use ($dealerId): void {
-                $join->on('wc.id', '=', 'j.job_card_work_category_id')
-                    ->where(fn ($query) => $query->where('wc.dealer_id', $dealerId)->orWhereNull('wc.dealer_id'));
-            })
-            ->leftJoin('job_cards_lines as l', fn ($join) => $join->on('l.job_card_id', '=', 'j.id')->where('l.item_type', 'part'))
+            ->join('job_cards_lines as l', fn ($join) => $join->on('l.job_card_id', '=', 'j.id')->where('l.item_type', 'part'))
             ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.vehicle_id', '>', 0)
-            ->where(fn ($query) => $query->whereNull('j.warranty_partner_id')->orWhere('j.warranty_partner_id', 0))
-            ->where(function ($query): void {
-                $query->whereRaw("COALESCE(wc.billing_category, wc.name) = 'Internal Work'")
-                    ->orWhere(fn ($legacy) => $legacy->whereNull('wc.id')->where(fn ($q) => $q->whereNull('j.contact_id')->orWhere('j.contact_id', 0)));
-            })
+            ->where(fn ($query) => $query->whereNull('j.contact_id')->orWhere('j.contact_id', 0))
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['j.id', 'j.closure_parts_cost_net', 'l.net_amount_snapshot', 'l.total'])->groupBy('id');
-        // Native jobs store acquisition cost once per closure; imported jobs retain legacy part line totals.
-        $amounts['Parts (Internal)'] += (float) $jobs->sum(fn (Collection $lines): float => $lines->first()->closure_parts_cost_net !== null
-                ? (float) $lines->first()->closure_parts_cost_net
-                : (float) $lines->sum(fn (object $line): float => (float) ($line->net_amount_snapshot ?? $line->total ?? 0)));
+            ->get(['l.net_amount_snapshot', 'l.total']);
+        $amounts['Parts (Internal)'] += (float) $jobs->sum(fn (object $line): float => (float) ($line->net_amount_snapshot ?? $line->total ?? 0));
 
         return $this->categories($amounts);
     }
@@ -141,22 +127,7 @@ final class ProfitLossActivity
     private function categories(array $amounts): array
     {
         return collect($amounts)->map(fn (float|int $amount, string $label): array => [
-            'label' => $label, 'amount' => round($amount, 2),
+            'label' => $label, 'amount' => $amount,
         ])->sortBy('label')->values()->all();
-    }
-
-    private function group(string $label, array $categories, string $department): array
-    {
-        $children = array_map(fn (array $category): array => $this->row($category['label'], $category['amount'], $department)
-            + (isset($category['children']) ? ['children' => array_map(fn (array $child): array => $this->row($child['label'], $child['amount'], $department), $category['children'])] : []), $categories);
-
-        return $this->row($label, array_sum(array_column($children, 'total')), $department) + ['children' => $children];
-    }
-
-    private function row(string $label, float $amount, string $department): array
-    {
-        return ['label' => $label, 'total' => round($amount, 2),
-            'sales' => $department === 'sales' ? round($amount, 2) : 0.0,
-            'service' => $department === 'service' ? round($amount, 2) : 0.0];
     }
 }
