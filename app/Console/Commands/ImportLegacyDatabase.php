@@ -1181,6 +1181,19 @@ class ImportLegacyDatabase extends Command
                 }
 
                 try {
+                    // MySQL expression defaults cannot be reconstructed as quoted literals.
+                    // Keep the original definition when renaming these columns.
+                    if (str_contains(strtoupper((string) $metadata['extra']), 'DEFAULT_GENERATED')) {
+                        $pdo->exec(sprintf(
+                            'ALTER TABLE %s RENAME COLUMN %s TO %s',
+                            $this->qualified($targetDatabase, $targetTable),
+                            $this->identifier($oldColumn),
+                            $this->identifier($newColumn),
+                        ));
+
+                        continue;
+                    }
+
                     $pdo->exec(sprintf(
                         'ALTER TABLE %s CHANGE %s %s %s',
                         $this->qualified($targetDatabase, $targetTable),
