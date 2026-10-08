@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, Plus, Trash2, TriangleAlert, X } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import DateRangePicker from '../../../Components/DateRangePicker.vue';
+import RuleValuePicker from '../../../Components/Reports/RuleValuePicker.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { editRules, operatorLabel, saveRule, type EditorRule, type SavedRule } from '../../../Reports/ruleEditor';
 import type { AppPageProps } from '../../../types/page';
 
 type Option = { value: string; label: string };
@@ -15,8 +18,9 @@ type Field = {
     rule_input: 'date' | 'number' | 'select' | 'text' | null;
     rule_options: Option[];
     rule_operators: string[];
+    special_rule?: boolean;
 };
-type RuleRow = { field: string; operator: string; value: string | string[]; boolean: 'and' | 'or' };
+type RuleRow = SavedRule;
 interface Props extends AppPageProps { mode: 'create' | 'edit'; report: null | { id: number; title: string; description: string | null; section: string; status: string; fields: string[]; rules: RuleRow[]; share: number[]; unmapped_fields: string[]; unmapped_rules: string[] }; selected_section: string; sections: Array<{ value: string; label: string }>; fields: Record<string, Field[]>; users: Array<{ id: number; name: string }>; action: string }
 const page = usePage<Props>();
 const allFields = computed(() => Object.values(page.props.fields).flat());
@@ -24,24 +28,14 @@ const selectableFields = computed(() => allFields.value.filter((field) => field.
 const filterFields = computed(() => allFields.value.filter((field) => field.filterable));
 const initialFields = page.props.report?.fields.length ? page.props.report.fields : selectableFields.value.slice(0, 8).map((field) => field.key);
 const fieldDefinition = (key: string): Field | undefined => allFields.value.find((field) => field.key === key);
-const initialRuleValue = (rule: RuleRow): string | string[] => {
-    const definition = fieldDefinition(rule.field);
-    if (definition?.rule_input === 'select') {
-        return (Array.isArray(rule.value) ? rule.value : [rule.value]).map(String).filter(Boolean);
-    }
-
-    return Array.isArray(rule.value) ? rule.value.join(', ') : String(rule.value ?? '');
-};
+const combinationOptions = ref((page.props.report?.rules || []).slice(1).some((rule) => rule.boolean === 'or'));
 const form = useForm({
     title: page.props.report?.title || '',
     description: page.props.report?.description || '',
     section: page.props.selected_section,
     status: page.props.report?.status || 'active',
     fields: [...initialFields],
-    rules: (page.props.report?.rules || []).map((rule): RuleRow => ({
-        ...rule,
-        value: initialRuleValue(rule),
-    })),
+    rules: editRules(page.props.report?.rules || [], (key) => fieldDefinition(key)?.rule_input),
     share: [...(page.props.report?.share || [])] as number[],
 });
 const selectedDefinitions = computed(() => form.fields.map((key) => allFields.value.find((field) => field.key === key)).filter(Boolean) as Field[]);
@@ -54,24 +48,50 @@ const addRule = (): void => {
         field: field?.key || '',
         operator: field?.rule_operators[0] || '=',
         value: field?.rule_input === 'select' ? [] : '',
+        valueTo: '',
         boolean: 'and',
     });
 };
-const ruleFieldChanged = (rule: RuleRow): void => {
+const ruleFieldChanged = (rule: EditorRule): void => {
     const field = fieldDefinition(rule.field);
-    rule.operator = field?.rule_operators[0] || '=';
+    rule.operator = field?.rule_input === 'date' && field.key !== 'current_stock_date' && rule.boolean === 'and' ? 'between' : field?.rule_operators[0] || '=';
     rule.value = field?.rule_input === 'select' ? [] : '';
+    rule.valueTo = '';
+};
+const ruleOperators = (rule: EditorRule): string[] => {
+    const field = fieldDefinition(rule.field);
+    const operators = field?.rule_operators || [];
+    return field?.rule_input === 'date' && field.key !== 'current_stock_date' && (rule.boolean === 'and' || rule.operator === 'between') ? ['between', ...operators] : operators;
+};
+const operatorChanged = (rule: EditorRule): void => {
+    rule.valueTo = '';
+};
+const hasAlternatives = computed(() => form.rules.slice(1).some((rule) => rule.boolean === 'or'));
+const hasPreviousFilter = (index: number): boolean => form.rules.slice(0, index).some((rule) => !fieldDefinition(rule.field)?.special_rule);
+const combinationPreview = computed(() => {
+    let description = '';
+    for (const rule of form.rules) {
+        const field = fieldDefinition(rule.field);
+        if (field?.special_rule) continue;
+        const values = (Array.isArray(rule.value) ? rule.value : [rule.value]).map((value) => field?.rule_options.find((option) => option.value === value)?.label || value).filter(Boolean).join(', ') || '…';
+        const current = `${field?.label || rule.field} ${operatorLabel(rule.operator, field?.rule_input).toLowerCase()} ${values}${rule.operator === 'between' && rule.valueTo ? ` to ${rule.valueTo}` : ''}`;
+        description = description ? `(${description}) ${rule.boolean === 'or' ? 'or' : 'and'} (${current})` : current;
+    }
+    return description;
+});
+const ruleErrors = (index: number): string[] => {
+    const offset = form.rules.slice(0, index).reduce((total, rule) => total + saveRule(rule).length, 0);
+    const count = saveRule(form.rules[index]).length;
+    return [...new Set(Object.entries(form.errors as Record<string, string>).filter(([key]) => {
+        const match = /^rules\.(\d+)\./.exec(key);
+        return match && Number(match[1]) >= offset && Number(match[1]) < offset + count;
+    }).map(([, error]) => error))];
 };
 const sectionChanged = (): void => { if (page.props.mode === 'create') router.get('/app/manage/reports/create', { section: form.section }); };
 const submit = (): void => {
     form.transform((data) => ({
         ...data,
-        rules: data.rules.map((rule) => ({
-            ...rule,
-            value: typeof rule.value === 'string' && ['=', '!='].includes(rule.operator) && rule.value.includes(',')
-                ? rule.value.split(',').map((value) => value.trim()).filter(Boolean)
-                : rule.value,
-        })),
+        rules: data.rules.flatMap(saveRule),
     }));
     page.props.mode === 'create' ? form.post(page.props.action) : form.put(page.props.action);
 };
@@ -95,19 +115,46 @@ const archive = (): void => { if (page.props.report && window.confirm('Delete th
             </div>
 
             <section class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-                <div class="flex items-center justify-between gap-3"><div><h2 class="font-bold text-slate-950">Rules</h2><p class="mt-1 text-sm text-slate-500">Rules are evaluated from top to bottom using AND or OR.</p></div><button type="button" class="h2o-button-secondary" @click="addRule"><Plus :size="17" /> Add rule</button></div>
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div><h2 class="font-bold text-slate-950">Filters</h2><p class="mt-1 text-sm text-slate-500">Choose which records to include in your report.</p></div>
+                    <button type="button" class="h2o-button-secondary" @click="addRule"><Plus :size="17" /> Add filter</button>
+                </div>
+                <div class="mt-4 rounded-md border border-h2o-100 bg-h2o-50 p-3 text-sm text-h2o-950">
+                    <p class="font-semibold">{{ hasAlternatives ? 'This report uses alternative combinations of filters.' : 'Results must match every filter below.' }}</p>
+                    <p class="mt-1">To include alternatives for the same field, select several values in one filter. For example, select New Vehicle and Used Vehicle in Vehicle Category to include both categories.</p>
+                </div>
+                <button type="button" class="mt-3 text-sm font-semibold text-h2o-800 hover:underline" :aria-expanded="combinationOptions" aria-controls="report-filter-combinations" @click="combinationOptions = !combinationOptions">{{ combinationOptions ? 'Hide combination options' : 'Advanced: combine filters differently' }}</button>
+                <div v-if="combinationOptions" id="report-filter-combinations" class="mt-2 rounded-md bg-slate-100 p-3 text-sm text-slate-600">
+                    <p>Each filter is combined with the results of the filters above it. “Also require this filter” narrows those results. “Include these matches as an alternative” adds records matching this filter.</p>
+                    <p class="mt-1">Section-specific filters, such as report periods, always define the report scope.</p>
+                    <p v-if="hasAlternatives && combinationPreview" class="mt-2 break-words text-slate-800"><strong>Combination preview:</strong> {{ combinationPreview }}</p>
+                </div>
                 <div class="mt-4 space-y-3">
-                    <div v-for="(rule, index) in form.rules" :key="index" class="grid gap-2 rounded-md border border-slate-200 bg-slate-50 p-3 md:grid-cols-[6rem_1.5fr_9rem_2fr_auto]">
-                        <select v-model="rule.boolean" class="h2o-field" :disabled="index === 0"><option value="and">AND</option><option value="or">OR</option></select>
-                        <select v-model="rule.field" class="h2o-field" @change="ruleFieldChanged(rule)"><option v-for="field in filterFields" :key="field.key" :value="field.key">{{ field.label }}</option></select>
-                        <select v-model="rule.operator" class="h2o-field"><option v-for="operator in fieldDefinition(rule.field)?.rule_operators || []" :key="operator" :value="operator">{{ operator.replace('_', ' ') }}</option></select>
-                        <select v-if="fieldDefinition(rule.field)?.rule_input === 'select'" v-model="rule.value" class="h2o-field min-h-10" multiple :size="Math.min(4, Math.max(2, fieldDefinition(rule.field)?.rule_options.length || 2))">
-                            <option v-for="option in fieldDefinition(rule.field)?.rule_options || []" :key="option.value" :value="option.value">{{ option.label }}</option>
-                        </select>
-                        <input v-else v-model="rule.value" class="h2o-field" :type="fieldDefinition(rule.field)?.rule_input === 'date' ? 'date' : fieldDefinition(rule.field)?.rule_input === 'number' ? 'number' : 'text'" :step="fieldDefinition(rule.field)?.rule_input === 'number' ? '0.01' : undefined" placeholder="Value" />
-                        <button type="button" class="grid size-10 place-items-center rounded-md text-red-600 hover:bg-red-50" title="Remove rule" @click="form.rules.splice(index, 1)"><Trash2 :size="17" /></button>
+                    <div v-for="(rule, index) in form.rules" :key="index" class="rounded-md border border-slate-200 bg-slate-50 p-4">
+                        <div class="mb-3 flex items-center justify-between gap-3"><h3 class="text-xs font-bold uppercase text-slate-500">Filter {{ index + 1 }}</h3><button type="button" class="rounded-md p-2 text-red-600 hover:bg-red-50" :aria-label="`Remove filter ${index + 1}`" @click="form.rules.splice(index, 1)"><Trash2 :size="17" /></button></div>
+                        <label v-if="combinationOptions && hasPreviousFilter(index) && !fieldDefinition(rule.field)?.special_rule && rule.operator !== 'between'" class="mb-3 grid max-w-lg gap-1 text-sm font-semibold text-slate-700">Combine with the filters above
+                            <select v-model="rule.boolean" class="h2o-field"><option value="and">Also require this filter</option><option value="or">Include these matches as an alternative</option></select>
+                        </label>
+                        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]">
+                            <label class="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">Field<select v-model="rule.field" class="h2o-field" @change="ruleFieldChanged(rule)"><option v-for="field in filterFields" :key="field.key" :value="field.key">{{ field.label }}</option></select></label>
+                            <label class="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">Condition<select v-model="rule.operator" class="h2o-field" @change="operatorChanged(rule)"><option v-for="operator in ruleOperators(rule)" :key="operator" :value="operator">{{ operatorLabel(operator, fieldDefinition(rule.field)?.rule_input) }}</option></select></label>
+                            <div class="grid min-w-0 gap-1 text-sm font-semibold text-slate-700">
+                                <template v-if="fieldDefinition(rule.field)?.rule_input === 'select'">
+                                    <span>Values</span>
+                                    <RuleValuePicker :key="rule.field" v-model="rule.value as string[]" :options="fieldDefinition(rule.field)?.rule_options || []" :label="fieldDefinition(rule.field)?.label || 'Filter values'" />
+                                    <p class="text-xs font-normal text-slate-500">{{ rule.operator === '!=' ? 'Records matching any selected value are excluded.' : 'Records matching any selected value are included.' }}</p>
+                                </template>
+                                <template v-else-if="rule.operator === 'between'">
+                                    <span>Period</span>
+                                    <DateRangePicker v-model:from="rule.value as string" v-model:to="rule.valueTo" :title="fieldDefinition(rule.field)?.label || 'Date range'" />
+                                    <p class="text-xs font-normal text-slate-500">Includes both the start and end dates.</p>
+                                </template>
+                                <label v-else class="grid gap-1">Value<input v-model="rule.value" class="h2o-field" :type="fieldDefinition(rule.field)?.rule_input === 'date' ? 'date' : fieldDefinition(rule.field)?.rule_input === 'number' ? 'number' : 'text'" :step="fieldDefinition(rule.field)?.rule_input === 'number' ? 'any' : undefined" placeholder="Enter a value" /></label>
+                            </div>
+                        </div>
+                        <p v-for="error in ruleErrors(index)" :key="error" class="mt-2 text-sm text-red-600" role="alert">{{ error }}</p>
                     </div>
-                    <p v-if="!form.rules.length" class="rounded-md border border-dashed border-slate-300 py-8 text-center text-sm text-slate-500">No rules. The report will include every accessible record in this section.</p>
+                    <p v-if="!form.rules.length" class="rounded-md border border-dashed border-slate-300 py-8 text-center text-sm text-slate-500">No filters. The report will include every accessible record in this section.</p>
                 </div>
                 <small class="mt-2 block text-red-600">{{ form.errors.rules }}</small>
             </section>
