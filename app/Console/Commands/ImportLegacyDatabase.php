@@ -110,6 +110,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_overheads_transactions_lines.lineVatId' => 'legacy_vat_type_id',
         'sys_dealer_quotes_lines.lineVatId' => 'legacy_vat_type_id',
         'sys_dealer_schedule_timelog.timeEvent' => 'job_card_id',
+        'sys_dealer_sales_extras.extraSaleAccessories' => 'sale_accessories',
         'sys_dealer_vehicles.vehicleSalesperson' => 'salesperson_id',
         'sys_dealer_vehicle_extras.extraImages' => 'images',
         'sys_dealer_vat_types.vatCostCategories' => 'cost_categories',
@@ -1117,6 +1118,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_include_in_tax_report_to_vat_types_table.php');
         $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');
         $paths[] = $this->requiredMigrationPath('*_add_sale_costs_to_sales_extras_table.php');
+        $paths[] = $this->requiredMigrationPath('*_add_sale_accessories_to_sales_extras_table.php');
         $paths[] = $this->requiredMigrationPath('*_add_internal_warranty_flag_to_costs_table.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_job_card_statuses.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');

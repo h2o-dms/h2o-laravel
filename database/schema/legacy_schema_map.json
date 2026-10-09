@@ -1214,7 +1214,8 @@
                 "extraDepositPayments": "deposit_payments",
                 "extraXeroTracking": "xero_tracking",
                 "extraCompany": "company",
-                "extraSaleCosts": "sale_costs"
+                "extraSaleCosts": "sale_costs",
+                "extraSaleAccessories": "sale_accessories"
             },
             "auto_increment_column": null
         },

@@ -15,6 +15,7 @@ class SaleExtra extends LegacyModel
             'date_recorded' => 'datetime',
             'deposit_payments' => 'array',
             'invoiced_method' => 'array',
+            'sale_accessories' => 'array',
             'sale_costs' => 'array',
             'warranty_expiry' => 'datetime',
             'xero_tracking' => 'array',
