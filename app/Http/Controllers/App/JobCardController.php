@@ -13,9 +13,11 @@ use App\JobCards\JobCardActivityLogger;
 use App\JobCards\JobCardData;
 use App\JobCards\JobCardDocumentData;
 use App\JobCards\JobCardLifecycle;
+use App\JobCards\JobCardWip;
 use App\JobCards\PostJobCardCreditNote;
 use App\JobCards\SaveJobCard;
 use App\JobCards\TechnicianTimerManager;
+use App\ListViews\ListViewManager;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -393,7 +395,7 @@ final class JobCardController extends Controller
         return response()->json(['items' => $items]);
     }
 
-    public function index(Request $request, DealerContext $dealerContext): Response
+    public function index(Request $request, DealerContext $dealerContext, ListViewManager $views): Response
     {
         Gate::authorize('viewAny', JobCard::class);
 
@@ -484,11 +486,17 @@ final class JobCardController extends Controller
                 'vehicle_model',
                 'vehicle_trim',
                 'vehicle_vin',
+                'vehicle_engine',
+                'contact_phone',
+                'created_by',
+                'priority',
+                'total',
             ])
             ->where('dealer_id', $dealerId)
             ->whereIn('status', ['active', 'awaiting approval', 'closed'])
             ->where('archived', request()->boolean('archived'))
             ->with([
+                'extra.technician' => fn ($query) => $query->where('dealer_id', $dealerId),
                 'pipeline' => fn ($query) => $query
                     ->select(['id', 'dealer_id', 'name'])
                     ->where('dealer_id', $dealerId)
@@ -566,10 +574,22 @@ final class JobCardController extends Controller
             ->when($dateTo !== null, fn (Builder $query) => $query
                 ->where('date', '<=', "{$dateTo} 23:59:59"))
             ->orderByDesc('date')
-            ->orderByDesc('id')
+            ->orderByDesc('id');
+
+        $scheduleScope = fn (Builder $query) => $query->where('dealer_id', $dealerId)->where('status', '!=', 'deleted')
+            ->when($dateFrom !== null, fn ($query) => $query->where('start', '>=', "{$dateFrom} 00:00:00"))
+            ->when($dateTo !== null, fn ($query) => $query->where('start', '<=', "{$dateTo} 23:59:59"));
+        // The legacy alert applies to automated jobs missing an event when the result set has scheduled work.
+        $hasScheduledJobs = (clone $jobCards)->whereHas('scheduleEntries', $scheduleScope)->exists();
+        $jobCards = $jobCards->withExists([
+            'scheduleEntries as wip_scheduled' => $scheduleScope,
+            'technicianTimeLogs as wip_running' => fn ($query) => $query->whereNull('end'),
+            'technicianTimeLogs as wip_completed' => fn ($query) => $query->where('status', 'completed'),
+        ])
             ->paginate($perPage)
             ->withQueryString()
-            ->through(function (JobCard $jobCard): array {
+            ->through(function (JobCard $jobCard) use ($hasScheduledJobs): array {
+                $hasAlert = $hasScheduledJobs && ! $jobCard->wip_scheduled && $jobCard->created_by === 'Automations';
                 $status = match (strtolower(trim((string) $jobCard->status))) {
                     'active' => 'Active',
                     'awaiting approval' => 'Awaiting approval',
@@ -592,6 +612,23 @@ final class JobCardController extends Controller
                     'contact' => $jobCard->contact?->name ?: ($jobCard->contact_name ?: null),
                     'registration' => $jobCard->registration ?: $jobCard->vehicle?->registration,
                     'vehicle' => $vehicleParts === [] ? null : implode(' ', $vehicleParts),
+                    'wip' => JobCardWip::forListing($jobCard, $hasAlert),
+                    'has_alert' => $hasAlert,
+                    'make' => $jobCard->vehicle_make ?: $jobCard->vehicle?->make_name,
+                    'model' => $jobCard->vehicle_model ?: $jobCard->vehicle?->model_name,
+                    'chassis' => $jobCard->vehicle_vin,
+                    'derivative' => $jobCard->vehicle_trim,
+                    'engine_cc' => $jobCard->vehicle_engine,
+                    'customer_phone' => $jobCard->contact_phone,
+                    'priority' => match ((int) $jobCard->priority) {
+                        2 => 'High', 1 => 'Medium', default => 'Standard'
+                    },
+                    'reference' => $jobCard->extra?->reference,
+                    'odometer' => $jobCard->extra?->odometer === null ? null : $jobCard->extra->odometer.$jobCard->extra->odometer_type,
+                    'cost' => $jobCard->total,
+                    'type' => $jobCard->contact_id ? 'Customer' : 'Stock',
+                    'reg_name' => ($jobCard->registration ?: $jobCard->vehicle?->registration).'/'.($jobCard->contact_name ?: 'Stock Vehicle'),
+                    'technician' => $jobCard->extra?->technician?->name ?: $jobCard->extra?->technician_name,
                     'technicians' => $jobCard->scheduleEntries
                         ->pluck('user.name')
                         ->filter()
@@ -610,6 +647,7 @@ final class JobCardController extends Controller
             'archived' => request()->boolean('archived'),
             'management' => ['templates' => Gate::allows('create', JobCard::class) && request()->user()->hasOperationalPermission('service manager'), 'categories' => Gate::allows('update', Dealer::query()->findOrFail($dealerId))],
             'job_cards' => $jobCards,
+            'list_view' => $views->forListing($request->user(), 'job_cards'),
             'filters' => [
                 'search' => $search,
                 'job_status' => $jobStatus,

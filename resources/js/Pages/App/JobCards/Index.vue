@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ClipboardList, Pencil, Plus, RotateCcw, Search } from '@lucide/vue';
 import JobCardStatusBadge from '../../../Components/JobCardStatusBadge.vue';
+import JobCardWipBadge from '../../../Components/JobCardWipBadge.vue';
+import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
+import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import type { ListViewConfig } from '../../../types/listViews';
+import type { AppPageProps } from '../../../types/page';
 
 interface SelectOption {
     id: number;
@@ -26,6 +31,9 @@ interface JobCardRow {
     registration: string | null;
     vehicle: string | null;
     technicians: string[];
+    technician: string | null;
+    wip: { state: string; label: string };
+    cost: string;
     detail_url: string;
     edit_url: string | null;
 }
@@ -60,6 +68,7 @@ interface JobCardFilters {
 
 const props = defineProps<{ archived: boolean; management: { templates: boolean; categories: boolean };
     job_cards: PaginatedJobCards;
+    list_view: ListViewConfig;
     filters: JobCardFilters;
     filter_options: {
         job_statuses: StatusOption[];
@@ -71,6 +80,16 @@ const props = defineProps<{ archived: boolean; management: { templates: boolean;
 }>();
 
 const form = useForm<JobCardFilters & { archived: number }>({ ...props.filters, archived: props.archived ? 1 : 0 });
+const page = usePage<AppPageProps>();
+const columns = computed(() => [{ key: 'wip', label: 'WIP', group: 'Job card' }, ...props.list_view.selected_columns]);
+const jobRow = (row: object): JobCardRow => row as JobCardRow;
+const formatMoney = (value: string) => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(Number(value));
+const fieldValue = (row: JobCardRow, key: string): string => {
+    if (key === 'date') return formatDate(row.date);
+    if (key === 'cost') return formatMoney(row.cost);
+    if (key === 'technician') return row.technician || techniciansLabel(row.technicians);
+    return String((row as unknown as Record<string, unknown>)[key] ?? '—');
+};
 
 const hasActiveFilters = computed(() => Boolean(
     form.search
@@ -129,6 +148,7 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
 
         <section class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm" aria-labelledby="job-cards-heading">
             <h2 id="job-cards-heading" class="sr-only">Job card list</h2>
+            <ListViewSelector :config="list_view" />
 
             <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 md:grid-cols-2 xl:grid-cols-4" @submit.prevent="applyFilters">
                 <div class="relative md:col-span-2">
@@ -200,38 +220,14 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                 </div>
             </form>
 
-            <div v-if="job_cards.data.length" class="hidden overflow-x-auto md:block">
-                <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
-                    <thead class="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
-                        <tr>
-                            <th scope="col" class="px-5 py-3">Job</th>
-                            <th scope="col" class="px-5 py-3">Date</th>
-                            <th scope="col" class="px-5 py-3">Status</th>
-                            <th scope="col" class="px-5 py-3">Pipeline</th>
-                            <th scope="col" class="px-5 py-3">Work category</th>
-                            <th scope="col" class="px-5 py-3">Customer / vehicle</th>
-                            <th scope="col" class="px-5 py-3">Technicians</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 bg-white">
-                        <tr v-for="jobCard in job_cards.data" :key="jobCard.id">
-                            <td class="whitespace-nowrap px-5 py-4"><Link :href="jobCard.detail_url" class="font-bold text-h2o-800 hover:text-h2o-950">{{ jobCard.number === null ? 'Unnumbered' : `#${jobCard.number}` }}</Link></td>
-                            <td class="whitespace-nowrap px-5 py-4 text-slate-600">{{ formatDate(jobCard.date) }}</td>
-                            <td class="whitespace-nowrap px-5 py-4">
-                                <JobCardStatusBadge :status="jobCard.status" />
-                            </td>
-                            <td class="px-5 py-4 text-slate-700">{{ jobCard.pipeline || '—' }}</td>
-                            <td class="px-5 py-4 text-slate-700">{{ jobCard.work_category || '—' }}</td>
-                            <td class="px-5 py-4">
-                                <div class="font-semibold text-slate-800">{{ jobCard.contact || 'No contact' }}</div>
-                                <div class="mt-0.5 text-xs text-slate-500">{{ jobCard.registration || 'No registration' }}<template v-if="jobCard.vehicle"> · {{ jobCard.vehicle }}</template></div>
-                            </td>
-                            <td class="px-5 py-4"><div class="flex items-center justify-between gap-3"><span class="text-slate-600">{{ techniciansLabel(jobCard.technicians) }}</span><Link v-if="jobCard.edit_url" :href="jobCard.edit_url" class="grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-h2o-800" title="Edit job card"><Pencil :size="16" /></Link></div></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-
+            <ConfigurableListTable v-if="job_cards.data.length" :columns="columns" :rows="job_cards.data" :row-label="row => `Job #${jobRow(row).number}`" :row-url="row => jobRow(row).detail_url">
+                <template #cell-wip="{ row }"><JobCardWipBadge :wip="jobRow(row).wip" /></template>
+                <template #cell-number="{ row }"><Link :href="jobRow(row).detail_url" class="whitespace-nowrap font-bold text-h2o-800">{{ jobRow(row).number === null ? 'Unnumbered' : `#${jobRow(row).number}` }}</Link></template>
+                <template #cell-date="{ row }"><span class="whitespace-nowrap">{{ formatDate(jobRow(row).date) }}</span></template>
+                <template #cell-status="{ row }"><JobCardStatusBadge :status="jobRow(row).status" /></template>
+                <template #cell-cost="{ row }"><span class="whitespace-nowrap tabular-nums">{{ formatMoney(jobRow(row).cost) }}</span></template>
+                <template #cell-technician="{ row }"><div class="flex items-center justify-between gap-3"><span>{{ fieldValue(jobRow(row), 'technician') }}</span><Link v-if="jobRow(row).edit_url" :href="jobRow(row).edit_url!" class="grid size-9 shrink-0 place-items-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-h2o-800" title="Edit job card"><Pencil :size="16" /></Link></div></template>
+            </ConfigurableListTable>
             <div v-if="job_cards.data.length" class="divide-y divide-slate-100 md:hidden">
                 <article v-for="jobCard in job_cards.data" :key="jobCard.id" class="px-4 py-4">
                     <div class="flex items-start justify-between gap-3">
@@ -239,14 +235,12 @@ const techniciansLabel = (technicians: string[]): string => technicians.length ?
                             <Link :href="jobCard.detail_url" class="font-bold text-h2o-800">{{ jobCard.number === null ? 'Unnumbered job' : `Job #${jobCard.number}` }}</Link>
                             <div class="mt-0.5 text-xs text-slate-500">{{ formatDate(jobCard.date) }}</div>
                         </div>
-                        <JobCardStatusBadge :status="jobCard.status" />
+                        <div class="flex items-center gap-2"><JobCardWipBadge :wip="jobCard.wip" /><JobCardStatusBadge :status="jobCard.status" /></div>
                     </div>
                     <div class="mt-3 font-semibold text-slate-800">{{ jobCard.contact || 'No contact' }}</div>
                     <div class="mt-0.5 text-sm text-slate-600">{{ jobCard.registration || 'No registration' }}<template v-if="jobCard.vehicle"> · {{ jobCard.vehicle }}</template></div>
                     <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                        <div><dt class="font-semibold text-slate-500">Pipeline</dt><dd class="mt-0.5 text-slate-700">{{ jobCard.pipeline || '—' }}</dd></div>
-                        <div><dt class="font-semibold text-slate-500">Work category</dt><dd class="mt-0.5 text-slate-700">{{ jobCard.work_category || '—' }}</dd></div>
-                        <div class="col-span-2"><dt class="font-semibold text-slate-500">Technicians</dt><dd class="mt-0.5 text-slate-700">{{ techniciansLabel(jobCard.technicians) }}</dd></div>
+                        <div v-for="column in list_view.selected_columns" :key="column.key"><dt class="font-semibold text-slate-500">{{ column.label }}</dt><dd class="mt-0.5 text-slate-700">{{ fieldValue(jobCard, column.key) }}</dd></div>
                     </dl>
                 </article>
             </div>

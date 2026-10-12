@@ -6,9 +6,12 @@ use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\JobCardPipeline;
 use App\Models\JobCardWorkCategory;
+use App\Models\SavedView;
 use App\Models\ScheduleEntry;
+use App\Models\ScheduleTimeLog;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -356,7 +359,67 @@ class JobCardManagementTest extends TestCase
                     ->where('technicians.1', 'Beta Technician')
                     ->missing('url')
                     ->where('detail_url', route('app.job-cards.show', $jobCard))
-                    ->where('edit_url', null)));
+                    ->where('edit_url', null)
+                    ->where('wip.state', 'none')
+                    ->where('has_alert', false)
+                    ->where('make', 'Ford')->where('model', 'Focus')
+                    ->where('chassis', 'VIN-1000')->where('derivative', 'Zetec')
+                    ->where('engine_cc', null)->where('customer_phone', '0100000000')
+                    ->where('priority', 'Standard')->where('reference', null)->where('odometer', null)
+                    ->where('cost', '0.00')->where('type', 'Stock')
+                    ->where('reg_name', '26-D-8080/Payload Customer')->where('technician', null)));
+    }
+
+    public function test_wip_matches_legacy_priority_and_schedule_alert_rules(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'service manager');
+        $tech = $this->dealerUser($dealer, 'technician');
+        $jobs = [];
+        foreach (['closed', 'running', 'completed', 'sent', 'alert', 'none'] as $state) {
+            $jobs[$state] = $this->jobCard($dealer, ['registration' => $state, 'status' => $state === 'closed' ? 'closed' : 'active', 'created_by' => $state === 'alert' ? 'Automations' : 'Importer']);
+            DB::table('job_cards_extras')->insert(['id' => $jobs[$state]->id, 'technician_id' => $tech->id, 'sent_to_technician' => $state !== 'none']);
+            if (in_array($state, ['closed', 'running', 'completed'], true)) {
+                ScheduleTimeLog::query()->create(['job_card_id' => $jobs[$state]->id, 'user_id' => $tech->id, 'start' => '2026-05-01 09:00:00', 'end' => $state === 'completed' ? '2026-05-01 10:00:00' : null, 'status' => 'completed']);
+            }
+        }
+        $this->assign($jobs['running'], $tech);
+        $this->actingAs($user)->get(route('app.job-cards.index'))->assertOk()->assertInertia(function (Assert $page) use ($jobs): void {
+            $page->has('job_cards.data', 6)->where('job_cards.data', function ($rows) use ($jobs): bool {
+                $rows = collect($rows)->keyBy('id');
+                foreach ($jobs as $state => $job) {
+                    self::assertSame($state, $rows[$job->id]['wip']['state']);
+                }
+
+                return true;
+            });
+        });
+        // No scheduled work in the filtered result: the legacy leaves automated jobs without a red alert.
+        $this->get(route('app.job-cards.index', ['search' => 'alert']))->assertInertia(fn (Assert $page) => $page
+            ->where('job_cards.data.0.has_alert', false)->where('job_cards.data.0.wip.state', 'sent'));
+        $this->assign($jobs['alert'], $tech, ['start' => '2026-04-01 09:00:00']);
+        $this->get(route('app.job-cards.index', ['date_from' => '2026-05-01', 'date_to' => '2026-05-01']))->assertInertia(fn (Assert $page) => $page
+            ->where('job_cards.data', fn ($rows) => collect($rows)->firstWhere('id', $jobs['alert']->id)['wip']['state'] === 'alert'));
+    }
+
+    public function test_job_card_views_remember_selection_and_supply_legacy_columns(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'service manager');
+        $job = $this->jobCard($dealer, ['priority' => 2, 'total' => 75.50]);
+        DB::table('job_cards_extras')->insert(['id' => $job->id, 'reference' => 'Customer request', 'odometer' => 18000, 'odometer_type' => 'km']);
+        $view = SavedView::query()->create(['dealer_id' => $dealer->id, 'owner_id' => $user->id, 'title' => 'Workshop view', 'listing_key' => 'job_cards', 'columns' => ['priority', 'reference', 'odometer', 'cost'], 'visibility' => 'private', 'status' => 'active']);
+        $this->actingAs($user)->from(route('app.job-cards.index'))->put(route('app.views.preference'), ['listing_key' => 'job_cards', 'view_id' => $view->id])->assertSessionHasNoErrors();
+        $this->get(route('app.job-cards.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('list_view.selected_view_id', $view->id)
+            ->where('list_view.selected_columns.0.key', 'priority')
+            ->has('list_view.selected_columns', 4)
+            ->where('job_cards.data.0.priority', 'High')->where('job_cards.data.0.reference', 'Customer request')
+            ->where('job_cards.data.0.odometer', '18000km')->where('job_cards.data.0.cost', '75.50'));
+        $otherUser = $this->dealerUser($dealer, 'service advisor');
+        $this->actingAs($otherUser)->get(route('app.job-cards.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('list_view.views', fn ($views) => ! collect($views)->contains('id', $view->id)));
+        $this->put(route('app.views.preference'), ['listing_key' => 'job_cards', 'view_id' => $view->id])->assertNotFound();
     }
 
     /** @param array<string, mixed> $query */
@@ -380,6 +443,7 @@ class JobCardManagementTest extends TestCase
             $table->string('vehicle_model')->nullable();
             $table->string('vehicle_trim')->nullable();
             $table->string('vehicle_vin')->nullable();
+            $table->string('vehicle_engine')->nullable();
         });
 
         Schema::create('job_card_work_categories', function (Blueprint $table): void {
@@ -393,6 +457,23 @@ class JobCardManagementTest extends TestCase
             $table->boolean('mandatory')->default(false);
         });
 
+        Schema::create('job_cards_extras', function (Blueprint $table): void {
+            $table->integer('id')->primary();
+            $table->integer('technician_id')->nullable();
+            $table->string('technician_name')->nullable();
+            $table->boolean('sent_to_technician')->default(false);
+            $table->string('reference')->nullable();
+            $table->integer('odometer')->nullable();
+            $table->string('odometer_type')->nullable();
+        });
+        Schema::create('schedule_time_logs', function (Blueprint $table): void {
+            $table->id();
+            $table->integer('job_card_id');
+            $table->integer('user_id');
+            $table->dateTime('start');
+            $table->dateTime('end')->nullable();
+            $table->string('status')->default('pending');
+        });
         Schema::create('schedules', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

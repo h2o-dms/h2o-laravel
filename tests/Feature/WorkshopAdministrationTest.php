@@ -10,12 +10,14 @@ use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\JobCardTemplate;
 use App\Models\JobCardWorkCategory;
+use App\Models\Part;
 use App\Models\Sale;
 use App\Models\ScheduleEntry;
 use App\Models\ScheduleTimeLog;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesJobCardWorkflowSchema;
@@ -132,6 +134,35 @@ class WorkshopAdministrationTest extends TestCase
         $this->patch(route('app.job-cards.archive', $job), ['archived' => false])->assertSessionHasNoErrors();
         self::assertFalse($job->refresh()->archived);
         $this->assertDatabaseCount('schedule_time_logs', 1);
+    }
+
+    public function test_template_editor_loads_only_exact_items_in_batches_and_searches_the_catalogue(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $this->actingAs($this->user($dealer));
+        $cost = Cost::query()->create(['id' => 4001, 'dealer_id' => $dealer->id, 'name' => 'Exact labour', 'description' => 'Labour', 'category' => 'Service & Aftersales', 'default_amount' => 50, 'vat_rate' => 23]);
+        $part = Part::query()->create(['id' => 9001, 'dealer_id' => $dealer->id, 'code' => 'RARE-9001', 'name' => 'Exact part']);
+        $foreign = Part::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'code' => 'RARE-FOREIGN', 'name' => 'Foreign part']);
+        foreach (range(1, 8) as $index) {
+            JobCardTemplate::query()->create(['dealer_id' => $dealer->id, 'title' => 'Template '.$index, 'status' => 'active', 'faults' => '[]', 'lines' => json_encode([
+                ['item_type' => 'cost', 'item_id' => $cost->id, 'quantity' => 2, 'unit_price_net' => 87],
+                ['item_type' => 'part', 'item_id' => $part->id, 'quantity' => 1, 'unit_price_net' => 42],
+                ['item_type' => 'part', 'item_id' => $foreign->id],
+            ])]);
+        }
+        DB::enableQueryLog();
+        $this->get(route('app.job-card-templates.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->missing('items')->has('templates', 8)->has('templates.0.lines', 2)
+            ->where('templates.0.lines.0.item_id', $cost->id)->where('templates.0.lines.0.unit_price_net', '87')
+            ->where('templates.0.lines.1.item_id', $part->id)->where('templates.0.lines.1.item_code', 'RARE-9001')
+            ->where('templates.0.missing_items', 1)->where('item_matches_url', route('app.job-cards.item-matches')));
+        $costQueries = collect(DB::getQueryLog())->filter(fn ($query) => str_contains($query['query'], 'from "costs"'));
+        self::assertCount(1, $costQueries);
+        DB::disableQueryLog();
+        $this->getJson(route('app.job-cards.item-matches', ['type' => 'part', 'search' => 'RARE-']))->assertOk()
+            ->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $part->id);
+        $this->getJson(route('app.job-cards.item-matches', ['type' => 'cost', 'search' => 'Exact labour']))->assertOk()
+            ->assertJsonCount(1, 'items')->assertJsonPath('items.0.id', $cost->id);
     }
 
     public function test_templates_normalise_legacy_lines_and_can_be_created_edited_and_applied_without_stock_movements(): void

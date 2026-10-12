@@ -21,8 +21,8 @@ final class JobCardTemplateController extends Controller
     {
         $this->manage();
 
-        return Inertia::render('App/JobCardTemplates/Index', ['templates' => JobCardTemplate::query()->forCurrentDealer()->where('status', '!=', 'deleted')->orderBy('title')->get()->map(fn ($template) => JobCardTemplateData::forForm($template)),
-            'items' => collect([Cost::class => 'cost', Part::class => 'part'])->flatMap(fn ($type, $class) => $class::query()->forCurrentDealer()->where('status', 'active')->orderBy('id')->limit(2000)->get()->map(fn ($item) => ['id' => $item->id, 'type' => $type, 'label' => trim($item->code.' '.($item->name ?: $item->description))]))->values()]);
+        return Inertia::render('App/JobCardTemplates/Index', ['templates' => JobCardTemplateData::collection(JobCardTemplate::query()->forCurrentDealer()->where('status', '!=', 'deleted')->orderBy('title')->get()),
+            'item_matches_url' => route('app.job-cards.item-matches')]);
     }
 
     public function show(int $template)

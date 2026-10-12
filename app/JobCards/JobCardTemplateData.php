@@ -5,12 +5,45 @@ namespace App\JobCards;
 use App\Models\Cost;
 use App\Models\JobCardTemplate;
 use App\Models\Part;
+use Illuminate\Support\Collection;
 
 final class JobCardTemplateData
 {
-    public static function forForm(JobCardTemplate $template): array
+    public static function collection(Collection $templates): Collection
     {
-        $lines = is_array($template->lines) ? $template->lines : json_decode($template->lines ?: '[]', true);
+        $ids = ['cost' => [], 'part' => []];
+        foreach ($templates as $template) {
+            foreach (self::lines($template) as $line) {
+                $type = strtolower(trim($line['item_type'] ?? $line['lineType'] ?? 'cost'));
+                if (isset($ids[$type])) {
+                    $ids[$type][] = (int) ($line['item_id'] ?? $line['lineLink'] ?? 0);
+                }
+            }
+        }
+        $items = [];
+        foreach ([Cost::class => 'cost', Part::class => 'part'] as $class => $type) {
+            if ($ids[$type] === []) {
+                continue;
+            }
+            $query = $class::query()->whereIn('dealer_id', $templates->pluck('dealer_id')->unique())
+                ->where('status', 'active')->whereIn('id', array_unique($ids[$type]));
+            if ($type === 'part') {
+                $query->with('extra');
+            }
+            foreach ($query->get() as $item) {
+                $items[$item->dealer_id.':'.$type.':'.$item->id] = $item;
+            }
+        }
+
+        return $templates->map(fn ($template) => self::forForm($template, $items));
+    }
+
+    public static function forForm(JobCardTemplate $template, ?array $items = null): array
+    {
+        if ($items === null) {
+            return self::collection(collect([$template]))->first();
+        }
+        $lines = self::lines($template);
         $faults = is_array($template->faults) ? $template->faults : json_decode($template->faults ?: '[]', true);
         $normalised = [];
         foreach (is_array($lines) ? $lines : [] as $line) {
@@ -19,8 +52,7 @@ final class JobCardTemplateData
                 continue;
             }
             $id = $line['item_id'] ?? $line['lineLink'] ?? 0;
-            $class = $type === 'part' ? Part::class : Cost::class;
-            $item = $class::query()->forDealer($template->dealer_id)->where('status', 'active')->find($id);
+            $item = $items[$template->dealer_id.':'.$type.':'.$id] ?? null;
             if (! $item) {
                 continue;
             }
@@ -42,5 +74,12 @@ final class JobCardTemplateData
         return ['id' => $template->id, 'title' => $template->title, 'status' => $template->status, 'lines' => $normalised,
             'faults' => collect(is_array($faults) ? $faults : [])->map(fn ($fault) => is_string($fault) ? $fault : ($fault['description'] ?? $fault['fault'] ?? ''))->filter()->values()->all(),
             'missing_items' => count(is_array($lines) ? $lines : []) - count($normalised)];
+    }
+
+    private static function lines(JobCardTemplate $template): array
+    {
+        $lines = is_array($template->lines) ? $template->lines : json_decode($template->lines ?: '[]', true);
+
+        return is_array($lines) ? $lines : [];
     }
 }
