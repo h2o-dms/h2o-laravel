@@ -9,14 +9,17 @@ use App\JobCards\SaveJobCard;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
+use App\Models\Integration;
 use App\Models\JobCard;
 use App\Models\JobCardWorkCategory;
+use App\Models\Link;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -75,6 +78,76 @@ class JobCardWorkflowTest extends TestCase
         $this->assertSame(14, (int) $job->refresh()->job_card_work_category_id);
         $this->get(route('app.job-cards.show', $job))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('job_card.work_category', 'Internal Warranty'));
+    }
+
+    public function test_first_visit_customer_and_motorcheck_vehicle_can_be_saved_and_linked_without_stock(): void
+    {
+        $this->createWorkCategoriesForForm();
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service advisor', 'permissions' => 'service advisor']);
+        foreach (['intMCStatus' => 'active', 'intMCUsername' => 'test-user', 'intMCPassword' => 'test-password'] as $name => $value) {
+            Integration::query()->create(['dealer_id' => $dealer->id, 'name' => $name, 'value' => $value]);
+        }
+        Http::preventStrayRequests();
+        Http::fake(['*motorcheck*' => Http::response(['vehicle' => [
+            'make' => 'Toyota', 'model' => 'Corolla', 'version' => 'Luna', 'chassis_no' => 'VINFIRSTVISIT',
+            'engine_cc' => '1798', 'fuel' => 'Petrol', 'reg_date' => '2020-01-20', 'reg_date_ie' => '2020-01-20',
+        ]])]);
+        $this->actingAs($actor)->get(route('app.job-cards.create'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('motorcheck.enabled', true)->where('contact_store_url', route('app.contacts.store')));
+        $customer = $this->postJson(route('app.contacts.store'), [
+            'kind' => 'person', 'type' => 'customer', 'first_name' => 'New', 'last_name' => 'Customer',
+            'email' => 'firstvisit@example.ie', 'alt_email' => '', 'mobile' => '0871234567',
+            'address' => ['country' => 'Ireland'], 'gdpr' => ['post' => false, 'sms' => false, 'email' => false, 'phone' => false],
+        ])->assertCreated()->json('contact');
+        $lookup = $this->getJson(route('app.vehicles.motorcheck-lookup', ['registration' => '201-D-999']))
+            ->assertOk()->assertJsonPath('existing_vehicle', null)->json();
+        $vehicle = $lookup['vehicle'];
+        $payload = $this->payload([
+            'contact_id' => $customer['id'], 'vehicle_id' => null, 'registration' => $lookup['registration'],
+            'vehicle_make' => $vehicle['make_name'], 'vehicle_model' => $vehicle['model_name'],
+            'vehicle_trim' => $vehicle['trim'], 'vehicle_vin' => $vehicle['chassis'],
+            'vehicle_engine' => $vehicle['engine'], 'vehicle_fuel' => $vehicle['fuel'], 'date_first_reg' => $vehicle['first_reg'],
+            'link_vehicle_to_contact' => true, 'reassign_vehicle_contact' => false,
+        ]);
+        $this->post(route('app.job-cards.store'), $payload)->assertSessionHasNoErrors();
+        $job = JobCard::query()->sole();
+        $this->assertDatabaseHas('job_cards', ['id' => $job->id, 'contact_id' => $customer['id'], 'vehicle_id' => null,
+            'vehicle_engine' => '1798', 'vehicle_fuel' => 'Petrol']);
+        $this->assertSame('2020-01-20', $job->date_first_reg->toDateString());
+        $this->assertDatabaseHas('links', ['contact_id' => $customer['id'], 'registration' => '201D999', 'vehicle_id' => null, 'vin' => 'VINFIRSTVISIT', 'status' => 'active']);
+        $this->assertDatabaseCount('vehicles', 0);
+        $this->getJson(route('app.contacts.vehicles', $customer['id']))->assertOk()->assertJsonPath('0.registration', '201D999');
+        $this->put(route('app.job-cards.update', $job), $payload)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('links', 1);
+    }
+
+    public function test_vehicle_association_reassignment_is_explicit_and_invalid_saves_are_rolled_back(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        $previous = Contact::factory()->forDealer($dealer)->create(['status' => 'active']);
+        $customer = Contact::factory()->forDealer($dealer)->create(['status' => 'active']);
+        $otherDealer = Dealer::factory()->create();
+        $foreign = Contact::factory()->forDealer($otherDealer)->create(['status' => 'active']);
+        $stock = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => '26-D-100', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'stock']);
+        Vehicle::query()->create(['dealer_id' => $otherDealer->id, 'registration' => '26D100', 'make_name' => 'Foreign', 'model_name' => 'Vehicle', 'status' => 'stock']);
+        $oldLink = Link::query()->create(['dealer_id' => $dealer->id, 'contact_id' => $previous->id, 'registration' => '26-D-100', 'status' => 'active']);
+        $foreignLink = Link::query()->create(['dealer_id' => $otherDealer->id, 'contact_id' => $foreign->id, 'registration' => '26D100', 'status' => 'active']);
+        $payload = $this->payload(['contact_id' => $customer->id, 'link_vehicle_to_contact' => true]);
+        $this->actingAs($actor)->post(route('app.job-cards.store'), $payload)->assertSessionHasErrors('reassign_vehicle_contact');
+        $this->assertDatabaseCount('job_cards', 0);
+        $this->assertSame('active', $oldLink->refresh()->status);
+        $this->post(route('app.job-cards.store'), array_replace($payload, ['reassign_vehicle_contact' => true]))->assertSessionHasNoErrors();
+        $this->assertSame('archived', $oldLink->refresh()->status);
+        $this->assertSame('active', $foreignLink->refresh()->status);
+        $this->assertDatabaseHas('links', ['dealer_id' => $dealer->id, 'contact_id' => $customer->id, 'vehicle_id' => $stock->id, 'status' => 'active']);
+        $job = JobCard::query()->sole();
+        $this->put(route('app.job-cards.update', $job), array_replace($payload, ['lines' => [['item_type' => 'part', 'item_id' => 999999, 'quantity' => 1,
+            'description' => 'Invalid part', 'unit_price_net' => 1, 'discount_rate' => 0, 'vat_rate' => 23]]]))->assertSessionHasErrors('lines.0.item_id');
+        $this->assertDatabaseCount('links', 3);
+        $this->put(route('app.job-cards.update', $job), array_replace($payload, ['contact_id' => $foreign->id]))->assertNotFound();
+        $this->assertSame($customer->id, $job->refresh()->contact_id);
     }
 
     public function test_stock_vehicle_opens_a_prefilled_job_card_and_saves_the_vehicle_link(): void

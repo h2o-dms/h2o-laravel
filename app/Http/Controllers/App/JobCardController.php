@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\CustomFields\DealerCustomFieldManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\CloseJobCardRequest;
 use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
@@ -729,6 +730,9 @@ final class JobCardController extends Controller
                 ? route('app.job-cards.update', $jobCard)
                 : route('app.job-cards.store'),
             'contact_matches_url' => route('app.job-cards.contact-matches'),
+            'contact_store_url' => Gate::allows('create', Contact::class) ? route('app.contacts.store') : null,
+            'contact_custom_fields' => Gate::allows('create', Contact::class)
+                ? app(DealerCustomFieldManager::class)->definitions($dealerId, 'contacts') : [],
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
             'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),

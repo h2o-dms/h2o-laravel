@@ -19,6 +19,7 @@ use App\Models\ContactDeposit;
 use App\Models\Integration;
 use App\Models\XeroSync;
 use App\Tenancy\DealerContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -65,7 +66,7 @@ class ContactController extends Controller
         ]);
     }
 
-    public function store(StoreContactRequest $request, DealerContext $dealerContext): RedirectResponse
+    public function store(StoreContactRequest $request, DealerContext $dealerContext): RedirectResponse|JsonResponse
     {
         $contact = Contact::query()->create([
             ...$request->contactAttributes(),
@@ -75,6 +76,15 @@ class ContactController extends Controller
         ]);
 
         $warning = app(SyncXeroContact::class)->afterSave($contact, (int) $request->user()->id);
+
+        if ($request->expectsJson()) {
+            $data = ContactData::forIndex($contact);
+
+            return response()->json(['contact' => [
+                'id' => $data['id'], 'name' => $data['display_name'],
+                'email' => $data['email'], 'alt_email' => $data['alt_email'], 'phone' => $data['phone'],
+            ], 'warning' => $warning], 201);
+        }
 
         return redirect()
             ->route('app.contacts.show', $contact)

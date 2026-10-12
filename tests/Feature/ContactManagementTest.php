@@ -51,6 +51,23 @@ class ContactManagementTest extends TestCase
         $this->assertSame('yes', $contact->gdpr['email']);
     }
 
+    public function test_inline_creation_returns_a_selectable_customer_and_validation_errors_as_json(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'service advisor');
+        $this->actingAs($actor)->postJson(route('app.contacts.store'), $this->payload([
+            'dealer_id' => Dealer::factory()->create()->id,
+        ]))->assertCreated()->assertJsonPath('contact.name', 'Aoife Murphy')
+            ->assertJsonPath('contact.email', 'aoife@example.ie')->assertJsonPath('contact.phone', '087 555 0101');
+        $this->assertSame($dealer->id, Contact::query()->sole()->dealer_id);
+        $this->postJson(route('app.contacts.store'), $this->payload())->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->postJson(route('app.contacts.store'), $this->payload(['first_name' => '', 'email' => 'new@example.ie']))
+            ->assertUnprocessable()->assertJsonValidationErrors('first_name');
+        $this->assertDatabaseCount('contacts', 1);
+        $this->actingAs($this->dealerUser($dealer, 'technician'))->postJson(route('app.contacts.store'), $this->payload())
+            ->assertForbidden();
+    }
+
     public function test_company_contact_uses_company_name_and_optional_contact_person(): void
     {
         $dealer = Dealer::factory()->create();

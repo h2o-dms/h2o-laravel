@@ -89,6 +89,10 @@ final class SaveJobCard
             $jobCard->total = number_format(collect($linePayloads)->sum('total'), 2, '.', '');
             $jobCard->save();
 
+            if ($data['link_vehicle_to_contact'] ?? false) {
+                app(LinkJobCardVehicle::class)->handle($jobCard, $actor, (bool) ($data['reassign_vehicle_contact'] ?? false));
+            }
+
             $extraPayload = [
                 'technician_id' => (int) ($data['technician_id'] ?? 0),
                 'technician_name' => $this->technician($data['technician_id'] ?? null, $dealerId)?->name,

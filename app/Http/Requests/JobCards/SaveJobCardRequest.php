@@ -28,6 +28,8 @@ final class SaveJobCardRequest extends FormRequest
     {
         return [
             'contact_id' => ['nullable', 'integer', 'min:1'],
+            'link_vehicle_to_contact' => ['sometimes', 'boolean'],
+            'reassign_vehicle_contact' => ['sometimes', 'boolean'],
             'vehicle_id' => ['nullable', 'integer', 'min:1'],
             'registration' => ['required', 'string', 'max:255'],
             'vehicle_make' => ['nullable', 'string', 'max:255'],
