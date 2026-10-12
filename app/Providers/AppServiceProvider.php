@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Admin\RecordDealerCreator;
 use App\Auth\LegacyUserProvider;
 use App\Leads\InboundEmail\LeadMailboxClient;
 use App\Leads\InboundEmail\WebklexLeadMailboxClient;
@@ -88,6 +89,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach (array_keys(RecordDealerCreator::MODULES) as $model) {
+            $model::observe(RecordDealerCreator::class);
+        }
+
         $this->app->booted(fn () => $this->app->make(CentralMailSettings::class)->apply());
 
         Relation::enforceMorphMap([

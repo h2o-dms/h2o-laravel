@@ -26,7 +26,7 @@ class ResolveDealerContext
         $this->context->set($dealer);
 
         try {
-            return $next($request);
+            return app(RecordDealerRequestErrors::class)->handle($request, $next);
         } finally {
             $this->context->clear();
         }

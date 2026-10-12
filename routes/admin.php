@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DealerController;
+use App\Http\Controllers\Admin\DealerUserActivityController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\MailSettingController;
 use App\Http\Controllers\Admin\PlanController;
@@ -12,6 +13,7 @@ Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.
 
     Route::get('/dealers', [DealerController::class, 'index'])->name('dealers.index');
     Route::get('/dealers/create', [DealerController::class, 'create'])->name('dealers.create');
+    Route::get('/dealers/{dealer}/activity', DealerUserActivityController::class)->whereNumber('dealer')->name('dealers.activity');
     Route::post('/dealers', [DealerController::class, 'store'])->name('dealers.store');
     Route::get('/dealers/{dealer}/edit', [DealerController::class, 'edit'])->whereNumber('dealer')->name('dealers.edit');
     Route::put('/dealers/{dealer}', [DealerController::class, 'update'])->whereNumber('dealer')->name('dealers.update');
