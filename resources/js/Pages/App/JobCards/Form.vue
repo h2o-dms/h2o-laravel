@@ -63,7 +63,6 @@ const applyTemplate = async () => {
     if (template.missing_items) templateError.value = `${template.missing_items} unavailable items were omitted. Review the lines before saving.`;
 };
 const page = usePage<AppPageProps>();
-const firstPipeline = props.pipelines.find((item) => item.is_default)?.id || props.pipelines[0]?.id || null;
 const makeLine = (line?: Partial<Line>): Line => ({ key: crypto.randomUUID(), item_search: line?.description || '', item_type: line?.item_type || 'cost', item_id: line?.item_id || null, item_code: line?.item_code || '', description: line?.description || '', additional_description: line?.additional_description || line?.description || '', quantity: line?.quantity || '1.00', unit_price_net: line?.unit_price_net || '0.00', discount_rate: line?.discount_rate || '0.00', vat_type_id: line?.vat_type_id || null, vat_rate: line?.vat_rate || '23.00' });
 const makeAppointment = (entry?: Partial<Appointment>): Appointment => ({ key: crypto.randomUUID(), id: entry?.id || null, user_id: entry?.user_id || null, start: entry?.start || props.job_date, length: entry?.length || 60, details: entry?.details || '' });
 const emptyVehicleDetail = { mileage: '', odometer_type: 'km', tyre_size: '', lf: '', rf: '', lr: '', rr: '', spare: '', nut_location: '', fb: '', rb: '', oil_type: '', oil_amount: '', gear_oil: '', coolant_amount: '', ad_blue_amount: '' };
@@ -74,7 +73,7 @@ const form = useForm({
     vehicle_id: initialVehicle?.vehicle_id || null as number | null,
     registration: initialVehicle?.registration || '', vehicle_make: initialVehicle?.vehicle_make || '', vehicle_model: initialVehicle?.vehicle_model || '', vehicle_trim: initialVehicle?.vehicle_trim || '', vehicle_vin: initialVehicle?.vehicle_vin || '', vehicle_engine: initialVehicle?.vehicle_engine || '', vehicle_fuel: initialVehicle?.vehicle_fuel || '', date_first_reg: initialVehicle?.date_first_reg || '', previous_registration: initialVehicle?.previous_registration || '',
     date: props.job_card?.date || props.job_date, status: props.job_card?.status || 'active' as 'active' | 'awaiting approval', priority: props.job_card?.priority || 0,
-    job_card_pipeline_id: props.job_card?.job_card_pipeline_id || firstPipeline, job_card_work_category_id: props.job_card?.job_card_work_category_id || null as number | null, warranty_partner_id: props.job_card?.warranty_partner_id || null as number | null,
+    job_card_pipeline_id: props.job_card?.job_card_pipeline_id ?? null, job_card_work_category_id: props.job_card?.job_card_work_category_id || null as number | null, warranty_partner_id: props.job_card?.warranty_partner_id || null as number | null,
     technician_id: props.job_card?.technician_id || null as number | null,
     reference: props.job_card?.reference || '', claim_number: props.job_card?.claim_number || '', instructions: props.job_card?.instructions || '', job_description: props.job_card?.job_description || '', advisor_notes: props.job_card?.advisor_notes || '',
     odometer: initialVehicle?.odometer ?? null as number | null, odometer_type: initialVehicle?.odometer_type || 'km', next_service: props.job_card?.next_service || '', next_service_odometer: props.job_card?.next_service_odometer || null as number | null, next_service_odometer_type: props.job_card?.next_service_odometer_type || 'km',
