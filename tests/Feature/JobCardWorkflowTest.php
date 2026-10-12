@@ -40,7 +40,7 @@ class JobCardWorkflowTest extends TestCase
         $this->createWorkflowSchema();
     }
 
-    public function test_closed_pipeline_options_match_legacy_globals_and_are_required_saved_and_restored_on_edit(): void
+    public function test_closed_pipeline_options_match_legacy_globals_and_are_optional_while_open_saved_and_restored_on_edit(): void
     {
         $this->createWorkCategoriesForForm();
         $dealer = Dealer::factory()->create(['closed_pipeline_enabled' => true]);
@@ -64,20 +64,23 @@ class JobCardWorkflowTest extends TestCase
                     ['id' => 15, 'name' => 'Retail Work', 'mandatory' => 0],
                 ]));
 
-        foreach ([null, $foreign->id, $local->id, $inactive->id] as $invalidId) {
+        foreach ([$foreign->id, $local->id, $inactive->id] as $invalidId) {
             $this->post(route('app.job-cards.store'), $this->payload(['job_card_work_category_id' => $invalidId]))
                 ->assertSessionHasErrors('job_card_work_category_id');
         }
         $this->assertDatabaseCount('job_cards', 0);
-        $this->post(route('app.job-cards.store'), $this->payload(['job_card_work_category_id' => 15]))->assertSessionHasNoErrors();
+        $this->post(route('app.job-cards.store'), $this->payload())->assertSessionHasNoErrors();
         $job = JobCard::query()->sole();
-        $this->assertSame(15, (int) $job->job_card_work_category_id);
+        $this->assertNull($job->job_card_work_category_id);
+        $this->put(route('app.job-cards.update', $job), $this->payload())->assertSessionHasNoErrors();
+        $this->assertNull($job->refresh()->job_card_work_category_id);
+        $this->put(route('app.job-cards.update', $job), $this->payload(['job_card_work_category_id' => 15]))->assertSessionHasNoErrors();
         $this->get(route('app.job-cards.edit', $job))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('job_card.job_card_work_category_id', 15)->has('work_categories', 6));
         $this->put(route('app.job-cards.update', $job), $this->payload(['job_card_work_category_id' => 14]))->assertSessionHasNoErrors();
         $this->assertSame(14, (int) $job->refresh()->job_card_work_category_id);
         $this->get(route('app.job-cards.show', $job))->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('job_card.work_category', 'Internal Warranty'));
+            ->assertInertia(fn (Assert $page) => $page->where('job_card.work_category', 'Internal Warranty')->has('closing_work_categories', 6));
     }
 
     public function test_first_visit_customer_and_motorcheck_vehicle_can_be_saved_and_linked_without_stock(): void

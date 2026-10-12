@@ -17,6 +17,7 @@ final class CloseJobCardRequest extends FormRequest
         return [
             'document_date' => ['required', 'date_format:Y-m-d'],
             'closed_work_category_id' => ['nullable', 'integer', 'min:1'],
+            'job_card_work_category_id' => ['nullable', 'integer', 'min:1'],
         ];
     }
 }

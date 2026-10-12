@@ -60,6 +60,36 @@ class JobCardClosureTest extends TestCase
         self::assertSame('active', $jobCard->refresh()->status);
     }
 
+    public function test_closed_pipeline_is_optional_for_approval_and_required_and_selected_when_closing(): void
+    {
+        $dealer = Dealer::factory()->create(['closed_pipeline_enabled' => true]);
+        $advisor = $this->user($dealer, 'service advisor');
+        $manager = $this->user($dealer, 'service manager');
+        $jobCard = $this->jobCard($dealer, 'Internal Work');
+        $categoryId = $jobCard->job_card_work_category_id;
+        $jobCard->update(['job_card_work_category_id' => null]);
+        $foreign = JobCardWorkCategory::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'name' => 'Internal Work', 'status' => 'active']);
+        $inactive = JobCardWorkCategory::query()->create(['dealer_id' => 0, 'name' => 'Retail Work', 'status' => 'inactive']);
+        $this->actingAs($advisor)->patch(route('app.job-cards.submit-for-approval', $jobCard))->assertSessionHasNoErrors();
+        $this->assertSame('awaiting approval', $jobCard->refresh()->status);
+        $this->assertNull($jobCard->job_card_work_category_id);
+
+        foreach ([null, $foreign->id, $inactive->id] as $invalidId) {
+            $this->actingAs($manager)->post(route('app.job-cards.close', $jobCard), [
+                'document_date' => '2026-08-25', 'job_card_work_category_id' => $invalidId,
+            ])->assertSessionHasErrors('job_card_work_category_id');
+            $this->assertSame('awaiting approval', $jobCard->refresh()->status);
+            $this->assertNull($jobCard->job_card_work_category_id);
+        }
+        $this->assertDatabaseCount('financial_documents', 0);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+        $this->post(route('app.job-cards.close', $jobCard), [
+            'document_date' => '2026-08-25', 'job_card_work_category_id' => $categoryId,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('closed', $jobCard->refresh()->status);
+        $this->assertSame((int) $categoryId, (int) $jobCard->job_card_work_category_id);
+    }
+
     public function test_retail_closure_consumes_parts_once_and_creates_an_immutable_invoice(): void
     {
         $dealer = Dealer::factory()->create(['currency' => 'EUR']);

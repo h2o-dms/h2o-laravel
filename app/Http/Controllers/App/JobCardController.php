@@ -77,6 +77,9 @@ final class JobCardController extends Controller
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('view', $jobCard);
         $jobCard->load('jobCardDocuments.createdBy');
+        $closingWorkCategories = $jobCard->dealer->closed_pipeline_enabled
+            ? JobCardWorkCategory::query()->closedPipelines()
+            : JobCardWorkCategory::query()->availableToDealer((int) $jobCard->dealer_id)->where('status', 'active');
 
         return Inertia::render('App/JobCards/Show', [
             'job_card' => [
@@ -84,6 +87,7 @@ final class JobCardController extends Controller
                 'documents' => JobCardDocumentData::collection($jobCard),
             ],
             'activity' => JobCardActivityData::forShow($jobCard),
+            'closing_work_categories' => $closingWorkCategories->orderBy('name')->get(['id', 'name']),
             'closed_categories' => Dealer::query()->findOrFail($jobCard->dealer_id)->closed_pipeline_enabled ? JobCardWorkCategory::query()->where('dealer_id', $jobCard->dealer_id)->where('status', 'active')->where('job_status', 'closed')->orderBy('name')->get(['id', 'name', 'mandatory']) : [],
             'maintenance' => [
                 'archived' => (bool) $jobCard->archived, 'can_archive' => Gate::allows('archive', $jobCard),
@@ -180,7 +184,7 @@ final class JobCardController extends Controller
     ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard);
         Gate::authorize('approve', $jobCard);
-        $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'), $request->validated('closed_work_category_id'));
+        $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'), $request->validated('closed_work_category_id'), $request->validated('job_card_work_category_id'));
 
         return redirect()->route('app.job-cards.show', $jobCard)
             ->with('status', $jobCard->financial_document_id

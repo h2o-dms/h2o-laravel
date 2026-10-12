@@ -190,9 +190,6 @@ final class SaveJobCard
         }
 
         $closedPipelineEnabled = (bool) Dealer::query()->findOrFail($dealerId)->closed_pipeline_enabled;
-        if ($closedPipelineEnabled && empty($data['job_card_work_category_id'])) {
-            throw ValidationException::withMessages(['job_card_work_category_id' => 'Select a closed pipeline.']);
-        }
 
         $checks = [
             'job_card_pipeline_id' => JobCardPipeline::query()->forDealer($dealerId)->where('status', 'active'),

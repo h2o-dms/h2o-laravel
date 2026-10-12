@@ -22,12 +22,6 @@ final class JobCardLifecycle
                 ]);
             }
 
-            if (! $jobCard->job_card_work_category_id) {
-                throw ValidationException::withMessages([
-                    'job_card_work_category_id' => 'Select the work category before submitting this job card.',
-                ]);
-            }
-
             $now = now('UTC');
             $jobCard->update([
                 'status' => 'awaiting approval',
