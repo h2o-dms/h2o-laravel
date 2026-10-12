@@ -26,7 +26,17 @@ class JobCardWorkCategory extends LegacyModel
 
     public function scopeAvailableToDealer(Builder $query, int $dealerId): Builder
     {
-        return $query->where(fn ($scope) => $scope->where('dealer_id', $dealerId)->orWhere(fn ($global) => $global->whereNull('dealer_id')->whereIn('name', self::CANONICAL_NAMES)));
+        return $query->where(fn ($scope) => $scope->where('dealer_id', $dealerId)->orWhere(fn ($global) => $global
+            ->where(fn ($owner) => $owner->whereNull('dealer_id')->orWhere('dealer_id', 0))
+            ->whereIn('name', self::CANONICAL_NAMES)));
+    }
+
+    public function scopeClosedPipelines(Builder $query): Builder
+    {
+        // Legacy jobClosedPipeline uses active global catDealer=0 categories,
+        // independently of catJobStatus. Older rebuild data used NULL for globals.
+        return $query->where('status', 'active')->where(fn ($global) => $global->where('dealer_id', 0)
+            ->orWhere(fn ($legacy) => $legacy->whereNull('dealer_id')->whereIn('name', self::CANONICAL_NAMES)));
     }
 
     public function billingCategory(): string

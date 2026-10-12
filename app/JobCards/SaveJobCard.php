@@ -185,9 +185,16 @@ final class SaveJobCard
             throw ValidationException::withMessages(['status' => 'Closed job cards are immutable. Corrections will use a credit note.']);
         }
 
+        $closedPipelineEnabled = (bool) Dealer::query()->findOrFail($dealerId)->closed_pipeline_enabled;
+        if ($closedPipelineEnabled && empty($data['job_card_work_category_id'])) {
+            throw ValidationException::withMessages(['job_card_work_category_id' => 'Select a closed pipeline.']);
+        }
+
         $checks = [
             'job_card_pipeline_id' => JobCardPipeline::query()->forDealer($dealerId)->where('status', 'active'),
-            'job_card_work_category_id' => JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active')),
+            'job_card_work_category_id' => $closedPipelineEnabled
+                ? JobCardWorkCategory::query()->closedPipelines()
+                : JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active')),
             'warranty_partner_id' => PaymentPartner::query()->forDealer($dealerId)->warrantyProviders(),
         ];
 

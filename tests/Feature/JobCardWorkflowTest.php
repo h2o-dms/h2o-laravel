@@ -10,6 +10,7 @@ use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
+use App\Models\JobCardWorkCategory;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
@@ -34,6 +35,46 @@ class JobCardWorkflowTest extends TestCase
         parent::setUp();
         $this->createTenantTestSchema();
         $this->createWorkflowSchema();
+    }
+
+    public function test_closed_pipeline_options_match_legacy_globals_and_are_required_saved_and_restored_on_edit(): void
+    {
+        $this->createWorkCategoriesForForm();
+        $dealer = Dealer::factory()->create(['closed_pipeline_enabled' => true]);
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        foreach ([11 => 'Internal Work', 12 => 'Manufacturer Warranty', 13 => '3rd Party Warranty', 14 => 'Internal Warranty', 15 => 'Retail Work', 16 => 'Other'] as $id => $name) {
+            JobCardWorkCategory::query()->create(['id' => $id, 'dealer_id' => 0, 'name' => $name, 'status' => 'active', 'job_status' => $id === 14 ? 'closed' : 'active']);
+        }
+        $foreign = JobCardWorkCategory::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'name' => 'Foreign option', 'status' => 'active']);
+        $local = JobCardWorkCategory::query()->create(['dealer_id' => $dealer->id, 'name' => 'Dealer workflow category', 'status' => 'active']);
+        $inactive = JobCardWorkCategory::query()->create(['dealer_id' => 0, 'name' => 'Inactive option', 'status' => 'inactive']);
+
+        $this->actingAs($actor)->get(route('app.job-cards.create'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('App/JobCards/Form')
+                ->where('closed_pipeline_enabled', true)
+                ->where('work_categories', [
+                    ['id' => 13, 'name' => '3rd Party Warranty', 'mandatory' => 0],
+                    ['id' => 14, 'name' => 'Internal Warranty', 'mandatory' => 0],
+                    ['id' => 11, 'name' => 'Internal Work', 'mandatory' => 0],
+                    ['id' => 12, 'name' => 'Manufacturer Warranty', 'mandatory' => 0],
+                    ['id' => 16, 'name' => 'Other', 'mandatory' => 0],
+                    ['id' => 15, 'name' => 'Retail Work', 'mandatory' => 0],
+                ]));
+
+        foreach ([null, $foreign->id, $local->id, $inactive->id] as $invalidId) {
+            $this->post(route('app.job-cards.store'), $this->payload(['job_card_work_category_id' => $invalidId]))
+                ->assertSessionHasErrors('job_card_work_category_id');
+        }
+        $this->assertDatabaseCount('job_cards', 0);
+        $this->post(route('app.job-cards.store'), $this->payload(['job_card_work_category_id' => 15]))->assertSessionHasNoErrors();
+        $job = JobCard::query()->sole();
+        $this->assertSame(15, (int) $job->job_card_work_category_id);
+        $this->get(route('app.job-cards.edit', $job))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_card.job_card_work_category_id', 15)->has('work_categories', 6));
+        $this->put(route('app.job-cards.update', $job), $this->payload(['job_card_work_category_id' => 14]))->assertSessionHasNoErrors();
+        $this->assertSame(14, (int) $job->refresh()->job_card_work_category_id);
+        $this->get(route('app.job-cards.show', $job))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_card.work_category', 'Internal Warranty'));
     }
 
     public function test_stock_vehicle_opens_a_prefilled_job_card_and_saves_the_vehicle_link(): void

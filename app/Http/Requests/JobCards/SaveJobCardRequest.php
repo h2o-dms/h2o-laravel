@@ -3,6 +3,7 @@
 namespace App\Http\Requests\JobCards;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class SaveJobCardRequest extends FormRequest
 {
@@ -41,7 +42,7 @@ final class SaveJobCardRequest extends FormRequest
             'status' => ['required', 'in:active'],
             'priority' => ['required', 'integer', 'between:0,2'],
             'job_card_pipeline_id' => ['nullable', 'integer', 'min:1'],
-            'job_card_work_category_id' => ['nullable', 'integer', 'min:1'],
+            'job_card_work_category_id' => [Rule::requiredIf((bool) $this->user()?->dealer?->closed_pipeline_enabled), 'nullable', 'integer', 'min:1'],
             'warranty_partner_id' => ['nullable', 'integer', 'min:1'],
             'reference' => ['nullable', 'string', 'max:255'],
             'claim_number' => ['nullable', 'string', 'max:255'],
@@ -90,5 +91,10 @@ final class SaveJobCardRequest extends FormRequest
             'vehicle_detail.coolant_amount' => ['nullable', 'string', 'max:100'],
             'vehicle_detail.ad_blue_amount' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    public function attributes(): array
+    {
+        return ['job_card_work_category_id' => 'closed pipeline'];
     }
 }

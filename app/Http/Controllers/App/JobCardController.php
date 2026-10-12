@@ -701,6 +701,11 @@ final class JobCardController extends Controller
     private function formResponse(?JobCard $jobCard, int $dealerId, ?Vehicle $vehicle = null): Response
     {
         $integrationSettings = app(DealerIntegrationSettings::class);
+        $closedPipelineEnabled = (bool) Dealer::query()->findOrFail($dealerId)->closed_pipeline_enabled;
+        $workCategories = $closedPipelineEnabled
+            ? JobCardWorkCategory::query()->closedPipelines()
+            : JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')
+                ->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active'));
 
         return Inertia::render('App/JobCards/Form', [
             'mode' => $jobCard ? 'edit' : 'create',
@@ -738,8 +743,8 @@ final class JobCardController extends Controller
             'pipelines' => JobCardPipeline::query()->forDealer($dealerId)
                 ->where('status', 'active')->orderByDesc('is_default')->orderBy('name')
                 ->get(['id', 'name', 'is_default']),
-            'work_categories' => JobCardWorkCategory::query()->availableToDealer($dealerId)->where(fn ($query) => $query->whereNull('job_status')->orWhere('job_status', 'active'))->where('status', 'active')
-                ->orderBy('name')->get(['id', 'name', 'mandatory']),
+            'closed_pipeline_enabled' => $closedPipelineEnabled,
+            'work_categories' => $workCategories->orderBy('name')->get(['id', 'name', 'mandatory']),
             'warranty_partners' => PaymentPartner::query()->forDealer($dealerId)
                 ->warrantyProviders()->orderBy('name')->get(['id', 'name']),
             'technicians' => User::query()->forDealer($dealerId)->where('status', 'active')
