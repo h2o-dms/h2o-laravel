@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Branding\NavigationIcons;
 use App\DealerInfo\DealerAssetStorage;
 use App\DealerInfo\DealerWorkshopManager;
 use App\Http\Controllers\Controller;
@@ -27,6 +28,8 @@ final class DealerInfoController extends Controller
             'dealer_info' => $this->data($dealer, $assets),
             'action' => route('app.dealer-info.update'),
             'asset_actions' => [
+                'icon_store_url' => route('app.dealer-info.icon.store'),
+                'icon_delete_url' => route('app.dealer-info.icon.destroy'),
                 'logo_store_url' => route('app.dealer-info.logo.store'),
                 'logo_delete_url' => route('app.dealer-info.logo.destroy'),
                 'invoice_details_store_url' => route('app.dealer-info.invoice-details.store'),
@@ -100,6 +103,7 @@ final class DealerInfoController extends Controller
         $invoiceDetails = $assets->invoiceDetails($dealer);
 
         return [
+            'icon_url' => app(NavigationIcons::class)->url($dealer),
             'name' => $dealer->name,
             'email' => $dealer->email,
             'contact_number' => $dealer->contact_number,

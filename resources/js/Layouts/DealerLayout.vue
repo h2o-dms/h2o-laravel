@@ -18,6 +18,7 @@ interface NavigationItem {
 const page = usePage<AppPageProps>();
 const auth = computed(() => page.props.auth);
 const dealer = computed(() => page.props.dealer);
+const failedDealerIcon = ref<string | null>(null);
 const mobileNavigationOpen = ref(false);
 const passwordCopied = ref(false);
 const isTechnician = computed(() => auth.value.user?.operational_role === 'technician');
@@ -339,8 +340,9 @@ const copyTemporaryPassword = async (): Promise<void> => {
 
             <div class="border-b border-white/10 px-5 py-4">
                 <div class="flex items-center gap-3">
-                    <div class="grid size-9 place-items-center rounded-md bg-white/10 text-h2o-100">
-                        <Building2 :size="18" />
+                    <div class="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md bg-white/10 text-h2o-100">
+                        <img v-if="dealer?.icon_url && failedDealerIcon !== dealer.icon_url" :src="dealer.icon_url" :alt="`${dealer.name} icon`" class="size-full object-contain" @error="failedDealerIcon = dealer.icon_url">
+                        <Building2 v-else :size="18" />
                     </div>
                     <div class="min-w-0">
                         <div class="text-[11px] font-semibold uppercase text-h2o-200">Current dealer</div>

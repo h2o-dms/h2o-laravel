@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Branding\NavigationIcons;
 use App\DealerInfo\DealerAssetStorage;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Branding\UploadNavigationIconRequest;
 use App\Http\Requests\DealerInfo\UploadDealerLogoRequest;
 use App\Http\Requests\DealerInfo\UploadInvoiceDetailsRequest;
 use App\Models\Dealer;
@@ -17,6 +19,29 @@ use Throwable;
 
 final class DealerInfoAssetController extends Controller
 {
+    public function icon(DealerContext $dealerContext, NavigationIcons $icons): StreamedResponse
+    {
+        return $icons->response($this->dealer($dealerContext));
+    }
+
+    public function storeIcon(UploadNavigationIconRequest $request, DealerContext $dealerContext, NavigationIcons $icons): RedirectResponse
+    {
+        $dealer = $this->dealer($dealerContext);
+        Gate::authorize('update', $dealer);
+        $icons->replace($request->file('file'), $dealer);
+
+        return back()->with('status', 'Dealer navigation icon updated successfully.');
+    }
+
+    public function destroyIcon(DealerContext $dealerContext, NavigationIcons $icons): RedirectResponse
+    {
+        $dealer = $this->dealer($dealerContext);
+        Gate::authorize('update', $dealer);
+        $icons->replace(null, $dealer);
+
+        return back()->with('status', 'Dealer navigation icon removed successfully.');
+    }
+
     public function logo(DealerContext $dealerContext, DealerAssetStorage $assets): StreamedResponse
     {
         $dealer = $this->dealer($dealerContext);

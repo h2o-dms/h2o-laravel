@@ -18,6 +18,7 @@ export interface AuthProps {
         admin_view_dealers: boolean;
         admin_manage_plans: boolean;
         admin_manage_mail: boolean;
+        admin_manage_branding: boolean;
         admin_manage_catalogue: boolean;
         admin_manage_dealer_imports: boolean;
         admin_manage_dealers: boolean;
@@ -75,9 +76,11 @@ export interface DealerProps {
     id: number;
     name: string;
     currency: string | null;
+    icon_url: string | null;
 }
 
 export interface AppPageProps extends PageProps {
+    branding: { system_icon_url: string | null };
     auth: AuthProps;
     dealer: DealerProps | null;
     impersonation: {

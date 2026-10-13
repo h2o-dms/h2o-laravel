@@ -617,6 +617,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::patch('/manage/email-templates/{emailTemplate}/restore', [EmailTemplateController::class, 'restore'])->whereNumber('emailTemplate')->name('email-templates.restore');
 
     Route::get('/manage/dealer-info', [DealerInfoController::class, 'edit'])->name('dealer-info.edit');
+    Route::get('/manage/dealer-info/icon', [DealerInfoAssetController::class, 'icon'])->name('dealer-info.icon');
+    Route::post('/manage/dealer-info/icon', [DealerInfoAssetController::class, 'storeIcon'])->name('dealer-info.icon.store');
+    Route::delete('/manage/dealer-info/icon', [DealerInfoAssetController::class, 'destroyIcon'])->name('dealer-info.icon.destroy');
     Route::put('/manage/dealer-info', [DealerInfoController::class, 'update'])->name('dealer-info.update');
     Route::get('/manage/dealer-info/logo', [DealerInfoAssetController::class, 'logo'])->name('dealer-info.logo');
     Route::post('/manage/dealer-info/logo', [DealerInfoAssetController::class, 'storeLogo'])->name('dealer-info.logo.store');

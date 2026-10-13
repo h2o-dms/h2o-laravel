@@ -10,6 +10,7 @@ final class RestrictTechnicianWorkspace
 {
     private const ALLOWED_ROUTES = [
         'app.global-search',
+        'app.dealer-info.icon',
         'app.technician.job-cards.*',
         'app.job-cards.documents.*',
         'app.profile.*',

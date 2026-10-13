@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DealerController;
 use App\Http\Controllers\Admin\DealerUserActivityController;
@@ -10,6 +11,9 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/branding', [BrandingController::class, 'edit'])->name('branding.edit');
+    Route::post('/branding/icon', [BrandingController::class, 'store'])->name('branding.store');
+    Route::delete('/branding/icon', [BrandingController::class, 'destroy'])->name('branding.destroy');
 
     Route::get('/dealers', [DealerController::class, 'index'])->name('dealers.index');
     Route::get('/dealers/create', [DealerController::class, 'create'])->name('dealers.create');

@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { Building2, FileText, Image, Plus, Save, Trash2, Upload } from '@lucide/vue';
 import { ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
+import IconUploadCard from '../../../Components/IconUploadCard.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import WorkshopDetails from './Partials/WorkshopDetails.vue';
 
@@ -32,6 +33,7 @@ interface AssetInfo {
 }
 
 interface DealerInfo {
+    icon_url: string | null;
     name: string;
     email: string;
     contact_number: string;
@@ -56,6 +58,8 @@ interface DealerInfo {
 }
 
 interface AssetActions {
+    icon_store_url: string;
+    icon_delete_url: string;
     logo_store_url: string;
     logo_delete_url: string;
     invoice_details_store_url: string;
@@ -165,6 +169,8 @@ const deleteAsset = (): void => {
             <div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div>
             <h1 class="text-2xl font-bold text-slate-950">Dealer Info</h1>
         </div>
+
+        <IconUploadCard class="mt-6" title="Dealer navigation icon" description="Appears beside Current dealer in the workspace navigation." :icon-url="dealer_info.icon_url" :store-url="asset_actions.icon_store_url" :delete-url="asset_actions.icon_delete_url" :display-size="36" />
 
         <form class="mt-6 space-y-5" @submit.prevent="submit">
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Branding\NavigationIcons;
 use App\Models\Automation;
 use App\Models\Category;
 use App\Models\Contact;
@@ -79,6 +80,7 @@ class HandleInertiaRequests extends Middleware
 
         return [
             ...parent::share($request),
+            'branding' => ['system_icon_url' => fn () => app(NavigationIcons::class)->url()],
             'auth' => [
                 'area' => $area,
                 'user' => $user ? [
@@ -96,6 +98,7 @@ class HandleInertiaRequests extends Middleware
                         : [],
                 ] : null,
                 'can' => [
+                    'admin_manage_branding' => $area === 'admin' && $user && $user->hasAdminPermission('branding.manage'),
                     'admin_view_dealers' => $area === 'admin'
                         && $user
                         && $user->hasAdminPermission('dealers.view'),
@@ -252,6 +255,7 @@ class HandleInertiaRequests extends Middleware
                 'id' => $dealer->getKey(),
                 'name' => $dealer->name,
                 'currency' => $dealer->currency,
+                'icon_url' => fn () => app(NavigationIcons::class)->url($dealer),
             ] : null,
             'communications' => $communicationSummary,
             'impersonation' => $area === 'app' && $request->session()->has('impersonator_admin_id') ? [

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CircleCheck, CreditCard, LayoutDashboard, LogOut, Mail, Menu, ShieldCheck, TriangleAlert, X } from '@lucide/vue';
+import { Building2, CircleCheck, CreditCard, Image, LayoutDashboard, LogOut, Mail, Menu, ShieldCheck, TriangleAlert, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -22,6 +22,7 @@ const navigation = computed<NavigationItem[]>(() => [
     { label: 'Catalogue', href: '/admin/catalogue', icon: Building2, visible: auth.value.can.admin_manage_catalogue },
     { label: 'Dealer imports', href: '/admin/dealer-imports', icon: Building2, visible: auth.value.can.admin_manage_dealer_imports },
     { label: 'Email', href: '/admin/email-settings', icon: Mail, visible: auth.value.can.admin_manage_mail },
+    { label: 'Branding', href: '/admin/branding', icon: Image, visible: auth.value.can.admin_manage_branding },
 ]);
 const isActive = (href: string): boolean => href === '/admin'
     ? page.url === '/admin' || page.url.startsWith('/admin?')

@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\NavigationIconController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/branding/icon', NavigationIconController::class)->name('branding.icon');
 
 Route::get('/', function () {
     if (Auth::guard('web')->check()) {
