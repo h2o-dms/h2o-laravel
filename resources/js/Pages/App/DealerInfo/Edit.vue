@@ -170,7 +170,7 @@ const deleteAsset = (): void => {
             <h1 class="text-2xl font-bold text-slate-950">Dealer Info</h1>
         </div>
 
-        <IconUploadCard class="mt-6" title="Dealer navigation icon" description="Appears beside Current dealer in the workspace navigation." :icon-url="dealer_info.icon_url" :store-url="asset_actions.icon_store_url" :delete-url="asset_actions.icon_delete_url" :display-size="36" />
+        <IconUploadCard class="mt-6" title="Dealer icon" description="" :icon-url="dealer_info.icon_url" :store-url="asset_actions.icon_store_url" :delete-url="asset_actions.icon_delete_url" :display-size="36" />
 
         <form class="mt-6 space-y-5" @submit.prevent="submit">
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">

@@ -36,7 +36,6 @@ const remove = (): void => {
             </div>
             <div class="min-w-0 flex-1">
                 <h2 class="font-bold text-slate-900">{{ title }}</h2>
-                <p class="mt-1 text-sm text-slate-600">{{ description }}</p>
                 <p class="mt-3 text-sm font-semibold text-slate-800">Recommended: 256 × 256 px, square PNG with a transparent background.</p>
                 <p class="mt-1 text-xs leading-5 text-slate-500">PNG, JPG or WebP · Maximum 2 MB · Dimensions from 64 × 64 to 2048 × 2048 px. Displayed at {{ displaySize }} × {{ displaySize }} px with the full image visible.</p>
                 <div class="mt-4 flex flex-wrap gap-2">
