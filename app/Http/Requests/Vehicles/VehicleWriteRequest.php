@@ -191,7 +191,6 @@ abstract class VehicleWriteRequest extends FormRequest
         return $this->safe()->only([
             'registration',
             'chassis',
-            'model_id',
             'make_name',
             'model_name',
             'trim',
@@ -200,11 +199,13 @@ abstract class VehicleWriteRequest extends FormRequest
             'supplier_id',
             'supplier_name',
             'vat_type_id',
-            'category_id',
             'salesperson_id',
             'purchase_price',
             'sticker_price',
         ]) + [
+            // These legacy columns use zero for an unassigned optional reference.
+            'model_id' => $this->integer('model_id'),
+            'category_id' => $this->integer('category_id'),
             'type_id' => $this->integer('vehicle_type_id'),
             'ready_for_sale' => $this->boolean('ready_for_sale') ? 'yes' : 'no',
         ];
@@ -235,20 +236,20 @@ abstract class VehicleWriteRequest extends FormRequest
             'transmission',
         ]);
 
-        return $attributes + [
+        return array_replace($attributes, [
             'key_location' => $this->integer('key_location'),
             'key_position' => $this->integer('key_position'),
             'odometer' => $this->integer('odometer'),
             'advertise' => $this->boolean('advertise') ? 'yes' : 'no',
             'imported' => $this->boolean('imported') ? 'yes' : 'no',
-            'import_data' => $this->input('import_data', []),
+            'import_data' => $this->input('import_data') ?? [],
             'custom' => app(DealerCustomFieldManager::class)->mergeValues(
                 (int) $this->user()->dealer_id,
                 'current stock',
                 $this->existingCustomValues(),
                 $this->input('custom_fields', []),
             ),
-        ];
+        ]);
     }
 
     /** @return array<string, mixed> */

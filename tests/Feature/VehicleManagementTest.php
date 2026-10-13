@@ -137,6 +137,34 @@ class VehicleManagementTest extends TestCase
             ->assertSessionHasErrors(['registration', 'chassis']);
     }
 
+    public function test_vehicle_can_be_created_and_updated_with_optional_fields_left_empty(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $supplier = Contact::factory()->forDealer($dealer)->create(['type' => 'supplier', 'status' => 'active']);
+        $options = $this->vehicleOptions($dealer);
+        $payload = $this->payload($supplier, $options, [
+            'category_id' => null, 'model_id' => null, 'salesperson_id' => null,
+            'reg_book' => null, 'sticker_price' => null, 'odometer' => null,
+            'key_location' => null, 'key_position' => null, 'import_data' => null,
+        ]);
+
+        $this->actingAs($user)->post(route('app.vehicles.store'), $payload)->assertSessionHasNoErrors();
+        $vehicle = Vehicle::query()->sole();
+        $this->assertDatabaseHas('vehicles', ['id' => $vehicle->id, 'model_id' => 0, 'category_id' => 0,
+            'salesperson_id' => null, 'reg_book' => '', 'sticker_price' => 0]);
+        $this->assertDatabaseHas('vehicle_extras', ['id' => $vehicle->id, 'odometer' => 0, 'key_location' => 0, 'key_position' => 0]);
+        $this->assertSame([], $vehicle->extra->import_data);
+        $this->get(route('app.vehicles.edit', $vehicle))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('vehicle.model_id', null)->where('vehicle.category_id', null));
+
+        $this->put(route('app.vehicles.update', $vehicle), $this->payload($supplier, $options))->assertSessionHasNoErrors();
+        $this->assertSame($options['categoryId'], $vehicle->fresh()->category_id);
+        $this->put(route('app.vehicles.update', $vehicle), $payload)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('vehicles', ['id' => $vehicle->id, 'category_id' => 0, 'model_id' => 0]);
+        $this->assertDatabaseHas('vehicle_extras', ['id' => $vehicle->id, 'key_location' => 0, 'key_position' => 0]);
+    }
+
     public function test_vehicle_relationship_options_cannot_cross_dealer_boundaries(): void
     {
         $dealer = Dealer::factory()->create();
