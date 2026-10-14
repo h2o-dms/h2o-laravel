@@ -1114,6 +1114,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_create_legacy_schema_tables.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_foreign_key_columns.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_email_send_dates.php');
+        $paths[] = $this->requiredMigrationPath('*_normalize_correspondence_email_columns.php');
         $paths[] = $this->requiredMigrationPath('*_add_lead_documents_and_quote_configuration.php');
         $paths[] = $this->requiredMigrationPath('*_add_include_in_tax_report_to_vat_types_table.php');
         $paths[] = $this->requiredMigrationPath('*_create_target_tables.php');

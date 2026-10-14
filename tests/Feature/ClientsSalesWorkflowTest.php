@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contacts\ContactData;
 use App\Contacts\SaleDepositData;
 use App\Documents\InvoiceData;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -16,6 +17,8 @@ use App\Models\OutboundEmail;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
+use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -208,6 +211,27 @@ class ClientsSalesWorkflowTest extends TestCase
         $this->post(route('app.correspondence.send', ['contact', $other->id]), $payload)->assertNotFound();
         Mail::assertSent(CustomerCorrespondenceMail::class, 1);
         self::assertSame('sent', OutboundEmail::query()->sole()->status);
+        self::assertSame(ContactData::forIndex($contact)['display_name'], OutboundEmail::query()->sole()->to_name);
+    }
+
+    public function test_unconfirmed_email_delivery_is_recorded_and_the_same_request_cannot_send_again(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $contact = Contact::factory()->forDealer($dealer)->create();
+        $this->actingAs($this->user($dealer));
+        $payload = ['to' => 'customer@example.test', 'reply_to' => 'dealer@example.test', 'cc' => '', 'subject' => 'Booking', 'content' => 'Your booking.', 'request_uuid' => (string) Str::uuid()];
+        $attempts = 0;
+        Event::listen(MessageSending::class, function () use (&$attempts): void {
+            $attempts++;
+            self::assertSame('sending', OutboundEmail::query()->sole()->status);
+            throw new \RuntimeException('Simulated mail transport failure.');
+        });
+        $url = route('app.correspondence.send', ['contact', $contact->id]);
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasErrors('content');
+        self::assertSame('unconfirmed', OutboundEmail::query()->sole()->status);
+        $this->post($url, $payload)->assertRedirect()->assertSessionHasErrors('request_uuid');
+        self::assertSame(1, $attempts);
+        self::assertSame(1, OutboundEmail::query()->count());
     }
 
     public function test_pdf_batch_is_real_pdf_and_rejects_foreign_or_unissued_documents_atomically(): void

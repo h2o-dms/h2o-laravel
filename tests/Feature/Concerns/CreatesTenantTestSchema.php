@@ -1400,6 +1400,27 @@ trait CreatesTenantTestSchema
             $table->timestamps();
         });
 
+        Schema::create('emails', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->unsignedBigInteger('person')->nullable();
+            $table->enum('person_type', ['contact', 'lead', 'user'])->nullable();
+            $table->string('to');
+            $table->string('to_name');
+            $table->string('reply_to')->nullable();
+            $table->string('c_c')->nullable();
+            $table->string('subject');
+            $table->text('content');
+            $table->enum('status', ['unsent', 'sent', 'error', 'deleted'])->default('unsent');
+            $table->dateTime('send_at')->nullable()->useCurrent();
+            $table->dateTime('sent_at')->nullable();
+            $table->dateTime('created_at')->useCurrent();
+            $table->string('unique')->unique();
+            $table->string('attachment')->nullable();
+            $table->index(['status', 'send_at']);
+            $table->index(['person_type', 'person']);
+        });
         (require database_path('migrations/2026_10_06_100000_add_client_workshop_features.php'))->up();
+        (require database_path('migrations/2026_10_14_130000_normalize_correspondence_email_columns.php'))->up();
     }
 }

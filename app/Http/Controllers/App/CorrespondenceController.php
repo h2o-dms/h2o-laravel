@@ -50,7 +50,7 @@ final class CorrespondenceController extends Controller
 
     public function send(Request $request, string $type, int $id, InvoiceData $invoices, CommercialInvoicePdf $pdf, DealerMailSender $senders)
     {
-        [$record, $invoice, , , $canSend] = $this->resolve($type, $id, $invoices);
+        [$record, $invoice, $name, , $canSend] = $this->resolve($type, $id, $invoices);
         abort_unless($canSend, 403);
         $data = $request->validate([
             'to' => ['required', 'email', 'max:255', 'not_regex:/[\r\n]/'], 'reply_to' => ['required', 'email', 'max:255', 'not_regex:/[\r\n]/'],
@@ -59,7 +59,7 @@ final class CorrespondenceController extends Controller
         ]);
         $cc = array_values(array_unique(array_filter(array_map('trim', explode(',', $data['cc'] ?? '')))));
         validator(['cc' => $cc], ['cc' => ['array', 'max:10'], 'cc.*' => ['email', 'max:255']])->validate();
-        $attributes = ['person' => $id, 'person_type' => $type, 'to' => $data['to'], 'reply_to' => $data['reply_to'], 'c_c' => $cc, 'subject' => $data['subject'], 'content' => $data['content']];
+        $attributes = ['person' => $id, 'person_type' => $type, 'to' => $data['to'], 'to_name' => mb_substr((string) $name, 0, 255), 'reply_to' => $data['reply_to'], 'c_c' => $cc, 'subject' => $data['subject'], 'content' => $data['content']];
         [$mail, $created] = DB::transaction(function () use ($request, $record, $invoice, $data, $attributes): array {
             Dealer::query()->whereKey($record->dealer_id)->lockForUpdate()->firstOrFail();
             $existing = OutboundEmail::query()->forDealer($record->dealer_id)->where('request_uuid', $data['request_uuid'])->first();
