@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import InvoiceActions from "../../../Components/InvoiceActions.vue";
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import { ArrowLeft, BadgePoundSterling, Link2, ReceiptText, Undo2, UserRound } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -21,7 +23,10 @@ interface SaleDetail {
     credited_sale: { id: number; document: string; url: string } | null; lines: SaleLine[];
     legacy_document_number: string | null; legacy_xero_reference: string | null;
 }
-const props = defineProps<{ sale: SaleDetail; actions: { credit_note_url: string | null } }>();
+const props = defineProps<{ sale: SaleDetail; actions: { credit_note_url: string | null; approve_url: string | null } }>();
+const approval = useForm({ confirmed: true });
+const confirmApproval = ref(false);
+const approve = (): void => { if (props.actions.approve_url) approval.post(props.actions.approve_url, { preserveScroll: true, onSuccess: () => { confirmApproval.value = false; }, onError: () => { confirmApproval.value = false; } }); };
 const page = usePage<AppPageProps>();
 const money = (value: string | null): string => new Intl.NumberFormat('en-IE', {
     style: 'currency', currency: page.props.dealer?.currency || 'EUR',
@@ -56,6 +61,8 @@ const address = Object.values(props.sale.customer_address).filter(Boolean).join(
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-2 border-b border-slate-200 px-5 py-4"><BadgePoundSterling :size="18" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Document details</h2></div><dl class="space-y-3 p-5 text-sm"><div><dt class="text-xs font-bold uppercase text-slate-500">Reference</dt><dd class="mt-1 text-slate-700">{{ sale.reference || '-' }}</dd></div><div><dt class="text-xs font-bold uppercase text-slate-500">Xero</dt><dd class="mt-1 text-slate-700">{{ sale.xero_id ? 'Synced' : 'Not synced' }}</dd></div><div v-if="sale.credited_sale"><dt class="text-xs font-bold uppercase text-slate-500">Credits invoice</dt><dd class="mt-1"><Link :href="sale.credited_sale.url" class="inline-flex items-center gap-1 font-semibold text-h2o-800 hover:text-h2o-950"><Link2 :size="15" /> {{ sale.credited_sale.document }}</Link></dd></div><div v-if="sale.legacy_document_number"><dt class="text-xs font-bold uppercase text-slate-500">Legacy document</dt><dd class="mt-1 text-slate-700">{{ sale.legacy_document_number }}</dd></div></dl></section>
             </aside>
         </div>
+    <section v-if="actions.approve_url" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4"><p class="text-sm text-amber-950">Approve this quote to issue its invoice and deduct the parts from stock. The quote date and agreed prices are retained.</p><button type="button" class="h2o-button-primary mt-3" :disabled="approval.processing" @click="confirmApproval = true">Approve quote</button><p v-for="error in approval.errors" :key="error" role="alert" class="h2o-error mt-2">{{ error }}</p></section>
+    <ConfirmDialog :open="confirmApproval" title="Approve parts quote?" description="This issues the invoice and updates stock. Review the lines and quantities before continuing." confirm-label="Approve quote" :processing="approval.processing" @close="confirmApproval = false" @confirm="approve" />
     <InvoiceActions type="part_sale" :id="sale.id" :available="sale.type !== 'quote'" />
     </DealerLayout>
 </template>

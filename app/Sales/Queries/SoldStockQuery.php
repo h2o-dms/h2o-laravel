@@ -13,6 +13,11 @@ final class SoldStockQuery
     /** @param array<string, mixed> $filters */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = Sale::query()->forCurrentDealer()
             ->whereIn('status', VehicleSaleStatus::values())
             ->with(['customer', 'extra', 'financial', 'paymentPartner', 'salesperson', 'vehicle'])
@@ -41,7 +46,7 @@ final class SoldStockQuery
             };
         }
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+        return $query;
     }
 
     /** @return array<string, int|float> */

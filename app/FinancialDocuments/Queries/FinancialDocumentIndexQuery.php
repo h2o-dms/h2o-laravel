@@ -12,6 +12,11 @@ final class FinancialDocumentIndexQuery
     /** @param array<string, mixed> $filters */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = FinancialDocument::query()
             ->forCurrentDealer()
             ->withCount('lines')
@@ -42,7 +47,7 @@ final class FinancialDocumentIndexQuery
             };
         }
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+        return $query;
     }
 
     /** @return array<string, string|int> */

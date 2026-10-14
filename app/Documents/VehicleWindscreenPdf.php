@@ -3,8 +3,11 @@
 namespace App\Documents;
 
 use App\Models\Vehicle;
+use App\Vehicles\VehicleAdvertFinance;
+use App\Vehicles\VehiclePhotos;
 use App\Vehicles\VehicleWebsiteData;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Mpdf\Mpdf;
 
 final class VehicleWindscreenPdf
@@ -22,6 +25,9 @@ final class VehicleWindscreenPdf
         $currency = $vehicle->dealer?->currency === 'GBP' ? '£' : '€';
         $price = (float) $vehicle->sticker_price;
         $data = [
+            'finance' => VehicleAdvertFinance::forVehicle($vehicle),
+            'currency' => $currency,
+            'photo' => $orientation === 'portrait' ? $this->photo($vehicle) : null,
             'vehicle' => $vehicle, 'orientation' => $orientation,
             'title' => trim($vehicle->make_name.' '.$vehicle->model_name), 'derivative' => $api['trim'] ?? $vehicle->trim,
             'price' => $price > 0 ? $currency.' '.number_format($price, 0, '.', ',') : 'POA',
@@ -35,5 +41,22 @@ final class VehicleWindscreenPdf
         $pdf->WriteHTML(view('vehicles.windscreen', $data)->render());
 
         return $pdf->Output('', 'S');
+    }
+
+    private function photo(Vehicle $vehicle): ?string
+    {
+        foreach (VehiclePhotos::names($vehicle) as $name) {
+            if ($name !== basename($name) || ! preg_match('/\.(jpe?g|png|webp)$/i', $name)) {
+                continue;
+            }
+            $managed = VehiclePhotos::managed($name);
+            $disk = Storage::disk($managed ? 'local' : 'legacy_uploads');
+            $path = $managed ? VehiclePhotos::path($vehicle, $name) : 'sys_dealers/'.(int) $vehicle->dealer_id.'/cars/'.(int) $vehicle->id.'/'.$name;
+            if ($disk->exists($path) && @getimagesize($disk->path($path)) !== false) {
+                return $disk->path($path);
+            }
+        }
+
+        return null;
     }
 }

@@ -20,6 +20,7 @@ watch(() => props.filters.category, () => selectedInvoices.value = []);
 const batchType = computed(() => ({ documents: 'document', vehicles: 'vehicle_sale', services: 'job_card', part_sales: 'part_sale', part_purchases: 'part_purchase', lead_quotes: '' })[props.filters.category]);
 const batchUrl = computed(() => '/app/invoice-pdf/batch?' + selectedInvoices.value.map((id, i) => `items[${i}][type]=${batchType.value}&items[${i}][id]=${id}`).join('&'));
 const page = usePage<AppPageProps>();
+const excelUrl = computed(() => '/app/manage/invoices/export.xlsx?' + (page.url.split('?')[1] ?? ''));
 const form = useForm({ ...props.filters });
 const applyFilters = (): void => form.get('/app/manage/invoices', { preserveState: true, preserveScroll: true, replace: true });
 const selectCategory = (category: Filters['category']): void => { form.category = category; form.sort = 'newest'; applyFilters(); };
@@ -36,6 +37,7 @@ const paginationLabel = (label: string): string => label.replace('&laquo;', '').
 <template>
     <Head title="Invoices" />
     <DealerLayout>
+        <div class="mb-4 flex flex-wrap items-center justify-end gap-3"><p v-if="page.props.errors.export" role="alert" class="text-sm text-red-700">{{ page.props.errors.export }}</p><a :href="excelUrl" class="h2o-button-secondary">Download Excel</a></div>
         <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Vehicle and parts sales, service work, purchases and quotes.</p></div>
 
         <nav class="mt-6 flex flex-wrap gap-2" aria-label="Invoice listings">

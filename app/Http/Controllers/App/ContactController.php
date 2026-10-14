@@ -7,6 +7,7 @@ use App\Contacts\ContactData;
 use App\Contacts\ContactWorkspaceData;
 use App\Contacts\Queries\ContactIndexQuery;
 use App\CustomFields\DealerCustomFieldManager;
+use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\ContactIndexRequest;
 use App\Http\Requests\Contacts\StoreContactRequest;
@@ -26,6 +27,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ContactController extends Controller
 {
@@ -33,14 +35,17 @@ class ContactController extends Controller
         ContactIndexRequest $request,
         ContactIndexQuery $query,
         ListViewManager $views,
-    ): Response {
+    ): Response|StreamedResponse {
         $filters = $request->validated();
-        $contacts = $query->get($filters);
 
-        $contacts->through(fn (Contact $contact): array => ContactData::forIndex(
+        $format = fn (Contact $contact): array => ContactData::forIndex(
             $contact,
             $views->customValues($request->user(), 'contacts', $contact->custom),
-        ));
+        );
+        if ($request->route('excel')) {
+            return ListingExcel::query($query->query($filters), $format, $views->forListing($request->user(), 'contacts'));
+        }
+        $contacts = $query->get($filters)->through($format);
 
         return Inertia::render('App/Contacts/Index', [
             'contacts' => $contacts,

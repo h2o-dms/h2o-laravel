@@ -13,6 +13,11 @@ class VehicleIndexQuery
     /** @param array<string, mixed> $filters */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = Vehicle::query()
             ->forCurrentDealer()
             ->with(['extra', 'category', 'vehicleType', 'supplier', 'salesperson'])
@@ -59,8 +64,6 @@ class VehicleIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 }

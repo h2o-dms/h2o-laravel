@@ -16,6 +16,7 @@ const { rows: sortedRows, sort: tableSort, setSort } = useTableSort(() => filter
 <template>
     <Head title="Custom Fields" />
     <DealerLayout>
+        <Link href="/app/manage/custom-field-groups" class="mb-4 inline-flex h2o-button-secondary">Manage groups</Link>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Custom Fields</h1></div>
             <Link :href="create_url" class="h2o-button-primary"><Plus :size="18" /> New custom field</Link>

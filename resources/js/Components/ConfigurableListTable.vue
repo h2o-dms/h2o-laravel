@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import { Link, usePage } from '@inertiajs/vue3';
 import { ChevronRight } from '@lucide/vue';
 import type { ListViewColumn } from '../types/listViews';
 import SortableTableHeading from './SortableTableHeading.vue';
@@ -10,6 +11,16 @@ defineProps<{
     rowLabel: (row: object) => string;
     rowUrl: (row: object) => string | null;
 }>();
+
+const page = usePage<{ list_view?: {listing_key:string}; errors?: Record<string,string> }>();
+const excelUrl = computed(() => {
+    const paths: Record<string,string> = {vehicles:'/app/vehicles',sold_vehicles:'/app/sold-stock',contacts:'/app/contacts',parts:'/app/parts',job_cards:'/app/service/job-cards'};
+    const path = paths[page.props.list_view?.listing_key ?? ''];
+    if (!path) return null;
+    const params = new URLSearchParams(page.url.split('?')[1] ?? '');
+    params.delete('page'); params.delete('per_page');
+    return `${path}/export.xlsx?${params}`;
+});
 
 const displayValue = (row: object, key: string): string => {
     const values = row as Record<string, unknown> & {
@@ -46,6 +57,10 @@ const priceCheckerClass = (value: string): string => {
 </script>
 
 <template>
+    <div v-if="excelUrl" class="flex flex-wrap items-center justify-end gap-3 border-b border-slate-100 p-3">
+        <p v-if="page.props.errors?.export" role="alert" class="text-sm text-red-700">{{ page.props.errors.export }}</p>
+        <a :href="excelUrl" class="h2o-button-secondary">Download Excel</a>
+    </div>
     <div class="hidden w-full max-w-full overflow-x-auto overscroll-x-contain md:block">
         <table class="min-w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-white text-xs font-bold uppercase text-slate-500">

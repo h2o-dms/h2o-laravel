@@ -68,7 +68,7 @@ const applyFilters = (): void => router.get('/app/dashboard-2', filters, { prese
     <DealerLayout>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div><p class="text-xs font-bold uppercase text-h2o-700">Performance analytics</p><h1 class="mt-1 text-2xl font-bold text-slate-950">Dashboard 2.0</h1><p class="mt-1 text-sm text-slate-500">{{ page.props.metrics.range.label }}</p></div>
-            <Link href="/app" class="h2o-button-secondary">Classic dashboard</Link>
+            <div class="flex flex-wrap gap-2"><Link href="/app/dashboard-2/settings" class="h2o-button-secondary">Dashboard settings</Link><Link href="/app" class="h2o-button-secondary">Classic dashboard</Link></div>
         </div>
 
         <form class="mt-5 min-w-0 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Dashboard filters" @submit.prevent="applyFilters">

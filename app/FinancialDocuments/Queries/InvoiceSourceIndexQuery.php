@@ -2,6 +2,7 @@
 
 namespace App\FinancialDocuments\Queries;
 
+use App\Exports\ListingExcel;
 use App\ListViews\ListSorting;
 use App\Models\JobCard;
 use App\Models\PartPurchase;
@@ -13,23 +14,24 @@ use App\Parts\Sales\PartSaleData;
 use App\Quotes\QuoteData;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\LazyCollection;
 
 final class InvoiceSourceIndexQuery
 {
     /** @param array<string, mixed> $filters */
-    public function get(string $category, array $filters): LengthAwarePaginator
+    public function get(string $category, array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         return match ($category) {
-            'vehicles' => $this->vehicles($filters),
-            'services' => $this->services($filters),
-            'part_sales' => $this->partSales($filters),
-            'part_purchases' => $this->partPurchases($filters),
-            'lead_quotes' => $this->leadQuotes($filters),
+            'vehicles' => $this->vehicles($filters, $export),
+            'services' => $this->services($filters, $export),
+            'part_sales' => $this->partSales($filters, $export),
+            'part_purchases' => $this->partPurchases($filters, $export),
+            'lead_quotes' => $this->leadQuotes($filters, $export),
         };
     }
 
     /** @param array<string, mixed> $filters */
-    private function vehicles(array $filters): LengthAwarePaginator
+    private function vehicles(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = Sale::query()->forCurrentDealer()
             ->whereIn('status', ['awaiting approval', 'sold', 'credited'])
@@ -49,26 +51,25 @@ final class InvoiceSourceIndexQuery
         });
         $this->sort($query, $filters, 'date', 'customer_name', 'retail_price');
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
-            ->through(fn (Sale $sale): array => [
-                'id' => (int) $sale->getKey(),
-                'date' => $sale->date?->toDateString(),
-                'name' => $sale->customer_name,
-                'make' => $sale->vehicle?->make_name,
-                'model' => $sale->vehicle?->model_name,
-                'registration' => $sale->vehicle?->registration,
-                'amount' => $sale->financial?->invoice_gross ?? $sale->retail_price,
-                'status' => $sale->status,
-                'completed_by' => $sale->salesperson_name,
-                'xero' => $sale->xero_id,
-                'url' => route('app.vehicle-sales.show', $sale),
-                'invoice_url' => $sale->financial_document_id
-                    ? route('app.financial-documents.show', $sale->financial_document_id) : null,
-            ]);
+        return $this->rows($query, $filters, $export, fn (Sale $sale): array => [
+            'id' => (int) $sale->getKey(),
+            'date' => $sale->date?->toDateString(),
+            'name' => $sale->customer_name,
+            'make' => $sale->vehicle?->make_name,
+            'model' => $sale->vehicle?->model_name,
+            'registration' => $sale->vehicle?->registration,
+            'amount' => $sale->financial?->invoice_gross ?? $sale->retail_price,
+            'status' => $sale->status,
+            'completed_by' => $sale->salesperson_name,
+            'xero' => $sale->xero_id,
+            'url' => route('app.vehicle-sales.show', $sale),
+            'invoice_url' => $sale->financial_document_id
+                ? route('app.financial-documents.show', $sale->financial_document_id) : null,
+        ]);
     }
 
     /** @param array<string, mixed> $filters */
-    private function services(array $filters): LengthAwarePaginator
+    private function services(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = JobCard::query()->forCurrentDealer()
             ->whereIn('status', ['closed', 'awaiting approval', 'active'])
@@ -87,27 +88,26 @@ final class InvoiceSourceIndexQuery
         });
         $this->sort($query, $filters, 'date', 'contact_name', 'total');
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
-            ->through(fn (JobCard $jobCard): array => [
-                'id' => (int) $jobCard->getKey(),
-                'date' => $jobCard->date?->toDateString(),
-                'name' => $jobCard->contact_id !== null && (int) $jobCard->contact_id === 0
-                    ? 'Stock' : $jobCard->contact_name,
-                'make' => $jobCard->vehicle_make,
-                'model' => $jobCard->vehicle_model,
-                'registration' => $jobCard->registration,
-                'amount' => $jobCard->closure_gross_total ?? $jobCard->total,
-                'status' => $jobCard->status,
-                'completed_by' => $jobCard->created_by,
-                'xero' => $jobCard->xero_id,
-                'url' => route('app.job-cards.show', $jobCard),
-                'invoice_url' => $jobCard->financial_document_id
-                    ? route('app.financial-documents.show', $jobCard->financial_document_id) : null,
-            ]);
+        return $this->rows($query, $filters, $export, fn (JobCard $jobCard): array => [
+            'id' => (int) $jobCard->getKey(),
+            'date' => $jobCard->date?->toDateString(),
+            'name' => $jobCard->contact_id !== null && (int) $jobCard->contact_id === 0
+                ? 'Stock' : $jobCard->contact_name,
+            'make' => $jobCard->vehicle_make,
+            'model' => $jobCard->vehicle_model,
+            'registration' => $jobCard->registration,
+            'amount' => $jobCard->closure_gross_total ?? $jobCard->total,
+            'status' => $jobCard->status,
+            'completed_by' => $jobCard->created_by,
+            'xero' => $jobCard->xero_id,
+            'url' => route('app.job-cards.show', $jobCard),
+            'invoice_url' => $jobCard->financial_document_id
+                ? route('app.financial-documents.show', $jobCard->financial_document_id) : null,
+        ]);
     }
 
     /** @param array<string, mixed> $filters */
-    private function leadQuotes(array $filters): LengthAwarePaginator
+    private function leadQuotes(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = Quote::query()->forCurrentDealer()
             ->with('createdBy:id,name')
@@ -135,23 +135,22 @@ final class InvoiceSourceIndexQuery
             };
         }
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
-            ->through(fn (Quote $quote): array => [
-                'id' => (int) $quote->getKey(),
-                'date' => $quote->document_date?->toDateString() ?? $quote->date?->toDateString(),
-                'name' => $quote->lead_name,
-                'amount' => $quote->gross_total,
-                'status' => $quote->status,
-                'line_count' => (int) $quote->quote_lines_count,
-                'completed_by' => $quote->createdBy?->name ?: $quote->added_by,
-                'completed_date' => $quote->update_date?->toDateString(),
-                'document' => QuoteData::documentLabel($quote),
-                'url' => route('app.quotes.show', $quote),
-            ]);
+        return $this->rows($query, $filters, $export, fn (Quote $quote): array => [
+            'id' => (int) $quote->getKey(),
+            'date' => $quote->document_date?->toDateString() ?? $quote->date?->toDateString(),
+            'name' => $quote->lead_name,
+            'amount' => $quote->gross_total,
+            'status' => $quote->status,
+            'line_count' => (int) $quote->quote_lines_count,
+            'completed_by' => $quote->createdBy?->name ?: $quote->added_by,
+            'completed_date' => $quote->update_date?->toDateString(),
+            'document' => QuoteData::documentLabel($quote),
+            'url' => route('app.quotes.show', $quote),
+        ]);
     }
 
     /** @param array<string, mixed> $filters */
-    private function partSales(array $filters): LengthAwarePaginator
+    private function partSales(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = PartSale::query()->forCurrentDealer()->withCount('lines');
         $this->dates($query, 'document_date', $filters);
@@ -168,36 +167,35 @@ final class InvoiceSourceIndexQuery
         });
         $this->sort($query, $filters, 'document_date', 'customer_name_snapshot', 'gross_total');
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
-            ->through(function (PartSale $sale): array {
-                $data = PartSaleData::forIndex($sale);
+        return $this->rows($query, $filters, $export, function (PartSale $sale): array {
+            $data = PartSaleData::forIndex($sale);
 
-                return [
-                    'id' => $data['id'],
-                    'document' => $data['document'],
-                    'date' => $data['document_date'],
-                    'name' => $data['customer'],
-                    'reference' => $data['reference'],
-                    'line_count' => $data['line_count'],
-                    'amount' => $data['type'] === 'credit_note'
-                        ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
-                    'status' => match ($data['type']) {
-                        'quote' => 'quoted',
-                        'credit_note' => 'credited',
-                        default => 'invoiced',
-                    },
-                    'completed_by' => $sale->added_by,
-                    'completed_date' => $sale->posted_at?->toDateString() ?? $data['document_date'],
-                    'xero' => $data['xero_id'],
-                    'url' => $data['url'],
-                    'invoice_url' => $sale->financial_document_id
-                        ? route('app.financial-documents.show', $sale->financial_document_id) : null,
-                ];
-            });
+            return [
+                'id' => $data['id'],
+                'document' => $data['document'],
+                'date' => $data['document_date'],
+                'name' => $data['customer'],
+                'reference' => $data['reference'],
+                'line_count' => $data['line_count'],
+                'amount' => $data['type'] === 'credit_note'
+                    ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
+                'status' => match ($data['type']) {
+                    'quote' => 'quoted',
+                    'credit_note' => 'credited',
+                    default => 'invoiced',
+                },
+                'completed_by' => $sale->added_by,
+                'completed_date' => $sale->posted_at?->toDateString() ?? $data['document_date'],
+                'xero' => $data['xero_id'],
+                'url' => $data['url'],
+                'invoice_url' => $sale->financial_document_id
+                    ? route('app.financial-documents.show', $sale->financial_document_id) : null,
+            ];
+        });
     }
 
     /** @param array<string, mixed> $filters */
-    private function partPurchases(array $filters): LengthAwarePaginator
+    private function partPurchases(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = PartPurchase::query()->forCurrentDealer()->withCount('lines');
         $this->dates($query, 'document_date', $filters);
@@ -220,29 +218,39 @@ final class InvoiceSourceIndexQuery
         });
         $this->sort($query, $filters, 'document_date', 'supplier_name_snapshot', 'gross_total');
 
-        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
-            ->through(function (PartPurchase $purchase): array {
-                $data = PartPurchaseData::forIndex($purchase);
+        return $this->rows($query, $filters, $export, function (PartPurchase $purchase): array {
+            $data = PartPurchaseData::forIndex($purchase);
 
-                return [
-                    'id' => $data['id'],
-                    'document' => $data['document'],
-                    'date' => $data['document_date'],
-                    'name' => $data['supplier'],
-                    'reference' => $data['supplier_reference'],
-                    'line_count' => $data['line_count'],
-                    'amount' => $data['type'] === 'credit_note'
-                        ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
-                    'status' => $data['type'] === 'credit_note' ? 'credit note' : 'purchase invoice',
-                    'completed_by' => $purchase->added_by,
-                    'completed_date' => $purchase->legacy_updated_at?->toDateString()
-                        ?? $purchase->posted_at?->toDateString() ?? $data['document_date'],
-                    'xero' => $data['xero_id'],
-                    'url' => $data['url'],
-                    'invoice_url' => $purchase->financial_document_id
-                        ? route('app.financial-documents.show', $purchase->financial_document_id) : null,
-                ];
-            });
+            return [
+                'id' => $data['id'],
+                'document' => $data['document'],
+                'date' => $data['document_date'],
+                'name' => $data['supplier'],
+                'reference' => $data['supplier_reference'],
+                'line_count' => $data['line_count'],
+                'amount' => $data['type'] === 'credit_note'
+                    ? number_format(-abs((float) $data['gross_total']), 2, '.', '') : $data['gross_total'],
+                'status' => $data['type'] === 'credit_note' ? 'credit note' : 'purchase invoice',
+                'completed_by' => $purchase->added_by,
+                'completed_date' => $purchase->legacy_updated_at?->toDateString()
+                    ?? $purchase->posted_at?->toDateString() ?? $data['document_date'],
+                'xero' => $data['xero_id'],
+                'url' => $data['url'],
+                'invoice_url' => $purchase->financial_document_id
+                    ? route('app.financial-documents.show', $purchase->financial_document_id) : null,
+            ];
+        });
+    }
+
+    private function rows(Builder $query, array $filters, bool $export, callable $format): LengthAwarePaginator|LazyCollection
+    {
+        if ($export) {
+            ListingExcel::checkSize($query);
+
+            return $query->lazy(500)->map($format);
+        }
+
+        return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()->through($format);
     }
 
     /** @param array<string, mixed> $filters */

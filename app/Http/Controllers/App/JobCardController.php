@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\CustomFields\DealerCustomFieldManager;
+use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\CloseJobCardRequest;
 use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
@@ -48,6 +49,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class JobCardController extends Controller
 {
@@ -408,7 +410,7 @@ final class JobCardController extends Controller
         return response()->json(['items' => $items]);
     }
 
-    public function index(Request $request, DealerContext $dealerContext, ListViewManager $views): Response
+    public function index(Request $request, DealerContext $dealerContext, ListViewManager $views): Response|StreamedResponse
     {
         Gate::authorize('viewAny', JobCard::class);
 
@@ -607,62 +609,67 @@ final class JobCardController extends Controller
             "CASE WHEN job_cards.status = 'closed' THEN 'Closed' WHEN wip_running THEN 'Running' WHEN wip_completed THEN 'Completed by Tech' WHEN {$alert} THEN 'Alert/Event' WHEN {$sentToTechnician->sql} THEN 'Sent to Technician' ELSE 'No WIP status' END",
             [$hasScheduledJobs ? 1 : 0, ...$sentToTechnician->bindings],
         )]);
-        $jobCards = $jobCards->paginate($perPage)
-            ->withQueryString()
-            ->through(function (JobCard $jobCard) use ($hasScheduledJobs): array {
-                $hasAlert = $hasScheduledJobs && ! $jobCard->wip_scheduled && $jobCard->created_by === 'Automations';
-                $status = match (strtolower(trim((string) $jobCard->status))) {
-                    'active' => 'Active',
-                    'awaiting approval' => 'Awaiting approval',
-                    'closed' => 'Closed',
-                    default => ucfirst(trim((string) $jobCard->status)) ?: 'Unknown',
-                };
-                $vehicleParts = array_values(array_filter([
-                    trim((string) ($jobCard->vehicle_make ?: $jobCard->vehicle?->make_name)),
-                    trim((string) ($jobCard->vehicle_model ?: $jobCard->vehicle?->model_name)),
-                    trim((string) ($jobCard->vehicle_trim ?: $jobCard->vehicle?->trim)),
-                ], static fn (string $part): bool => $part !== ''));
+        $format = function (JobCard $jobCard) use ($hasScheduledJobs): array {
+            $hasAlert = $hasScheduledJobs && ! $jobCard->wip_scheduled && $jobCard->created_by === 'Automations';
+            $status = match (strtolower(trim((string) $jobCard->status))) {
+                'active' => 'Active',
+                'awaiting approval' => 'Awaiting approval',
+                'closed' => 'Closed',
+                default => ucfirst(trim((string) $jobCard->status)) ?: 'Unknown',
+            };
+            $vehicleParts = array_values(array_filter([
+                trim((string) ($jobCard->vehicle_make ?: $jobCard->vehicle?->make_name)),
+                trim((string) ($jobCard->vehicle_model ?: $jobCard->vehicle?->model_name)),
+                trim((string) ($jobCard->vehicle_trim ?: $jobCard->vehicle?->trim)),
+            ], static fn (string $part): bool => $part !== ''));
 
-                return [
-                    'id' => (int) $jobCard->getKey(),
-                    'number' => $jobCard->number === null ? null : (int) $jobCard->number,
-                    'status' => $status,
-                    'date' => $jobCard->date?->toDateString(),
-                    'pipeline' => $jobCard->pipeline?->name,
-                    'work_category' => $jobCard->workCategory?->name,
-                    'contact' => $jobCard->contact?->name ?: ($jobCard->contact_name ?: null),
-                    'registration' => $jobCard->registration ?: $jobCard->vehicle?->registration,
-                    'vehicle' => $vehicleParts === [] ? null : implode(' ', $vehicleParts),
-                    'wip' => JobCardWip::forListing($jobCard, $hasAlert),
-                    'has_alert' => $hasAlert,
-                    'make' => $jobCard->vehicle_make ?: $jobCard->vehicle?->make_name,
-                    'model' => $jobCard->vehicle_model ?: $jobCard->vehicle?->model_name,
-                    'chassis' => $jobCard->vehicle_vin,
-                    'derivative' => $jobCard->vehicle_trim,
-                    'engine_cc' => $jobCard->vehicle_engine,
-                    'customer_phone' => $jobCard->contact_phone,
-                    'priority' => match ((int) $jobCard->priority) {
-                        2 => 'High', 1 => 'Medium', default => 'Standard'
-                    },
-                    'reference' => $jobCard->extra?->reference,
-                    'odometer' => $jobCard->extra?->odometer === null ? null : $jobCard->extra->odometer.$jobCard->extra->odometer_type,
-                    'cost' => $jobCard->total,
-                    'type' => $jobCard->contact_id ? 'Customer' : 'Stock',
-                    'reg_name' => ($jobCard->registration ?: $jobCard->vehicle?->registration).'/'.($jobCard->contact_name ?: 'Stock Vehicle'),
-                    'technician' => $jobCard->extra?->technician?->name ?: $jobCard->extra?->technician_name,
-                    'technicians' => $jobCard->scheduleEntries
-                        ->pluck('user.name')
-                        ->filter()
-                        ->unique()
-                        ->sort()
-                        ->values()
-                        ->all(),
-                    'detail_url' => route('app.job-cards.show', $jobCard),
-                    'edit_url' => Gate::allows('update', $jobCard)
-                        ? route('app.job-cards.edit', $jobCard)
-                        : null,
-                ];
-            });
+            return [
+                'id' => (int) $jobCard->getKey(),
+                'number' => $jobCard->number === null ? null : (int) $jobCard->number,
+                'status' => $status,
+                'date' => $jobCard->date?->toDateString(),
+                'pipeline' => $jobCard->pipeline?->name,
+                'work_category' => $jobCard->workCategory?->name,
+                'contact' => $jobCard->contact?->name ?: ($jobCard->contact_name ?: null),
+                'registration' => $jobCard->registration ?: $jobCard->vehicle?->registration,
+                'vehicle' => $vehicleParts === [] ? null : implode(' ', $vehicleParts),
+                'wip' => JobCardWip::forListing($jobCard, $hasAlert),
+                'has_alert' => $hasAlert,
+                'make' => $jobCard->vehicle_make ?: $jobCard->vehicle?->make_name,
+                'model' => $jobCard->vehicle_model ?: $jobCard->vehicle?->model_name,
+                'chassis' => $jobCard->vehicle_vin,
+                'derivative' => $jobCard->vehicle_trim,
+                'engine_cc' => $jobCard->vehicle_engine,
+                'customer_phone' => $jobCard->contact_phone,
+                'priority' => match ((int) $jobCard->priority) {
+                    2 => 'High', 1 => 'Medium', default => 'Standard'
+                },
+                'reference' => $jobCard->extra?->reference,
+                'odometer' => $jobCard->extra?->odometer === null ? null : $jobCard->extra->odometer.$jobCard->extra->odometer_type,
+                'cost' => $jobCard->total,
+                'type' => $jobCard->contact_id ? 'Customer' : 'Stock',
+                'reg_name' => ($jobCard->registration ?: $jobCard->vehicle?->registration).'/'.($jobCard->contact_name ?: 'Stock Vehicle'),
+                'technician' => $jobCard->extra?->technician?->name ?: $jobCard->extra?->technician_name,
+                'technicians' => $jobCard->scheduleEntries
+                    ->pluck('user.name')
+                    ->filter()
+                    ->unique()
+                    ->sort()
+                    ->values()
+                    ->all(),
+                'detail_url' => route('app.job-cards.show', $jobCard),
+                'edit_url' => Gate::allows('update', $jobCard)
+                    ? route('app.job-cards.edit', $jobCard)
+                    : null,
+            ];
+        };
+        if ($request->route('excel')) {
+            $view = $views->forListing($request->user(), 'job_cards');
+            array_unshift($view['selected_columns'], ['key' => 'wip', 'label' => 'WIP']);
+
+            return ListingExcel::query($jobCards, $format, $view);
+        }
+        $jobCards = $jobCards->paginate($perPage)->withQueryString()->through($format);
 
         return Inertia::render('App/JobCards/Index', [
             'archived' => request()->boolean('archived'),

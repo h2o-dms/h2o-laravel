@@ -14,6 +14,11 @@ class ContactIndexQuery
      */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = Contact::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
@@ -51,8 +56,6 @@ class ContactIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 }

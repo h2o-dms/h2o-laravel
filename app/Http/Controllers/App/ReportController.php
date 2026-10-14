@@ -116,6 +116,7 @@ final class ReportController extends Controller
             'result' => $result,
             'filters' => $validated,
             'actions' => [
+                'vrt17_url' => $report->section === ReportSection::StockNumber->value ? route('app.reports.vrt17', array_filter(['report' => $report->id, 'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null])) : null,
                 'edit_url' => Gate::allows('update', $report) ? route('app.reports.edit', $report) : null,
                 'export_url' => route('app.reports.export', array_filter(['report' => $report->getKey(),
                     'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null,

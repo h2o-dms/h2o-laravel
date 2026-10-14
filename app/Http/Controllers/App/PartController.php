@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\CustomFields\DealerCustomFieldManager;
+use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Parts\AdjustPartInventoryRequest;
 use App\Http\Requests\Parts\PartIndexRequest;
@@ -30,6 +31,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class PartController extends Controller
 {
@@ -37,13 +39,17 @@ final class PartController extends Controller
         PartIndexRequest $request,
         PartIndexQuery $query,
         ListViewManager $views,
-    ): Response {
+    ): Response|StreamedResponse {
         $filters = $request->validated();
-        $parts = $query->get($filters);
-        $parts->through(fn (Part $part): array => PartData::forIndex(
+
+        $format = fn (Part $part): array => PartData::forIndex(
             $part,
             $views->customValues($request->user(), 'parts', $part->extra?->custom),
-        ));
+        );
+        if ($request->route('excel')) {
+            return ListingExcel::query($query->query($filters), $format, $views->forListing($request->user(), 'parts'));
+        }
+        $parts = $query->get($filters)->through($format);
 
         return Inertia::render('App/Parts/Index', [
             'parts' => $parts,

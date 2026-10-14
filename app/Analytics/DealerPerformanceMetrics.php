@@ -4,6 +4,7 @@ namespace App\Analytics;
 
 use App\Models\Dealer;
 use App\Models\User;
+use App\Models\VehicleType;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -131,6 +132,10 @@ final class DealerPerformanceMetrics
     {
         $settings = Dealer::query()->find($dealerId)?->dashboard_settings ?? [];
         $retailCategoryIds = collect($settings['retailCategories'] ?? [])->map(fn (mixed $id): int => (int) $id);
+        if ($retailCategoryIds->isEmpty()) {
+            $retailCategoryIds = VehicleType::query()->where('dealer_id', $dealerId)->where('status', 'active')
+                ->where('include_retail_average_calc', true)->pluck('id');
+        }
         $excludedCostIds = collect($settings['retailCostIds'] ?? [])->map(fn (mixed $id): int => (int) $id)->filter();
         $includeSubsidy = ! array_key_exists('retailFinanceSubsidy', $settings)
             || (bool) $settings['retailFinanceSubsidy'];
@@ -159,9 +164,10 @@ final class DealerPerformanceMetrics
                     SUM(CASE WHEN ac.cost_category_key_snapshot = 'service_aftersales' THEN ac.amount ELSE 0 END) aftersales")
                 ->get()
                 ->keyBy('sale_id');
-        $retailRows = $retailCategoryIds->isEmpty()
-            ? $rows
-            : $rows->filter(fn (object $row): bool => $retailCategoryIds->contains((int) $row->vehicle_type_id));
+        $retailRows = $rows->filter(fn (object $row): bool => $retailCategoryIds->contains((int) $row->vehicle_type_id));
+        $reconditioningIds = collect($settings['reconditioningCategories'] ?? [])->map(fn ($id) => (int) $id);
+        $reconditioningRows = $reconditioningIds->isEmpty() ? $retailRows
+            : $retailRows->filter(fn ($row) => $reconditioningIds->contains((int) $row->vehicle_type_id));
         $financeRows = $rows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
         $financeRetailRows = $retailRows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
         $profit = fn (object $row): float => (float) ($row->actual_net_profit ?? $row->net_profit ?? 0);
@@ -206,7 +212,7 @@ final class DealerPerformanceMetrics
             'finance_penetration' => round($retailRows->isEmpty()
                 ? 0
                 : ($financeRetailRows->count() / $retailRows->count()) * 100, 1),
-            'average_reconditioning_cost' => round((float) $retailRows->average(fn (object $row): float => (float) ($preSaleCosts[$row->id]->reconditioning ?? 0)
+            'average_reconditioning_cost' => round((float) $reconditioningRows->average(fn (object $row): float => (float) ($preSaleCosts[$row->id]->reconditioning ?? 0)
                 + (float) ($preSaleCosts[$row->id]->aftersales ?? 0)
                 + (float) ($row->parts_cost_net ?? 0)), 2),
             'profit_including_subsidy' => round($rows->sum(fn (object $row): float => (float) ($row->profit_including_finance_subsidy ?? ($profit($row) + (float) $row->finance_subsidy))), 2),

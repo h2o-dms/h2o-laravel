@@ -12,6 +12,7 @@ use App\Models\PartSale;
 use App\Models\PartSaleLine;
 use App\Models\VatType;
 use App\Parts\DecimalQuantity;
+use App\Parts\Sales\ApprovePartQuote;
 use App\Parts\Sales\PartSaleData;
 use App\Parts\Sales\PartSaleDocumentType;
 use App\Parts\Sales\PostPartSale;
@@ -98,12 +99,25 @@ final class PartSaleController extends Controller
         return Inertia::render('App/PartSales/Show', [
             'sale' => PartSaleData::forShow($sale),
             'actions' => [
+                'approve_url' => $sale->document_type === PartSaleDocumentType::Quote && Gate::allows('create', PartSale::class)
+                    ? route('app.part-sales.approve', $sale) : null,
                 'credit_note_url' => Gate::allows('createCreditNote', $sale)
                     && $sale->customer_id !== null
                         ? route('app.part-sales.credit-note', $sale)
                         : null,
             ],
         ]);
+    }
+
+    public function approve(Request $request, int $partSale, ApprovePartQuote $approve): RedirectResponse
+    {
+        $sale = $this->findSale($partSale);
+        Gate::authorize('view', $sale);
+        Gate::authorize('create', PartSale::class);
+        $request->validate(['confirmed' => ['accepted']]);
+        $approve->handle($sale->id, $request->user());
+
+        return redirect()->route('app.part-sales.show', $sale)->with('status', 'Parts quote approved. Invoice issued and stock updated.');
     }
 
     public function customerMatches(Request $request): JsonResponse

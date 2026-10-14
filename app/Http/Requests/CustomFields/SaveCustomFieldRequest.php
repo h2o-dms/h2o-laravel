@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\CustomFields;
 
+use App\Models\CustomCategory;
 use App\Models\CustomField;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -63,6 +64,11 @@ final class SaveCustomFieldRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            $existing = CustomField::query()->forDealer($this->user()->dealer_id)->find((int) $this->route('customField'));
+            if ($existing?->category !== $this->input('category') && CustomCategory::query()->forDealer($this->user()->dealer_id)
+                ->where('category', $this->input('category'))->where('status', '!=', 'active')->exists()) {
+                $validator->errors()->add('category', 'Choose an active custom field group.');
+            }
             if ($this->input('type') === 'dropdown' && count($this->input('options', [])) === 0) {
                 $validator->errors()->add('options', 'Add at least one dropdown option.');
             }

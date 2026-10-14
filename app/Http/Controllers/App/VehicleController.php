@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Automations\AutomationRunner;
 use App\CustomFields\DealerCustomFieldManager;
+use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\CreateVehicleSupplierCreditNoteRequest;
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VehicleController extends Controller
 {
@@ -50,11 +52,11 @@ class VehicleController extends Controller
         DealerContext $dealerContext,
         ListViewManager $views,
         VehiclePriceChecker $priceChecker,
-    ): Response {
+    ): Response|StreamedResponse {
         $filters = $request->filters();
-        $vehicles = $query->get($filters);
+
         $priceCheckInterval = (int) $dealerContext->dealer()->price_check;
-        $vehicles->through(function (Vehicle $vehicle) use ($request, $views, $priceChecker, $priceCheckInterval): array {
+        $format = function (Vehicle $vehicle) use ($request, $views, $priceChecker, $priceCheckInterval): array {
             return [
                 ...VehicleData::forIndex(
                     $vehicle,
@@ -65,7 +67,11 @@ class VehicleController extends Controller
                     ? route('app.vehicles.price-checker.update', $vehicle)
                     : null,
             ];
-        });
+        };
+        if ($request->route('excel')) {
+            return ListingExcel::query($query->query($filters), $format, $views->forListing($request->user(), 'vehicles'));
+        }
+        $vehicles = $query->get($filters)->through($format);
 
         $currentStock = Vehicle::query()
             ->forCurrentDealer()

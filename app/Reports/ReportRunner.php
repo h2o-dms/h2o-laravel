@@ -71,7 +71,7 @@ final class ReportRunner
     }
 
     /** @return array{columns:array<int,array<string,mixed>>,rows:Collection<int,array<string,mixed>>,range:array<string,string>,unmapped_fields:array<int,string>,unmapped_rules:array<int,string>,truncated:bool,summary:array<int,array<string,mixed>>} */
-    public function export(Report $report, ?string $from = null, ?string $to = null): array
+    public function export(Report $report, ?string $from = null, ?string $to = null, bool $includeAllValues = false): array
     {
         $section = ReportSection::from($report->section);
         $rules = new ReportRules($report);
@@ -105,7 +105,7 @@ final class ReportRunner
                     : $this->transform($summaryRaw, [], $section, (int) $report->dealer_id, true);
                 $summary = $this->summaries->build($section, (int) $report->dealer_id, $summaryRows, $range, $rules);
             }
-            $rows = $this->transform($raw->take(100000), $columns, $section, (int) $report->dealer_id);
+            $rows = $this->transform($raw->take(100000), $columns, $section, (int) $report->dealer_id, $includeAllValues);
         }
 
         return [

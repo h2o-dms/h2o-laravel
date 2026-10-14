@@ -12,6 +12,7 @@ use App\Http\Controllers\App\ConversationMessageController;
 use App\Http\Controllers\App\CorrespondenceController;
 use App\Http\Controllers\App\CostController;
 use App\Http\Controllers\App\CustomFieldController;
+use App\Http\Controllers\App\CustomFieldGroupController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealerInfoAssetController;
 use App\Http\Controllers\App\DealerInfoController;
@@ -71,6 +72,7 @@ use App\Http\Controllers\App\VehicleSaleController;
 use App\Http\Controllers\App\VehicleSaleDocumentController;
 use App\Http\Controllers\App\VehicleWebsiteController;
 use App\Http\Controllers\App\ViewPreferenceController;
+use App\Http\Controllers\App\Vrt17Controller;
 use App\Http\Controllers\App\WorkCategoryController;
 use App\Http\Controllers\App\XeroSyncController;
 use Illuminate\Support\Facades\Route;
@@ -83,6 +85,12 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/invoice-pdf/batch', [InvoicePdfController::class, 'batch'])->name('invoice-pdf.batch');
     Route::get('/invoice-pdf/{type}/{id}', [InvoicePdfController::class, 'show'])->whereNumber('id')->name('invoice-pdf.show');
     Route::get('/dashboard-2', PerformanceDashboardController::class)->name('dashboard.performance');
+    Route::get('/dashboard-2/settings', [PerformanceDashboardController::class, 'settings'])->name('dashboard.settings');
+    Route::put('/dashboard-2/settings', [PerformanceDashboardController::class, 'saveSettings'])->name('dashboard.settings.update');
+    Route::get('/manage/custom-field-groups', [CustomFieldGroupController::class, 'index'])->name('custom-field-groups.index');
+    Route::post('/manage/custom-field-groups', [CustomFieldGroupController::class, 'store'])->name('custom-field-groups.store');
+    Route::put('/manage/custom-field-groups/{group}', [CustomFieldGroupController::class, 'update'])->whereNumber('group')->name('custom-field-groups.update');
+    Route::get('/manage/vehicle-categories/{vehicleCategory}/history', [VehicleCategoryController::class, 'history'])->whereNumber('vehicleCategory')->name('vehicle-categories.history');
     Route::get('/profit-loss', [ProfitLossController::class, 'index'])->name('profit-loss.index');
     Route::get('/profit-loss/export', [ProfitLossController::class, 'export'])->name('profit-loss.export');
     Route::get('/manage/reports', [ReportController::class, 'index'])->name('reports.index');
@@ -93,6 +101,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::delete('/manage/reports/{report}', [ReportController::class, 'archive'])->whereNumber('report')->name('reports.archive');
     Route::get('/manage/reports/{report}/export', [ReportController::class, 'export'])->whereNumber('report')->name('reports.export');
     Route::get('/manage/reports/{report}/print', [ReportController::class, 'print'])->whereNumber('report')->name('reports.print');
+    Route::get('/manage/reports/{report}/vrt17', [Vrt17Controller::class, 'show'])->whereNumber('report')->name('reports.vrt17');
     Route::get('/manage/reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
     Route::get('/manage/automations', [AutomationController::class, 'index'])->name('automations.index');
     Route::get('/manage/automations/create', [AutomationController::class, 'create'])->name('automations.create');
@@ -121,6 +130,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::patch('/chat/conversations/{conversation}/read', [ConversationController::class, 'read'])->whereNumber('conversation')->name('conversations.read');
     Route::delete('/chat/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->whereNumber('conversation')->name('conversations.leave');
     Route::get('/chat/attachments/{attachment}', [ConversationAttachmentController::class, 'show'])->whereNumber('attachment')->name('conversation-attachments.show');
+    Route::get('/service/job-cards/export.xlsx', [JobCardController::class, 'index'])->defaults('excel', true)->name('job-cards.excel');
     Route::get('/service/job-cards', [JobCardController::class, 'index'])->name('job-cards.index');
     Route::patch('/service/job-cards/{jobCard}/archive', [JobCardMaintenanceController::class, 'archive'])->whereNumber('jobCard')->name('job-cards.archive');
     Route::post('/service/job-cards/{jobCard}/time', [JobCardMaintenanceController::class, 'saveTime'])->whereNumber('jobCard')->name('job-cards.time.store');
@@ -188,6 +198,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::patch('/technician/job-cards/{jobCard}/timer', TechnicianJobCardTimerController::class)
         ->whereNumber('jobCard')->name('technician.job-cards.timer');
 
+    Route::get('/sold-stock/export.xlsx', SoldStockController::class)->defaults('excel', true)->name('sold-stock.excel');
     Route::get('/sold-stock', SoldStockController::class)->name('sold-stock.index');
     Route::get('/vehicle-sales/customer-matches', [VehicleSaleController::class, 'customerMatches'])
         ->name('vehicle-sales.customer-matches');
@@ -214,6 +225,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('sale')->name('vehicle-sales.simi');
     Route::post('/vehicle-sales/{sale}/simi/email', [VehicleSaleDocumentController::class, 'emailSimi'])
         ->middleware('throttle:5,1')->whereNumber('sale')->name('vehicle-sales.simi.email');
+    Route::get('/contacts/export.xlsx', [ContactController::class, 'index'])->defaults('excel', true)->name('contacts.excel');
     Route::get('/contacts', [ContactController::class, 'index'])->name('contacts.index');
     Route::get('/contacts/matches', [ContactWorkspaceController::class, 'matches'])->name('contacts.matches');
     Route::get('/contacts/{contact}/vehicles', [ContactWorkspaceController::class, 'vehicles'])->whereNumber('contact')->name('contacts.vehicles');
@@ -328,6 +340,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('quote')
         ->name('quotes.show');
 
+    Route::get('/vehicles/export.xlsx', [VehicleController::class, 'index'])->defaults('excel', true)->name('vehicles.excel');
     Route::get('/vehicles', [VehicleController::class, 'index'])->name('vehicles.index');
     Route::get('/vehicles/create', [VehicleController::class, 'create'])->name('vehicles.create');
     Route::get('/vehicles/supplier-matches', [VehicleController::class, 'supplierMatches'])
@@ -386,6 +399,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('vehicle')
         ->name('vehicles.show');
 
+    Route::get('/parts/export.xlsx', [PartController::class, 'index'])->defaults('excel', true)->name('parts.excel');
     Route::get('/parts', [PartController::class, 'index'])->name('parts.index');
     Route::get('/parts/purchases', [PartPurchaseController::class, 'index'])
         ->name('part-purchases.index');
@@ -418,6 +432,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/parts/sales/{partSale}/credit-note', [PartSaleController::class, 'createCreditNote'])
         ->whereNumber('partSale')
         ->name('part-sales.credit-note');
+    Route::post('/parts/sales/{partSale}/approve', [PartSaleController::class, 'approve'])->whereNumber('partSale')->name('part-sales.approve');
     Route::get('/parts/sales/{partSale}', [PartSaleController::class, 'show'])
         ->whereNumber('partSale')
         ->name('part-sales.show');
@@ -458,6 +473,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
         ->whereNumber('cost')
         ->name('costs.restore');
 
+    Route::get('/manage/invoices/export.xlsx', [FinancialDocumentController::class, 'index'])->defaults('excel', true)->name('financial-documents.excel');
     Route::get('/manage/invoices', [FinancialDocumentController::class, 'index'])
         ->name('financial-documents.index');
     Route::get('/manage/invoices/{financialDocument}', [FinancialDocumentController::class, 'show'])

@@ -110,6 +110,29 @@ final class VehicleCategoryController extends Controller
         return redirect()->route('app.vehicle-categories.edit', $category)->with('status', 'Vehicle category restored.');
     }
 
+    public function history(int $vehicleCategory): Response
+    {
+        $category = $this->findCategory($vehicleCategory);
+        Gate::authorize('view', $category);
+        $logs = $category->vehicleTypeLogs()->with(['user' => fn ($query) => $query->where('dealer_id', $category->dealer_id)])
+            ->orderByDesc('date')->orderByDesc('id')->paginate(20)->withQueryString()->through(function ($log): array {
+                $data = $log->data ?? [];
+                $changes = $data['changes'] ?? [];
+                foreach (array_unique([...array_keys($data['before'] ?? []), ...array_keys($data['after'] ?? [])]) as $key) {
+                    $before = $data['before'][$key] ?? null;
+                    $after = $data['after'][$key] ?? null;
+                    if ($before != $after) {
+                        $changes[$key] = ['old' => $before, 'new' => $after];
+                    }
+                }
+
+                return ['id' => $log->id, 'date' => $log->date?->toIso8601String(), 'user' => $log->user?->name ?? 'Unknown user',
+                    'action' => $log->action, 'changes' => $changes, 'data' => $data];
+            });
+
+        return Inertia::render('App/VehicleCategories/History', ['category' => ['id' => $category->id, 'name' => $category->name], 'logs' => $logs]);
+    }
+
     private function findCategory(int $vehicleCategory): VehicleType
     {
         return VehicleType::query()->forCurrentDealer()->where('status', '!=', 'deleted')->findOrFail($vehicleCategory);
@@ -128,6 +151,7 @@ final class VehicleCategoryController extends Controller
                 ? route('app.vehicle-categories.update', $category)
                 : route('app.vehicle-categories.store'),
             'actions' => $category ? [
+                'history_url' => route('app.vehicle-categories.history', $category),
                 'can_update' => Gate::allows('update', $category),
                 'archive_url' => Gate::allows('archive', $category) ? route('app.vehicle-categories.archive', $category) : null,
                 'restore_url' => Gate::allows('restore', $category) ? route('app.vehicle-categories.restore', $category) : null,
