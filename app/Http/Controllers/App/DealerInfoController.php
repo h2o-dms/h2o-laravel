@@ -7,6 +7,7 @@ use App\DealerInfo\DealerAssetStorage;
 use App\DealerInfo\DealerWorkshopManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DealerInfo\UpdateDealerInfoRequest;
+use App\Mail\DealerMailSender;
 use App\Models\Dealer;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,10 @@ final class DealerInfoController extends Controller
 
         return Inertia::render('App/DealerInfo/Edit', [
             'dealer_info' => $this->data($dealer, $assets),
+            'email_sender' => [
+                'address' => config('mail.from.address'),
+                'user_name' => request()->user()->name,
+            ],
             'action' => route('app.dealer-info.update'),
             'asset_actions' => [
                 'icon_store_url' => route('app.dealer-info.icon.store'),
@@ -58,6 +63,7 @@ final class DealerInfoController extends Controller
         $attributes = [
             'name' => $data['name'],
             'email' => $data['email'],
+            'email_sender_mode' => $data['email_sender_mode'] ?? app(DealerMailSender::class)->mode($dealer),
             'contact_number' => $data['contact_number'],
             'address' => UpdateDealerInfoRequest::legacyAddress($data['address']),
             'multi_address' => collect($data['multi_address'] ?? [])
@@ -106,6 +112,7 @@ final class DealerInfoController extends Controller
             'icon_url' => app(NavigationIcons::class)->url($dealer),
             'name' => $dealer->name,
             'email' => $dealer->email,
+            'email_sender_mode' => app(DealerMailSender::class)->mode($dealer),
             'contact_number' => $dealer->contact_number,
             'address' => [
                 'line_1' => $address['address line 1'] ?? '', 'line_2' => $address['address line 2'] ?? '',

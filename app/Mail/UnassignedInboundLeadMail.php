@@ -26,7 +26,7 @@ class UnassignedInboundLeadMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            from: new Address((string) config('mail.from.address'), (string) $this->dealer->name),
+            from: app(DealerMailSender::class)->address($this->dealer),
             replyTo: [new Address(
                 (string) ($this->dealer->reply_to_email ?: $this->dealer->email),
                 (string) ($this->dealer->reply_to_name ?: $this->dealer->name),

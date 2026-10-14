@@ -16,6 +16,7 @@ trait CreatesTenantTestSchema
             $table->string('name');
             $table->json('address')->nullable();
             $table->string('email')->unique();
+            $table->string('email_sender_mode', 30)->default('dealer');
             $table->string('reply_to_name')->nullable();
             $table->string('reply_to_email')->nullable();
             $table->string('contact_number');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Documents\VehicleSalePdf;
 use App\Http\Controllers\Controller;
+use App\Mail\DealerMailSender;
 use App\Mail\SimiFormMail;
 use App\Models\Sale;
 use Illuminate\Http\RedirectResponse;
@@ -30,7 +31,7 @@ final class VehicleSaleDocumentController extends Controller
         return $this->pdfResponse($pdf->simi($sale), "simi-{$sale->vehicle_id}.pdf");
     }
 
-    public function emailSimi(Request $request, int $sale, VehicleSalePdf $pdf): RedirectResponse
+    public function emailSimi(Request $request, int $sale, VehicleSalePdf $pdf, DealerMailSender $senders): RedirectResponse
     {
         $sale = $this->sale($sale);
         Gate::authorize('printSimi', $sale);
@@ -46,6 +47,7 @@ final class VehicleSaleDocumentController extends Controller
             $data['message'],
             $pdf->simi($sale),
             "simi-{$sale->vehicle_id}.pdf",
+            $senders->address($sale->dealer, $request->user()),
         ));
 
         return back()->with('status', 'SIMI form emailed successfully.');

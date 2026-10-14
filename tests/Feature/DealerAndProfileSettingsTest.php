@@ -32,22 +32,44 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->actingAs($accounts)->get(route('app.dealer-info.edit'))
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('App/DealerInfo/Edit')
+                ->where('dealer_info.email_sender_mode', 'dealer')
                 ->where('can_manage_system_fields', false));
 
         $this->actingAs($accounts)->put(route('app.dealer-info.update'), $this->dealerPayload([
             'name' => 'Updated Dealer',
+            'email_sender_mode' => 'user_dealer',
             'tan' => 'SHOULD-NOT-SAVE',
             'part_sale_tolerance' => 99,
         ]))->assertSessionHasNoErrors();
 
         $dealer->refresh();
         $this->assertSame('Updated Dealer', $dealer->name);
+        $this->assertSame('user_dealer', $dealer->email_sender_mode);
         $this->assertSame('ORIGINAL', $dealer->tan);
         $this->assertSame(5, $dealer->part_sale_tolerance);
 
         $this->actingAs($this->dealerUser($dealer, 'sales manager'))
             ->get(route('app.dealer-info.edit'))
             ->assertForbidden();
+    }
+
+    public function test_sender_preference_is_validated_and_only_updates_the_current_dealer(): void
+    {
+        $dealer = Dealer::factory()->create(['email_sender_mode' => 'user']);
+        $other = Dealer::factory()->create();
+        $this->actingAs($this->dealerUser($dealer, 'accounts'));
+        $this->put(route('app.dealer-info.update'), $this->dealerPayload(['email_sender_mode' => 'smtp']))
+            ->assertSessionHasErrors('email_sender_mode');
+        $this->assertSame('user', $dealer->fresh()->email_sender_mode);
+        $this->put(route('app.dealer-info.update'), $this->dealerPayload())->assertSessionHasNoErrors();
+        $this->assertSame('user', $dealer->fresh()->email_sender_mode);
+        $this->put(route('app.dealer-info.update'), $this->dealerPayload(['email_sender_mode' => 'dealer', 'dealer_id' => $other->id]))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('dealer', $dealer->fresh()->email_sender_mode);
+        $this->assertSame('dealer', $other->fresh()->email_sender_mode);
+        $this->actingAs($this->dealerUser($dealer, 'sales manager'))
+            ->put(route('app.dealer-info.update'), $this->dealerPayload(['email_sender_mode' => 'user']))->assertForbidden();
+        $this->assertSame('dealer', $dealer->fresh()->email_sender_mode);
     }
 
     public function test_super_admin_can_update_protected_dealer_fields(): void

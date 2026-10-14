@@ -21,11 +21,13 @@ final class SimiFormMail extends Mailable
         public string $bodyText,
         public string $pdf,
         public string $filename,
+        private ?Address $sender = null,
     ) {}
 
     public function envelope(): Envelope
     {
         return new Envelope(
+            from: $this->sender ?? app(DealerMailSender::class)->address($this->dealer),
             replyTo: [new Address(
                 $this->dealer->reply_to_email ?: $this->dealer->email,
                 $this->dealer->reply_to_name ?: $this->dealer->name,

@@ -8,6 +8,7 @@ use App\Documents\InvoiceData;
 use App\Http\Controllers\Controller;
 use App\JobCards\JobCardData;
 use App\Mail\CustomerCorrespondenceMail;
+use App\Mail\DealerMailSender;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\EmailTemplate;
@@ -24,16 +25,18 @@ use Inertia\Inertia;
 
 final class CorrespondenceController extends Controller
 {
-    public function show(string $type, int $id, InvoiceData $invoices)
+    public function show(string $type, int $id, InvoiceData $invoices, DealerMailSender $senders)
     {
         [$record, $invoice, $name, $email, $canSend] = $this->resolve($type, $id, $invoices);
         $dealer = Dealer::query()->findOrFail($record->dealer_id);
+        $sender = $senders->address($dealer, request()->user());
         $tokens = ['[DEALER]' => $dealer->name, '[NAME]' => $name, '[FIRST NAME]' => $record->first_name ?: $name, '[EMAIL]' => $email, '[INVOICE NUMBER]' => $invoice['document'] ?? '', '[DATE]' => now()->format('d/m/Y'), '[REGISTRATION]' => $record->registration ?? '', '[CONTACT NUMBER]' => $dealer->contact_number ?? '', '[USERNAME]' => request()->user()->name];
 
         return Inertia::render('App/Correspondence/Show', [
             'title' => $invoice['document'] ?? $name, 'action' => route('app.correspondence.send', [$type, $id]),
             'defaults' => ['to' => $email ?: '', 'reply_to' => $dealer->reply_address ?: $dealer->email ?: config('mail.from.address'), 'subject' => $invoice['document'] ?? '', 'content' => '', 'cc' => '', 'request_uuid' => (string) Str::uuid()],
             'can_send' => $canSend, 'attachment_url' => $invoice ? route('app.invoice-pdf.show', [$type, $id]) : null,
+            'sender' => ['name' => $sender->name, 'address' => $sender->address],
             'templates' => EmailTemplate::query()->forDealer($record->dealer_id)->where('status', 'active')->orderBy('name')->get()->map(fn ($template) => [
                 'id' => $template->id, 'name' => $template->name, 'subject' => strtr($template->subject ?: '', $tokens),
                 'content' => JobCardData::plainText(strtr($template->content ?: '', $tokens)) ?: '', 'reply_to' => $template->reply_address,
@@ -45,7 +48,7 @@ final class CorrespondenceController extends Controller
         ]);
     }
 
-    public function send(Request $request, string $type, int $id, InvoiceData $invoices, CommercialInvoicePdf $pdf)
+    public function send(Request $request, string $type, int $id, InvoiceData $invoices, CommercialInvoicePdf $pdf, DealerMailSender $senders)
     {
         [$record, $invoice, , , $canSend] = $this->resolve($type, $id, $invoices);
         abort_unless($canSend, 403);
@@ -82,7 +85,11 @@ final class CorrespondenceController extends Controller
             return back()->with('status', 'Email already sent.');
         }
         try {
-            Mail::to($data['to'])->cc($cc)->send(new CustomerCorrespondenceMail($data['subject'], $data['content'], $data['reply_to'], $invoice ? $pdf->render([$invoice]) : null));
+            $dealer = Dealer::query()->findOrFail($record->dealer_id);
+            Mail::to($data['to'])->cc($cc)->send(new CustomerCorrespondenceMail(
+                $senders->address($dealer, $request->user()),
+                $data['subject'], $data['content'], $data['reply_to'], $invoice ? $pdf->render([$invoice]) : null,
+            ));
             $mail->update(['status' => 'sent', 'sent_at' => now()]);
         } catch (\Throwable $exception) {
             $mail->update(['status' => 'unconfirmed']);

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Building2, FileText, Image, Plus, Save, Trash2, Upload } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import IconUploadCard from '../../../Components/IconUploadCard.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -36,6 +36,7 @@ interface DealerInfo {
     icon_url: string | null;
     name: string;
     email: string;
+    email_sender_mode: 'dealer' | 'user' | 'user_dealer';
     contact_number: string;
     address: Address;
     multi_address: AdditionalAddress[];
@@ -80,6 +81,7 @@ interface WorkshopData {
 
 const props = defineProps<{
     dealer_info: DealerInfo;
+    email_sender: { address: string; user_name: string };
     action: string;
     asset_actions: AssetActions;
     workshop: WorkshopData;
@@ -95,6 +97,7 @@ const emptyAddress = (): AdditionalAddress => ({
 const form = useForm({
     name: props.dealer_info.name,
     email: props.dealer_info.email,
+    email_sender_mode: props.dealer_info.email_sender_mode,
     contact_number: props.dealer_info.contact_number,
     address: { ...props.dealer_info.address },
     multi_address: props.dealer_info.multi_address.map((address) => ({ ...address })),
@@ -113,6 +116,14 @@ const form = useForm({
     tech_profile_data: props.dealer_info.tech_profile_data,
 });
 const logoForm = useForm<{ file: File | null }>({ file: null });
+const senderPreview = computed(() => {
+    const dealerName = form.name.trim() || 'Dealer name';
+    const userName = props.email_sender.user_name.trim();
+    if (!userName) return dealerName;
+    if (form.email_sender_mode === 'user') return userName;
+    if (form.email_sender_mode === 'user_dealer') return `${userName} — ${dealerName}`;
+    return dealerName;
+});
 const invoiceDetailsForm = useForm<{ file: File | null }>({ file: null });
 const logoInput = ref<HTMLInputElement | null>(null);
 const invoiceDetailsInput = ref<HTMLInputElement | null>(null);
@@ -193,6 +204,27 @@ const deleteAsset = (): void => {
                     <div><label class="h2o-label">County</label><input v-model="form.address.county" class="h2o-field mt-1 w-full"></div>
                     <div><label class="h2o-label">Postcode</label><input v-model="form.address.postcode" class="h2o-field mt-1 w-full"></div>
                     <div><label class="h2o-label">Country</label><input v-model="form.address.country" class="h2o-field mt-1 w-full"></div>
+                </div>
+            </section>
+
+            <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm" aria-labelledby="email-sender-heading">
+                <div class="border-b border-slate-200 px-5 py-4"><h2 id="email-sender-heading" class="font-bold text-slate-900">Email sender</h2></div>
+                <div class="grid gap-5 p-5 sm:grid-cols-2">
+                    <div>
+                        <label for="email-sender-mode" class="h2o-label">Name shown to recipients</label>
+                        <select id="email-sender-mode" v-model="form.email_sender_mode" class="h2o-field mt-1 w-full" aria-describedby="email-sender-help email-sender-error">
+                            <option value="dealer">Dealer name</option>
+                            <option value="user">Sending user's name</option>
+                            <option value="user_dealer">Sending user's name + dealer name</option>
+                        </select>
+                        <p id="email-sender-help" class="mt-2 text-sm text-slate-500">Applies to emails sent manually by your team, including invoices, estimates and SIMI forms. Automatic emails use the dealer name.</p>
+                        <p v-if="form.errors.email_sender_mode" id="email-sender-error" class="h2o-error mt-2" role="alert">{{ form.errors.email_sender_mode }}</p>
+                    </div>
+                    <div class="min-w-0 rounded-lg bg-slate-50 p-4">
+                        <h3 class="text-sm font-semibold text-slate-800">Preview using your name</h3>
+                        <p class="mt-2 break-words text-sm text-slate-700" aria-live="polite">From: {{ senderPreview }} &lt;{{ email_sender.address }}&gt;</p>
+                        <p class="mt-2 text-xs text-slate-500">The email address is configured in Back office → Email.</p>
+                    </div>
                 </div>
             </section>
 

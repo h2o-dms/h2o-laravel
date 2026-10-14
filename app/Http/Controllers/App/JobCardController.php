@@ -19,6 +19,7 @@ use App\JobCards\PostJobCardCreditNote;
 use App\JobCards\SaveJobCard;
 use App\JobCards\TechnicianTimerManager;
 use App\ListViews\ListViewManager;
+use App\Mail\DealerMailSender;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -270,6 +271,7 @@ final class JobCardController extends Controller
         Request $request,
         int $jobCard,
         JobCardActivityLogger $activity,
+        DealerMailSender $senders,
     ): RedirectResponse {
         $jobCard = $this->findJobCard($jobCard, true);
         Gate::authorize('update', $jobCard);
@@ -283,6 +285,7 @@ final class JobCardController extends Controller
             $jobCard,
             $data['subject'],
             $data['message'] ?? null,
+            $senders->address($jobCard->dealer, $request->user()),
         ));
         $activity->record(
             $jobCard,

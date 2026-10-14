@@ -22,6 +22,7 @@ class ReminderDueMail extends Mailable
         $dealer = $this->reminder->dealer;
 
         return new Envelope(
+            from: app(DealerMailSender::class)->address($dealer),
             replyTo: [new Address(
                 $dealer->reply_to_email ?: $dealer->email,
                 $dealer->reply_to_name ?: $dealer->name,

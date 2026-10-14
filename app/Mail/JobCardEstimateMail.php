@@ -18,6 +18,7 @@ final class JobCardEstimateMail extends Mailable
         public JobCard $jobCard,
         public string $mailSubject,
         public ?string $introMessage,
+        private ?Address $sender = null,
     ) {}
 
     public function envelope(): Envelope
@@ -26,6 +27,7 @@ final class JobCardEstimateMail extends Mailable
         $replyToEmail = $dealer->reply_to_email ?: $dealer->email;
 
         return new Envelope(
+            from: $this->sender ?? app(DealerMailSender::class)->address($dealer),
             replyTo: $replyToEmail ? [new Address(
                 $replyToEmail,
                 $dealer->reply_to_name ?: $dealer->name,

@@ -56,7 +56,7 @@ final class ProcessAutomationActions extends Command
                     throw new RuntimeException('The customer email address is invalid.');
                 }
                 Mail::to($message['recipient'], $message['recipient_name'])->send(new AutomationTemplateMail(
-                    $message['subject'], $message['content'], $message['reply_to'],
+                    $jobCard->dealer, $message['subject'], $message['content'], $message['reply_to'],
                 ));
                 $action->update(['status' => 'sent', 'executed_at' => now('UTC'), 'last_error' => null]);
                 $sent++;

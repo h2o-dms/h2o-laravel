@@ -58,7 +58,7 @@ final class VehicleSaleDocumentsTest extends TestCase
     public function test_email_uses_the_same_simi_pdf_and_validates_recipient(): void
     {
         Mail::fake();
-        $dealer = Dealer::factory()->create(['simi' => true]);
+        $dealer = Dealer::factory()->create(['simi' => true, 'email_sender_mode' => 'user_dealer']);
         $user = $this->user($dealer, 'sales manager');
         $sale = $this->sale($dealer);
         $route = route('app.vehicle-sales.simi.email', $sale);
@@ -76,8 +76,10 @@ final class VehicleSaleDocumentsTest extends TestCase
             'message' => 'Please sign.',
         ])->assertSessionHasNoErrors();
 
-        Mail::assertSent(SimiFormMail::class, function (SimiFormMail $mail): bool {
+        Mail::assertSent(SimiFormMail::class, function (SimiFormMail $mail) use ($user, $dealer): bool {
             return $mail->hasTo('customer@example.ie')
+                && $mail->envelope()->from->name === $user->name.' — '.$dealer->name
+                && $mail->envelope()->from->address === config('mail.from.address')
                 && $mail->mailSubject === 'SIMI form'
                 && str_starts_with($mail->pdf, '%PDF-')
                 && str_contains($mail->render(), 'Please sign.');

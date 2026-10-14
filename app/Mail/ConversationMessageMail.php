@@ -23,6 +23,7 @@ final class ConversationMessageMail extends Mailable
         $replyToEmail = $dealer->reply_to_email ?: $dealer->email;
 
         return new Envelope(
+            from: app(DealerMailSender::class)->address($dealer),
             replyTo: $replyToEmail ? [new Address(
                 $replyToEmail,
                 $dealer->reply_to_name ?: $dealer->name,

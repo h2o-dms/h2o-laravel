@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\DealerInfo;
 
+use App\Mail\DealerMailSender;
 use App\Models\Dealer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ final class UpdateDealerInfoRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255', Rule::unique('dealers', 'email')->ignore($dealerId)],
+            'email_sender_mode' => ['sometimes', 'required', Rule::in(DealerMailSender::MODES)],
             'contact_number' => ['required', 'string', 'max:255'],
             'address' => ['required', 'array'],
             'address.line_1' => ['nullable', 'string', 'max:255'],
