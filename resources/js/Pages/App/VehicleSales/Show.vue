@@ -2,6 +2,7 @@
 import DocuSignDocumentAction from "../../../Components/DocuSignDocumentAction.vue";
 import ContactDeposits from "../../../Components/ContactDeposits.vue";
 import InvoiceActions from "../../../Components/InvoiceActions.vue";
+import EmailMessageEditor from '../../../Components/EmailMessageEditor.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Ban, Calculator, CarFront, CreditCard, FileMinus2, FileText, Mail, Pencil, ReceiptText, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -40,12 +41,13 @@ const simiForm = useForm({
     recipient: props.actions.simi_recipient ?? '',
     subject: `SIMI Form - ${props.sale.registration || props.sale.vehicle}`,
     message: `Please find attached the SIMI form for ${props.sale.registration || props.sale.vehicle}.`,
+    attachments: [] as File[],
 });
 const sendSimi = (): void => {
     if (!props.actions.simi_email_url) return;
     simiForm.post(props.actions.simi_email_url, {
         preserveScroll: true,
-        onSuccess: () => { simiOpen.value = false; },
+        onSuccess: () => { simiOpen.value = false; simiForm.reset('attachments'); },
     });
 };
 const creditOpen = ref(false);
@@ -155,7 +157,7 @@ const submitCancellation = (): void => {
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div><label for="simi-recipient" class="h2o-label">Recipient email</label><input id="simi-recipient" v-model="simiForm.recipient" type="email" required class="h2o-field mt-1 w-full"><span v-if="simiForm.errors.recipient" class="h2o-error">{{ simiForm.errors.recipient }}</span></div>
                 <div><label for="simi-subject" class="h2o-label">Subject</label><input id="simi-subject" v-model="simiForm.subject" required class="h2o-field mt-1 w-full"><span v-if="simiForm.errors.subject" class="h2o-error">{{ simiForm.errors.subject }}</span></div>
-                <div class="sm:col-span-2"><label for="simi-message" class="h2o-label">Message</label><textarea id="simi-message" v-model="simiForm.message" rows="4" required class="h2o-field mt-1 w-full" /><span v-if="simiForm.errors.message" class="h2o-error">{{ simiForm.errors.message }}</span></div>
+                <EmailMessageEditor v-model="simiForm.message" v-model:attachments="simiForm.attachments" class="sm:col-span-2" :disabled="simiForm.processing" :errors="simiForm.errors" />
             </div>
             <div class="mt-4 flex justify-end"><button type="submit" class="h2o-button-primary" :disabled="simiForm.processing"><Mail :size="17" /> {{ simiForm.processing ? 'Sending...' : 'Send email' }}</button></div>
         </form>

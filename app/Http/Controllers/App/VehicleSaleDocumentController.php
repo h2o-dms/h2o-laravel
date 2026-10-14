@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Documents\VehicleSalePdf;
 use App\Http\Controllers\Controller;
 use App\Mail\DealerMailSender;
+use App\Mail\EmailMessage;
 use App\Mail\SimiFormMail;
 use App\Models\Sale;
 use Illuminate\Http\RedirectResponse;
@@ -38,16 +39,18 @@ final class VehicleSaleDocumentController extends Controller
         $data = $request->validate([
             'recipient' => ['required', 'email:rfc', 'max:255'],
             'subject' => ['required', 'string', 'max:255'],
-            'message' => ['required', 'string', 'max:10000'],
+            'message' => ['required', 'string', 'max:100000'],
+            ...EmailMessage::attachmentRules(),
         ]);
 
         Mail::to($data['recipient'])->send(new SimiFormMail(
             $sale->dealer,
             $data['subject'],
-            $data['message'],
+            EmailMessage::content($data['message'], 'message'),
             $pdf->simi($sale),
             "simi-{$sale->vehicle_id}.pdf",
             $senders->address($sale->dealer, $request->user()),
+            $request->file('attachments', []),
         ));
 
         return back()->with('status', 'SIMI form emailed successfully.');

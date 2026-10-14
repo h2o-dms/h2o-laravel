@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -66,23 +67,28 @@ final class VehicleSaleDocumentsTest extends TestCase
         $this->actingAs($user)->post($route, [
             'recipient' => 'invalid',
             'subject' => 'SIMI form',
-            'message' => 'Please sign.',
+            'message' => '<p>Please <strong>sign</strong>.</p>',
+            'attachments' => [UploadedFile::fake()->createWithContent('notes.txt', 'Signing notes')],
         ])->assertSessionHasErrors('recipient');
         Mail::assertNothingSent();
 
         $this->actingAs($user)->post($route, [
             'recipient' => 'customer@example.ie',
             'subject' => 'SIMI form',
-            'message' => 'Please sign.',
+            'message' => '<p>Please <strong>sign</strong>.</p>',
+            'attachments' => [UploadedFile::fake()->createWithContent('notes.txt', 'Signing notes')],
         ])->assertSessionHasNoErrors();
 
-        Mail::assertSent(SimiFormMail::class, function (SimiFormMail $mail) use ($user, $dealer): bool {
+        Mail::assertSent(SimiFormMail::class, function (SimiFormMail $mail) use ($user, $dealer, $sale): bool {
             return $mail->hasTo('customer@example.ie')
                 && $mail->envelope()->from->name === $user->name.' — '.$dealer->name
                 && $mail->envelope()->from->address === config('mail.from.address')
                 && $mail->mailSubject === 'SIMI form'
                 && str_starts_with($mail->pdf, '%PDF-')
-                && str_contains($mail->render(), 'Please sign.');
+                && str_contains($mail->render(), 'Please <strong>sign</strong>.')
+                && count($mail->attachments()) === 2
+                && $mail->attachments()[0]->as === "simi-{$sale->vehicle_id}.pdf"
+                && $mail->attachments()[1]->as === 'notes.txt';
         });
     }
 

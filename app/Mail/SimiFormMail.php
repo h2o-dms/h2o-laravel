@@ -22,6 +22,7 @@ final class SimiFormMail extends Mailable
         public string $pdf,
         public string $filename,
         private ?Address $sender = null,
+        private array $uploadedFiles = [],
     ) {}
 
     public function envelope(): Envelope
@@ -38,12 +39,12 @@ final class SimiFormMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'mail.simi-form');
+        return new Content(view: 'mail.customer-correspondence', text: 'mail.simi-form', with: ['body' => $this->bodyText]);
     }
 
     public function attachments(): array
     {
         return [Attachment::fromData(fn (): string => $this->pdf, $this->filename)
-            ->withMime('application/pdf')];
+            ->withMime('application/pdf'), ...EmailMessage::attachments($this->uploadedFiles)];
     }
 }

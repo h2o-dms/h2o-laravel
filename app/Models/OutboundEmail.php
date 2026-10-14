@@ -12,6 +12,6 @@ final class OutboundEmail extends LegacyModel
 
     protected function casts(): array
     {
-        return ['c_c' => 'array', 'sent_at' => 'datetime', 'created_at' => 'datetime'];
+        return ['c_c' => 'array', 'uploaded_attachments' => 'array', 'sent_at' => 'datetime', 'created_at' => 'datetime'];
     }
 }

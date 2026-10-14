@@ -1,1 +1,1 @@
-{{ $bodyText }}
+{!! \App\Mail\EmailMessage::plainText($bodyText) !!}

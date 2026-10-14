@@ -19,6 +19,7 @@ final class JobCardEstimateMail extends Mailable
         public string $mailSubject,
         public ?string $introMessage,
         private ?Address $sender = null,
+        private array $uploadedFiles = [],
     ) {}
 
     public function envelope(): Envelope
@@ -38,6 +39,11 @@ final class JobCardEstimateMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(markdown: 'mail.job-cards.estimate');
+        return new Content(view: 'mail.job-cards.estimate', text: 'mail.job-cards.estimate-text');
+    }
+
+    public function attachments(): array
+    {
+        return EmailMessage::attachments($this->uploadedFiles);
     }
 }

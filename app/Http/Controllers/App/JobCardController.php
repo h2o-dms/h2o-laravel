@@ -22,6 +22,7 @@ use App\ListViews\ListSorting;
 use App\ListViews\ListViewManager;
 use App\ListViews\SortValue;
 use App\Mail\DealerMailSender;
+use App\Mail\EmailMessage;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -280,14 +281,16 @@ final class JobCardController extends Controller
         $data = $request->validate([
             'recipient' => ['required', 'email:rfc', 'max:255'],
             'subject' => ['required', 'string', 'max:255'],
-            'message' => ['nullable', 'string', 'max:10000'],
+            'message' => ['nullable', 'string', 'max:100000'],
+            ...EmailMessage::attachmentRules(),
         ]);
 
         Mail::to($data['recipient'])->send(new JobCardEstimateMail(
             $jobCard,
             $data['subject'],
-            $data['message'] ?? null,
+            EmailMessage::content($data['message'] ?? null, 'message', false),
             $senders->address($jobCard->dealer, $request->user()),
+            $request->file('attachments', []),
         ));
         $activity->record(
             $jobCard,

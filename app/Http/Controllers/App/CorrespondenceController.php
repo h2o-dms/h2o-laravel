@@ -6,9 +6,9 @@ use App\Contacts\ContactData;
 use App\Documents\CommercialInvoicePdf;
 use App\Documents\InvoiceData;
 use App\Http\Controllers\Controller;
-use App\JobCards\JobCardData;
 use App\Mail\CustomerCorrespondenceMail;
 use App\Mail\DealerMailSender;
+use App\Mail\EmailMessage;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\EmailTemplate;
@@ -39,11 +39,12 @@ final class CorrespondenceController extends Controller
             'sender' => ['name' => $sender->name, 'address' => $sender->address],
             'templates' => EmailTemplate::query()->forDealer($record->dealer_id)->where('status', 'active')->orderBy('name')->get()->map(fn ($template) => [
                 'id' => $template->id, 'name' => $template->name, 'subject' => strtr($template->subject ?: '', $tokens),
-                'content' => JobCardData::plainText(strtr($template->content ?: '', $tokens)) ?: '', 'reply_to' => $template->reply_address,
+                'content' => EmailMessage::html(strtr($template->content ?: '', $tokens)), 'reply_to' => $template->reply_address,
             ]),
             'history' => OutboundEmail::query()->forDealer($record->dealer_id)->where('person_type', $type)->where('person', $id)->orderByDesc('id')->paginate(15)->through(fn ($mail) => [
                 'id' => $mail->id, 'to' => $mail->to, 'cc' => is_array($mail->c_c) ? implode(', ', $mail->c_c) : '', 'subject' => $mail->subject,
-                'content' => JobCardData::plainText($mail->content), 'status' => $mail->status, 'date' => $mail->sent_at?->toIso8601String() ?? $mail->created_at?->toIso8601String(), 'attachment' => $mail->attachment,
+                'content' => EmailMessage::html($mail->content), 'status' => $mail->status, 'date' => $mail->sent_at?->toIso8601String() ?? $mail->created_at?->toIso8601String(), 'attachment' => $mail->attachment,
+                'attachments' => array_column($mail->uploaded_attachments ?? [], 'name'),
             ]),
         ]);
     }
@@ -56,16 +57,24 @@ final class CorrespondenceController extends Controller
             'to' => ['required', 'email', 'max:255', 'not_regex:/[\r\n]/'], 'reply_to' => ['required', 'email', 'max:255', 'not_regex:/[\r\n]/'],
             'cc' => ['nullable', 'string', 'max:2550', 'not_regex:/[\r\n]/'], 'subject' => ['required', 'string', 'max:255', 'not_regex:/[\r\n]/'],
             'content' => ['required', 'string', 'max:100000'], 'request_uuid' => ['required', 'uuid'],
+            ...EmailMessage::attachmentRules(),
         ]);
+        $data['content'] = EmailMessage::content($data['content'], 'content');
+        $files = $request->file('attachments', []);
         $cc = array_values(array_unique(array_filter(array_map('trim', explode(',', $data['cc'] ?? '')))));
         validator(['cc' => $cc], ['cc' => ['array', 'max:10'], 'cc.*' => ['email', 'max:255']])->validate();
-        $attributes = ['person' => $id, 'person_type' => $type, 'to' => $data['to'], 'to_name' => mb_substr((string) $name, 0, 255), 'reply_to' => $data['reply_to'], 'c_c' => $cc, 'subject' => $data['subject'], 'content' => $data['content']];
+        $attributes = ['person' => $id, 'person_type' => $type, 'to' => $data['to'], 'to_name' => mb_substr((string) $name, 0, 255), 'reply_to' => $data['reply_to'], 'c_c' => $cc, 'subject' => $data['subject'], 'content' => $data['content'], 'uploaded_attachments' => EmailMessage::attachmentMetadata($files)];
         [$mail, $created] = DB::transaction(function () use ($request, $record, $invoice, $data, $attributes): array {
             Dealer::query()->whereKey($record->dealer_id)->lockForUpdate()->firstOrFail();
             $existing = OutboundEmail::query()->forDealer($record->dealer_id)->where('request_uuid', $data['request_uuid'])->first();
             if ($existing) {
                 foreach ($attributes as $key => $value) {
-                    if ($value != $existing->$key) {
+                    $previous = match ($key) {
+                        'uploaded_attachments' => $existing->$key ?? [],
+                        'content' => EmailMessage::html($existing->$key),
+                        default => $existing->$key,
+                    };
+                    if ($value != $previous) {
                         throw ValidationException::withMessages(['request_uuid' => 'This send request has already been used. Reload before composing a different email.']);
                     }
                 }
@@ -88,7 +97,7 @@ final class CorrespondenceController extends Controller
             $dealer = Dealer::query()->findOrFail($record->dealer_id);
             Mail::to($data['to'])->cc($cc)->send(new CustomerCorrespondenceMail(
                 $senders->address($dealer, $request->user()),
-                $data['subject'], $data['content'], $data['reply_to'], $invoice ? $pdf->render([$invoice]) : null,
+                $data['subject'], $data['content'], $data['reply_to'], $invoice ? $pdf->render([$invoice]) : null, $files,
             ));
             $mail->update(['status' => 'sent', 'sent_at' => now()]);
         } catch (\Throwable $exception) {
