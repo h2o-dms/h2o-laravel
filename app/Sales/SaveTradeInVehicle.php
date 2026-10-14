@@ -37,7 +37,8 @@ final class SaveTradeInVehicle
             'dealer_id' => $dealerId,
             'registration' => $data['registration'],
             'chassis' => $data['chassis'],
-            'model_id' => $data['model_id'] ?? null,
+            // Optional legacy references use zero when no selection was made.
+            'model_id' => (int) ($data['model_id'] ?? 0),
             'make_name' => $data['make_name'],
             'model_name' => $data['model_name'],
             'trim' => $data['trim'],
@@ -49,7 +50,7 @@ final class SaveTradeInVehicle
             'supplier_id' => $customer->getKey(),
             'supplier_name' => $this->contactName($customer),
             'sticker_price' => $data['sticker_price'] ?? 0,
-            'category_id' => $data['category_id'] ?? null,
+            'category_id' => (int) ($data['category_id'] ?? 0),
             'type' => strtolower((string) $vehicleType->type),
             'ready_for_sale' => ! empty($data['ready_for_sale']) ? 'yes' : 'no',
             'vat' => $this->inclusiveVat($purchasePrice, (float) $vatType->rate),

@@ -8,7 +8,9 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\SaveVehicleSale;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -374,6 +376,47 @@ final class VehicleSaleWorkflowTest extends TestCase
             'chassis' => 'TRADEINVIN2000',
             'status' => 'tradein',
         ]);
+    }
+
+    public function test_trade_in_optional_references_can_be_empty_selected_and_cleared_with_legacy_non_nullable_columns(): void
+    {
+        $actor = $this->records();
+        DB::table('vehicles')->update(['model_id' => 0, 'category_id' => 0]);
+        Schema::table('vehicles', function (Blueprint $table): void {
+            $table->unsignedBigInteger('model_id')->nullable(false)->change();
+            $table->unsignedBigInteger('category_id')->nullable(false)->default(0)->change();
+        });
+        DB::table('models')->insert(['id' => 5, 'make' => 'Toyota', 'name' => 'Corolla']);
+        DB::table('categories')->insert(['id' => 7, 'dealer_id' => 1, 'name' => 'Passenger cars']);
+        $tradeIn = [...$this->tradeInPayload(), 'model_id' => null, 'category_id' => null,
+            'reg_book' => null, 'sticker_price' => null, 'odometer' => null,
+            'key_location' => null, 'key_position' => null, 'import_data' => null];
+        $payload = [...$this->payload(), 'has_trade_in' => true, 'trade_in_vehicle' => $tradeIn];
+
+        $this->actingAs($actor)->post(route('app.vehicle-sales.store', 100), $payload)->assertSessionHasNoErrors();
+        $sale = Sale::query()->with('extra.tradeVehicle.extra')->sole();
+        $vehicle = $sale->extra->tradeVehicle;
+        $this->assertSame(0, $vehicle->model_id);
+        $this->assertSame(0, $vehicle->category_id);
+        $this->assertSame('', $vehicle->reg_book);
+        $this->assertSame(0, $vehicle->extra->odometer);
+        $this->assertSame(0, $vehicle->extra->key_location);
+        $this->assertSame(0, $vehicle->extra->key_position);
+        $this->assertSame([], $vehicle->extra->import_data);
+        $this->get(route('app.vehicle-sales.edit', $sale))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('trade_in.vehicle.model_id', null)
+                ->where('trade_in.vehicle.category_id', null));
+
+        $selected = [...$payload, 'trade_in_vehicle' => [...$tradeIn, 'model_id' => 5, 'category_id' => 7]];
+        $this->put(route('app.vehicle-sales.update', $sale), $selected)->assertSessionHasNoErrors();
+        $this->assertSame(5, $vehicle->fresh()->model_id);
+        $this->assertSame(7, $vehicle->fresh()->category_id);
+        $this->put(route('app.vehicle-sales.update', $sale), $payload)->assertSessionHasNoErrors();
+        $this->assertSame(0, $vehicle->fresh()->model_id);
+        $this->assertSame(0, $vehicle->fresh()->category_id);
+        $this->assertSame($vehicle->id, $sale->extra->fresh()->trade_vehicle_id);
+        $this->assertDatabaseCount('vehicles', 2);
     }
 
     public function test_trade_in_allowance_cannot_exceed_the_vehicle_sales_invoice(): void
