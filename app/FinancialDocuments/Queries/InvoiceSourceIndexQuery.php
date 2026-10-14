@@ -2,6 +2,7 @@
 
 namespace App\FinancialDocuments\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\JobCard;
 use App\Models\PartPurchase;
 use App\Models\PartSale;
@@ -124,13 +125,15 @@ final class InvoiceSourceIndexQuery
         $query->when($filters['date_to'] ?? null, fn (Builder $query, string $date): Builder => $query
             ->whereRaw('DATE(COALESCE(document_date, date)) <= ?', [$date]));
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderByRaw('COALESCE(document_date, date) ASC')->orderBy('id'),
-            'counterparty' => $query->orderBy('lead_name')->orderByDesc('id'),
-            'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('id'),
-            'gross_low' => $query->orderBy('gross_total')->orderByDesc('id'),
-            default => $query->orderByRaw('COALESCE(document_date, date) DESC')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'invoice_sources', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderByRaw('COALESCE(document_date, date) ASC')->orderBy('id'),
+                'counterparty' => $query->orderBy('lead_name')->orderByDesc('id'),
+                'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('id'),
+                'gross_low' => $query->orderBy('gross_total')->orderByDesc('id'),
+                default => $query->orderByRaw('COALESCE(document_date, date) DESC')->orderByDesc('id'),
+            };
+        }
 
         return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()
             ->through(fn (Quote $quote): array => [
@@ -252,6 +255,9 @@ final class InvoiceSourceIndexQuery
     /** @param array<string, mixed> $filters */
     private function sort(Builder $query, array $filters, string $date, string $name, string $amount): void
     {
+        if (app(ListSorting::class)->apply($query, 'invoice_sources', $filters['sort'] ?? null)) {
+            return;
+        }
         match ($filters['sort'] ?? 'newest') {
             'oldest' => $query->orderBy($date)->orderBy('id'),
             'counterparty' => $query->orderBy($name)->orderByDesc('id'),

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\PartSales;
 
+use App\ListViews\ListSorting;
 use App\Models\PartSale;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ final class PartSaleIndexRequest extends FormRequest
             'xero' => ['nullable', Rule::in(['synced', 'not_synced'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'customer', 'gross_high', 'gross_low'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('part_sales', ['newest', 'oldest', 'customer', 'gross_high', 'gross_low'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

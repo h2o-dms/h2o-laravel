@@ -63,6 +63,27 @@ class JobCardManagementTest extends TestCase
                 ->where('job_cards.total', 1));
     }
 
+    public function test_job_card_headings_sort_numbers_and_pipeline_names_and_keep_filters(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $z = $this->pipeline($dealer, ['name' => 'Zulu']);
+        $a = $this->pipeline($dealer, ['name' => 'Alpha']);
+        $first = $this->jobCard($dealer, ['number' => 2, 'job_card_pipeline_id' => $z->id]);
+        $last = $this->jobCard($dealer, ['number' => 10, 'job_card_pipeline_id' => $a->id]);
+        $this->jobCard(Dealer::factory()->create(), ['number' => 1]);
+        $this->actingAs($this->dealerUser($dealer, 'service advisor'))
+            ->get(route('app.job-cards.index', ['sort' => 'number:asc', 'job_status' => 'active']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_cards.total', 2)->where('job_cards.data.0.id', $first->id)
+                ->where('filters.sort', 'number:asc')->where('filters.job_status', 'active'));
+        $this->get(route('app.job-cards.index', ['sort' => 'number:desc']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_cards.data.0.id', $last->id));
+        $this->get(route('app.job-cards.index', ['sort' => 'pipeline:asc']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_cards.data.0.id', $last->id));
+        $this->get(route('app.job-cards.index', ['sort' => 'pipeline:desc']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('job_cards.data.0.id', $first->id));
+        $this->get(route('app.job-cards.index', ['sort' => 'unknown:asc']))->assertSessionHasErrors('sort');
+    }
+
     public function test_index_returns_only_operational_statuses(): void
     {
         $dealer = Dealer::factory()->create();
@@ -220,7 +241,7 @@ class JobCardManagementTest extends TestCase
         $this->actingAs($user)
             ->get(route('app.job-cards.index', $filters))
             ->assertInertia(fn (Assert $page): Assert => $page
-                ->where('filters', $filters)
+                ->where('filters', [...$filters, 'sort' => null])
                 ->where('job_cards.per_page', 50)
                 ->has('job_cards.data', 1)
                 ->where('job_cards.data.0.id', $matching->id));
@@ -394,8 +415,13 @@ class JobCardManagementTest extends TestCase
                 return true;
             });
         });
+        $ascending = ['alert', 'closed', 'completed', 'none', 'running', 'sent'];
+        foreach (['asc' => $ascending, 'desc' => array_reverse($ascending)] as $direction => $states) {
+            $this->get(route('app.job-cards.index', ['sort' => 'wip:'.$direction]))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->where('job_cards.data', fn ($rows) => collect($rows)->pluck('wip.state')->all() === $states));
+        }
         // No scheduled work in the filtered result: the legacy leaves automated jobs without a red alert.
-        $this->get(route('app.job-cards.index', ['search' => 'alert']))->assertInertia(fn (Assert $page) => $page
+        $this->get(route('app.job-cards.index', ['search' => 'alert', 'sort' => 'wip:asc']))->assertInertia(fn (Assert $page) => $page
             ->where('job_cards.data.0.has_alert', false)->where('job_cards.data.0.wip.state', 'sent'));
         $this->assign($jobs['alert'], $tech, ['start' => '2026-04-01 09:00:00']);
         $this->get(route('app.job-cards.index', ['date_from' => '2026-05-01', 'date_to' => '2026-05-01']))->assertInertia(fn (Assert $page) => $page

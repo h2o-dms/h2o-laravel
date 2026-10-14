@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowUpDown, ChevronRight, Plus, RotateCcw, Search, ShieldCheck, UserCog, UsersRound, Wrench } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -51,7 +52,7 @@ interface UserFilters {
     role: string;
     access_level: string;
     status: 'active' | 'archived';
-    sort: 'name' | 'newest' | 'role' | 'access_level';
+    sort: string;
     per_page: number;
 }
 
@@ -161,7 +162,7 @@ const userRow = (row: object): UserRow => row as UserRow;
                     <option value="active">Active</option>
                     <option value="archived">Archived</option>
                 </select>
-                <select v-model="form.sort" aria-label="Sort users" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort users" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="name">Name A-Z</option>
                     <option value="newest">Newest first</option>
                     <option value="role">Company role</option>

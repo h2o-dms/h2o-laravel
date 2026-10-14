@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\PaymentPartners;
 
+use App\ListViews\ListSorting;
 use App\Models\PaymentPartner;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -19,7 +20,7 @@ final class PaymentPartnerIndexRequest extends FormRequest
             'capability' => ['nullable', 'in:standard,sales_finance,warranty,both'],
             'xero' => ['nullable', 'in:linked,not_linked'],
             'status' => ['nullable', 'in:active,archived'],
-            'sort' => ['nullable', 'in:name,newest,capability'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('payment_partners', ['name', 'newest', 'capability'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

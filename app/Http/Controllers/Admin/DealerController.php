@@ -6,6 +6,7 @@ use App\Admin\AdminAuditLogger;
 use App\Admin\DealerSubscriptionManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveDealerRequest;
+use App\ListViews\ListSorting;
 use App\Models\Category;
 use App\Models\Dealer;
 use App\Models\Plan;
@@ -22,6 +23,7 @@ final class DealerController extends Controller
     public function index(Request $request): Response
     {
         $this->authorizeAdmin($request, 'dealers.view');
+        $sort = $request->validate(['sort' => ['nullable', 'string', app(ListSorting::class)->rule('admin_dealers')]])['sort'] ?? null;
         $search = trim((string) $request->query('search'));
         $status = (string) $request->query('status', 'active');
 
@@ -34,13 +36,14 @@ final class DealerController extends Controller
             }))
             ->when($status !== 'all', fn ($query) => $query->where('status', $status))
             ->orderBy('name')
+            ->tap(fn ($query) => app(ListSorting::class)->apply($query, 'admin_dealers', $sort))
             ->paginate(25)
             ->withQueryString()
             ->through(fn (Dealer $dealer): array => $this->dealerRow($dealer));
 
         return Inertia::render('Admin/Dealers/Index', [
             'dealers' => $dealers,
-            'filters' => compact('search', 'status'),
+            'filters' => compact('search', 'status', 'sort'),
             'can_manage' => $request->user('admin')->hasAdminPermission('dealers.manage'),
             'can_impersonate' => $request->user('admin')->hasAdminPermission('impersonate'),
         ]);

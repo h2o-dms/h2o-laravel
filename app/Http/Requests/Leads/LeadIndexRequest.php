@@ -4,6 +4,7 @@ namespace App\Http\Requests\Leads;
 
 use App\Leads\LeadSource;
 use App\Leads\LeadStatus;
+use App\ListViews\ListSorting;
 use App\Models\Lead;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -23,7 +24,7 @@ class LeadIndexRequest extends FormRequest
             'source' => ['nullable', Rule::in(array_column(LeadSource::options(), 'value'))],
             'salesperson_id' => ['nullable', 'integer', 'min:1'],
             'contact_id' => ['nullable', 'integer', 'min:1'],
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'name'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('leads', ['newest', 'oldest', 'name'])],
             'per_page' => ['nullable', 'integer', Rule::in([25, 50, 100])],
         ];
     }

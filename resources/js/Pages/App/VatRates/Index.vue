@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ChevronRight, CirclePoundSterling, LockKeyhole, Percent, Plus, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -53,7 +54,7 @@ interface VatRateFilters {
     scheme: string;
     parts: string;
     status: 'active' | 'archived';
-    sort: 'name' | 'newest' | 'type' | 'rate_high' | 'rate_low';
+    sort: string;
     per_page: number;
 }
 
@@ -158,7 +159,7 @@ const vatRateRow = (row: object): VatRateRow => row as VatRateRow;
                     <option value="active">Active</option>
                     <option value="archived">Archived</option>
                 </select>
-                <select v-model="form.sort" aria-label="Sort VAT rates" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort VAT rates" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="name">Name A-Z</option>
                     <option value="newest">Newest first</option>
                     <option value="type">Type and scheme</option>

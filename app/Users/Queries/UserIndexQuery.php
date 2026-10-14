@@ -2,6 +2,7 @@
 
 namespace App\Users\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,12 +43,14 @@ final class UserIndexQuery
             $query->where('status', 'active');
         }
 
-        match ($filters['sort'] ?? 'name') {
-            'newest' => $query->orderByDesc('id'),
-            'role' => $query->orderBy('type')->orderBy('name'),
-            'access_level' => $query->orderBy('permissions')->orderBy('name'),
-            default => $query->orderBy('name')->orderBy('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'users', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'name') {
+                'newest' => $query->orderByDesc('id'),
+                'role' => $query->orderBy('type')->orderBy('name'),
+                'access_level' => $query->orderBy('permissions')->orderBy('name'),
+                default => $query->orderBy('name')->orderBy('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

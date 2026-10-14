@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\VatRates;
 
+use App\ListViews\ListSorting;
 use App\Models\VatType;
 use App\VatRates\VatRateScheme;
 use App\VatRates\VatRateType;
@@ -23,7 +24,7 @@ final class VatRateIndexRequest extends FormRequest
             'scheme' => ['nullable', Rule::enum(VatRateScheme::class)],
             'parts' => ['nullable', 'in:retail,service,not_parts'],
             'status' => ['nullable', 'in:active,archived'],
-            'sort' => ['nullable', 'in:name,newest,type,rate_high,rate_low'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('vat_rates', ['name', 'newest', 'type', 'rate_high', 'rate_low'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

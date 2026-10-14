@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CarFront, ChevronRight, MessageSquareText, Plus, RotateCcw, Search, UserSearch } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -63,7 +64,7 @@ interface LeadFilters {
     source: string | null;
     salesperson_id: number | null;
     contact_id: number | null;
-    sort: 'newest' | 'oldest' | 'name';
+    sort: string;
     per_page: number;
 }
 
@@ -153,7 +154,7 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
                     <option :value="null">All salespeople</option>
                     <option v-for="salesperson in salespeople" :key="salesperson.id" :value="salesperson.id">{{ salesperson.name }}</option>
                 </select>
-                <select v-model="form.sort" class="h2o-field w-full" aria-label="Sort order">
+                <select v-model="form.sort" class="h2o-field w-full" aria-label="Sort order"><ColumnSortOption :sort="form.sort" />
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>
                     <option value="name">Name</option>

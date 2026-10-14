@@ -2,6 +2,7 @@
 
 namespace App\Sales\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Sale;
 use App\Sales\VehicleSaleStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -31,12 +32,14 @@ final class SoldStockQuery
                 });
             });
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('date')->orderBy('id'),
-            'price_asc' => $query->orderBy('retail_price')->orderByDesc('id'),
-            'price_desc' => $query->orderByDesc('retail_price')->orderByDesc('id'),
-            default => $query->orderByDesc('date')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'sold_vehicles', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('date')->orderBy('id'),
+                'price_asc' => $query->orderBy('retail_price')->orderByDesc('id'),
+                'price_desc' => $query->orderByDesc('retail_price')->orderByDesc('id'),
+                default => $query->orderByDesc('date')->orderByDesc('id'),
+            };
+        }
 
         return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
     }

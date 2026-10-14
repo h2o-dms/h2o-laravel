@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
+import { useTableSort } from '../../../composables/useTableSort';
 import { Head, Link } from '@inertiajs/vue3';
 import { Plus, SlidersHorizontal } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -8,6 +10,7 @@ interface Row { id: number; name: string; section: string; type: string; categor
 const props = defineProps<{ custom_fields: Row[]; sections: Record<string, string>; create_url: string }>();
 const section = ref('');
 const filtered = computed(() => section.value ? props.custom_fields.filter((field) => field.section === section.value) : props.custom_fields);
+const { rows: sortedRows, sort: tableSort, setSort } = useTableSort(() => filtered.value, { name: row => row.name, section: row => props.sections[row.section] ?? row.section, category: row => row.category, type: row => row.type, required: row => Number(row.required), status: row => row.status });
 </script>
 
 <template>
@@ -19,7 +22,7 @@ const filtered = computed(() => section.value ? props.custom_fields.filter((fiel
         </div>
         <div class="mt-5 max-w-xs"><label for="custom-section-filter" class="h2o-label">Section</label><select id="custom-section-filter" v-model="section" class="h2o-field mt-1 w-full"><option value="">All sections</option><option v-for="(label, value) in sections" :key="value" :value="value">{{ label }}</option></select></div>
         <section class="mt-5 overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
-            <table class="w-full min-w-[760px] text-left text-sm"><thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500"><tr><th class="px-5 py-3">Field</th><th class="px-4 py-3">Section</th><th class="px-4 py-3">Category</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Required</th><th class="px-4 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="field in filtered" :key="field.id" class="hover:bg-h2o-50/40"><td class="px-5 py-4"><Link :href="field.url" class="font-bold text-h2o-900">{{ field.name }}</Link></td><td class="px-4 py-4 text-slate-600">{{ sections[field.section] ?? field.section }}</td><td class="px-4 py-4 text-slate-600">{{ field.category }}</td><td class="px-4 py-4 capitalize text-slate-600">{{ field.type }}</td><td class="px-4 py-4 text-slate-600">{{ field.required ? 'Yes' : 'No' }}</td><td class="px-4 py-4"><span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="field.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'">{{ field.status }}</span></td></tr></tbody></table>
+            <table class="w-full min-w-[760px] text-left text-sm"><thead class="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase text-slate-500"><tr><SortableTableHeading class="px-5 py-3" column="name" label="Field" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="px-4 py-3" column="section" label="Section" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="px-4 py-3" column="category" label="Category" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="px-4 py-3" column="type" label="Type" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="px-4 py-3" column="required" label="Required" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="px-4 py-3" column="status" label="Status" local :sort="tableSort" @sort="setSort" /></tr></thead><tbody class="divide-y divide-slate-100"><tr v-for="field in sortedRows" :key="field.id" class="hover:bg-h2o-50/40"><td class="px-5 py-4"><Link :href="field.url" class="font-bold text-h2o-900">{{ field.name }}</Link></td><td class="px-4 py-4 text-slate-600">{{ sections[field.section] ?? field.section }}</td><td class="px-4 py-4 text-slate-600">{{ field.category }}</td><td class="px-4 py-4 capitalize text-slate-600">{{ field.type }}</td><td class="px-4 py-4 text-slate-600">{{ field.required ? 'Yes' : 'No' }}</td><td class="px-4 py-4"><span class="rounded-full border px-2 py-1 text-xs font-semibold" :class="field.status === 'active' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-slate-200 bg-slate-100 text-slate-600'">{{ field.status }}</span></td></tr></tbody></table>
             <div v-if="filtered.length === 0" class="p-10 text-center"><SlidersHorizontal class="mx-auto text-slate-300" :size="36" /><div class="mt-3 font-semibold text-slate-700">No custom fields found</div></div>
         </section>
     </DealerLayout>

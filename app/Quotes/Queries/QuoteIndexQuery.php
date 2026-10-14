@@ -2,6 +2,7 @@
 
 namespace App\Quotes\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Quote;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,13 +46,15 @@ final class QuoteIndexQuery
                 fn (Builder $query, string $date): Builder => $query->whereDate('document_date', '<=', $date),
             );
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('document_date')->orderBy('id'),
-            'lead' => $query->orderBy('lead_name')->orderByDesc('document_date'),
-            'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
-            'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
-            default => $query->orderByDesc('document_date')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'quotes', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('document_date')->orderBy('id'),
+                'lead' => $query->orderBy('lead_name')->orderByDesc('document_date'),
+                'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
+                'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
+                default => $query->orderByDesc('document_date')->orderByDesc('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

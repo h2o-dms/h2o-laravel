@@ -2,6 +2,7 @@
 
 namespace App\Vehicles\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Vehicle;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -48,13 +49,15 @@ class VehicleIndexQuery
                 $filters['ready_for_sale'] ? 'yes' : 'no',
             ));
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('date_bought')->orderBy('id'),
-            'stock_number' => $query->orderByDesc('stock_number')->orderByDesc('id'),
-            'price_asc' => $query->orderBy('sticker_price')->orderByDesc('id'),
-            'price_desc' => $query->orderByDesc('sticker_price')->orderByDesc('id'),
-            default => $query->orderByDesc('date_bought')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'vehicles', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('date_bought')->orderBy('id'),
+                'stock_number' => $query->orderByDesc('stock_number')->orderByDesc('id'),
+                'price_asc' => $query->orderBy('sticker_price')->orderByDesc('id'),
+                'price_desc' => $query->orderByDesc('sticker_price')->orderByDesc('id'),
+                default => $query->orderByDesc('date_bought')->orderByDesc('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

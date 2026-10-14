@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Vehicles;
 
+use App\ListViews\ListSorting;
 use App\Models\Vehicle;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Foundation\Http\FormRequest;
@@ -22,7 +23,7 @@ class VehicleIndexRequest extends FormRequest
             'vehicle_type_id' => ['nullable', 'integer', 'min:1'],
             'category_id' => ['nullable', 'integer', 'min:1'],
             'ready_for_sale' => ['nullable', 'boolean'],
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'stock_number', 'price_asc', 'price_desc'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('vehicles', ['newest', 'oldest', 'stock_number', 'price_asc', 'price_desc'])],
             'per_page' => ['nullable', 'integer', Rule::in([25, 50, 100, 200])],
         ];
     }

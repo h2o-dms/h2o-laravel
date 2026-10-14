@@ -2,6 +2,7 @@
 
 namespace App\VatRates\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\VatType;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -58,13 +59,15 @@ final class VatRateIndexQuery
             $query->where('status', 'active');
         }
 
-        match ($filters['sort'] ?? 'name') {
-            'rate_high' => $query->orderByDesc('rate')->orderBy('name'),
-            'rate_low' => $query->orderBy('rate')->orderBy('name'),
-            'type' => $query->orderBy('type')->orderBy('scheme')->orderBy('name'),
-            'newest' => $query->orderByDesc('id'),
-            default => $query->orderBy('name')->orderBy('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'vat_rates', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'name') {
+                'rate_high' => $query->orderByDesc('rate')->orderBy('name'),
+                'rate_low' => $query->orderBy('rate')->orderBy('name'),
+                'type' => $query->orderBy('type')->orderBy('scheme')->orderBy('name'),
+                'newest' => $query->orderByDesc('id'),
+                default => $query->orderBy('name')->orderBy('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Vehicles\SaveUploaderRequest;
+use App\ListViews\ListSorting;
 use App\Models\Dealer;
 use App\Models\Keyboard;
 use App\Models\User;
@@ -34,10 +35,13 @@ final class UploaderController extends Controller
         Gate::authorize('viewUploader', Vehicle::class);
         $data = $request->validate(['search' => ['nullable', 'string', 'max:500'],
             'category' => ['nullable', Rule::in(['all', 'advertised', 'not-advertised'])],
-            'sort' => ['nullable', Rule::in(array_keys(self::SORTS))], 'direction' => ['nullable', Rule::in(['asc', 'desc'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('uploader', array_keys(self::SORTS))], 'direction' => ['nullable', Rule::in(['asc', 'desc'])],
             'per_page' => ['nullable', 'integer', Rule::in([25, 50, 100, 200])]]);
         $filters = ['search' => $data['search'] ?? '', 'category' => $data['category'] ?? 'advertised',
             'sort' => $data['sort'] ?? 'newest', 'direction' => $data['direction'] ?? 'desc', 'per_page' => (int) ($data['per_page'] ?? 25)];
+        if (str_contains($filters['sort'], ':')) {
+            $filters['direction'] = explode(':', $filters['sort'])[1];
+        }
         $query = Vehicle::query()->forCurrentDealer()->whereIn('vehicles.status', VehicleStatus::activeValues())->where('vehicles.archive', false);
         if ($filters['search'] !== '') {
             $query->where(function ($pills) use ($filters): void {
@@ -65,7 +69,11 @@ final class UploaderController extends Controller
             $query->whereDoesntHave('extra', fn ($q) => $q->where('advertise', 'yes'));
         }
         $vehicles = $query->leftJoin('vehicle_extras', 'vehicle_extras.id', '=', 'vehicles.id')->select('vehicles.*')->with('extra')
-            ->orderBy(self::SORTS[$filters['sort']], $filters['direction'])->orderByDesc('vehicles.id')
+            ->tap(function ($query) use ($filters): void {
+                if (! app(ListSorting::class)->apply($query, 'uploader', $filters['sort'])) {
+                    $query->orderBy(self::SORTS[$filters['sort']], $filters['direction'])->orderByDesc('vehicles.id');
+                }
+            })
             ->paginate($filters['per_page'])->withQueryString()->through(fn ($vehicle) => $this->summary($vehicle));
 
         return Inertia::render('App/Uploader/Index', ['vehicles' => $vehicles, 'filters' => $filters,

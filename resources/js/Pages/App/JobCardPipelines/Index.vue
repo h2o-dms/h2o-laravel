@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { CheckCircle2, ChevronRight, Columns3, Plus, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -31,7 +32,7 @@ interface PaginatedPipelines {
 interface Filters {
     search: string;
     status: 'active' | 'inactive';
-    sort: 'name' | 'newest' | 'usage';
+    sort: string;
     per_page: number;
 }
 
@@ -103,7 +104,7 @@ const pipelineRow = (row: object): PipelineRow => row as PipelineRow;
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
                 </select>
-                <select v-model="form.sort" aria-label="Sort pipelines" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort pipelines" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="name">Default, then name</option>
                     <option value="newest">Newest first</option>
                     <option value="usage">Most used</option>

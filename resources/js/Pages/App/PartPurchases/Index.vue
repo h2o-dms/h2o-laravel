@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDownToLine, BadgePoundSterling, ChevronRight, Plus, ReceiptText, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -42,7 +43,7 @@ interface Filters {
     xero: string;
     date_from: string;
     date_to: string;
-    sort: 'newest' | 'oldest' | 'supplier' | 'gross_high' | 'gross_low';
+    sort: string;
     per_page: number;
 }
 
@@ -117,7 +118,7 @@ const purchaseRow = (row: object): PurchaseRow => row as PurchaseRow;
                 <select v-model="form.xero" aria-label="Xero status" class="h2o-field w-full" @change="applyFilters"><option value="">All Xero states</option><option value="synced">Synced</option><option value="not_synced">Not synced</option></select>
                 <input v-model="form.date_from" type="date" aria-label="From date" class="h2o-field w-full" @change="applyFilters">
                 <input v-model="form.date_to" type="date" aria-label="To date" class="h2o-field w-full" @change="applyFilters">
-                <select v-model="form.sort" aria-label="Sort purchases" class="h2o-field w-full" @change="applyFilters"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="supplier">Supplier A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select>
+                <select v-model="form.sort" aria-label="Sort purchases" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" /><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="supplier">Supplier A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select>
                 <select v-model="form.per_page" aria-label="Rows per page" class="h2o-field w-full" @change="applyFilters"><option :value="25">25 rows</option><option :value="50">50 rows</option><option :value="100">100 rows</option></select>
                 <div class="flex gap-2"><button type="submit" class="h2o-button-primary flex-1 xl:flex-none"><Search :size="17" /> Search</button><button type="button" class="h2o-button-secondary px-3" title="Clear filters" @click="clearFilters"><RotateCcw :size="17" /><span class="xl:sr-only">Clear</span></button></div>
             </form>

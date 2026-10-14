@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ChevronRight, Plus, RotateCcw, Search, UsersRound } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -48,7 +49,7 @@ interface PaginatedContacts {
 interface ContactFilters {
     search: string;
     type: string;
-    sort: 'newest' | 'oldest' | 'name';
+    sort: string;
     per_page: number;
 }
 
@@ -155,7 +156,7 @@ const contactRow = (row: object): ContactSummary => row as ContactSummary;
                     <option value="both">Customer & supplier</option>
                 </select>
 
-                <select v-model="form.sort" aria-label="Sort contacts" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort contacts" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>
                     <option value="name">Name A-Z</option>

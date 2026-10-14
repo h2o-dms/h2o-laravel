@@ -2,6 +2,7 @@
 
 namespace App\Costs\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Cost;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,12 +38,14 @@ final class CostIndexQuery
                 fn (Builder $query, string $status): Builder => $query->where('status', $status),
             );
 
-        match ($filters['sort'] ?? 'name') {
-            'newest' => $query->orderByDesc('id'),
-            'amount_high' => $query->orderByDesc('default_amount')->orderBy('name'),
-            'amount_low' => $query->orderBy('default_amount')->orderBy('name'),
-            default => $query->orderBy('name')->orderBy('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'costs', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'name') {
+                'newest' => $query->orderByDesc('id'),
+                'amount_high' => $query->orderByDesc('default_amount')->orderBy('name'),
+                'amount_low' => $query->orderBy('default_amount')->orderBy('name'),
+                default => $query->orderBy('name')->orderBy('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

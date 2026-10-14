@@ -2,6 +2,7 @@
 
 namespace App\Overheads\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\OverheadTransaction;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -29,13 +30,15 @@ final class OverheadTransactionIndexQuery
             ->when($filters['date_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('date', '>=', $date))
             ->when($filters['date_to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('date', '<=', $date));
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('date')->orderBy('id'),
-            'supplier' => $query->orderBy('contact_name')->orderByDesc('date'),
-            'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('date'),
-            'gross_low' => $query->orderBy('gross_total')->orderByDesc('date'),
-            default => $query->orderByDesc('date')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'overheads', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('date')->orderBy('id'),
+                'supplier' => $query->orderBy('contact_name')->orderByDesc('date'),
+                'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('date'),
+                'gross_low' => $query->orderBy('gross_total')->orderByDesc('date'),
+                default => $query->orderByDesc('date')->orderByDesc('id'),
+            };
+        }
 
         return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
     }

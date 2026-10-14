@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { CarFront, ChevronRight, CircleDollarSign, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -11,7 +12,7 @@ import type { AppPageProps } from '../../../types/page';
 interface SaleRow { id:number; vehicle:string; stock_number:number|null; registration:string|null; date_sold:string; customer:string; invoice_price:number; vat:number; discount:number; net_profit:number; gross_profit:number; salesperson:string|null; payment_method:string|null; days_in_stock:number; status:string; url:string }
 interface PageLink { url:string|null; label:string; active:boolean }
 interface SalesPage { data:SaleRow[]; current_page:number; from:number|null; last_page:number; links:PageLink[]; to:number|null; total:number }
-interface Filters { search:string|null; status:string|null; date_from:string|null; date_to:string|null; sort:'newest'|'oldest'|'price_asc'|'price_desc'; per_page:number }
+interface Filters { search:string|null; status:string|null; date_from:string|null; date_to:string|null; sort: string; per_page:number }
 interface Option { value:string; label:string }
 const props = defineProps<{ sales:SalesPage; filters:Filters; statuses:Option[]; summary:{total:number;sold:number;awaiting_invoice:number;awaiting_approval:number;cancelled:number;gross_sales:number}; list_view:ListViewConfig }>();
 const page = usePage<AppPageProps>();
@@ -37,7 +38,7 @@ const row = (value:object):SaleRow => value as SaleRow;
                 <div class="relative"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" /><input v-model="form.search" type="search" placeholder="Vehicle, reg, customer or salesperson" class="h2o-field w-full pl-10"></div>
                 <select v-model="form.status" class="h2o-field" aria-label="Sale status" @change="apply"><option value="">All statuses</option><option v-for="status in statuses" :key="status.value" :value="status.value">{{ status.label }}</option></select>
                 <DateRangePicker v-model:from="form.date_from" v-model:to="form.date_to" @change="apply" />
-                <select v-model="form.sort" class="h2o-field" aria-label="Sort" @change="apply"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="price_desc">Highest price</option><option value="price_asc">Lowest price</option></select>
+                <select v-model="form.sort" class="h2o-field" aria-label="Sort" @change="apply"><ColumnSortOption :sort="form.sort" /><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="price_desc">Highest price</option><option value="price_asc">Lowest price</option></select>
                 <select v-model="form.per_page" class="h2o-field" aria-label="Rows" @change="apply"><option :value="25">25 rows</option><option :value="50">50 rows</option><option :value="100">100 rows</option><option :value="200">200 rows</option></select>
                 <div class="flex gap-2"><button class="h2o-button-primary" type="submit"><Search :size="17" /> Search</button><button class="h2o-button-secondary px-3" type="button" title="Clear filters" @click="clear"><RotateCcw :size="17" /></button></div>
             </form>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reports\SaveReportRequest;
+use App\ListViews\ListSorting;
 use App\Models\Report;
 use App\Models\User;
 use App\Reports\ReportCatalog;
@@ -32,6 +33,7 @@ final class ReportController extends Controller
             'section' => ['nullable', 'string'],
             'status' => ['nullable', 'in:active,inactive'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('reports')],
         ]);
         $reports = Report::query()->where('dealer_id', $dealerContext->id())->where('status', '!=', 'deleted')
             ->whereIn('section', array_column(ReportSection::options(), 'value'))
@@ -41,8 +43,13 @@ final class ReportController extends Controller
             ->when($validated['section'] ?? null, fn ($items, string $section) => $items->where('section', $section))
             ->when($validated['status'] ?? null, fn ($items, string $status) => $items->where('status', $status))
             ->values();
+        $reports = $reports->map(fn (Report $report): array => $this->data($report));
+        if ($validated['sort'] ?? null) {
+            [$column, $direction] = explode(':', $validated['sort']);
+            $reports = $reports->sortBy($column, SORT_NATURAL | SORT_FLAG_CASE, $direction === 'desc')->values();
+        }
         $page = max(1, (int) ($validated['page'] ?? 1));
-        $paginator = new LengthAwarePaginator($reports->forPage($page, 25)->map(fn (Report $report): array => $this->data($report))->values(), $reports->count(), 25, $page, [
+        $paginator = new LengthAwarePaginator($reports->forPage($page, 25)->values(), $reports->count(), 25, $page, [
             'path' => $request->url(), 'query' => $request->query(),
         ]);
 

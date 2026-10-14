@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Admin\AdminAuditLogger;
 use App\Http\Controllers\Controller;
+use App\ListViews\ListSorting;
 use App\Models\Apr;
 use App\Models\Option;
 use App\Models\VehicleModel;
@@ -20,14 +21,18 @@ final class CatalogueController extends Controller
     public function index(Request $request): Response
     {
         $this->authorize($request);
+        $sort = $request->validate(['sort' => ['nullable', 'string', app(ListSorting::class)->rule('admin_models')]])['sort'] ?? null;
         $search = $request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? '';
 
         return Inertia::render('Admin/Catalogue/Index', [
             'aprs' => Apr::query()->withCount('quotes')->orderBy('name')->get(),
             'models' => VehicleModel::query()->withCount('vehicles')
                 ->when($search, fn ($query) => $query->where(fn ($query) => $query->where('make', 'like', '%'.$search.'%')->orWhere('name', 'like', '%'.$search.'%')))
-                ->orderBy('make')->orderBy('name')->paginate(50)->withQueryString(),
+                ->orderBy('make')->orderBy('name')
+                ->tap(fn ($query) => app(ListSorting::class)->apply($query, 'admin_models', $sort))
+                ->paginate(50)->withQueryString(),
             'search' => $search,
+            'sort' => $sort,
             'fuels' => $this->options('fuel types'),
             'bodies' => $this->options('body types'),
         ]);

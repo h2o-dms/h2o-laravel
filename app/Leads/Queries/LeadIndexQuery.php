@@ -2,6 +2,7 @@
 
 namespace App\Leads\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Lead;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,11 +49,13 @@ class LeadIndexQuery
                 });
             });
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('id'),
-            'name' => $query->orderBy('first_name')->orderBy('last_name')->orderBy('id'),
-            default => $query->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'leads', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('id'),
+                'name' => $query->orderBy('first_name')->orderBy('last_name')->orderBy('id'),
+                default => $query->orderByDesc('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

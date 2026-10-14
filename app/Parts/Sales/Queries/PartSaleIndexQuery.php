@@ -2,6 +2,7 @@
 
 namespace App\Parts\Sales\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\PartSale;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,13 +46,15 @@ final class PartSaleIndexQuery
                 fn (Builder $query, string $date): Builder => $query->whereDate('document_date', '<=', $date),
             );
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('document_date')->orderBy('id'),
-            'customer' => $query->orderBy('customer_name_snapshot')->orderByDesc('document_date'),
-            'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
-            'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
-            default => $query->orderByDesc('document_date')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'part_sales', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('document_date')->orderBy('id'),
+                'customer' => $query->orderBy('customer_name_snapshot')->orderByDesc('document_date'),
+                'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
+                'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
+                default => $query->orderByDesc('document_date')->orderByDesc('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

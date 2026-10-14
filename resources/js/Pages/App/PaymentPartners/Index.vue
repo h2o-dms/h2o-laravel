@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { BadgePoundSterling, ChevronRight, CreditCard, Plus, RotateCcw, Search, ShieldCheck } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -37,7 +38,7 @@ interface Filters {
     capability: string;
     xero: string;
     status: 'active' | 'archived';
-    sort: 'name' | 'newest' | 'capability';
+    sort: string;
     per_page: number;
 }
 
@@ -88,7 +89,7 @@ const partnerRow = (row: object): PaymentPartnerRow => row as PaymentPartnerRow;
                 <select v-model="form.capability" aria-label="Partner capability" class="h2o-field w-full" @change="applyFilters"><option value="">All capabilities</option><option value="standard">Standard payment</option><option value="sales_finance">Sales finance</option><option value="warranty">Warranty claims</option><option value="both">Finance and warranty</option></select>
                 <select v-model="form.xero" aria-label="Xero contact" class="h2o-field w-full" @change="applyFilters"><option value="">All Xero states</option><option value="linked">Linked</option><option value="not_linked">Not linked</option></select>
                 <select v-model="form.status" aria-label="Partner status" class="h2o-field w-full" @change="applyFilters"><option value="active">Active</option><option value="archived">Archived</option></select>
-                <select v-model="form.sort" aria-label="Sort partners" class="h2o-field w-full" @change="applyFilters"><option value="name">Name A-Z</option><option value="newest">Newest first</option><option value="capability">Capability</option></select>
+                <select v-model="form.sort" aria-label="Sort partners" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" /><option value="name">Name A-Z</option><option value="newest">Newest first</option><option value="capability">Capability</option></select>
                 <select v-model="form.per_page" aria-label="Rows per page" class="h2o-field w-full" @change="applyFilters"><option :value="25">25 rows</option><option :value="50">50 rows</option><option :value="100">100 rows</option></select>
                 <div class="flex gap-2"><button type="submit" class="h2o-button-primary flex-1 xl:flex-none"><Search :size="17" /> Search</button><button type="button" class="h2o-button-secondary px-3" title="Clear filters" @click="clearFilters"><RotateCcw :size="17" /><span class="xl:sr-only">Clear</span></button></div>
             </form>

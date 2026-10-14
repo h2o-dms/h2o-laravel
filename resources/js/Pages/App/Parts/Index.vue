@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ChevronRight, PackageSearch, Plus, RotateCcw, Search, TriangleAlert } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -50,7 +51,7 @@ interface PartFilters {
     search: string;
     status: 'active' | 'archived';
     stock: '' | 'in_stock' | 'out_of_stock' | 'negative';
-    sort: 'code' | 'description' | 'stock_high' | 'stock_low' | 'recently_bought';
+    sort: string;
     per_page: number;
 }
 
@@ -174,7 +175,7 @@ const partRow = (row: object): PartSummary => row as PartSummary;
                     <option value="negative">Negative stock</option>
                 </select>
 
-                <select v-model="form.sort" aria-label="Sort parts" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort parts" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="code">Part code</option>
                     <option value="description">Description</option>
                     <option value="stock_high">Highest stock</option>

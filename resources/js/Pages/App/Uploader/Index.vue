@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { reactive } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -13,7 +15,10 @@ const props = defineProps<{
 const filters = reactive({ ...props.filters });
 const page = usePage<AppPageProps>();
 const money = (amount: number | null): string => amount === null ? '—' : new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(amount);
-const search = (): void => { router.get('/app/manage/uploader', filters, { preserveState: true, preserveScroll: true }); };
+const search = (): void => {
+    if (filters.sort.includes(':')) filters.sort = `${filters.sort.split(':')[0]}:${filters.direction}`;
+    router.get('/app/manage/uploader', filters, { preserveState: true, preserveScroll: true });
+};
 const category = (value: string): void => { filters.category = value; search(); };
 const label = (value: string): string => value.replace('&laquo; Previous', 'Previous').replace('Next &raquo;', 'Next');
 </script>
@@ -25,7 +30,7 @@ const label = (value: string): string => value.replace('&laquo; Previous', 'Prev
         <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <form class="flex flex-wrap items-end gap-3 border-b p-4" @submit.prevent="search">
                 <label class="min-w-64 flex-1 text-sm font-semibold">Search<input v-model="filters.search" class="h2o-field mt-1 w-full" placeholder="Make, model, registration or stock number"></label>
-                <label class="text-sm font-semibold">Sort by<select v-model="filters.sort" class="h2o-field mt-1 block" @change="search"><option value="newest">Newest</option><option value="registration">Registration</option><option value="make">Make</option><option value="model">Model</option><option value="colour">Colour</option><option value="odometer">Odometer</option><option value="retail_price">Retail price</option><option value="key_location">Key location</option></select></label>
+                <label class="text-sm font-semibold">Sort by<select v-model="filters.sort" class="h2o-field mt-1 block" @change="search"><ColumnSortOption :sort="filters.sort" /><option value="newest">Newest</option><option value="registration">Registration</option><option value="make">Make</option><option value="model">Model</option><option value="colour">Colour</option><option value="odometer">Odometer</option><option value="retail_price">Retail price</option><option value="key_location">Key location</option></select></label>
                 <label class="text-sm font-semibold">Order<select v-model="filters.direction" class="h2o-field mt-1 block" @change="search"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label>
                 <label class="text-sm font-semibold">Show<select v-model="filters.per_page" class="h2o-field mt-1 block" @change="search"><option v-for="size in [25, 50, 100, 200]" :key="size" :value="size">{{ size }}</option></select></label>
                 <button class="h2o-button-primary">Search</button>
@@ -35,7 +40,7 @@ const label = (value: string): string => value.replace('&laquo; Previous', 'Prev
             </nav>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-sm">
-                    <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="p-4">Vehicle</th><th class="p-4">Colour / Derivative</th><th class="p-4">Odometer</th><th class="p-4">Retail price</th><th class="p-4">Key location</th><th class="p-4">Advertised</th></tr></thead>
+                    <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><SortableTableHeading class="p-4" column="vehicle" label="Vehicle" /><SortableTableHeading class="p-4" column="colour" label="Colour / Derivative" /><SortableTableHeading class="p-4" column="odometer" label="Odometer" /><SortableTableHeading class="p-4" column="retail_price" label="Retail price" /><SortableTableHeading class="p-4" column="key_location" label="Key location" /><SortableTableHeading class="p-4" column="advertise" label="Advertised" /></tr></thead>
                     <tbody class="divide-y divide-slate-200">
                         <tr v-for="vehicle in vehicles.data" :key="vehicle.id" class="hover:bg-slate-50">
                             <td class="p-4"><Link :href="vehicle.url" class="flex min-w-64 items-center gap-3"><img v-if="vehicle.image" :src="vehicle.image" alt="" loading="lazy" class="h-20 w-28 rounded-md object-cover"><span v-else class="grid h-20 w-28 shrink-0 place-items-center rounded-md bg-slate-100 text-xs text-slate-400">No photo</span><span><strong class="block text-h2o-800 underline">{{ vehicle.registration }}</strong><span class="mt-1 block">{{ vehicle.make }} {{ vehicle.model }}</span><span class="mt-1 block text-xs text-slate-500">Stock #{{ vehicle.stock_number }} · {{ vehicle.status_label }}</span></span></Link></td>

@@ -2,6 +2,7 @@
 
 namespace App\JobCardPipelines\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\JobCardPipeline;
 use App\Tenancy\DealerContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -29,11 +30,13 @@ final class JobCardPipelineIndexQuery
             $query->where('status', 'active');
         }
 
-        match ($filters['sort'] ?? 'name') {
-            'newest' => $query->orderByDesc('id'),
-            'usage' => $query->orderByDesc('job_cards_count')->orderBy('name'),
-            default => $query->orderByDesc('is_default')->orderBy('name')->orderBy('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'job_card_pipelines', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'name') {
+                'newest' => $query->orderByDesc('id'),
+                'usage' => $query->orderByDesc('job_cards_count')->orderBy('name'),
+                default => $query->orderByDesc('is_default')->orderBy('name')->orderBy('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

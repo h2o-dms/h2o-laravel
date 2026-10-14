@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\JobCardPipelines;
 
+use App\ListViews\ListSorting;
 use App\Models\JobCardPipeline;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -17,7 +18,7 @@ final class JobCardPipelineIndexRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive'],
-            'sort' => ['nullable', 'in:name,newest,usage'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('job_card_pipelines', ['name', 'newest', 'usage'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

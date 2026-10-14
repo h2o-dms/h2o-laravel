@@ -2,6 +2,7 @@
 
 namespace App\Parts\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Part;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,13 +48,15 @@ final class PartIndexQuery
             default => null,
         };
 
-        match ($filters['sort'] ?? 'code') {
-            'description' => $query->orderBy('name')->orderBy('code'),
-            'stock_high' => $query->orderByDesc('stock')->orderBy('code'),
-            'stock_low' => $query->orderBy('stock')->orderBy('code'),
-            'recently_bought' => $query->orderByDesc('last_bought')->orderBy('code'),
-            default => $query->orderBy('code')->orderBy('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'parts', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'code') {
+                'description' => $query->orderBy('name')->orderBy('code'),
+                'stock_high' => $query->orderByDesc('stock')->orderBy('code'),
+                'stock_low' => $query->orderBy('stock')->orderBy('code'),
+                'recently_bought' => $query->orderByDesc('last_bought')->orderBy('code'),
+                default => $query->orderBy('code')->orderBy('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

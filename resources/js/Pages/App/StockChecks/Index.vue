@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
+import { useTableSort } from '../../../composables/useTableSort';
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
@@ -94,6 +96,7 @@ const downloadReport = async (format: 'xlsx' | 'pdf'): Promise<void> => {
         save(await response.blob(), 'stock-reconciled-' + new Date().toISOString().slice(0, 10) + '.' + format);
     } catch (caught) { failure(caught); } finally { busy.value = false; }
 };
+const { rows: sortedRows, sort: tableSort, setSort } = useTableSort(() => visible.value, { flag: row => labels[row.flag], stock_number: row => row.stock_number, description: row => row.description, registration: row => row.registration, chassis: row => row.chassis, stock_list: row => row.stock_list, note: row => row.note, balance: row => row.balance === null ? null : Number(row.balance), current_balance: row => row.current_balance === null ? null : Number(row.current_balance) });
 </script>
 
 <template>
@@ -146,9 +149,9 @@ const downloadReport = async (format: 'xlsx' | 'pdf'): Promise<void> => {
                 </div>
                 <div class="mt-4 overflow-x-auto">
                     <table class="w-full text-left text-sm">
-                        <thead><tr><th class="p-2">Select</th><th class="p-2">Flag</th><th class="p-2">Stock No</th><th class="p-2">Description</th><th class="p-2">Vehicle Reg</th><th class="p-2">Chassis</th><th class="p-2">Stock List</th><th class="p-2">Note</th><th class="p-2">Stock Balance</th><th class="p-2">Current Balance</th></tr></thead>
+                        <thead><tr><th class="p-2">Select</th><SortableTableHeading class="p-2" column="flag" label="Flag" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="stock_number" label="Stock No" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="description" label="Description" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="registration" label="Vehicle Reg" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="chassis" label="Chassis" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="stock_list" label="Stock List" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="note" label="Note" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="balance" label="Stock Balance" local :sort="tableSort" @sort="setSort" /><SortableTableHeading class="p-2" column="current_balance" label="Current Balance" local :sort="tableSort" @sort="setSort" /></tr></thead>
                         <tbody>
-                            <tr v-for="row in visible" :key="row.key" class="border-t" :class="colours[row.flag]">
+                            <tr v-for="row in sortedRows" :key="row.key" class="border-t" :class="colours[row.flag]">
                                 <td class="p-2"><input v-if="row.can_apply && row.vehicle_id" v-model="selected" type="checkbox" :value="row.vehicle_id" :disabled="busy || applied" :aria-label="'Update balance for ' + row.chassis"></td>
                                 <td class="p-2 whitespace-nowrap">{{ glyphs[row.flag] }} {{ labels[row.flag] }}</td><td class="p-2">{{ row.stock_number || '—' }}</td>
                                 <td class="p-2">{{ row.description }}</td>

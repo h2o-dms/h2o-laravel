@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\VehicleSales;
 
+use App\ListViews\ListSorting;
 use App\Models\Sale;
 use App\Sales\VehicleSaleStatus;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,7 +22,7 @@ final class SoldStockIndexRequest extends FormRequest
             'status' => ['nullable', Rule::in(VehicleSaleStatus::values())],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d'],
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'price_asc', 'price_desc'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('sold_vehicles', ['newest', 'oldest', 'price_asc', 'price_desc'])],
             'per_page' => ['nullable', 'integer', Rule::in([25, 50, 100, 200])],
         ];
     }

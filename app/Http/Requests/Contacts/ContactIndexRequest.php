@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Contacts;
 
+use App\ListViews\ListSorting;
 use App\Models\Contact;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -17,7 +18,7 @@ class ContactIndexRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'type' => ['nullable', 'in:customer,supplier,both'],
-            'sort' => ['nullable', 'in:newest,oldest,name'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('contacts', ['newest', 'oldest', 'name'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

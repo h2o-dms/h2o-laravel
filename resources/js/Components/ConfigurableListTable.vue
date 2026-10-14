@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { ChevronRight } from '@lucide/vue';
 import type { ListViewColumn } from '../types/listViews';
+import SortableTableHeading from './SortableTableHeading.vue';
 
 defineProps<{
     columns: ListViewColumn[];
@@ -49,9 +50,7 @@ const priceCheckerClass = (value: string): string => {
         <table class="min-w-full text-left text-sm">
             <thead class="border-b border-slate-200 bg-white text-xs font-bold uppercase text-slate-500">
                 <tr>
-                    <th v-for="column in columns" :key="column.key" class="whitespace-nowrap px-4 py-3.5 first:pl-5">
-                        {{ column.label }}
-                    </th>
+                    <SortableTableHeading v-for="column in columns" :key="column.key" :column="column.key" :label="column.label" class="whitespace-nowrap px-4 py-3.5 first:pl-5" />
                     <th class="w-12 px-3 py-3.5"><span class="sr-only">Open record</span></th>
                 </tr>
             </thead>

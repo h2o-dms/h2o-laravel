@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Archive, Pencil, Plus, ReceiptText, RotateCcw, Search, Undo2 } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -54,7 +56,7 @@ interface CostFilters {
     search: string;
     category: string;
     status: 'active' | 'archived';
-    sort: 'name' | 'newest' | 'amount_high' | 'amount_low';
+    sort: string;
     per_page: number;
 }
 
@@ -162,7 +164,7 @@ const restoreCost = (cost: CostRow): void => {
                     <option value="archived">Archived</option>
                 </select>
 
-                <select v-model="form.sort" aria-label="Sort costs" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort costs" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="name">Name A-Z</option>
                     <option value="newest">Newest first</option>
                     <option value="amount_high">Highest amount</option>
@@ -191,12 +193,12 @@ const restoreCost = (cost: CostRow): void => {
                 <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-white text-xs font-bold uppercase text-slate-500">
                         <tr>
-                            <th class="px-5 py-3">Cost</th>
-                            <th class="px-5 py-3">Category</th>
-                            <th class="px-5 py-3 text-right">Default net</th>
-                            <th class="px-5 py-3">VAT defaults</th>
-                            <th class="px-5 py-3">Xero code</th>
-                            <th class="px-5 py-3 text-right">Used</th>
+                            <SortableTableHeading class="px-5 py-3" column="name" label="Cost" />
+                            <SortableTableHeading class="px-5 py-3" column="category" label="Category" />
+                            <SortableTableHeading class="px-5 py-3 text-right" column="default_amount" label="Default net" />
+                            <SortableTableHeading class="px-5 py-3" column="vat_rate" label="VAT defaults" />
+                            <SortableTableHeading class="px-5 py-3" column="xero_code" label="Xero code" />
+                            <SortableTableHeading class="px-5 py-3 text-right" column="usage_count" label="Used" />
                             <th class="px-5 py-3 text-right">Actions</th>
                         </tr>
                     </thead>

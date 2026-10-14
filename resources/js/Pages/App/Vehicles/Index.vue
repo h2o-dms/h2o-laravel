@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CalendarDays, CarFront, ChevronRight, CircleDollarSign, Clock3, Plus, RotateCcw, Search } from '@lucide/vue';
 import { ref } from 'vue';
@@ -77,7 +78,7 @@ interface VehicleFilters {
     vehicle_type_id: number | null;
     category_id: number | null;
     ready_for_sale: boolean | null;
-    sort: 'newest' | 'oldest' | 'stock_number' | 'price_asc' | 'price_desc';
+    sort: string;
     per_page: number;
 }
 
@@ -269,7 +270,7 @@ const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
                     <option v-for="stockList in stock_lists" :key="stockList.id" :value="stockList.id">{{ stockList.name }}</option>
                 </select>
 
-                <select v-model="form.sort" aria-label="Sort vehicles" class="h2o-field w-full" @change="applyFilters">
+                <select v-model="form.sort" aria-label="Sort vehicles" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />
                     <option value="newest">Newest purchase</option>
                     <option value="oldest">Oldest purchase</option>
                     <option value="stock_number">Stock number</option>

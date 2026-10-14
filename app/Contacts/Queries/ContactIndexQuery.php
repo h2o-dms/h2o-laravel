@@ -2,6 +2,7 @@
 
 namespace App\Contacts\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\Contact;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,13 +41,15 @@ class ContactIndexQuery
                 });
             });
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('id'),
-            'name' => $query->orderByRaw("COALESCE(NULLIF(name, ''), first_name)")
-                ->orderBy('last_name')
-                ->orderBy('id'),
-            default => $query->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'contacts', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('id'),
+                'name' => $query->orderByRaw("COALESCE(NULLIF(name, ''), first_name)")
+                    ->orderBy('last_name')
+                    ->orderBy('id'),
+                default => $query->orderByDesc('id'),
+            };
+        }
 
         return $query
             ->paginate((int) ($filters['per_page'] ?? 25))

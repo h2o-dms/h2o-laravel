@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { FileBarChart, Plus, Search } from '@lucide/vue';
 import { reactive } from 'vue';
@@ -8,7 +9,7 @@ import type { AppPageProps } from '../../../types/page';
 interface ReportRow { id: number; title: string; description: string | null; section_label: string; status: string; is_system: boolean; created_by: string; created_date: string; url: string; edit_url: string | null }
 interface Props extends AppPageProps { reports: { data: ReportRow[]; links: Array<{ url: string | null; label: string; active: boolean }>; from: number; to: number; total: number }; filters: Record<string, string>; sections: Array<{ value: string; label: string }>; create_url: string }
 const page = usePage<Props>();
-const filters = reactive({ search: page.props.filters.search || '', section: page.props.filters.section || '', status: page.props.filters.status || '' });
+const filters = reactive({ sort: page.props.filters.sort || '', search: page.props.filters.search || '', section: page.props.filters.section || '', status: page.props.filters.status || '' });
 const search = (): void => router.get('/app/manage/reports', filters, { preserveState: true, replace: true });
 </script>
 
@@ -23,7 +24,7 @@ const search = (): void => router.get('/app/manage/reports', filters, { preserve
             <button class="h2o-button-secondary self-end" type="submit"><Search :size="17" /> Search</button>
         </form>
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
-            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-3">Report</th><th class="px-4 py-3">Section</th><th class="px-4 py-3">Owner</th><th class="px-4 py-3">Status</th><th class="px-5 py-3 text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-100">
+            <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><SortableTableHeading class="px-5 py-3" column="title" label="Report" /><SortableTableHeading class="px-4 py-3" column="section_label" label="Section" /><SortableTableHeading class="px-4 py-3" column="created_by" label="Owner" /><SortableTableHeading class="px-4 py-3" column="status" label="Status" /><th class="px-5 py-3 text-right">Actions</th></tr></thead><tbody class="divide-y divide-slate-100">
                 <tr v-for="report in page.props.reports.data" :key="report.id"><td class="px-5 py-3"><Link :href="report.url" class="font-bold text-h2o-800 hover:underline">{{ report.title }}</Link><p v-if="report.description" class="mt-0.5 max-w-xl truncate text-xs text-slate-500">{{ report.description }}</p></td><td class="px-4 py-3 text-slate-700">{{ report.section_label }}</td><td class="px-4 py-3"><span class="font-semibold text-slate-700">{{ report.is_system ? 'H2O system' : report.created_by }}</span><small class="block text-slate-500">{{ report.created_date }}</small></td><td class="px-4 py-3"><span class="rounded px-2 py-1 text-xs font-bold capitalize" :class="report.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'">{{ report.status }}</span></td><td class="px-5 py-3 text-right"><Link :href="report.url" class="font-semibold text-h2o-800 hover:underline">Run</Link><Link v-if="report.edit_url" :href="report.edit_url" class="ml-4 font-semibold text-slate-600 hover:underline">Edit</Link></td></tr>
                 <tr v-if="!page.props.reports.data.length"><td colspan="5" class="px-5 py-12 text-center"><FileBarChart :size="32" class="mx-auto text-slate-300" /><p class="mt-2 font-semibold text-slate-600">No reports match these filters.</p></td></tr>
             </tbody></table></div>

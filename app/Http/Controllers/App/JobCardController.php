@@ -18,7 +18,9 @@ use App\JobCards\JobCardWip;
 use App\JobCards\PostJobCardCreditNote;
 use App\JobCards\SaveJobCard;
 use App\JobCards\TechnicianTimerManager;
+use App\ListViews\ListSorting;
 use App\ListViews\ListViewManager;
+use App\ListViews\SortValue;
 use App\Mail\DealerMailSender;
 use App\Mail\JobCardEstimateMail;
 use App\Models\Contact;
@@ -584,6 +586,8 @@ final class JobCardController extends Controller
             ->orderByDesc('date')
             ->orderByDesc('id');
 
+        $sort = $request->validate(['sort' => ['nullable', 'string', app(ListSorting::class)->rule('job_cards')]])['sort'] ?? null;
+
         $scheduleScope = fn (Builder $query) => $query->where('dealer_id', $dealerId)->where('status', '!=', 'deleted')
             ->when($dateFrom !== null, fn ($query) => $query->where('start', '>=', "{$dateFrom} 00:00:00"))
             ->when($dateTo !== null, fn ($query) => $query->where('start', '<=', "{$dateTo} 23:59:59"));
@@ -593,8 +597,14 @@ final class JobCardController extends Controller
             'scheduleEntries as wip_scheduled' => $scheduleScope,
             'technicianTimeLogs as wip_running' => fn ($query) => $query->whereNull('end'),
             'technicianTimeLogs as wip_completed' => fn ($query) => $query->where('status', 'completed'),
-        ])
-            ->paginate($perPage)
+        ]);
+        $sentToTechnician = SortValue::relation($jobCards, 'extra', 'sent_to_technician');
+        $alert = "(? = 1 AND NOT wip_scheduled AND job_cards.created_by = 'Automations')";
+        app(ListSorting::class)->apply($jobCards, 'job_cards', $sort, ['wip' => new SortValue(
+            "CASE WHEN job_cards.status = 'closed' THEN 'Closed' WHEN wip_running THEN 'Running' WHEN wip_completed THEN 'Completed by Tech' WHEN {$alert} THEN 'Alert/Event' WHEN {$sentToTechnician->sql} THEN 'Sent to Technician' ELSE 'No WIP status' END",
+            [$hasScheduledJobs ? 1 : 0, ...$sentToTechnician->bindings],
+        )]);
+        $jobCards = $jobCards->paginate($perPage)
             ->withQueryString()
             ->through(function (JobCard $jobCard) use ($hasScheduledJobs): array {
                 $hasAlert = $hasScheduledJobs && ! $jobCard->wip_scheduled && $jobCard->created_by === 'Automations';
@@ -657,6 +667,7 @@ final class JobCardController extends Controller
             'job_cards' => $jobCards,
             'list_view' => $views->forListing($request->user(), 'job_cards'),
             'filters' => [
+                'sort' => $sort,
                 'search' => $search,
                 'job_status' => $jobStatus,
                 'pipeline_id' => $pipelineId,

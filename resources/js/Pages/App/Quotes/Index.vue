@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ChevronRight, FileText, Plus, RotateCcw, Search } from '@lucide/vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
@@ -20,7 +21,7 @@ interface PaginatedQuotes {
 }
 interface Filters {
     search: string; type: string; lead_id: number | null; status: string; date_from: string; date_to: string;
-    sort: 'newest' | 'oldest' | 'lead' | 'gross_high' | 'gross_low'; per_page: number;
+    sort: string; per_page: number;
 }
 
 const props = defineProps<{
@@ -73,7 +74,7 @@ const quoteRow = (row: object): QuoteRow => row as QuoteRow;
                 <select v-model="form.type" aria-label="Quote type" class="h2o-field w-full" @change="applyFilters"><option value="">All quote types</option><option value="sales">Sales</option><option value="service">Service</option></select>
                 <input v-model="form.date_from" type="date" aria-label="From date" class="h2o-field w-full" @change="applyFilters">
                 <input v-model="form.date_to" type="date" aria-label="To date" class="h2o-field w-full" @change="applyFilters">
-                <select v-model="form.sort" aria-label="Sort quotes" class="h2o-field w-full" @change="applyFilters"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="lead">Lead A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select>
+                <select v-model="form.sort" aria-label="Sort quotes" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" /><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="lead">Lead A-Z</option><option value="gross_high">Highest total</option><option value="gross_low">Lowest total</option></select>
                 <select v-model="form.per_page" aria-label="Rows per page" class="h2o-field w-full" @change="applyFilters"><option :value="25">25 rows</option><option :value="50">50 rows</option><option :value="100">100 rows</option></select>
                 <div class="flex gap-2"><button type="submit" class="h2o-button-primary flex-1 xl:flex-none"><Search :size="17" /> Search</button><button type="button" class="h2o-button-secondary px-3" title="Clear filters" @click="clearFilters"><RotateCcw :size="17" /><span class="xl:sr-only">Clear</span></button></div>
             </form>

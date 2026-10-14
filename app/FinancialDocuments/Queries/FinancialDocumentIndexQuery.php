@@ -2,6 +2,7 @@
 
 namespace App\FinancialDocuments\Queries;
 
+use App\ListViews\ListSorting;
 use App\Models\FinancialDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,13 +32,15 @@ final class FinancialDocumentIndexQuery
             ->when($filters['date_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('document_date', '>=', $date))
             ->when($filters['date_to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('document_date', '<=', $date));
 
-        match ($filters['sort'] ?? 'newest') {
-            'oldest' => $query->orderBy('document_date')->orderBy('id'),
-            'counterparty' => $query->orderBy('counterparty_name_snapshot')->orderByDesc('document_date'),
-            'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
-            'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
-            default => $query->orderByDesc('document_date')->orderByDesc('id'),
-        };
+        if (! app(ListSorting::class)->apply($query, 'financial_documents', $filters['sort'] ?? null)) {
+            match ($filters['sort'] ?? 'newest') {
+                'oldest' => $query->orderBy('document_date')->orderBy('id'),
+                'counterparty' => $query->orderBy('counterparty_name_snapshot')->orderByDesc('document_date'),
+                'gross_high' => $query->orderByDesc('gross_total')->orderByDesc('document_date'),
+                'gross_low' => $query->orderBy('gross_total')->orderByDesc('document_date'),
+                default => $query->orderByDesc('document_date')->orderByDesc('id'),
+            };
+        }
 
         return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
     }

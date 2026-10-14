@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use App\ListViews\ListSorting;
 use App\Models\User;
 use App\Users\DealerUserRole;
 use Illuminate\Foundation\Http\FormRequest;
@@ -21,7 +22,7 @@ final class UserIndexRequest extends FormRequest
             'role' => ['nullable', Rule::enum(DealerUserRole::class)],
             'access_level' => ['nullable', Rule::enum(DealerUserRole::class)],
             'status' => ['nullable', 'in:active,archived'],
-            'sort' => ['nullable', 'in:name,newest,role,access_level'],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('users', ['name', 'newest', 'role', 'access_level'])],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
         ];
     }

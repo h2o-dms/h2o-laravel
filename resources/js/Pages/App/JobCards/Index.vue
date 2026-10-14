@@ -56,6 +56,7 @@ interface PaginatedJobCards {
 }
 
 interface JobCardFilters {
+    sort: string | null;
     search: string;
     job_status: 'active' | 'awaiting_approval' | 'closed' | null;
     pipeline_id: number | null;
@@ -111,6 +112,7 @@ const applyFilters = (): void => {
 
 const clearFilters = (): void => {
     Object.assign(form, {
+        sort: null,
         search: '',
         job_status: null,
         pipeline_id: null,

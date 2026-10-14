@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Overheads;
 
+use App\ListViews\ListSorting;
 use App\Models\OverheadTransaction;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -21,7 +22,7 @@ final class OverheadIndexRequest extends FormRequest
             'xero' => ['nullable', Rule::in(['synced', 'not_synced', 'failed'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],
-            'sort' => ['nullable', Rule::in(['newest', 'oldest', 'supplier', 'gross_high', 'gross_low'])],
+            'sort' => ['nullable', 'string', app(ListSorting::class)->rule('overheads', ['newest', 'oldest', 'supplier', 'gross_high', 'gross_low'])],
             'per_page' => ['nullable', 'integer', Rule::in([10, 25, 50, 100])],
         ];
     }
