@@ -1,3 +1,125 @@
+# Inventário de funcionalidades do legado no rebuild
+
+Auditoria inicial: **06/10/2026**. Estado atualizado em **14/10/2026**, após a entrega `8e50f6c`, na `main` local.
+
+## Resumo atual
+
+| Situação dos 32 itens inventariados | Quantidade |
+| --- | ---: |
+| Implementados no escopo das entregas abaixo | 31 |
+| Removido do escopo por solicitação do usuário — Stripe | 1 |
+| Implementação pendente entre esses 32 itens | 0 |
+
+**Implementado** significa que existe fluxo funcional no código local, com os acessos e limites documentados. A homologação com dados, contas externas e operação dos dealers continua na lista de validação abaixo. A contagem abrange as 32 lacunas identificadas em 06/10; os casos U1/U2 e a equivalência completa do sistema têm avaliação própria.
+
+Esta atualização conferiu as entregas registradas e as rotas/código locais. Não houve nova comparação com GitHub, produção ou testing. O registro da auditoria inicial está preservado ao final, identificado como histórico.
+
+## Entregas de referência
+
+- **A — Clientes, vendas e oficina (06/10):** [itens 01–12 e 14, incluindo correções posteriores de merge e templates](rebuild-client-sales-workshop-2026-10-06.md).
+- **B — Integrações e back office (07/10):** [itens 22–31 e remoção do Stripe](rebuild-integrations-backoffice-2026-10-07.md).
+- **C — Complementos restantes (14/10):** [itens 13, 15–17 e 19–21](rebuild-remaining-features-2026-10-14.md).
+- **SC — Stock Check (07/10):** [item 18, regras, arquivos, botões e diferenças mantidas](rebuild-stock-check-parity-2026-10-07.md).
+
+## Inventário atualizado
+
+Os acessos abaixo dependem das permissões do usuário e das opções habilitadas para o dealer.
+
+| ID | Funcionalidade | Estado | Acesso e alcance entregue | Referência |
+| --- | --- | --- | --- | --- |
+| 01 | Mesclar contatos | Implementado | Ficha do contato → Merge duplicate contact; selecionado é o principal e mantém seu Xero ID ou herda o da origem quando vazio. | A |
+| 02 | Ficha completa do contato | Implementado | Notas, veículos, vínculos, histórico navegável de vendas/compras/job cards e garantia na ficha. | A |
+| 03 | Vincular matrícula/veículo ao cliente | Implementado | Ficha do contato e formulário de job card; criar, editar, arquivar e reassociar veículos, inclusive fora do estoque. | A |
+| 04 | Email manual e histórico | Implementado | Email & sent history nas fichas de contatos, leads e usuários; compositor rico e anexos adicionados em 14/10. | A |
+| 05 | Email de invoices e créditos | Implementado | Email invoice nas fichas/documentos de veículos, peças, compras e serviços, com PDF anexado. | A |
+| 06 | PDF de invoices e download em lote | Implementado | Invoice PDF nas fichas; Invoices permite selecionar até 50 documentos para PDF único. | A |
+| 07 | Templates de job cards | Implementado | Criar/editar/desativar e aplicar templates; Save as template no formulário, junto de Parts and labour, inclusive durante a criação. | A |
+| 08 | Corrigir horas apontadas | Implementado | Job card administration → Technician time; adicionar/corrigir/remover intervalos concluídos com motivo e histórico. | A |
+| 09 | Arrastar agendamentos | Implementado | Scheduler; alterar técnico/dia/horário preservando duração e revisar antes de salvar. | A |
+| 10 | Arquivar/restaurar job cards | Implementado | Ficha do job card e listagens Current/Archived; documentos e histórico preservados. | A |
+| 11 | Estatísticas pessoais | Implementado | My profile, por período; estatísticas técnicas dependem de Technician profile data do dealer. | A |
+| 12 | Categorias de trabalho/fechamento | Implementado | Work categories, closed pipelines no formulário/fechamento e indicador no dashboard; obrigatório somente ao fechar quando habilitado. | A |
+| 13 | Aprovar quotes antigos de peças | Implementado | Sell Parts → abrir quote → Approve quote; mantém registro/data/preços e baixa estoque uma vez ao emitir invoice. | C |
+| 14 | Recebimentos em reserva/venda | Implementado | Venda → Deposits; múltiplos recibos com banco/data/valor, histórico e envio Xero por recibo. | A |
+| 15 | Formulário VRT17 | Implementado | Report Stock Number History → VRT17; TAN/período, preview, formulário PDF com anexos e Excel de cinco abas. | C |
+| 16 | Windscreen com financiamento/foto | Implementado | Veículo → windscreen portrait/landscape; APR/entrada/parcelas e foto no portrait. | C |
+| 17 | Excel das listagens | Implementado | Download Excel em Current Stock, Sold Stock, Contacts, Job Cards, Parts e abas de Invoices; filtros, ordenação e colunas da View nas telas configuráveis. | C |
+| 18 | Stock Check com Excel | Implementado | Stock Check; entrada CSV/XLS/XLSX, classificação por lender, Update Stock Balances, Download Excel e Download PDF. | SC |
+| 19 | Configurações Dashboard 2.0 | Implementado | Dashboard 2.0 → Dashboard settings; categorias retail/reconditioning, custos excluídos e finance subsidy por dealer. | C |
+| 20 | Histórico de categorias de veículos | Implementado | Vehicle Categories → editar → View change history; autor/data/valores anteriores e novos, logs nativos/importados. | C |
+| 21 | Grupos de campos personalizados | Implementado | Custom Fields → Manage groups; criar, renomear, ativar/inativar sem alterar valores existentes dos campos. | C |
+| 22 | Tracking categories do Xero | Implementado | Tela Xero; consulta de categorias/opções e tracking nas linhas enviadas. | B |
+| 23 | Sincronizar contatos Xero | Implementado | Contato, Integrations e edição do dealer no back office; sincronização manual, automática configurável e em lote. | B |
+| 24 | Compras de veículos no Xero | Implementado | Veículo → bill de fornecedor, snapshot financeiro, envio/reenvio e vínculo remoto. | B |
+| 25 | PDF original do Xero | Implementado | Documentos/histórico Xero; download da invoice/credit note remota, incluindo vínculos importados. | B |
+| 26 | API externa por dealer | Implementado | Integrations → Dealer API; chave, escopos, IPs e histórico, API de consulta legada e paginada. | B |
+| 27 | DocuSign | Implementado | Integrations → conectar conta; assinatura SIMI e invoice de job card, histórico, reconciliação e PDF concluído. | B |
+| 28 | APR e fatores | Implementado | Back office → Catalogue; APR e fatores para 3, 4 e 5 anos, edição/arquivamento. | B |
+| 29 | Catálogo de veículos | Implementado | Back office → Catalogue; makes/models, combustíveis, carrocerias e correspondências Motorcheck. | B |
+| 30 | Importação de dealer | Implementado | Back office → Dealer imports; pacote ZIP/JSON H2O V3, preview, validação, execução em fila e histórico. | B |
+| 31 | Exportações Gowan | Implementado | Integrations → Gowan; geração/download de CSV, SFTP, agendamento opcional e reprocessamento. Uso e configuração de cada dealer precisam de homologação. | B |
+| 32 | Cobrança Stripe | Removido do escopo | Removido em 07/10 a pedido do usuário; planos e assinaturas locais do back office permanecem. | B |
+
+## Complementos posteriores à auditoria
+
+Estes recursos ampliam ou corrigem os módulos acima; não aumentam a contagem original de 32 itens.
+
+| Complemento | Estado e referência |
+| --- | --- |
+| WIP, Views e busca de itens nos templates de job cards | [Implementado; catálogo não é carregado inteiro em cada linha](rebuild-job-card-listing-2026-10-12.md). |
+| Closed pipeline e atendimento de primeiro cliente/veículo | [Closed pipeline](rebuild-job-card-closed-pipeline-2026-10-12.md) e [Motorcheck/criação de cliente/vínculo no job card](rebuild-job-card-first-visit-2026-10-12.md) implementados. |
+| Atividade dos usuários por dealer | [Back office → Dealer → User activity](rebuild-dealer-user-activity-2026-10-12.md); contagens operacionais e erros de requests, com limites de atribuição histórica documentados. |
+| Ícones do sistema e dealer | [Back office → Branding e Dealer Info](rebuild-navigation-icons-2026-10-13.md). |
+| SMTP e nome do remetente | [Configuração central e seleção de nome de usuário/dealer](rebuild-email-sender-names-2026-10-14.md). |
+| Editor rico e anexos nos emails | [Correspondência, estimativas e SIMI](rebuild-rich-email-attachments-2026-10-14.md). |
+| Ordenação por headings | [ASC/DESC nas listagens, antes da paginação](rebuild-list-heading-sorting-2026-10-14.md). |
+| Dashboard clássico | [Informações e agrupamentos do dashboard legado migrados](rebuild-dashboard-parity-2026-10-07.md); reconciliação final segue pendente. |
+| Sumários de reports de oficina | [Correções de paridade e critérios dos indicadores](rebuild-workshop-report-parity-2026-10-08.md); ampliar o aceite para outros dealers/períodos. |
+
+## Limites e diferenças documentadas
+
+- **Excel das listagens (17):** exporta o conjunto filtrado completo, com ordenação e View; não foi adicionada seleção individual de linhas ao export Excel. Invoices usa as colunas da aba e Job Cards inclui WIP. Limite de 50.000 registros ou 200.000 células, conforme as colunas, com pedido de filtros menores quando excedido.
+- **Stock Check (18):** exportações têm limites próprios (Excel 5.000 linhas; PDF 2.000), diferentes do Excel das listagens. Saldo zero é aplicado; dados ambíguos ou prévias desatualizadas impedem atualização. Ver documento SC para as demais diferenças.
+- **VRT17 (15):** exige TAN para PDF e usa o template legado. Totais são preenchidos na primeira coluna de classificação, conforme a implementação legada; não distribui automaticamente entre todas as classes do formulário.
+- **Windscreen (16):** fotos dependem de arquivos válidos do uploader ou de `legacy_uploads`/`LEGACY_UPLOADS_PATH` no dealer/veículo correspondente.
+- **Email (04/05):** anexos enviados pelo usuário têm limite de 10 arquivos/10 MB; o histórico guarda metadados, sem criar arquivo permanente para baixar novamente os anexos enviados.
+- **Integrações (22–27/31):** implementação e testes simulados não demonstram ativação de contas reais. DocuSign/SFTP exigem configuração própria; validar consentimento, mapeamentos e comportamento externo por dealer.
+- **Importação administrativa (30):** aceita o pacote H2O V3 reconhecido pelo preview; imagens de URLs externas não são baixadas e o destino precisa estar livre de dados operacionais conflitantes.
+
+## Casos fora dos 32 itens: uso a confirmar
+
+| ID | Caso | Situação atual | Próxima decisão |
+| --- | --- | --- | --- |
+| U1 | Cadastro antigo separado de ausências por intervalo | O bloco Absences do legado estava comentado. O rebuild oferece Available/Unavailable/Holiday em Technician Hours. | Confirmar se existe outro fluxo ativo que precise do cadastro antigo separado. |
+| U2 | Criação automática de dealer por pedidos do site H2O | `new_dealer_requests` é importado e possui modelo; não foi encontrado consumidor/agendamento equivalente a `plugins/gowan/checknewdealer.php`. | Confirmar se o site ainda gera esses pedidos e se o script está em uso; implementar o consumidor caso esse fluxo seja necessário. |
+
+A validação de PIN do timer no legado estava comentada. O cadastro de PIN existe no rebuild; autenticação de timer por PIN não foi incluída como recurso ativo a migrar.
+
+## Pendências atuais de homologação e operação
+
+| Prioridade | Trabalho | Critério de conclusão |
+| --- | --- | --- |
+| 1 | Paridade financeira em MySQL | Mesmos dealers/períodos em Profit & Loss, dashboards, reports, VAT, estoque, invoices e créditos; divergências explicadas ou corrigidas. |
+| 2 | Aceite dos fluxos completos | Cadastro/compra → custos/oficina → venda/invoice → crédito, peças, contatos, quotes e emails/anexos; usuários operacionais confirmam o resultado. |
+| 3 | Regressão completa e desempenho | Suíte completa no estado atual, verificações de operações em MySQL, permissões/isolamento, listagens grandes, Views, filtros e exports. |
+| 4 | Integrações e tarefas agendadas | Homologar Xero, Motorcheck, SMTP/IMAP, DocuSign, API e Gowan em ambiente de teste; conferir filas, agenda, falhas e reenvios. |
+| 5 | Ensaio de migração final | Dump recente em banco isolado, contagens/valores conciliados, fotos/documentos disponíveis e revisão dos 123 casos históricos com referências ausentes registrados no dump de 08/10. |
+| 6 | Preparação para piloto | Backup e restauração ensaiados, acompanhamento de erros, configurações de produção e plano de retorno ao legado para piloto com um dealer. |
+
+## Evidências de validação disponíveis
+
+- Entrega C (`8e50f6c`, 14/10): **83 testes direcionados, 1.593 assertions**, SQLite em memória; typecheck, build, Pint e diff check aprovados. A suíte completa do estado atual permanece como trabalho de homologação; esses 83 testes não foram apresentados como suíte completa.
+- VRT17 local, Kevin Egan Cars, julho/2026: **148 + 27 - 35 = 140** veículos. PDFs renderizados e conferidos; novas rotas, botão de aprovação de quote e Excel com dados locais verificados. Não houve aprovação de quote real nessa validação.
+- Entrega B: [451 testes / 4.428 assertions no estado de 07/10](rebuild-integrations-backoffice-2026-10-07.md), com integrações simuladas; resultado histórico, anterior às mudanças posteriores.
+- Stock Check: [14 testes no lote de 07/10](rebuild-stock-check-parity-2026-10-07.md), com XLS/XLSX gerados em teste; conferir arquivos reais de lenders e fluxo visual.
+- [Dump de 08/10](rebuild-production-dump-refresh-2026-10-08.md): importação/recálculo e recuperação documentados; os 123 casos históricos foram preservados. O número precisa ser reconferido na migração final.
+- Esta atualização altera somente documentação. A revisão verifica referências e consistência do inventário; não executa novos envios externos ou novas operações no banco.
+
+## Registro histórico da auditoria inicial
+
+<details>
+<summary>Auditoria de 06/10/2026 — estados anteriores às entregas, preservados para rastreabilidade</summary>
+
 # Auditoria de funcionalidades ocultas do legado
 
 Data: 2026-10-06. Escopo: funcionalidades do DMS, ações internas das telas, configurações por dealer, integrações e back office.
@@ -387,3 +509,6 @@ Esses recursos podem precisar de reconciliação funcional/visual com dados reai
 Para definir um primeiro lote, avaliar 02/03 (histórico do cliente), 05/06 (documentos finais), 07/08 (operação da oficina), 14 (recebimentos) e 19 (configurações de indicadores). Se o site consumir a API do legado, 26 passa a ser dependência para a troca do sistema. Gowan, DocuSign, VRT17 e Stripe dependem de confirmar quais dealers/fluxos os utilizam.
 
 Durante a auditoria inicial não houve implementação. As entregas posteriores estão registradas nas atualizações e relatórios vinculados no início deste documento.
+
+
+</details>

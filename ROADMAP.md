@@ -8,23 +8,17 @@ The new version should have clear routing, a better backend architecture, proper
 
 It should also make integrations, background jobs, imports, exports, and scheduled processes easier to manage, monitor, and maintain.
 
-## Current Status
+## Current Status — 14 October 2026
 
-The database foundation for the rebuild is already in place.
+The current feature inventory is [Legacy features in the rebuild](docs/rebuild-hidden-features-audit-2026-10-06.md).
 
-For execution planning with two developers, see `docs/rebuild-task-board-2026-07-27.md`.
+Of the 32 gaps identified on 6 October, 31 have been implemented in the documented scope; Stripe was removed at the user's request. Separate legacy absence and website dealer-request flows still require confirmation of operational use (U1/U2 in the inventory).
 
-So far, the project already has:
+The latest implementation baseline is local `main`, commit `8e50f6c`. The [14 October delivery](docs/rebuild-remaining-features-2026-10-14.md) covers parts quote approval, listing Excel exports, dealer Dashboard 2.0 settings, VRT17, windscreen finance/photo, category history and custom field groups. Its 83 passing tests are a targeted regression selection.
 
-* legacy database mapping;
-* Laravel-style schema migrations;
-* foreign keys generated and applied where appropriate;
-* automated legacy data import;
-* cleanup rules for legacy sentinel values and orphaned rows;
-* generated Eloquent models;
-* correct handling of `opening_times.group_id` and `target_hours.group_id` as logical event-group tokens, not real foreign keys.
+Next work: financial reconciliation and full workflow acceptance, complete regression and performance checks, integration activation in a test environment, migration rehearsal, backup/restore and a dealer pilot. Implementation status does not establish production acceptance.
 
-This means the next stages are no longer about discovering the database structure. The focus now moves to rebuilding the application layer and the business domains on top of that foundation.
+The phases and proposed structure below preserve the initial planning reference. Use the current inventory and its delivery references to determine which features are already implemented. The [July task board](docs/rebuild-task-board-2026-07-27.md) is historical planning.
 
 ## Rebuild Principles
 

@@ -44,7 +44,7 @@ Entrega local na main, em 2026-10-06. Escopo: itens 01 a 12 e 14 da auditoria de
 
 ## Próximas decisões
 
-Os demais itens da auditoria continuam disponíveis para priorização: aprovação de quotes antigos de peças, documentos/estoque, configurações adicionais, integrações e back office. Não fazem parte desta entrega.
+Na entrega de 06/10, os demais itens ficaram para os lotes seguintes. Foram implementados posteriormente: [integrações e back office](rebuild-integrations-backoffice-2026-10-07.md), [Stock Check](rebuild-stock-check-parity-2026-10-07.md) e [complementos de 14/10](rebuild-remaining-features-2026-10-14.md). Consulte o [inventário atualizado](rebuild-hidden-features-audit-2026-10-06.md) para o estado atual e as pendências de homologação.
 
 ## Correção do merge de contatos
 

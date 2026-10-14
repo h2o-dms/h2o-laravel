@@ -1,4 +1,6 @@
-# Proximos passos do rebuild apos o drift do legado
+# Registro histórico: próximos passos do rebuild em 29/09/2026
+
+**Atualização em 14/10/2026:** consulte o [inventário atual e as pendências de homologação/operação](rebuild-hidden-features-audit-2026-10-06.md). DocuSign, SIMI e os demais itens entregues posteriormente estão implementados no escopo documentado. O plano e os estados abaixo registram a análise de setembro; não representam pendências atuais.
 
 Data da verificacao: 2026-09-29.
 
