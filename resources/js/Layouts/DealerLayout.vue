@@ -2,7 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import GlobalSearch from '../Components/GlobalSearch.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
@@ -25,13 +25,26 @@ const isTechnician = computed(() => auth.value.user?.operational_role === 'techn
 const chatUnreadCount = ref(page.props.communications.chat_unread_count);
 const chatAlert = ref(false);
 let lastChatSoundAt = 0;
+let titleTimer: ReturnType<typeof setInterval> | undefined;
+const titlePrefix = '(New message) ';
+const stopTitleAlert = (): void => { clearInterval(titleTimer); titleTimer = undefined; if (document.title.startsWith(titlePrefix)) document.title = document.title.slice(titlePrefix.length); };
+const startTitleAlert = (): void => {
+    if (!document.hidden || titleTimer) return;
+    titleTimer = setInterval(() => { document.title = document.title.startsWith(titlePrefix) ? document.title.slice(titlePrefix.length) : titlePrefix + document.title; }, 1500);
+};
+const onVisibility = (): void => { if (!document.hidden) stopTitleAlert(); };
+onMounted(() => { document.addEventListener('visibilitychange', onVisibility); window.addEventListener('focus', stopTitleAlert); });
+onBeforeUnmount(() => { stopTitleAlert(); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('focus', stopTitleAlert); });
+watch(() => page.url, stopTitleAlert);
 
 watch(() => page.props.communications.chat_unread_count, (count) => {
     chatUnreadCount.value = count;
 });
 
 useEcho<{ message: { author: { id: number | null } } }>(`user.${auth.value.user?.id ?? 0}`, '.conversation.message', ({ message }) => {
-    if (message.author.id === auth.value.user?.id || window.location.pathname.startsWith('/app/chat')) return;
+    if (message.author.id === auth.value.user?.id) return;
+    startTitleAlert();
+    if (window.location.pathname.startsWith('/app/chat')) return;
 
     chatUnreadCount.value += 1;
     chatAlert.value = false;

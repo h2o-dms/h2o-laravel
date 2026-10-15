@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Sales\VehicleSaleAccessories;
 use App\Sales\VehicleSaleStatus;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Foundation\Http\FormRequest;
@@ -142,7 +143,7 @@ final class SaveVehicleSaleRequest extends FormRequest
             'charges.*.vat_type_id' => ['nullable', 'integer', Rule::exists('vat_types', 'id')->where(fn ($query) => $query
                 ->where('dealer_id', $dealerId)->where('status', 'active'))],
             'charges.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
-        ] + $this->tradeInCustomFieldRules($dealerId);
+        ] + VehicleSaleAccessories::rules() + $this->tradeInCustomFieldRules($dealerId);
     }
 
     public function after(): array

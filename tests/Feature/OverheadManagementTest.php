@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
@@ -9,6 +10,7 @@ use App\Models\FinancialDocument;
 use App\Models\OverheadTransaction;
 use App\Models\User;
 use App\Models\VatType;
+use App\Models\Vehicle;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -138,6 +140,46 @@ class OverheadManagementTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('App/FinancialDocuments/Show')
                 ->where('document.document', 'BILL-000001'));
+    }
+
+    public function test_overhead_allocation_splits_net_and_fractional_vat_without_partial_writes(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $cost = $this->cost($dealer);
+        $vehicleCost = $cost->replicate();
+        $vehicleCost->fill(['name' => 'Preparation', 'category' => 'Reconditioning', 'category_key' => 'reconditioning', 'vat_rate' => '23.00'])->save();
+        $vat = $this->vat($dealer);
+        $vat->update(['rate' => '13.50']);
+        $vehicles = collect(['ALLOCATION-1', 'ALLOCATION-2'])->map(fn ($reg) => Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => $reg, 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'stock', 'archive' => false]));
+        $data = [...$this->payload($this->supplier($dealer), $cost, $vat), 'vehicle_allocations' => $vehicles->map(fn ($vehicle) => ['vehicle_id' => $vehicle->id, 'cost_id' => $vehicleCost->id, 'vat_type_id' => $vat->id, 'net_amount' => '50.00'])->all()];
+        $this->actingAs($actor)->post(route('app.overheads.store'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('applied_costs', 2);
+        $this->assertDatabaseHas('overheads_transactions', ['net_total' => 100, 'vat_total' => 13.5, 'gross_total' => 113.5]);
+        foreach (AppliedCost::all() as $applied) {
+            $this->assertSame('6.75', $applied->vat);
+            $this->assertSame('13.50', $applied->vat_rate);
+            $this->assertSame($vat->id, $applied->vat_type_id);
+            $this->assertSame('2026-08-24', $applied->date_applied->setTimezone(config('h2o.display_timezone'))->toDateString());
+            $this->assertStringContainsString('Overhead #', $applied->description_line);
+        }
+        $bad = $data;
+        $bad['vehicle_allocations'][1]['net_amount'] = '49.99';
+        $this->post(route('app.overheads.store'), $bad)->assertSessionHasErrors('vehicle_allocations');
+        $this->assertDatabaseCount('overheads_transactions', 1);
+        $this->assertDatabaseCount('financial_documents', 1);
+        $this->assertDatabaseCount('applied_costs', 2);
+        $wrongVat = $this->vat($dealer);
+        $bad['vehicle_allocations'][1]['net_amount'] = '50.00';
+        $bad['vehicle_allocations'][1]['vat_type_id'] = $wrongVat->id;
+        $this->post(route('app.overheads.store'), $bad)->assertSessionHasErrors('vehicle_allocations');
+        $foreign = $vehicles[0]->replicate();
+        $foreign->dealer_id = Dealer::factory()->create()->id;
+        $foreign->save();
+        $bad['vehicle_allocations'][0]['vehicle_id'] = $foreign->id;
+        $this->post(route('app.overheads.store'), $bad)->assertSessionHasErrors('vehicle_allocations.0.vehicle_id');
+        $this->assertDatabaseCount('overheads_transactions', 1);
+        $this->getJson(route('app.overheads.vehicle-matches', ['search' => 'ALLOCATION']))->assertOk()->assertJsonCount(2, 'vehicles');
     }
 
     private function dealerUser(Dealer $dealer, string $level): User

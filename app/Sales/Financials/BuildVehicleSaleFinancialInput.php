@@ -7,6 +7,7 @@ use App\Models\Sale;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\IrishMarginVatRate;
+use App\Sales\VehicleSaleAccessories;
 use App\Vehicles\VehicleWorkshopCosts;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -16,7 +17,9 @@ final class BuildVehicleSaleFinancialInput
     public function handle(Sale $sale, Vehicle $vehicle, VatType $vatType): SaleFinancialInput
     {
         $sale->loadMissing(['charges', 'extra']);
-        $charges = $this->breakdown($sale->charges->where('status', 'active'));
+        $charges = $this->breakdown($sale->charges->where('status', 'active')->concat(
+            collect(VehicleSaleAccessories::charges($sale->extra?->sale_accessories ?? []))->map(fn ($row) => (object) $row),
+        ));
         $vehicleRetailGross = DecimalMoney::decimal(max(
             0,
             DecimalMoney::cents((string) $sale->retail_price) - $charges->grossCents(),

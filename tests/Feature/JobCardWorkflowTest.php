@@ -654,6 +654,10 @@ class JobCardWorkflowTest extends TestCase
         $this->actingAs($advisor)->patch(route('app.job-cards.send-to-technician', $jobCard));
 
         $this->actingAs($technician)->post(route('app.job-cards.documents.store', $jobCard), [
+            'name' => 'Too large', 'file' => UploadedFile::fake()->create('large.pdf', 40961, 'application/pdf'),
+        ])->assertSessionHasErrors(['file' => 'The document is too large. Choose a file up to 40 MB.']);
+        $this->assertDatabaseCount('job_cards_documents', 0);
+        $this->actingAs($technician)->post(route('app.job-cards.documents.store', $jobCard), [
             'name' => 'Workshop inspection',
             'file' => UploadedFile::fake()->create('inspection.pdf', 100, 'application/pdf'),
         ])->assertSessionHasNoErrors();

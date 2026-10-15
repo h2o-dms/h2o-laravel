@@ -24,7 +24,7 @@ interface Sale {
     quote_deposit_requests: { amount: string; note: string }[]; quote_finance: { apr: string }[];
     odometer: string | null; odometer_type: string | null; warranty_expiry: string | null;
     trade_vehicle: { registration: string; display_name: string; allowance: number; status: string; url: string } | null;
-    key_terms: string | null; charges: Charge[]; financial: Record<string, unknown> | null;
+    key_terms: string | null; charges: Charge[]; accessories: { description:string; quantity:string; net_amount:string; vat_amount:string; gross_amount:string }[]; financial: Record<string, unknown> | null;
     invoice: { id: number; label: string; url: string } | null; invoice_lines: InvoiceLine[];
     credit_notes: CreditNote[]; remaining_credit_gross: number; cancellation: Cancellation | null; locked: boolean;
 }
@@ -205,7 +205,7 @@ const submitCancellation = (): void => {
                 <dl class="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
                     <dt class="text-slate-500">Retail price</dt><dd class="text-right font-semibold">{{ money(sale.retail_price) }}</dd>
                     <dt class="text-slate-500">Discount</dt><dd class="text-right font-semibold">{{ money(sale.discount) }}</dd>
-                    <dt class="text-slate-500">Additional charges</dt><dd class="text-right font-semibold">{{ money(sale.charges.reduce((sum, item) => sum + item.gross_amount, 0)) }}</dd>
+                    <dt class="text-slate-500">Additional charges</dt><dd class="text-right font-semibold">{{ money(sale.charges.reduce((sum, item) => sum + item.gross_amount, 0) + sale.accessories.reduce((sum, item) => sum + Number(item.gross_amount), 0)) }}</dd>
                     <dt class="border-t pt-3 font-bold">{{ sale.invoice ? 'Invoice gross' : 'Expected invoice gross' }}</dt><dd class="border-t pt-3 text-right text-lg font-bold">{{ money(sale.invoice_price) }}</dd>
                     <template v-if="sale.invoice">
                         <dt class="text-slate-500">Credited</dt><dd class="text-right font-semibold">{{ money(sale.invoice_price - sale.remaining_credit_gross) }}</dd>
@@ -214,6 +214,7 @@ const submitCancellation = (): void => {
                     <dt class="text-slate-500">VAT type</dt><dd class="text-right font-semibold">{{ sale.vat_type || '-' }}</dd>
                     <dt class="text-slate-500">VAT scheme</dt><dd class="text-right font-semibold capitalize">{{ sale.vat_scheme || '-' }}</dd>
                 </dl>
+                <div v-if="sale.accessories.length" class="border-t px-5 py-4"><h3 class="mb-2 font-bold text-slate-900">Accessories</h3><div v-for="(accessory,index) in sale.accessories" :key="index" class="flex justify-between gap-3 py-1 text-sm"><span>{{ Number(accessory.quantity) }} × {{ accessory.description }}</span><strong>{{ money(Number(accessory.gross_amount)) }}</strong></div></div>
                 <div v-if="sale.charges.length" class="border-t px-5 py-4">
                     <div v-for="charge in sale.charges" :key="charge.id" class="flex justify-between py-1 text-sm">
                         <span>{{ charge.description }} <small class="text-slate-500">({{ charge.vat_rate }}% VAT)</small></span><strong>{{ money(charge.gross_amount) }}</strong>

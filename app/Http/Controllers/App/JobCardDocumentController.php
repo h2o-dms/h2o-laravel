@@ -26,8 +26,8 @@ final class JobCardDocumentController extends Controller
         $jobCard = $this->findJobCard($request, $access, $jobCard, true);
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'file' => ['required', 'file', 'max:25600'],
-        ]);
+            'file' => ['required', 'file', 'max:40960'],
+        ], ['file.max' => 'The document is too large. Choose a file up to 40 MB.']);
         $file = $data['file'];
         $extension = preg_replace('/[^a-z0-9]+/', '', strtolower(
             $file->getClientOriginalExtension() ?: $file->extension() ?: 'bin',

@@ -10,6 +10,7 @@ use App\FinancialDocuments\FinancialDocumentType;
 use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
 use App\Models\FinancialDocument;
+use App\Models\Part;
 use App\Models\Sale;
 use App\Models\User;
 use App\Sales\Financials\DecimalMoney;
@@ -88,6 +89,18 @@ final class PostVehicleSaleInvoice
                 'vat' => (string) $charge->vat_amount,
                 'gross' => (string) $charge->gross_amount,
                 'xero_code' => $vehicleCode,
+            ];
+        }
+
+        foreach (VehicleSaleAccessories::charges($sale->extra?->sale_accessories ?? []) as $accessory) {
+            $part = Part::query()->forDealer($sale->dealer_id)->with('extra')->find($accessory['part_id']);
+            $lines[] = [
+                'source_type' => 'vehicle_sale_accessory', 'source_id' => $accessory['line_id'],
+                'item_type' => 'part', 'item_id' => $accessory['part_id'], 'description' => $accessory['description'],
+                'quantity' => $accessory['quantity'], 'unit_net' => $accessory['unit_net'], 'discount' => '0.00',
+                'vat_rate' => $accessory['vat_rate'], 'net' => $accessory['net_amount'], 'vat' => $accessory['vat_amount'],
+                'gross' => $accessory['gross_amount'],
+                'xero_code' => $part?->extra?->xero_s_code ?: $this->integrations->xeroAccountCode((int) $sale->dealer_id, 'job_card_parts_sales'),
             ];
         }
 

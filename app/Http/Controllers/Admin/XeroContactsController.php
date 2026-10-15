@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\ImportXeroContacts;
 use App\Integrations\SyncXeroContact;
 use App\Models\Contact;
 use App\Models\Dealer;
@@ -49,5 +50,14 @@ final class XeroContactsController extends Controller
 
         return response()->json(['results' => $results, 'after_id' => $after, 'last_id' => $last,
             'has_more' => Contact::query()->forDealer($dealer)->whereIn('status', ['active', 'contact'])->where('id', '>', $after)->where('id', '<=', $last)->exists()]);
+    }
+
+    public function import(Request $request, int $dealer, ImportXeroContacts $service)
+    {
+        abort_unless($request->user('admin')?->hasAdminPermission('dealers.manage'), 403);
+        Dealer::query()->findOrFail($dealer);
+        $data = $request->validate(['page' => ['required', 'integer', 'min:1', 'max:10000']]);
+
+        return response()->json($service->page($dealer, $data['page']));
     }
 }

@@ -5,6 +5,7 @@ namespace App\Costs;
 use App\Models\AppliedCost;
 use App\Models\Cost;
 use App\Models\User;
+use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\Financials\DecimalMoney;
 use App\VatRates\VatRateType;
@@ -22,6 +23,7 @@ final class SaveAppliedVehicleCost
         ?string $description = null,
         ?AppliedCost $appliedCost = null,
         bool $internalWarranty = false,
+        ?VatType $vatOverride = null,
     ): AppliedCost {
         return DB::transaction(function () use (
             $vehicle,
@@ -32,12 +34,13 @@ final class SaveAppliedVehicleCost
             $description,
             $appliedCost,
             $internalWarranty,
+            $vatOverride,
         ): AppliedCost {
             $vehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->getKey());
             $cost = Cost::query()->lockForUpdate()->findOrFail($cost->getKey());
             $cost->loadMissing('purchaseVatType');
-            $vatType = $cost->vatTypeFor(VatRateType::Purchases);
-            $vatRate = $cost->vatRateFor(VatRateType::Purchases);
+            $vatType = $vatOverride ?? $cost->vatTypeFor(VatRateType::Purchases);
+            $vatRate = $vatOverride ? (string) $vatOverride->rate : $cost->vatRateFor(VatRateType::Purchases);
             $netCents = DecimalMoney::cents($netAmount);
             $rateBasisPoints = DecimalMoney::rateBasisPoints($vatRate);
             $vatCents = DecimalMoney::percentage($netCents, $rateBasisPoints);

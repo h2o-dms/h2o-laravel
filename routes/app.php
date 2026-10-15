@@ -484,6 +484,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/manage/overheads/create', [OverheadController::class, 'create'])->name('overheads.create');
     Route::get('/manage/overheads/supplier-matches', [OverheadController::class, 'supplierMatches'])
         ->name('overheads.supplier-matches');
+    Route::get('/manage/overheads/vehicle-matches', [OverheadController::class, 'vehicleMatches'])->name('overheads.vehicle-matches');
     Route::post('/manage/overheads', [OverheadController::class, 'store'])->name('overheads.store');
     Route::get('/manage/overheads/{overhead}/credit-note', [OverheadController::class, 'createCreditNote'])
         ->whereNumber('overhead')

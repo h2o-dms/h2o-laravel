@@ -1,4 +1,44 @@
-# Sincronização do rebuild com o legado — 2026-10-05
+# Sincronização do rebuild com o legado
+
+## Atualização de 15/10/2026
+
+### Referência da comparação
+
+- Última análise Git registrada: legado `e0fbaa7b06e47581e0e5bcec72c3f0f8a2f15a7d`, de 05/10.
+- `git fetch origin` consultou o GitHub. Nova referência: `origin/dev` em **`58b94af3d2e5d48cf70dd232cf70bc054794c51b`**, PR #327, de 14/10.
+- Delta completo: **80 arquivos, 1.815 inserções e 769 remoções**. Inclui commits anteriores incorporados por merges; foram comparados os arquivos finais, além do log.
+- Rebuild no início: `main` em `599d0e9`. O checkout legado foi preservado em `beaa315d`; as novidades foram lidas diretamente de `origin/dev`.
+- Esta referência `58b94af3` substitui `e0fbaa7b` para a próxima comparação. As seções de 05/10 abaixo são histórico.
+
+### Implementação e equivalências conferidas
+
+| Alterações no legado | Resultado no rebuild |
+| --- | --- |
+| Importar contatos do Xero; completar first/last names ausentes | Novo botão **Import contacts from Xero**, em **Back office → Dealer → Xero contacts**. Importa páginas de 100 contatos ativos e mostra criados, vinculados, atualizados, ignorados e falhas. Identifica pelo ContactID, referências H2O/CINCH ou email com nome compatível; bloqueia identidade ambígua, links conflitantes, arquivados, referências de outro dealer e sincronização incerta. Nomes ausentes derivam de Name. Preserva GDPR, comunicações, custom fields e vínculos existentes. Repetição atualiza o mesmo registro, sem enviar de volta contatos inalterados. |
+| **Add to Vehicle(s) & Save** em overheads; debounce e responsividade | Opção **Add overhead to vehicle costs** na criação da invoice. Escolha de veículo por busca limitada, custo, valor ex VAT e VAT por linha. Os valores devem reconciliar em centavos tanto ex VAT quanto incl VAT. Invoice e custos são gravados na mesma transação. VAT fracionário e data da overhead são preservados. Falha desfaz o conjunto; credit notes não recebem novas alocações. |
+| Acessórios a partir de peças aplicadas ao veículo | Seção **Accessories** em criar/editar vehicle sale. Lista peças de job cards fechados do veículo, sem warranty partner; usa preço de catálogo ex VAT e VAT retail como defaults. Quantidade, preço e VAT são revisáveis. Rejeita linha duplicada ou de outro veículo/dealer; nome e partId vêm do servidor. Usa o campo existente `sale_accessories`. |
+| Acessórios em invoice, email, SIMI e Xero | Acessórios entram no preview, totals, venda e invoice canônica, com quantidade e preço unitário. Linhas da invoice preservam a conta Xero da peça ou o código de parts do dealer. Exportação Xero e email reutilizam esse documento; SIMI inclui quantidade e texto ajustado à largura. Não há nova baixa de estoque, já consumido pelo job card. Crédito usa o snapshot da invoice. |
+| Counter parts: créditos e quotes; margem com lineTotal | Dashboard clássico agora abate credit notes e suas quantidades, exclui quotes e calcula as margens de oficina/counter sobre valores das linhas, mantendo o escopo de peças ativas do legado. Dashboard 2.0, P&L e reports já utilizavam os valores gravados e créditos. |
+| Merge: transação, vínculos, Xero, autocomplete por nome completo | Transferência transacional, destino principal, herança de Xero e erros visíveis já existiam. Busca foi ampliada para nome completo, empresa, endereço e telefones; limitada a 10 resultados, com debounce e cancelamento de requisições antigas. |
+| Parts sale / credit note: headings e links entre documentos | Tipos de documento já eram distintos. Adicionados avisos e links para todos os créditos da invoice e para a invoice de origem do crédito, limitados ao mesmo dealer. |
+| Chat: agrupar mensagens e sinalizar aba inativa; reduzir polling | Mensagens consecutivas do mesmo autor em até três minutos são agrupadas visualmente. Nova mensagem sinaliza o título da aba inativa; foco restaura o título. Rebuild mantém Echo/Reverb para atualizações, sem portar os endpoints PHP de polling. Corrigidos estado de erro e respostas atrasadas ao trocar de conversa. |
+| Job card: técnico não selecionado e arquivo grande | Regra de atribuir técnico já existia no servidor; agora o erro aparece na consulta. Upload de documentos alinhado ao limite de 40 MB, com validação no navegador e no servidor e mensagem explícita. |
+| Busca global inclui leads e navegação por teclado | Já coberto por GlobalSearch: leads, limites por grupo, autorização, ArrowUp/ArrowDown/Enter/Escape, debounce e AbortController. |
+| VAT fallback, data duplicada, comparação “previous period” | Fallback percentual em Tax Audit, intervalos de datas e nomenclatura da comparação já estavam cobertos pelos componentes/consultas do rebuild. |
+| Atalho vehicle → job card; listagem técnica duplicada; password de novo usuário | Atalho usa ID e escopo do dealer; listagem Vue tem um único loop; password temporário já usa flash. Equivalências mantidas. |
+| Modais de email, placeholders duplicados, preços de parts, sticky headings e download de invoices | Fluxos Vue usam estado por componente e callbacks de sucesso/erro; não repetem handlers globais do legado. Preço de edição já vem do registro. Downloads exigem autenticação e dealer. Mudanças literais de jQuery/includes/variáveis globais não são aplicáveis. |
+| Remoção de verificações antigas de salesperson | Rebuild mantém normalização compatível do papel histórico para os papéis operacionais atuais, sem remover acesso de usuários importados. |
+
+### Validação
+
+- Suíte PHP completa: **561 testes, 6.410 assertions**, em SQLite em memória; sem usar o MySQL de operação como banco de testes.
+- Regressão direcionada inicial: **50 testes, 718 assertions** para dashboard, overheads, venda e Xero. Verificação final do importador após agrupar a leitura dos contatos por página: **18 testes e 220 assertions**; revisão final das margens do dashboard: **6 testes e 105 assertions**.
+- Build frontend concluído. Typecheck e Pint conferidos na revisão final.
+- MySQL local: consultas novas de acessórios e dashboard executadas por leitura; o snapshot atual não contém vendas com `sale_accessories` preenchido.
+- Revisão das telas locais por sessão diagnóstica temporária; overheads verificado em desktop e celular, sem overflow horizontal. Chat conferido no celular com três mensagens simuladas no navegador e dois grupos visuais, sem marcar mensagens reais como lidas. Rotas de Xero contacts e edição de venda responderam HTTP 200. Nenhuma importação Xero, invoice/credit note, envio de email ou mensagem real executada na revisão.
+- Não há nova migration ou dependência nesta entrega. Não foi reimportado um dump nem alterados registros de negócio no MySQL. APIs Xero são simuladas nos testes; homologação em organização de teste continua necessária.
+
+## Histórico da sincronização de 05/10/2026
 
 ## Baseline Git
 

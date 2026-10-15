@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, useForm, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 interface Pager<T> { data: T[]; links: { url: string | null; label: string; active: boolean }[] }
 export interface ContactWorkspaceData {
@@ -15,7 +15,23 @@ const note = useForm({ content: '' });
 const link = useForm({ registration: '', make: '', model: '', trim: '', vin: '', previous_registration: '', reassign: false });
 const merge = useForm({ target_id: '' });
 const search = ref(''); const matches = ref<{ id: number; label: string; xero_id: string | null }[]>([]); const confirmMerge = ref(false);
-const findMatches = async () => { const response = await fetch(`/app/contacts/matches?search=${encodeURIComponent(search.value)}`, { headers: { Accept: 'application/json' } }); if (response.ok) matches.value = (await response.json()).filter((c: { id: number }) => c.id !== props.contactId); };
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let searchController: AbortController | undefined;
+const searchError = ref('');
+const findMatches = async (): Promise<void> => {
+    clearTimeout(searchTimer); searchController?.abort();
+    if (!search.value.trim()) { matches.value = []; return; }
+    const controller = new AbortController(); searchController = controller; searchError.value = '';
+    try {
+        const response = await fetch(`/app/contacts/matches?search=${encodeURIComponent(search.value.trim())}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!controller.signal.aborted) matches.value = data.filter((c: { id: number }) => c.id !== props.contactId);
+    } catch { if (!controller.signal.aborted) searchError.value = 'Contacts could not be loaded. Try again.'; }
+};
+watch(search, () => { clearTimeout(searchTimer); searchController?.abort(); matches.value = []; merge.target_id = ''; searchTimer = setTimeout(() => void findMatches(), 250); });
+onBeforeUnmount(() => { clearTimeout(searchTimer); searchController?.abort(); });
+
 const mergeLabel = () => matches.value.find(c => String(c.id) === String(merge.target_id))?.label ?? merge.target_id;
 const selectedContact = computed(() => matches.value.find(c => String(c.id) === String(merge.target_id)));
 const retainedXeroId = computed(() => selectedContact.value?.xero_id || props.xeroId);
@@ -67,6 +83,7 @@ const submitMerge = () => {
                 <input v-model="search" class="h2o-field" placeholder="Name or email" aria-label="Find destination contact" maxlength="100" />
                 <button class="h2o-button-secondary">Search contacts</button>
             </form>
+            <p v-if="searchError" role="alert" class="mt-2 text-sm text-red-700">{{ searchError }}</p>
             <label class="mt-3 block text-sm">Contact to keep
                 <select v-model="merge.target_id" class="h2o-field mt-1 w-full" :disabled="merge.processing">
                     <option value="">Select contact</option>

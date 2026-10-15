@@ -14,10 +14,12 @@ interface Match { id:number; name:string; email:string|null; phone:string|null }
 interface Option { id:number; name:string; rate?:string|number; scheme?:string }
 interface Workflow { status:string; status_label:string; next_status:string|null; next_label:string|null }
 interface Charge { key:string; description:string; net_amount:string; vat_type_id:number|null; vat_rate:string }
-interface SalePrefill { id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; sales_invoice:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[] }
+interface Accessory { lineId:number|null; partId?:number; name?:string; qty:string; amount:string; vatRate:string }
+interface AccessoryOption { lineId:number; partId:number; name:string; qty:string; amount:string; vatRate:string; job:string|number }
+interface SalePrefill { id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; sales_invoice:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[]; accessories:Accessory[] }
 interface FinancialPreview { invoice_net:string; invoice_vat:string; invoice_gross:string; purchase_net:string; total_cost_net:string; vehicle_output_vat:string; accounting_gross_profit:string; accounting_net_profit:string; actual_net_profit:string; finance_subsidy:string; profit_including_finance_subsidy:string }
 
-const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string;financial_preview_url:string;can_view_profit:boolean}>();
+const props=defineProps<{mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string;financial_preview_url:string;can_view_profit:boolean;accessory_options:AccessoryOption[]}>();
 const page=usePage<AppPageProps>();
 const makeCharge=(value?:Partial<Charge>):Charge=>({key:crypto.randomUUID(),description:'',net_amount:'0.00',vat_type_id:null,vat_rate:'23.00',...value});
 const initialTradeVehicle=():TradeInVehicleFormData=>({
@@ -34,7 +36,7 @@ const form=useForm({
     odometer:props.sale?.odometer||'',odometer_type:props.sale?.odometer_type||'km',warranty_expiry:props.sale?.warranty_expiry||'',key_terms:props.sale?.key_terms||'',
     payment_partner_id:props.sale?.payment_partner_id||null as number|null,
     finance_details:{finance_type:props.sale?.finance_details.finance_type||'',repayment:props.sale?.finance_details.repayment||'',term:props.sale?.finance_details.term||'',apr:props.sale?.finance_details.apr||'',buy_back:props.sale?.finance_details.buy_back||'',settlement:props.sale?.finance_details.settlement||'',cash_deposit:props.sale?.finance_details.cash_deposit||'',bank_reference_number:props.sale?.finance_details.bank_reference_number||''},
-    has_trade_in:props.trade_in.enabled,trade_in_vehicle:initialTradeVehicle(),charges:props.sale?.charges.map(value=>makeCharge(value))||[],
+    has_trade_in:props.trade_in.enabled,trade_in_vehicle:initialTradeVehicle(),charges:props.sale?.charges.map(value=>makeCharge(value))||[], accessories:props.sale?.accessories.map(row=>({...row}))||[] as Accessory[],
 });
 const customerQuery=ref(props.sale?.customer_name||'');const customerMatches=ref<Match[]>([]);const customerOpen=ref(false);let customerTimer:number|undefined;
 watch(customerQuery,value=>{if(form.customer_id)return;clearTimeout(customerTimer);if(value.trim().length<2){customerMatches.value=[];return;}customerTimer=window.setTimeout(async()=>{const response=await fetch(`${props.customer_matches_url}?search=${encodeURIComponent(value.trim())}`);customerMatches.value=(await response.json()).customers;customerOpen.value=true;},200);});
@@ -42,8 +44,12 @@ const chooseCustomer=(item:Match):void=>{form.customer_id=item.id;customerQuery.
 const invalidateCustomer=():void=>{form.customer_id=null;};
 const selectedVat=computed(()=>props.vat_types.find(item=>item.id===form.vat_type_id));
 const vehicleGross=computed(()=>Math.max(0,Number(form.retail_price||0)-Number(form.discount||0)));
-const chargesNet=computed(()=>form.charges.reduce((sum,item)=>sum+Number(item.net_amount||0),0));
-const chargesVat=computed(()=>form.charges.reduce((sum,item)=>sum+Number(item.net_amount||0)*Number(item.vat_rate||0)/100,0));
+const chargeAmounts=computed(()=>[
+    ...form.charges.map(row=>({net:Math.round(Number(row.net_amount||0)*100),rate:Number(row.vat_rate||0)})),
+    ...form.accessories.map(row=>({net:Math.round(Math.round(Number(row.amount||0)*100)*Math.round(Number(row.qty||0)*1000)/1000),rate:Number(row.vatRate||0)})),
+]);
+const chargesNet=computed(()=>chargeAmounts.value.reduce((sum,row)=>sum+row.net,0)/100);
+const chargesVat=computed(()=>chargeAmounts.value.reduce((sum,row)=>sum+Math.round(row.net*Math.round(row.rate*100)/10000),0)/100);
 const invoiceGross=computed(()=>vehicleGross.value+chargesNet.value+chargesVat.value);
 const tradeAllowance=computed(()=>form.has_trade_in?Number(form.trade_in_vehicle.purchase_price||0):0);
 const estimatedBalance=computed(()=>invoiceGross.value-tradeAllowance.value);
@@ -73,7 +79,7 @@ const loadFinancialPreview=async():Promise<void>=>{
                 retail_price:form.retail_price,
                 discount:form.discount,
                 finance_subsidy:form.finance_subsidy,
-                charges:form.charges.map(charge=>({net_amount:charge.net_amount,vat_rate:charge.vat_rate})),
+                charges:form.charges.map(charge=>({net_amount:charge.net_amount,vat_rate:charge.vat_rate})), accessories:form.accessories,
             }),
         });
         if(request===previewRequest)financialPreview.value=response.financial;
@@ -83,10 +89,12 @@ const loadFinancialPreview=async():Promise<void>=>{
         if(request===previewRequest)previewLoading.value=false;
     }
 };
-watch(()=>JSON.stringify({sale_date:form.sale_date,vat_type_id:form.vat_type_id,retail_price:form.retail_price,discount:form.discount,finance_subsidy:form.finance_subsidy,charges:form.charges.map(({net_amount,vat_rate})=>({net_amount,vat_rate}))}),()=>{
+watch(()=>JSON.stringify({sale_date:form.sale_date,vat_type_id:form.vat_type_id,retail_price:form.retail_price,discount:form.discount,finance_subsidy:form.finance_subsidy,charges:form.charges.map(({net_amount,vat_rate})=>({net_amount,vat_rate})),accessories:form.accessories}),()=>{
     window.clearTimeout(previewTimer);
     previewTimer=window.setTimeout(loadFinancialPreview,250);
 },{immediate:true});
+const chooseAccessory=(row:Accessory):void=>{const option=props.accessory_options.find(item=>item.lineId===row.lineId);if(option)Object.assign(row,option);};
+const availableAccessories=(row:Accessory):AccessoryOption[]=>props.accessory_options.filter(item=>item.lineId===row.lineId||!form.accessories.some(other=>other.lineId===item.lineId));
 const addCharge=():void=>{form.charges.push(makeCharge({vat_type_id:props.vat_types[0]?.id||null,vat_rate:String(props.vat_types[0]?.rate||'23.00')}));};
 const selectChargeVat=(charge:Charge):void=>{const vat=props.vat_types.find(item=>item.id===charge.vat_type_id);charge.vat_rate=String(vat?.rate||'0.00');};
 const removeTradeIn=():void=>{if(form.trade_in_vehicle.id&&!window.confirm('Remove this trade-in from the sale? The draft vehicle will be archived.'))return;form.has_trade_in=false;};
@@ -130,6 +138,17 @@ const submit=(status:string=props.workflow.status):void=>{
                     <div><label class="h2o-label">Finance subsidy</label><input v-model="form.finance_subsidy" type="number" min="0" step="0.01" required class="h2o-field mt-1 w-full"></div>
                 </div>
                 <div class="border-t border-slate-200 px-5 py-4"><div class="flex items-center justify-between"><div><h3 class="font-bold text-slate-900">Additional charges</h3><p class="text-xs text-slate-500">Each charge carries its own net amount and VAT.</p></div><button type="button" class="h2o-button-secondary" @click="addCharge"><CirclePlus :size="17"/> Add charge</button></div><div class="mt-4 space-y-3"><div v-for="(charge,index) in form.charges" :key="charge.key" class="grid gap-3 rounded-md bg-slate-50 p-3 sm:grid-cols-[1fr_10rem_13rem_3rem]"><input v-model="charge.description" required maxlength="255" class="h2o-field" placeholder="Description"><input v-model="charge.net_amount" required type="number" min="0" step="0.01" class="h2o-field" placeholder="Net amount"><select v-model="charge.vat_type_id" class="h2o-field" @change="selectChargeVat(charge)"><option :value="null">Manual VAT {{ charge.vat_rate }}%</option><option v-for="item in vat_types" :key="item.id" :value="item.id">{{ item.name }} · {{ item.rate }}%</option></select><button type="button" class="grid size-10 place-items-center text-red-600" title="Remove charge" @click="form.charges.splice(index,1)"><Trash2 :size="18"/></button></div></div></div>
+                <div class="border-t border-slate-200 px-5 py-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="font-bold text-slate-900">Accessories</h3><p class="text-xs text-slate-500">Parts from closed job cards on this vehicle. Defaults use retail price and VAT; stock was already charged by the job card.</p></div><button type="button" class="h2o-button-secondary" :disabled="form.accessories.length >= accessory_options.length" @click="form.accessories.push({lineId:null,qty:'1',amount:'0.00',vatRate:'0.00'})"><CirclePlus :size="17" /> Add accessory</button></div>
+                    <div v-for="(row,index) in form.accessories" :key="index" class="mt-3 grid gap-3 rounded bg-slate-50 p-3 sm:grid-cols-2 xl:grid-cols-[2fr_6rem_8rem_7rem_auto]">
+                        <label class="min-w-0"><span class="h2o-label">Part</span><select v-model="row.lineId" required class="h2o-field mt-1 w-full" @change="chooseAccessory(row)"><option :value="null">Choose part</option><option v-for="option in availableAccessories(row)" :key="option.lineId" :value="option.lineId">{{ option.name }} · Job #{{ option.job }}</option><option v-if="row.lineId && !accessory_options.some(option=>option.lineId===row.lineId)" :value="row.lineId">{{ row.name || 'Unavailable accessory' }}</option></select></label>
+                        <label><span class="h2o-label">Qty</span><input v-model="row.qty" required type="number" min="0.001" step="0.001" class="h2o-field mt-1 w-full"></label>
+                        <label><span class="h2o-label">Unit ex VAT</span><input v-model="row.amount" required type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></label>
+                        <label><span class="h2o-label">VAT %</span><input v-model="row.vatRate" required type="number" min="0" max="100" step="0.01" class="h2o-field mt-1 w-full"></label>
+                        <button type="button" class="mt-5 grid size-10 place-items-center text-red-700" aria-label="Remove accessory" @click="form.accessories.splice(index,1)"><Trash2 :size="18" /></button>
+                    </div>
+                    <p v-for="(message,path) in form.errors" :key="path" v-show="String(path).startsWith('accessories')" class="mt-2 text-sm text-red-700" role="alert">{{ message }}</p>
+                </div>
                 <div class="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-4"><dl class="grid w-full max-w-sm grid-cols-2 gap-2 text-sm"><dt class="text-slate-500">Vehicle after discount</dt><dd class="text-right font-semibold">{{ money(vehicleGross) }}</dd><dt class="text-slate-500">Charges net</dt><dd class="text-right font-semibold">{{ money(chargesNet) }}</dd><dt class="text-slate-500">Charges VAT</dt><dd class="text-right font-semibold">{{ money(chargesVat) }}</dd><template v-if="form.has_trade_in"><dt class="text-slate-500">Less trade-in allowance</dt><dd class="text-right font-semibold">-{{ money(tradeAllowance) }}</dd></template><dt class="border-t pt-2 font-bold">{{ form.has_trade_in?'Balance after trade-in':'Sales Invoice' }}</dt><dd class="border-t pt-2 text-right text-lg font-bold">{{ money(form.has_trade_in?estimatedBalance:invoiceGross) }}</dd></dl></div>
                 <div v-if="can_view_profit" class="border-t border-slate-200 px-5 py-5">
                     <div class="flex items-center justify-between gap-4"><div><h3 class="font-bold text-slate-900">Profit calculations</h3><p class="text-xs text-slate-500">Live preview using the same calculation saved by the server.</p></div><span v-if="previewLoading" class="text-xs font-semibold text-slate-500">Refreshing...</span></div>

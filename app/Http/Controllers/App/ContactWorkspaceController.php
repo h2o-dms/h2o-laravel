@@ -30,11 +30,22 @@ final class ContactWorkspaceController extends Controller
         Gate::authorize('viewAny', Contact::class);
         $data = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
 
+        $term = preg_replace('/\s+/u', ' ', trim($data['search'] ?? '')) ?? '';
+        if ($term === '') {
+            return response()->json([]);
+        }
+
         return Contact::query()->forCurrentDealer()->where('status', 'active')
-            ->where(function ($query) use ($data): void {
-                $search = '%'.($data['search'] ?? '').'%';
-                $query->where('first_name', 'like', $search)->orWhere('last_name', 'like', $search)->orWhere('email', 'like', $search);
-            })->orderBy('first_name')->limit(30)->get()->map(fn (Contact $contact) => [
+            ->where(function ($query) use ($term): void {
+                $search = '%'.$term.'%';
+                $query->where('name', 'like', $search)->orWhere('email', 'like', $search)->orWhere('address', 'like', $search)
+                    ->orWhere('phone_number', 'like', $search)->orWhere('mobile', 'like', $search)
+                    ->orWhere(function ($query) use ($term): void {
+                        foreach (explode(' ', $term) as $word) {
+                            $query->where(fn ($query) => $query->where('first_name', 'like', '%'.$word.'%')->orWhere('last_name', 'like', '%'.$word.'%'));
+                        }
+                    });
+            })->orderBy('first_name')->limit(10)->get()->map(fn (Contact $contact) => [
                 'id' => $contact->id,
                 'label' => ContactData::forIndex($contact)['display_name'].' · '.$contact->email,
                 'xero_id' => $contact->xero_id,

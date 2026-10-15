@@ -6,11 +6,13 @@ use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Overheads\OverheadIndexRequest;
 use App\Http\Requests\Overheads\StoreOverheadTransactionRequest;
+use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\OverheadTransaction;
 use App\Models\OverheadTransactionLine;
 use App\Models\VatType;
+use App\Models\Vehicle;
 use App\Overheads\OverheadTransactionData;
 use App\Overheads\PostOverheadTransaction;
 use App\Overheads\Queries\OverheadTransactionIndexQuery;
@@ -140,6 +142,21 @@ final class OverheadController extends Controller
         return response()->json(['suppliers' => $suppliers]);
     }
 
+    public function vehicleMatches(Request $request): JsonResponse
+    {
+        Gate::authorize('create', OverheadTransaction::class);
+        $data = $request->validate(['search' => ['nullable', 'string', 'max:100']]);
+        $search = trim($data['search'] ?? '');
+        $vehicles = mb_strlen($search) < 2 ? collect() : Vehicle::query()->forCurrentDealer()
+            ->where('archive', false)->where('status', '!=', 'deleted')
+            ->where(fn ($query) => $query->where('registration', 'like', "%{$search}%")->orWhere('chassis', 'like', "%{$search}%")
+                ->orWhere('make_name', 'like', "%{$search}%")->orWhere('model_name', 'like', "%{$search}%"))
+            ->orderBy('registration')->limit(12)->get()->filter(fn ($vehicle) => Gate::allows('create', [AppliedCost::class, $vehicle]))
+            ->map(fn ($vehicle) => ['id' => $vehicle->id, 'label' => trim("{$vehicle->registration} {$vehicle->make_name} {$vehicle->model_name}")])->values();
+
+        return response()->json(['vehicles' => $vehicles]);
+    }
+
     private function formResponse(int $dealerId, ?OverheadTransaction $creditedTransaction = null): Response
     {
         $prefill = null;
@@ -189,6 +206,10 @@ final class OverheadController extends Controller
             'prefill' => $prefill,
             'action' => route('app.overheads.store'),
             'supplier_matches_url' => route('app.overheads.supplier-matches'),
+            'vehicle_matches_url' => route('app.overheads.vehicle-matches'),
+            'vehicle_costs' => Cost::query()->forDealer($dealerId)->where('status', 'active')
+                ->whereNotIn('category_key', ['overhead', 'quote_add_on'])->orderBy('category_key')->orderBy('name')->get()
+                ->map(fn ($cost) => ['id' => $cost->id, 'name' => $cost->name, 'category' => $cost->category_key->label()]),
             'overhead_options' => Cost::query()
                 ->forDealer($dealerId)
                 ->where('category_key', 'overhead')

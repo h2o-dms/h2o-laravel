@@ -2,11 +2,13 @@
 
 namespace App\Overheads;
 
+use App\Costs\SaveAppliedVehicleCost;
 use App\Documents\DealerDocumentNumber;
 use App\FinancialDocuments\FinancialDocumentDirection;
 use App\FinancialDocuments\FinancialDocumentFamily;
 use App\FinancialDocuments\FinancialDocumentRegistrar;
 use App\FinancialDocuments\FinancialDocumentType;
+use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
@@ -14,9 +16,12 @@ use App\Models\OverheadTransaction;
 use App\Models\OverheadTransactionLine;
 use App\Models\User;
 use App\Models\VatType;
+use App\Models\Vehicle;
 use App\Parts\DecimalQuantity;
 use App\Sales\Financials\DecimalMoney;
+use App\Sales\Financials\RecalculateVehicleSaleFinancials;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 final class PostOverheadTransaction
@@ -150,11 +155,50 @@ final class PostOverheadTransaction
                 ])->all(),
             ], $actor);
 
+            $this->allocateVehicles($transaction, $data['vehicle_allocations'] ?? [], $actor);
+
             return $transaction->load([
                 'contact', 'creditedTransaction', 'documents.createdBy:id,name',
                 'financialDocument', 'lines.overhead', 'postedBy:id,name',
             ]);
         }, 3);
+    }
+
+    private function allocateVehicles(OverheadTransaction $transaction, array $allocations, User $actor): void
+    {
+        if ($allocations === []) {
+            return;
+        }
+        if ($transaction->document_type !== FinancialDocumentType::Invoice) {
+            throw ValidationException::withMessages(['vehicle_allocations' => 'Vehicle allocations are available when posting an overhead invoice.']);
+        }
+        $net = $vat = 0;
+        $resolved = [];
+        foreach ($allocations as $index => $allocation) {
+            $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->lockForUpdate()->findOrFail($allocation['vehicle_id']);
+            Gate::forUser($actor)->authorize('create', [AppliedCost::class, $vehicle]);
+            $cost = Cost::query()->forDealer($actor->dealer_id)->where('status', 'active')
+                ->whereNotIn('category_key', ['overhead', 'quote_add_on'])->lockForUpdate()->findOrFail($allocation['cost_id']);
+            $rate = VatType::query()->forDealer($actor->dealer_id)->where('type', 'overheads')->where('status', 'active')
+                ->lockForUpdate()->findOrFail($allocation['vat_type_id']);
+            $amount = DecimalMoney::cents((string) $allocation['net_amount']);
+            $net += $amount;
+            $vat += DecimalMoney::percentage($amount, DecimalMoney::rateBasisPoints((string) $rate->rate));
+            $resolved[] = [$vehicle, $cost, $rate, $allocation];
+        }
+        if ($net !== DecimalMoney::cents($transaction->net_total) || $vat !== DecimalMoney::cents($transaction->vat_total)) {
+            throw ValidationException::withMessages(['vehicle_allocations' => 'Vehicle allocations must match both the overhead net total and its total including VAT.']);
+        }
+        foreach ($resolved as [$vehicle, $cost, $rate, $allocation]) {
+            app(SaveAppliedVehicleCost::class)->handle(
+                vehicle: $vehicle, cost: $cost, user: $actor, netAmount: (string) $allocation['net_amount'],
+                dateApplied: $transaction->date->toDateString(),
+                description: mb_substr('Overhead #'.$transaction->number.' - '.$transaction->reference, 0, 255), vatOverride: $rate,
+            );
+        }
+        foreach (collect($resolved)->map(fn ($row) => $row[0])->unique('id') as $vehicle) {
+            app(RecalculateVehicleSaleFinancials::class)->handle($vehicle);
+        }
     }
 
     /** @param array<string, mixed> $data */

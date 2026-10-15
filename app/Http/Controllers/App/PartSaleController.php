@@ -195,7 +195,8 @@ final class PartSaleController extends Controller
         return PartSale::query()
             ->forCurrentDealer()
             ->when($withDetails, fn (Builder $query): Builder => $query->with([
-                'creditedSale',
+                'creditedSale' => fn ($query) => $query->where('dealer_id', auth()->user()->dealer_id),
+                'creditNotes' => fn ($query) => $query->where('dealer_id', auth()->user()->dealer_id)->where('document_type', 'credit_note')->where('status', 'posted'),
                 'customer',
                 'lines.part',
                 'postedBy:id,name',

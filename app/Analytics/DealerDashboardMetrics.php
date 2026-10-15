@@ -218,13 +218,16 @@ final class DealerDashboardMetrics
     {
         $parts = DB::table('parts as p')->leftJoin('parts_extras as e', 'e.id', '=', 'p.id')
             ->where('p.dealer_id', $dealerId)->where('p.status', 'active')->get(['p.id', 'p.stock', 'p.last_bought', 'e.cost_price', 'e.price'])->keyBy('id');
-        $jobLines = DB::table('job_cards_lines')->whereIn('job_card_id', $jobs->pluck('id'))->where('item_type', 'part')->where('item_id', '>', 0)->get(['item_id as part_id', 'qty as quantity']);
+        $jobLines = DB::table('job_cards_lines')->whereIn('job_card_id', $jobs->pluck('id'))->where('item_type', 'part')->where('item_id', '>', 0)
+            ->get(['item_id as part_id', 'qty as quantity', DB::raw('COALESCE(net_amount_snapshot, total, 0) amount')]);
         $counter = DB::table('parts_sales as s')->join('parts_sales_lines as l', 'l.part_sale_id', '=', 's.id')
-            ->where('s.dealer_id', $dealerId)->where('s.status', 'posted')->where('s.document_type', 'invoice')
+            ->where('s.dealer_id', $dealerId)->where('s.status', 'posted')->whereIn('s.document_type', ['invoice', 'credit_note'])
             ->whereBetween('s.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['l.part_id', 'l.quantity', DB::raw('COALESCE(l.net_amount, l.legacy_net_amount, 0) amount')]);
+            ->get(['l.part_id', DB::raw("(CASE WHEN s.document_type = 'credit_note' THEN -ABS(l.quantity) ELSE l.quantity END) quantity"),
+                DB::raw("(CASE WHEN s.document_type = 'credit_note' THEN -ABS(COALESCE(l.net_amount, l.legacy_net_amount, 0)) ELSE COALESCE(l.net_amount, l.legacy_net_amount, 0) END) amount")]);
         $margin = function (Collection $lines) use ($parts): float {
-            $price = $lines->sum(fn ($line) => (float) ($parts->get($line->part_id)?->price ?? 0) * (float) $line->quantity);
+            $lines = $lines->filter(fn ($line) => $parts->has($line->part_id));
+            $price = $lines->sum('amount');
             $cost = $lines->sum(fn ($line) => (float) ($parts->get($line->part_id)?->cost_price ?? 0) * (float) $line->quantity);
 
             return $this->ratio($price - $cost, $price, 100);

@@ -101,6 +101,11 @@ final class StoreOverheadTransactionRequest extends FormRequest
                     ->where('transaction_id', (int) $this->input('credited_transaction_id'))),
             ],
             'documents' => ['nullable', 'array', 'max:10'],
+            'vehicle_allocations' => ['sometimes', 'array', 'max:100'],
+            'vehicle_allocations.*.vehicle_id' => ['required', 'integer', Rule::exists('vehicles', 'id')->where('dealer_id', $dealerId)],
+            'vehicle_allocations.*.cost_id' => ['required', 'integer', Rule::exists('costs', 'id')->where(fn ($query) => $query->where('dealer_id', $dealerId)->where('status', 'active')->whereNotIn('category_key', ['overhead', 'quote_add_on']))],
+            'vehicle_allocations.*.vat_type_id' => ['required', 'integer', Rule::exists('vat_types', 'id')->where(fn ($query) => $query->where('dealer_id', $dealerId)->where('status', 'active')->where('type', 'overheads'))],
+            'vehicle_allocations.*.net_amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'documents.*' => ['required', File::types(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx'])->max('25mb')],
         ];
     }

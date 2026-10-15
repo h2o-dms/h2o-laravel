@@ -4,6 +4,7 @@ namespace App\Documents;
 
 use App\Models\Contact;
 use App\Models\Sale;
+use App\Sales\VehicleSaleAccessories;
 use Mpdf\Mpdf;
 
 final class VehicleSalePdf
@@ -109,7 +110,10 @@ final class VehicleSalePdf
         $vehicle = $sale->vehicle;
         $trade = $sale->extra?->tradeVehicle;
         $contact = $sale->customer;
-        $charges = $sale->charges->where('status', 'active')->values();
+        $charges = $sale->charges->where('status', 'active')->values()->concat(
+            collect(VehicleSaleAccessories::charges($sale->extra?->sale_accessories ?? []))
+                ->map(fn ($row) => (object) [...$row, 'description' => ((float) $row['quantity'] !== 1.0 ? (float) $row['quantity'].'x ' : '').$row['description']]),
+        );
         $chargeTotal = (float) $charges->sum('gross_amount');
         $price = (float) ($sale->financial?->invoice_gross ?? $sale->retail_price);
         $payments = $sale->extra?->invoiced_method ?? [];
@@ -234,6 +238,12 @@ final class VehicleSalePdf
             return;
         }
         $pdf->SetFont('Helvetica', '', $size);
+        for ($fit = $size; $fit > 6 && $pdf->GetStringWidth($value) > $width; $fit -= 0.5) {
+            $pdf->SetFont('Helvetica', '', $fit - 0.5);
+        }
+        while (mb_strlen($value) > 1 && $pdf->GetStringWidth($value) > $width) {
+            $value = mb_substr(rtrim($value, '…'), 0, -1).'…';
+        }
         $pdf->SetXY($x, $y);
         $pdf->Cell($width, 4, mb_strimwidth($value, 0, 90, '…'));
     }

@@ -22,6 +22,7 @@ use App\Sales\Financials\BuildVehicleSaleFinancialInput;
 use App\Sales\Financials\SaleFinancialCalculator;
 use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
+use App\Sales\VehicleSaleAccessories;
 use App\Sales\VehicleSaleData;
 use App\Sales\VehicleSalePrice;
 use App\Sales\VehicleSaleStatus;
@@ -220,7 +221,7 @@ final class VehicleSaleController extends Controller
             (string) $data['retail_price'],
             (string) $data['discount'],
             (string) $data['finance_subsidy'],
-            $data['charges'] ?? [],
+            [...($data['charges'] ?? []), ...VehicleSaleAccessories::charges(app(VehicleSaleAccessories::class)->resolve($vehicle, $data['accessories'] ?? []))],
         ))->toDatabase();
         unset($financial['input_hash']);
 
@@ -292,6 +293,7 @@ final class VehicleSaleController extends Controller
                     (string) $sale->retail_price,
                     (string) $sale->discount,
                     $sale->charges->where('status', 'active'),
+                    $sale->extra?->sale_accessories ?? [],
                 ),
                 'sales_invoice' => $sale->retail_price,
                 'discount' => $sale->discount,
@@ -302,6 +304,7 @@ final class VehicleSaleController extends Controller
                 'key_terms' => $sale->key_terms,
                 'payment_partner_id' => $sale->payment_partner_id,
                 'finance_details' => $sale->finance_details ?? [],
+                'accessories' => $sale->extra?->sale_accessories ?? [],
                 'charges' => $sale->charges->where('status', 'active')->map(fn ($charge): array => [
                     'description' => $charge->description,
                     'net_amount' => $charge->net_amount,
@@ -344,6 +347,7 @@ final class VehicleSaleController extends Controller
             'customer_matches_url' => route('app.vehicle-sales.customer-matches'),
             'financial_preview_url' => route('app.vehicle-sales.financial-preview', $vehicle),
             'can_view_profit' => auth()->user()->hasOperationalPermission('sales manager'),
+            'accessory_options' => app(VehicleSaleAccessories::class)->options($vehicle),
         ]);
     }
 }

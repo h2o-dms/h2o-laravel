@@ -164,6 +164,16 @@ class ClientsSalesWorkflowTest extends TestCase
             ->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $target->id)->assertJsonPath('0.xero_id', $target->xero_id);
     }
 
+    public function test_merge_search_handles_full_names_company_names_and_empty_queries(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $contact = Contact::factory()->forDealer($dealer)->create(['first_name' => 'Rafael', 'last_name' => 'Maeda', 'address' => []]);
+        $company = Contact::factory()->forDealer($dealer)->create(['name' => 'Garage Supplies Ltd', 'first_name' => '', 'last_name' => '', 'address' => []]);
+        $this->actingAs($this->user($dealer))->getJson('/app/contacts/matches?search=Rafael%20%20Maeda')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $contact->id);
+        $this->getJson('/app/contacts/matches?search=Garage%20Supplies')->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $company->id);
+        $this->getJson('/app/contacts/matches?search=')->assertOk()->assertJsonCount(0);
+    }
+
     public function test_associations_require_confirmed_reassignment_and_keep_history(): void
     {
         $dealer = Dealer::factory()->create();

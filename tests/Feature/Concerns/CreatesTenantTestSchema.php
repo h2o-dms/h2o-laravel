@@ -845,6 +845,7 @@ trait CreatesTenantTestSchema
             $table->json('xero_tracking')->nullable();
             $table->string('company')->nullable();
             $table->json('sale_costs')->nullable();
+            $table->longText('sale_accessories')->nullable();
         });
 
         Schema::create('sale_charges', function (Blueprint $table): void {

@@ -8,13 +8,13 @@ The new version should have clear routing, a better backend architecture, proper
 
 It should also make integrations, background jobs, imports, exports, and scheduled processes easier to manage, monitor, and maintain.
 
-## Current Status — 14 October 2026
+## Current Status — 15 October 2026
 
 The current feature inventory is [Legacy features in the rebuild](docs/rebuild-hidden-features-audit-2026-10-06.md).
 
 Of the 32 gaps identified on 6 October, 31 have been implemented in the documented scope; Stripe was removed at the user's request. Separate legacy absence and website dealer-request flows still require confirmation of operational use (U1/U2 in the inventory).
 
-The latest implementation baseline is local `main`, commit `8e50f6c`. The [14 October delivery](docs/rebuild-remaining-features-2026-10-14.md) covers parts quote approval, listing Excel exports, dealer Dashboard 2.0 settings, VRT17, windscreen finance/photo, category history and custom field groups. Its 83 passing tests are a targeted regression selection.
+The rebuild is maintained on local `main`. The [15 October legacy sync](docs/rebuild-legacy-sync-2026-10-05.md) covers legacy changes through `58b94af3`, including Xero contact import, overhead allocations, vehicle accessories and dashboard/chat/workflow fixes; the complete PHP suite passed with 561 tests and 6,410 assertions. The preceding implementation baseline was `8e50f6c`. The [14 October delivery](docs/rebuild-remaining-features-2026-10-14.md) covers parts quote approval, listing Excel exports, dealer Dashboard 2.0 settings, VRT17, windscreen finance/photo, category history and custom field groups. Its 83 passing tests are a targeted regression selection.
 
 Next work: financial reconciliation and full workflow acceptance, complete regression and performance checks, integration activation in a test environment, migration rehearsal, backup/restore and a dealer pilot. Implementation status does not establish production acceptance.
 

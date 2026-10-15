@@ -21,6 +21,7 @@ interface SaleDetail {
     document_date: string; net_total: string; vat_total: string; gross_total: string;
     xero_status: string; xero_id: string | null; posted_at: string | null; posted_by: string | null;
     credited_sale: { id: number; document: string; url: string } | null; lines: SaleLine[];
+    credit_notes: { id:number; document:string; gross_total:string; url:string }[];
     legacy_document_number: string | null; legacy_xero_reference: string | null;
 }
 const props = defineProps<{ sale: SaleDetail; actions: { credit_note_url: string | null; approve_url: string | null } }>();
@@ -46,6 +47,9 @@ const address = Object.values(props.sale.customer_address).filter(Boolean).join(
             </div>
             <Link v-if="actions.credit_note_url" :href="actions.credit_note_url" class="h2o-button-primary"><Undo2 :size="18" /> Create customer credit note</Link>
         </div>
+
+        <div v-if="sale.credited_sale" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm">This credit note was generated from <Link :href="sale.credited_sale.url" class="font-semibold underline">{{ sale.credited_sale.document }}</Link>.</div>
+        <div v-if="sale.credit_notes.length" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><p class="font-semibold">This sale has credit notes:</p><Link v-for="credit in sale.credit_notes" :key="credit.id" :href="credit.url" class="mt-1 block underline">{{ credit.document }} · {{ money(credit.gross_total) }}</Link></div>
 
         <div class="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="space-y-5">

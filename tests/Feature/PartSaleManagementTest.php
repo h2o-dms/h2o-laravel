@@ -179,6 +179,8 @@ class PartSaleManagementTest extends TestCase
         self::assertSame('20.00', $credit->lines->first()->unit_price_net);
         self::assertSame('23.00', $credit->lines->first()->vat_rate);
         self::assertSame('24.60', $credit->gross_total);
+        $this->get(route('app.part-sales.show', $invoice))->assertOk()->assertInertia(fn (Assert $page) => $page->where('sale.credit_notes.0.id', $credit->id)->where('sale.credit_notes.0.url', route('app.part-sales.show', $credit)));
+        $this->get(route('app.part-sales.show', $credit))->assertOk()->assertInertia(fn (Assert $page) => $page->where('sale.credited_sale.id', $invoice->id));
         self::assertSame('5.000', $part->refresh()->stock);
         $this->assertDatabaseHas('part_inventory_movements', [
             'part_id' => $part->id,

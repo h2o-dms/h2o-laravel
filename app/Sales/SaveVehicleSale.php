@@ -101,10 +101,11 @@ final class SaveVehicleSale
             }
 
             $sale ??= new Sale(['dealer_id' => $dealerId, 'vehicle_id' => $vehicle->getKey()]);
+            $accessories = app(VehicleSaleAccessories::class)->resolve($vehicle, $data['accessories'] ?? $sale->extra?->sale_accessories ?? []);
             $salesInvoice = VehicleSalePrice::invoiceGross(
                 (string) $data['retail_price'],
                 (string) $data['discount'],
-                $data['charges'] ?? [],
+                [...($data['charges'] ?? []), ...VehicleSaleAccessories::charges($accessories)],
             );
 
             $sale->fill([
@@ -155,6 +156,7 @@ final class SaveVehicleSale
                 'xero_tracking' => null,
                 'company' => '',
                 'sale_costs' => [],
+                'sale_accessories' => $accessories,
             ]);
 
             SaleCharge::query()->where('sale_id', $sale->getKey())->update(['status' => 'archived']);

@@ -1,6 +1,6 @@
 # Inventário de funcionalidades do legado no rebuild
 
-Auditoria inicial: **06/10/2026**. Estado atualizado em **14/10/2026**, após a entrega `8e50f6c`, na `main` local.
+Auditoria inicial: **06/10/2026**. Estado atualizado em **15/10/2026**, na `main` local, incluindo a sincronização com o legado até `58b94af3`.
 
 ## Resumo atual
 
@@ -12,7 +12,11 @@ Auditoria inicial: **06/10/2026**. Estado atualizado em **14/10/2026**, após a 
 
 **Implementado** significa que existe fluxo funcional no código local, com os acessos e limites documentados. A homologação com dados, contas externas e operação dos dealers continua na lista de validação abaixo. A contagem abrange as 32 lacunas identificadas em 06/10; os casos U1/U2 e a equivalência completa do sistema têm avaliação própria.
 
-Esta atualização conferiu as entregas registradas e as rotas/código locais. Não houve nova comparação com GitHub, produção ou testing. O registro da auditoria inicial está preservado ao final, identificado como histórico.
+Em 15/10 foi feita nova comparação com `origin/dev` do GitHub, no intervalo `e0fbaa7b..58b94af3`; veja a [sincronização atual](rebuild-legacy-sync-2026-10-05.md). Não houve acesso à produção ou ao testing. O registro da auditoria inicial está preservado ao final, identificado como histórico.
+
+## Novidades sincronizadas em 15/10
+
+A [entrega de sincronização](rebuild-legacy-sync-2026-10-05.md) acrescenta importação de contatos do Xero, distribuição de overheads entre veículos, acessórios completos na venda/invoice/SIMI/Xero, agrupamento e alerta de chat, busca de merge e links entre parts invoices e créditos. Corrige também margens e abatimento de créditos no dashboard clássico, além dos avisos de job cards. Esses ajustes posteriores não alteram a contagem dos 32 itens originais.
 
 ## Entregas de referência
 

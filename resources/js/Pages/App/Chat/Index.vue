@@ -2,7 +2,7 @@
 import { Head, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { File, Image, LogOut, MessageCircle, Paperclip, Plus, Send, Users, X } from '@lucide/vue';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import { HttpError, http } from '../../../http';
 import type { AppPageProps } from '../../../types/page';
@@ -34,11 +34,13 @@ const scrollToBottom = async (): Promise<void> => { await nextTick(); if (messag
 const loadMessages = async (conversation: Conversation): Promise<void> => {
     selectedId.value = conversation.id;
     loading.value = true;
-    const response = await http<{ messages: Message[] }>(`/app/chat/conversations/${conversation.id}/messages`);
-    messages.value = response.messages;
-    conversation.unread_count = 0;
-    loading.value = false;
-    await scrollToBottom();
+    error.value = '';
+    try {
+        const response = await http<{ messages: Message[] }>(`/app/chat/conversations/${conversation.id}/messages`);
+        if (selectedId.value !== conversation.id) return;
+        messages.value = response.messages; conversation.unread_count = 0; await scrollToBottom();
+    } catch { if (selectedId.value === conversation.id) error.value = 'Messages could not be loaded. Select the conversation to retry.'; }
+    finally { if (selectedId.value === conversation.id) loading.value = false; }
 };
 if (selected.value) void loadMessages(selected.value);
 
@@ -54,13 +56,23 @@ useEcho<{ message: Message }>(`user.${page.props.auth.user?.id ?? 0}`, '.convers
 
     if (selectedId.value === message.conversation_id) {
         if (!messages.value.some((item) => item.id === message.id)) messages.value.push(message);
-        conversation.unread_count = 0;
-        void http(`/app/chat/conversations/${conversation.id}/read`, { method: 'PATCH' });
+        if (!document.hidden) { conversation.unread_count = 0; void http(`/app/chat/conversations/${conversation.id}/read`, { method: 'PATCH' }); }
+        else if (message.author.id !== page.props.auth.user?.id) conversation.unread_count += 1;
         void scrollToBottom();
     } else if (message.author.id !== page.props.auth.user?.id) {
         conversation.unread_count += 1;
     }
 });
+
+const sameGroup = (before: Message | undefined, after: Message | undefined): boolean => {
+    if (!before || !after || before.author.id !== after.author.id || before.author.name !== after.author.name) return false;
+    const start = new Date(before.created_at); const end = new Date(after.created_at);
+    const difference = end.getTime() - start.getTime();
+    return difference >= 0 && difference <= 180000 && start.toLocaleDateString('en-IE', {timeZone:'Europe/Dublin'}) === end.toLocaleDateString('en-IE', {timeZone:'Europe/Dublin'});
+};
+const readVisibleConversation = (): void => { if (!document.hidden && selected.value) { selected.value.unread_count = 0; void http(`/app/chat/conversations/${selected.value.id}/read`, { method:'PATCH' }).catch(() => undefined); } };
+onMounted(() => document.addEventListener('visibilitychange', readVisibleConversation));
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', readVisibleConversation));
 
 const sendMessage = async (): Promise<void> => {
     if (!selected.value || (!messageText.value.trim() && !file.value)) return;
@@ -129,17 +141,17 @@ const fileSize = (size: number | null): string => size === null ? '' : size < 10
 
             <div v-if="selected" class="flex min-h-[32rem] min-w-0 flex-col">
                 <header class="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5"><div><div class="font-bold text-slate-950">{{ selected.title }}</div><div class="text-xs text-slate-500">{{ selected.participants.map((user) => user.name).join(', ') }}</div></div><button v-if="selected.can_leave" type="button" class="h2o-button-secondary px-3" title="Leave group" @click="leaveConversation"><LogOut :size="17" /></button></header>
-                <div ref="messageList" class="flex-1 space-y-3 overflow-y-auto bg-slate-50/50 p-4 sm:p-5">
+                <div ref="messageList" class="flex-1 overflow-y-auto bg-slate-50/50 p-4 sm:p-5">
                     <div v-if="loading" class="py-10 text-center text-sm text-slate-500">Loading messages...</div>
-                    <div v-for="message in messages" :key="message.id" class="flex" :class="message.author.id === page.props.auth.user?.id ? 'justify-end' : 'justify-start'">
+                    <div v-for="(message, index) in messages" :key="message.id" class="flex" :class="[message.author.id === page.props.auth.user?.id ? 'justify-end' : 'justify-start', sameGroup(messages[index - 1], message) ? 'mt-1' : 'mt-3']">
                         <div class="max-w-[85%] rounded-lg border px-3.5 py-2.5 shadow-sm sm:max-w-[70%]" :class="message.author.id === page.props.auth.user?.id ? 'border-h2o-700 bg-h2o-800 text-white' : 'border-slate-200 bg-white text-slate-800'">
-                            <div v-if="message.author.id !== page.props.auth.user?.id" class="mb-1 text-xs font-bold text-h2o-800">{{ message.author.name }}</div>
+                            <div v-if="message.author.id !== page.props.auth.user?.id && !sameGroup(messages[index - 1], message)" class="mb-1 text-xs font-bold text-h2o-800">{{ message.author.name }}</div>
                             <p v-if="message.content" class="whitespace-pre-wrap break-words text-sm">{{ message.content }}</p>
                             <a v-if="message.attachment" :href="message.attachment.url" target="_blank" class="mt-2 block overflow-hidden rounded-md border" :class="message.author.id === page.props.auth.user?.id ? 'border-white/25 bg-white/10' : 'border-slate-200 bg-slate-50'">
                                 <img v-if="message.type === 'image'" :src="message.attachment.url" :alt="message.attachment.name" class="max-h-64 w-full object-contain">
                                 <span v-else class="flex items-center gap-2 p-3"><File :size="19" /><span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ message.attachment.name }}</span><span class="text-xs opacity-70">{{ fileSize(message.attachment.size) }}</span></span></span>
                             </a>
-                            <div class="mt-1 text-right text-[10px] opacity-65">{{ formatTime(message.created_at) }}</div>
+                            <div v-if="!sameGroup(message, messages[index + 1])" class="mt-1 text-right text-[10px] opacity-65">{{ formatTime(message.created_at) }}</div>
                         </div>
                     </div>
                 </div>

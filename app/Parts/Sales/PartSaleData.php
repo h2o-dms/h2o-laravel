@@ -46,6 +46,10 @@ final class PartSaleData
                 'document' => self::documentLabel($sale->creditedSale),
                 'url' => route('app.part-sales.show', $sale->creditedSale),
             ] : null,
+            'credit_notes' => $sale->creditNotes->map(fn ($credit) => [
+                'id' => $credit->id, 'document' => self::documentLabel($credit), 'gross_total' => $credit->gross_total,
+                'url' => route('app.part-sales.show', $credit),
+            ])->values()->all(),
             'posted_at' => $sale->posted_at?->toIso8601String(),
             'posted_by' => $sale->postedBy?->name ?: $sale->added_by,
             'legacy_document_number' => $sale->legacy_document_number,

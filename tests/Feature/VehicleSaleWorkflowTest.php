@@ -7,6 +7,7 @@ use App\Models\Cost;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -610,6 +611,58 @@ final class VehicleSaleWorkflowTest extends TestCase
             'status' => 'archived',
             'archive' => true,
         ]);
+    }
+
+    public function test_vehicle_accessories_use_retail_defaults_and_flow_through_preview_invoice_and_credit_without_consuming_stock_again(): void
+    {
+        $actor = $this->records();
+        Schema::table('job_cards_lines', function (Blueprint $table): void {
+            $table->string('description')->default('');
+            $table->decimal('total', 14, 2)->default(0);
+            $table->decimal('vat', 5, 2)->default(0);
+        });
+        $part = DB::table('parts')->insertGetId(['dealer_id' => 1, 'code' => 'ACC', 'name' => 'Towbar', 'stock' => 7]);
+        DB::table('parts_extras')->insert(['id' => $part, 'price' => 50, 'retail_vat' => 23, 'xero_s_code' => 'PARTS-RETAIL']);
+        $job = DB::table('job_cards')->insertGetId(['dealer_id' => 1, 'vehicle_id' => 100, 'status' => 'closed', 'number' => 55]);
+        $line = DB::table('job_cards_lines')->insertGetId(['job_card_id' => $job, 'item_id' => $part, 'item_type' => 'part', 'description' => 'Towbar', 'qty' => 2, 'total' => 30, 'vat' => 13.5]);
+        $this->actingAs($actor)->get(route('app.vehicle-sales.create', 100))->assertOk()->assertInertia(fn (Assert $page) => $page->where('accessory_options.0.amount', '50.00')->where('accessory_options.0.vatRate', '23.00')->where('accessory_options.0.lineId', $line));
+        $accessories = [['lineId' => $line, 'qty' => '2.000', 'amount' => '50.00', 'vatRate' => '23.00', 'partId' => 999999, 'name' => 'Forged name']];
+        $manager = User::findOrFail(12);
+        $this->actingAs($manager)->postJson(route('app.vehicle-sales.financial-preview', 100), [...$this->payload(), 'accessories' => $accessories])->assertOk()->assertJsonPath('financial.invoice_gross', '15246.00');
+        $sale = $this->completeSale(['accessories' => $accessories]);
+        $this->assertSame('15246.00', $sale->financialDocument->gross_total);
+        $this->assertSame('200.00', $sale->financial->sale_charges_net);
+        $this->assertSame('15000.00', $sale->financial->vehicle_retail_gross);
+        $this->assertSame($part, $sale->extra->sale_accessories[0]['partId']);
+        $this->assertSame('Towbar', $sale->extra->sale_accessories[0]['name']);
+        $invoiceLine = $sale->financialDocument->lines->firstWhere('source_line_type', 'vehicle_sale_accessory');
+        $this->assertSame('2.000', $invoiceLine->quantity);
+        $this->assertSame('50.00', $invoiceLine->unit_amount_net);
+        $this->assertSame('123.00', $invoiceLine->gross_amount);
+        $this->assertSame('PARTS-RETAIL', $invoiceLine->xero_code_snapshot);
+        $this->assertDatabaseHas('parts', ['id' => $part, 'stock' => 7]);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+        $this->actingAs($manager)->get(route('app.vehicle-sales.show', $sale))->assertOk()->assertInertia(fn (Assert $page) => $page->where('sale.retail_price', 16000)->where('sale.accessories.0.quantity', '2.000'));
+        $credit = app(PostVehicleSaleCreditNote::class)->handle($sale, ['document_date' => '2026-08-26', 'reason' => 'Accessory correction', 'lines' => [['financial_document_line_id' => $invoiceLine->id, 'gross_amount' => '123.00']]], $manager);
+        $this->assertSame('123.00', $credit->gross_total);
+        $this->assertDatabaseHas('parts', ['id' => $part, 'stock' => 7]);
+    }
+
+    public function test_accessory_must_come_from_a_closed_non_warranty_job_on_this_vehicle_and_cannot_be_duplicated(): void
+    {
+        $actor = $this->records();
+        $part = DB::table('parts')->insertGetId(['dealer_id' => 1, 'code' => 'ACC', 'name' => 'Accessory']);
+        $job = DB::table('job_cards')->insertGetId(['dealer_id' => 1, 'vehicle_id' => 999, 'status' => 'closed']);
+        $line = DB::table('job_cards_lines')->insertGetId(['job_card_id' => $job, 'item_id' => $part, 'item_type' => 'part', 'qty' => 1]);
+        $data = [...$this->payload(), 'accessories' => [['lineId' => $line, 'qty' => '1', 'amount' => '50.00', 'vatRate' => '23.00']]];
+        $this->actingAs($actor)->post(route('app.vehicle-sales.store', 100), $data)->assertSessionHasErrors('accessories.0.lineId');
+        DB::table('job_cards')->where('id', $job)->update(['vehicle_id' => 100, 'status' => 'active']);
+        $this->post(route('app.vehicle-sales.store', 100), $data)->assertSessionHasErrors('accessories.0.lineId');
+        DB::table('job_cards')->where('id', $job)->update(['status' => 'closed', 'warranty_partner_id' => 1]);
+        $this->post(route('app.vehicle-sales.store', 100), $data)->assertSessionHasErrors('accessories.0.lineId');
+        $this->assertDatabaseCount('sales', 0);
+        $data['accessories'][] = $data['accessories'][0];
+        $this->post(route('app.vehicle-sales.store', 100), $data)->assertSessionHasErrors('accessories.0.lineId');
     }
 
     private function records(): User

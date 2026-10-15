@@ -49,6 +49,7 @@ final class VehicleSaleData
                 (string) $sale->retail_price,
                 (string) $sale->discount,
                 $sale->charges->where('status', 'active'),
+                $sale->extra?->sale_accessories ?? [],
             )),
             'finance_subsidy' => self::money($sale->finance_subsidy),
             'profit_including_finance_subsidy' => self::money($sale->financial?->profit_including_finance_subsidy),
@@ -85,6 +86,7 @@ final class VehicleSaleData
                 'vat_amount' => self::money($charge->vat_amount),
                 'gross_amount' => self::money($charge->gross_amount),
             ])->values()->all(),
+            'accessories' => VehicleSaleAccessories::charges($sale->extra?->sale_accessories ?? []),
             'financial' => $sale->financial ? collect($sale->financial->toArray())
                 ->except(['input_hash', 'created_at', 'updated_at'])->all() : null,
             'invoice' => $sale->financialDocument ? [

@@ -17,12 +17,12 @@ final class VehicleSalePrice
         );
     }
 
-    public static function retailPrice(string $salesInvoice, string $discount, Collection $charges): string
+    public static function retailPrice(string $salesInvoice, string $discount, Collection $charges, array $accessories = []): string
     {
         return DecimalMoney::decimal(
             DecimalMoney::cents($salesInvoice)
             + DecimalMoney::cents($discount)
-            - self::storedChargesGrossCents($charges),
+            - self::storedChargesGrossCents($charges) - self::inputChargesGrossCents(VehicleSaleAccessories::charges($accessories)),
         );
     }
 

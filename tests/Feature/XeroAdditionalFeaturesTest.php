@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Contacts\ContactData;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\SyncXeroContact;
 use App\Integrations\XeroSyncData;
@@ -239,6 +240,84 @@ class XeroAdditionalFeaturesTest extends TestCase
         $this->actingAs($otherUser)->postJson($url)->assertNotFound();
         $this->assertDatabaseCount('vehicle_purchase_bills', 0);
         Http::assertNothingSent();
+    }
+
+    public function test_xero_import_creates_links_and_updates_contacts_without_changing_consent_or_sending_back(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $user->update(['can_access_admin' => true, 'admin_status' => 'active', 'admin_permissions' => ['dealers.manage']]);
+        $contact->update(['gdpr' => ['email' => 'no'], 'custom' => ['Keep' => 'value']]);
+        $unlinked = Contact::factory()->forDealer($dealer)->create(['first_name' => 'Jane', 'last_name' => 'Buyer', 'email' => 'jane@example.test', 'xero_id' => '00000000-0000-0000-0000-000000000000']);
+        $rows = [
+            ['ContactID' => self::CONTACT, 'Name' => 'Updated Person', 'EmailAddress' => 'new@example.test', 'ContactStatus' => 'ACTIVE', 'Addresses' => [['AddressType' => 'STREET', 'AddressLine1' => 'Main Street', 'City' => 'Sligo']], 'Phones' => [['PhoneType' => 'MOBILE', 'PhoneAreaCode' => '087', 'PhoneNumber' => '1234567']]],
+            ['ContactID' => self::REMOTE, 'Name' => ' Jane  Buyer ', 'EmailAddress' => 'JANE@example.test'],
+            ['ContactID' => '55555555-5555-4555-8555-555555555555', 'Name' => 'New Supplier', 'IsSupplier' => true, 'IsCustomer' => true],
+        ];
+        $this->fakeImport($rows);
+        $url = route('admin.dealers.xero-contacts.import', $dealer->id);
+        $this->actingAs($user, 'admin')->postJson($url, ['page' => 1])->assertOk()->assertJsonPath('results.0.status', 'updated')->assertJsonPath('results.1.status', 'linked')->assertJsonPath('results.2.status', 'imported')->assertJsonPath('has_more', false);
+        self::assertSame('Updated', $contact->refresh()->first_name);
+        self::assertSame('Person', $contact->last_name);
+        self::assertSame('Main Street', $contact->address['address line 1']);
+        self::assertSame('0871234567', $contact->mobile);
+        self::assertSame(['email' => 'no'], $contact->gdpr);
+        self::assertSame(['Keep' => 'value'], $contact->custom);
+        self::assertSame(self::REMOTE, $unlinked->refresh()->xero_id);
+        self::assertSame('both', Contact::where('name', 'New Supplier')->sole()->type);
+        self::assertSame('person', ContactData::forForm(Contact::where('name', 'New Supplier')->sole())['kind']);
+        self::assertSame(3, Contact::count());
+        $this->postJson($url, ['page' => 1])->assertOk();
+        self::assertSame(3, Contact::count());
+        app(SyncXeroContact::class)->send($contact, $user->id);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), '/Contacts'));
+        Http::assertSent(fn (Request $request) => $request->method() === 'GET' && $request['page'] === 1 && $request['pageSize'] === 100 && $request->header('xero-tenant-id')[0] === '33333333-3333-4333-8333-333333333333');
+    }
+
+    public function test_xero_import_rejects_ambiguous_archived_conflicting_and_foreign_local_references(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $user->update(['can_access_admin' => true, 'admin_status' => 'active', 'admin_permissions' => ['dealers.manage']]);
+        $contact->update(['first_name' => 'Same', 'last_name' => 'Name', 'email' => 'same@example.test']);
+        $archived = Contact::factory()->forDealer($dealer)->create(['status' => 'archived', 'xero_id' => null]);
+        $foreign = Contact::factory()->forDealer(Dealer::factory()->create())->create(['xero_id' => null]);
+        $this->fakeImport([
+            ['ContactID' => self::REMOTE, 'Name' => 'Wrong Name', 'EmailAddress' => 'same@example.test'],
+            ['ContactID' => self::REMOTE, 'Name' => 'Same Name'],
+            ['ContactID' => self::REMOTE, 'Name' => 'Archived', 'ContactNumber' => 'H2O-CONTACT-'.$archived->id],
+            ['ContactID' => self::REMOTE, 'Name' => 'Foreign', 'ContactNumber' => 'H2O-CONTACT-'.$foreign->id],
+            ['ContactID' => self::REMOTE, 'Name' => 'Conflict', 'ContactNumber' => 'CINCH-'.$dealer->id.'-'.$contact->id],
+            ['ContactID' => '00000000-0000-0000-0000-000000000000', 'Name' => 'Zero ID'],
+        ]);
+        $url = route('admin.dealers.xero-contacts.import', $dealer->id);
+        $response = $this->actingAs($user, 'admin')->postJson($url, ['page' => 1])->assertOk()->assertJsonCount(6, 'results');
+        self::assertSame(['failed', 'failed', 'failed', 'failed', 'failed', 'skipped'], array_column($response->json('results'), 'status'));
+        self::assertSame(3, Contact::count());
+        self::assertSame(self::CONTACT, $contact->refresh()->xero_id);
+        $user->update(['admin_permissions' => ['dealers.view']]);
+        $this->postJson($url, ['page' => 1])->assertForbidden();
+    }
+
+    public function test_xero_import_pages_are_bounded_and_api_failure_does_not_create_contacts(): void
+    {
+        [$dealer, $user] = $this->context();
+        $user->update(['can_access_admin' => true, 'admin_status' => 'active', 'admin_permissions' => ['dealers.manage']]);
+        $rows = array_fill(0, 100, ['ContactID' => '', 'Name' => 'Skipped']);
+        $this->fakeImport($rows);
+        $url = route('admin.dealers.xero-contacts.import', $dealer->id);
+        $this->actingAs($user, 'admin')->postJson($url, ['page' => 1])->assertOk()->assertJsonCount(100, 'results')->assertJsonPath('has_more', true);
+        $this->postJson($url, ['page' => 0])->assertUnprocessable();
+        $this->fakeImport([], 429);
+        $this->postJson($url, ['page' => 2])->assertUnprocessable()->assertJsonValidationErrors('xero');
+        self::assertSame(1, Contact::count());
+    }
+
+    private function fakeImport(array $rows, int $status = 200): void
+    {
+        Http::swap(new Factory);
+        Http::preventStrayRequests();
+        Http::fake(fn (Request $request) => str_contains($request->url(), '/connect/token')
+            ? Http::response(['access_token' => 'access-token', 'refresh_token' => 'rotated-token', 'expires_in' => 1800])
+            : Http::response(['Contacts' => $rows], $status));
     }
 
     private function context(): array

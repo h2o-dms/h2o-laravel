@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\VehicleSales;
 
+use App\Sales\VehicleSaleAccessories;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -27,7 +28,7 @@ final class PreviewVehicleSaleFinancialsRequest extends FormRequest
             'charges' => ['array', 'max:50'],
             'charges.*.net_amount' => ['required', 'numeric', 'min:0', 'max:99999999.99'],
             'charges.*.vat_rate' => ['required', 'numeric', 'min:0', 'max:100'],
-        ];
+        ] + VehicleSaleAccessories::rules();
     }
 
     public function after(): array

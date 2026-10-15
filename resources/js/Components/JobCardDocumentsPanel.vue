@@ -21,10 +21,17 @@ const upload = useForm<{ name: string; file: File | null }>({ name: '', file: nu
 const selectFile = (event: Event): void => {
     const input = event.target as HTMLInputElement;
     upload.file = input.files?.[0] || null;
+    upload.clearErrors('file');
+    if (upload.file && upload.file.size > 40 * 1024 * 1024) {
+        upload.setError('file', 'The document is too large. Choose a file up to 40 MB.');
+        upload.file = null;
+        input.value = '';
+        return;
+    }
     if (!upload.name && upload.file) upload.name = upload.file.name;
 };
 const submit = (): void => {
-    if (!props.uploadUrl) return;
+    if (!props.uploadUrl || !upload.file) return;
     upload.post(props.uploadUrl, {
         preserveScroll: true,
         forceFormData: true,
@@ -47,7 +54,7 @@ const formatDate = (value: string | null): string => value
             <Paperclip :size="18" class="text-h2o-800" />
             <div>
                 <h2 class="font-bold">Documents</h2>
-                <p class="text-xs text-slate-500">Workshop files and supporting documents.</p>
+                <p class="text-xs text-slate-500">Workshop files and supporting documents, up to 40 MB each.</p>
             </div>
         </div>
         <div v-if="documents.length" class="divide-y divide-slate-100">

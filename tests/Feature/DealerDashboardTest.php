@@ -201,10 +201,10 @@ class DealerDashboardTest extends TestCase
         $this->assertEquals(625, $parts['job_card_sales']);
         $this->assertEquals(325, $parts['retail_job_card_sales']);
         $this->assertEquals(300, $parts['internal_job_card_sales']);
-        $this->assertEquals(200, $parts['counter_sales']);
-        $this->assertEquals(825, $parts['total_sales']);
+        $this->assertEquals(0, $parts['counter_sales']);
+        $this->assertEquals(625, $parts['total_sales']);
         $this->assertEquals(40, $parts['job_card_margin']);
-        $this->assertEquals(40, $parts['counter_margin']);
+        $this->assertEquals(0, $parts['counter_margin']);
         $this->assertEquals(600, $parts['stock_value']);
         $this->assertEquals(540, $parts['depreciated_value']);
         $this->assertEquals(60, $parts['accumulated_depreciation']);
@@ -244,6 +244,33 @@ class DealerDashboardTest extends TestCase
         $data = $this->metrics($dealer);
         $this->assertEquals(50, $data['salespeople']['rows'][0]['finance_penetration']);
         $this->assertEquals(100, $data['sold_stock']['finance_penetration']);
+    }
+
+    public function test_parts_margins_use_the_actual_line_revenue_and_subtract_credit_note_quantities(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $part = DB::table('parts')->insertGetId(['dealer_id' => $dealer->id, 'code' => 'MARGIN', 'name' => 'Discounted part']);
+        DB::table('parts_extras')->insert(['id' => $part, 'price' => 999, 'cost_price' => 30]);
+        $job = $this->job($dealer);
+        $this->line($job, $part, 'part', 2, 100);
+        foreach ([['invoice', 2, 150], ['credit_note', 1, 50], ['quote', 10, 1000]] as [$type, $qty, $net]) {
+            $sale = DB::table('parts_sales')->insertGetId(['dealer_id' => $dealer->id, 'document_type' => $type, 'status' => $type === 'quote' ? 'draft' : 'posted', 'document_date' => '2026-10-05', 'added_by' => 'Test', 'customer_name_snapshot' => 'Test']);
+            DB::table('parts_sales_lines')->insert(['part_sale_id' => $sale, 'part_id' => $part, 'quantity' => $qty, 'unit_price_net' => 75, 'unit_price_after_discount_net' => 75, 'description_snapshot' => 'Part', 'part_code_snapshot' => 'MARGIN', 'net_amount' => $net]);
+        }
+        $data = $this->metrics($dealer)['parts'];
+        $this->assertEquals(100, $data['counter_sales']);
+        $this->assertEquals(70, $data['counter_margin']);
+        $this->assertEquals(40, $data['job_card_margin']);
+        DB::table('parts_extras')->where('id', $part)->update(['price' => 10000]);
+        $this->assertEquals($data['counter_margin'], $this->metrics($dealer)['parts']['counter_margin']);
+        $inactive = DB::table('parts')->insertGetId(['dealer_id' => $dealer->id, 'status' => 'inactive', 'code' => 'OLD', 'name' => 'Archived catalogue part']);
+        $this->line($job, $inactive, 'part', 1, 500);
+        $invoice = DB::table('parts_sales')->where('document_type', 'invoice')->value('id');
+        DB::table('parts_sales_lines')->insert(['part_sale_id' => $invoice, 'part_id' => $inactive, 'quantity' => 1, 'unit_price_net' => 200, 'unit_price_after_discount_net' => 200, 'description_snapshot' => 'Old part', 'part_code_snapshot' => 'OLD', 'net_amount' => 200]);
+        $updated = $this->metrics($dealer)['parts'];
+        $this->assertEquals(300, $updated['counter_sales']);
+        $this->assertEquals(70, $updated['counter_margin']);
+        $this->assertEquals(40, $updated['job_card_margin']);
     }
 
     private function metrics(Dealer $dealer): array
