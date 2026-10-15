@@ -10,6 +10,8 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
+use PDO;
 
 final class ReportRunner
 {
@@ -55,32 +57,27 @@ final class ReportRunner
         ];
     }
 
-    /** @return array{columns:array<int,array<string,mixed>>,rows:Collection<int,array<string,mixed>>,range:array<string,string>,unmapped_fields:array<int,string>,unmapped_rules:array<int,string>,truncated:bool,summary:array<int,array<string,mixed>>} */
-    public function export(Report $report, ?string $from = null, ?string $to = null, bool $includeAllValues = false): array
+    /** Rows are read and transformed in bounded batches, only when iterated. */
+    public function export(Report $report, ?string $from = null, ?string $to = null, bool $includeAllValues = false, int $maxRows = 100000, ?int $maxCells = null, ?DateRange $fixedRange = null): array
     {
         $section = ReportSection::from($report->section);
         $rules = new ReportRules($report);
         [$columns, $unmappedFields] = $this->selectedFields($report, $section);
-        $range = $this->dateRange($rules, $section, $from, $to);
+        $range = $fixedRange ?? $this->dateRange($rules, $section, $from, $to);
         $unmappedRules = [];
 
-        if ($section === ReportSection::Attendance) {
-            $query = $this->special->attendance((int) $report->dealer_id, $range, $rules);
-        } elseif ($section === ReportSection::Tax) {
-            $query = $this->special->tax((int) $report->dealer_id, $range, $rules);
-        } else {
-            $query = $this->query($section, $report, $range);
-            $unmappedRules = $this->applyRules($query, $report, $section);
-            $this->applyOverrideRange($query, $section, $from, $to);
-            $this->sort($query, $section);
-            $query = $this->uniqueContacts($query, $section);
+        $query = $this->exportQuery($section, $report, $range, $rules, $from, $to);
+        if (! in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)) {
+            // Resolve warnings without applying the same rules to the query twice.
+            $unmappedRules = $this->applyRules($this->query($section, $report, $range), $report, $section);
         }
+        $maxRows = max(1, min(100000, $maxRows));
+        if ($maxCells !== null) {
+            $maxRows = min($maxRows, max(1, intdiv($maxCells, max(1, count($columns)))));
+        }
+        $total = (clone $query)->reorder()->count();
         $summary = $this->summary($query, $section, (int) $report->dealer_id, $range, $rules);
-        $raw = (clone $query)->limit(100001)->get();
-        $truncated = $raw->count() > 100000;
-        $rows = in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)
-            ? $this->selectValues($raw->take(100000)->map(fn (object $row): array => (array) $row), $columns)
-            : $this->transform($raw->take(100000), $columns, $section, (int) $report->dealer_id, $includeAllValues);
+        $rows = $this->exportRows($report, $section, $range, $rules, $columns, $includeAllValues, $maxRows, $from, $to);
 
         return [
             'columns' => array_map(fn (array $field): array => $this->publicField($field), $columns),
@@ -88,9 +85,76 @@ final class ReportRunner
             'range' => $range->data(),
             'unmapped_fields' => $unmappedFields,
             'unmapped_rules' => $unmappedRules,
-            'truncated' => $truncated,
+            'truncated' => $total > $maxRows,
+            'total' => $total,
+            'row_limit' => $maxRows,
             'summary' => $summary,
         ];
+    }
+
+    public function rangeFor(Report $report, ?string $from, ?string $to): DateRange
+    {
+        return $this->dateRange(new ReportRules($report), ReportSection::from($report->section), $from, $to);
+    }
+
+    private function exportQuery(ReportSection $section, Report $report, DateRange $range, ReportRules $rules, ?string $from, ?string $to): Builder
+    {
+        if ($section === ReportSection::Attendance) {
+            return $this->special->attendance((int) $report->dealer_id, $range, $rules);
+        }
+        if ($section === ReportSection::Tax) {
+            return $this->special->tax((int) $report->dealer_id, $range, $rules);
+        }
+        $query = $this->query($section, $report, $range);
+        $this->applyRules($query, $report, $section);
+        $this->applyOverrideRange($query, $section, $from, $to);
+        $this->sort($query, $section);
+
+        return $this->uniqueContacts($query, $section);
+    }
+
+    private function exportRows(Report $report, ReportSection $section, DateRange $range, ReportRules $rules, array $columns, bool $allValues, int $limit, ?string $from, ?string $to): LazyCollection
+    {
+        return LazyCollection::make(function () use ($report, $section, $range, $rules, $columns, $allValues, $limit, $from, $to): \Generator {
+            $connection = DB::connection();
+            $name = null;
+            $cursor = null;
+            try {
+                if ($connection->getDriverName() === 'mysql') {
+                    // A separate connection lets financial lookups run while this unbuffered SELECT is open.
+                    $name = 'report-export-'.bin2hex(random_bytes(8));
+                    $config = $connection->getConfig();
+                    $config['name'] = $name;
+                    $config['options'][PDO::MYSQL_ATTR_USE_BUFFERED_QUERY] = false;
+                    DB::connectUsing($name, $config);
+                }
+                $query = DB::usingConnection($name ?? DB::getDefaultConnection(), fn () => $this->exportQuery($section, $report, $range, $rules, $from, $to));
+                $cursor = $query->limit($limit)->cursor();
+                $batch = [];
+                foreach ($cursor as $row) {
+                    $batch[] = $row;
+                    if (count($batch) === 200) {
+                        yield from $this->exportBatch(collect($batch), $columns, $section, (int) $report->dealer_id, $allValues);
+                        $batch = [];
+                    }
+                }
+                if ($batch !== []) {
+                    yield from $this->exportBatch(collect($batch), $columns, $section, (int) $report->dealer_id, $allValues);
+                }
+            } finally {
+                unset($cursor);
+                if ($name !== null) {
+                    DB::purge($name);
+                }
+            }
+        })->values();
+    }
+
+    private function exportBatch(Collection $rows, array $columns, ReportSection $section, int $dealerId, bool $allValues): Collection
+    {
+        return in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)
+            ? $this->selectValues($rows->map(fn (object $row): array => (array) $row), $columns)
+            : $this->transform($rows, $columns, $section, $dealerId, $allValues);
     }
 
     private function uniqueContacts(Builder $query, ReportSection $section): Builder
@@ -859,7 +923,7 @@ final class ReportRunner
             ReportSection::SoldVehicles => $query->orderByDesc('s.date')->orderByDesc('s.id'),
             ReportSection::Stock, ReportSection::StockNumber => $query->orderByDesc('v.stock_number')->orderByDesc('v.id'),
             ReportSection::JobCards => $query->orderByDesc('j.date')->orderByDesc('j.id'),
-            ReportSection::Parts => $query->orderBy('p.code')->orderBy('p.name'),
+            ReportSection::Parts => $query->orderBy('p.code')->orderBy('p.name')->orderBy('p.id'),
             ReportSection::SalesDatabase => $query->orderByDesc('s.date')->orderByDesc('s.id'),
             ReportSection::AfterSalesDatabase => $query->orderByDesc('j.date')->orderByDesc('c.id'),
             default => $query->orderBy('c.first_name')->orderBy('c.last_name')->orderBy('c.id'),

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Reports\SaveReportRequest;
 use App\ListViews\ListSorting;
 use App\Models\Report;
+use App\Models\ReportExport;
 use App\Models\User;
 use App\Reports\ReportCatalog;
 use App\Reports\ReportRuleCatalog;
@@ -15,13 +16,11 @@ use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ReportController extends Controller
 {
@@ -110,15 +109,23 @@ final class ReportController extends Controller
             $validated['from'] ?? null,
             $validated['to'] ?? null,
         );
+        $export = ReportExport::query()->where('dealer_id', $report->dealer_id)->where('user_id', $request->user()->id)
+            ->where('report_id', $report->id)->whereDate('from_date', $result['range']['from'])->whereDate('to_date', $result['range']['to'])
+            ->where('expires_at', '>', now('UTC'))->latest()->first();
+        if ($export && (($export->definition['from'] ?? null) !== ($validated['from'] ?? null) || ($export->definition['to'] ?? null) !== ($validated['to'] ?? null))) {
+            $export = null;
+        }
+        $export?->expireStalled();
 
         return Inertia::render('App/Reports/Show', [
             'report' => $this->data($report),
             'result' => $result,
             'filters' => $validated,
+            'csv_export' => $export ? ReportExportController::data($export) : null,
             'actions' => [
                 'vrt17_url' => $report->section === ReportSection::StockNumber->value ? route('app.reports.vrt17', array_filter(['report' => $report->id, 'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null])) : null,
                 'edit_url' => Gate::allows('update', $report) ? route('app.reports.edit', $report) : null,
-                'export_url' => route('app.reports.export', array_filter(['report' => $report->getKey(),
+                'export_url' => route('app.reports.exports.store', array_filter(['report' => $report->getKey(),
                     'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null,
                 ])),
                 'print_url' => route('app.reports.print', array_filter(['report' => $report->getKey(),
@@ -169,43 +176,14 @@ final class ReportController extends Controller
         return redirect()->route('app.reports.index')->with('status', 'Report deleted.');
     }
 
-    public function export(Request $request, int $report, ReportRunner $runner): StreamedResponse
+    public function export(Request $request, int $report): RedirectResponse
     {
         $report = $this->find($report);
         Gate::authorize('view', $report);
         $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
-        $result = $runner->export($report, $validated['from'] ?? null, $validated['to'] ?? null);
-        $filename = Str::slug($report->title).'-'.$result['range']['from'].'-'.$result['range']['to'].'.csv';
 
-        return response()->streamDownload(function () use ($result): void {
-            $output = fopen('php://output', 'wb');
-            fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, array_column($result['columns'], 'label'));
-            foreach ($result['rows'] as $row) {
-                fputcsv($output, array_map(
-                    fn (array $column): mixed => $this->csvValue(
-                        $row[$column['key']] ?? null,
-                        $column['type'] ?? null,
-                    ),
-                    $result['columns'],
-                ));
-            }
-            if ($result['summary'] !== []) {
-                fputcsv($output, []);
-                fputcsv($output, ['Summary', 'Value']);
-                foreach ($result['summary'] as $item) {
-                    fputcsv($output, [
-                        $this->csvValue($item['label']),
-                        $this->csvValue($item['value']),
-                    ]);
-                }
-            }
-            if ($result['truncated']) {
-                fputcsv($output, []);
-                fputcsv($output, ['Warning', 'Export limited to the first 100,000 rows.']);
-            }
-            fclose($output);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return redirect()->route('app.reports.show', ['report' => $report->id] + $validated)
+            ->with('status', 'Use the CSV button to generate a file in the background.');
     }
 
     public function print(Request $request, int $report, ReportRunner $runner): View
@@ -213,13 +191,17 @@ final class ReportController extends Controller
         $report = $this->find($report);
         Gate::authorize('view', $report);
         $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
-        $result = $runner->export($report, $validated['from'] ?? null, $validated['to'] ?? null);
+        $result = $runner->export($report, $validated['from'] ?? null, $validated['to'] ?? null, maxRows: 5000, maxCells: 50000);
+        $rows = $result['rows']->map(fn (array $row): array => array_map(
+            fn ($value) => is_string($value) ? Str::limit($value, 2000) : $value,
+            $row,
+        ))->collect();
 
         return view('reports.print', [
             'report' => $report,
             'result' => $result,
-            'rows' => $result['rows']->take(5000),
-            'truncated' => $result['truncated'] || $result['rows']->count() > 5000,
+            'rows' => $rows,
+            'truncated' => $result['truncated'],
         ]);
     }
 
@@ -340,22 +322,5 @@ final class ReportController extends Controller
         });
 
         return collect($rules)->merge($legacy)->values()->all();
-    }
-
-    private function csvValue(mixed $value, ?string $type = null): mixed
-    {
-        if ($type === 'date' && is_scalar($value) && trim((string) $value) !== '') {
-            try {
-                $value = Carbon::parse((string) $value)->format('d/m/Y');
-            } catch (\Throwable) {
-                // Preserve malformed legacy values rather than dropping them from the export.
-            }
-        }
-
-        if (is_string($value) && preg_match('/^[=+\-@]/', $value)) {
-            return "'{$value}";
-        }
-
-        return $value;
     }
 }

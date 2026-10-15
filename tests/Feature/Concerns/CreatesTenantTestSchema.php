@@ -181,6 +181,8 @@ trait CreatesTenantTestSchema
             $table->timestamp('updated_at')->nullable();
         });
 
+        (require database_path('migrations/2026_10_15_150000_create_report_exports_table.php'))->up();
+
         Schema::create('automations', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

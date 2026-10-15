@@ -12,7 +12,7 @@ final class Vrt17Data
     public function forReport(Report $report, ?string $from, ?string $to): array
     {
         abort_unless($report->section === ReportSection::StockNumber->value, 404);
-        $result = app(ReportRunner::class)->export($report, $from, $to, true);
+        $result = app(ReportRunner::class)->export($report, $from, $to, true, maxRows: 5000);
         if ($result['truncated'] || $result['unmapped_rules']) {
             throw ValidationException::withMessages(['report' => 'Review unmapped filters or narrow the period before generating VRT17.']);
         }

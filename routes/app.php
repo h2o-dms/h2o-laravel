@@ -47,6 +47,7 @@ use App\Http\Controllers\App\QuoteTemplateController;
 use App\Http\Controllers\App\QuoteWorkflowController;
 use App\Http\Controllers\App\ReminderController;
 use App\Http\Controllers\App\ReportController;
+use App\Http\Controllers\App\ReportExportController;
 use App\Http\Controllers\App\SaleDepositController;
 use App\Http\Controllers\App\SavedViewController;
 use App\Http\Controllers\App\SchedulerController;
@@ -100,6 +101,9 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::put('/manage/reports/{report}', [ReportController::class, 'update'])->whereNumber('report')->name('reports.update');
     Route::delete('/manage/reports/{report}', [ReportController::class, 'archive'])->whereNumber('report')->name('reports.archive');
     Route::get('/manage/reports/{report}/export', [ReportController::class, 'export'])->whereNumber('report')->name('reports.export');
+    Route::post('/manage/reports/{report}/export', [ReportExportController::class, 'store'])->whereNumber('report')->middleware('throttle:10,1')->name('reports.exports.store');
+    Route::get('/manage/report-exports/{export}', [ReportExportController::class, 'show'])->whereUuid('export')->name('report-exports.show');
+    Route::get('/manage/report-exports/{export}/download', [ReportExportController::class, 'download'])->whereUuid('export')->name('report-exports.download');
     Route::get('/manage/reports/{report}/print', [ReportController::class, 'print'])->whereNumber('report')->name('reports.print');
     Route::get('/manage/reports/{report}/vrt17', [Vrt17Controller::class, 'show'])->whereNumber('report')->name('reports.vrt17');
     Route::get('/manage/reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');

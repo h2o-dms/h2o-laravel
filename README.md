@@ -23,6 +23,29 @@ docker compose down
 See [Docker development](docs/docker-development.md) for configuration,
 database access, legacy data import, and reset instructions.
 
+## Report CSV exports
+
+CSV exports run on the dedicated `reports` queue and write files in batches of
+200 rows. The Docker `reports-worker` processes one export at a time, with a
+600-second job timeout, a 192 MB PHP memory limit and a 256 MB container limit.
+It is included in `docker compose up --build -d`.
+
+Files are private to the requesting user and expire 24 hours after generation.
+The scheduler removes expired exports hourly. Partial files are deleted after
+failed generation. The existing 100,000-row CSV limit remains visible in the
+file and the report screen when reached.
+
+For a native installation, run a separate supervised worker as the application
+user, sharing the application's private storage:
+
+```bash
+php -d memory_limit=192M -d max_execution_time=0 artisan queue:work reports --queue=reports --sleep=2 --tries=1 --timeout=600 --memory=160 --max-jobs=50
+```
+
+Report print views read at most 5,000 rows / 50,000 cells and shorten long text.
+CSV preserves the full cell text. VRT17 rejects results above 5,000 vehicles;
+narrow the period rather than producing an incomplete return.
+
 ## Native development
 
 ```bash

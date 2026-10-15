@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ReportExport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -9,6 +10,7 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('reminders:process-due')->everyMinute()->withoutOverlapping();
+Schedule::command('model:prune', ['--model' => [ReportExport::class]])->hourly()->withoutOverlapping();
 Schedule::command('leads:import-emails')->everyMinute()->withoutOverlapping(5);
 Schedule::command('automations:process-due')->everyMinute()->withoutOverlapping(5);
 Schedule::command('gowan:schedule')->dailyAt('01:15')->timezone(config('h2o.display_timezone'))->withoutOverlapping();

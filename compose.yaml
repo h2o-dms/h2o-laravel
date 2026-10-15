@@ -98,6 +98,19 @@ services:
     stop_grace_period: 1850s
     restart: unless-stopped
 
+  reports-worker:
+    <<: *app-service
+    entrypoint: []
+    user: "${DOCKER_WWWUSER:-1000}:${DOCKER_WWWGROUP:-1000}"
+    command: php -d memory_limit=192M -d max_execution_time=0 artisan queue:work reports --queue=reports --sleep=2 --tries=1 --timeout=600 --memory=160 --max-jobs=50
+    mem_limit: 256m
+    cpus: 1.0
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    stop_grace_period: 630s
+    restart: unless-stopped
+
   scheduler:
     <<: *app-service
     command: php artisan schedule:work

@@ -7,6 +7,7 @@ use App\Analytics\ProfitLossStatement;
 use App\Automations\AutomationCatalog;
 use App\Automations\AutomationRunner;
 use App\Automations\AutomationTemplateRenderer;
+use App\Jobs\GenerateReportExport;
 use App\Models\Automation;
 use App\Models\AutomationScheduledAction;
 use App\Models\Contact;
@@ -27,7 +28,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -111,10 +114,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             'share' => [],
         ]);
 
-        $response = $this->actingAs($user)->get(route('app.reports.export', $report));
-
-        $response->assertOk();
-        self::assertStringContainsString('10/01/2026', $response->streamedContent());
+        self::assertStringContainsString('10/01/2026', $this->queuedReportCsv($report, $user));
     }
 
     public function test_vehicle_reports_display_category_names_and_keep_saved_id_filters(): void
@@ -141,7 +141,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             self::assertSame(1, $result['rows']->total());
             self::assertSame('New Vehicle', $result['rows']->items()[0]['vehicle_type_id']);
             self::assertSame('text', collect($result['columns'])->firstWhere('key', 'vehicle_type_id')['type']);
-            $csv = $this->actingAs($user)->get(route('app.reports.export', ['report' => $report->id, 'from' => '2026-08-01', 'to' => '2026-08-31']))->streamedContent();
+            $csv = $this->queuedReportCsv($report, $user, ['from' => '2026-08-01', 'to' => '2026-08-31']);
             self::assertStringContainsString('New Vehicle', $csv);
             self::assertStringNotContainsString('EXCLUDED-', $csv);
         }
@@ -1384,6 +1384,16 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame('Ava', $second['rows']->items()[0]['first_name']);
         self::assertSame(2.0, $first['summary'][0]['value']);
         self::assertSame($first['summary'], $second['summary']);
+    }
+
+    private function queuedReportCsv(Report $report, User $user, array $filters = []): string
+    {
+        Queue::fake();
+        Storage::fake('local');
+        $response = $this->actingAs($user)->postJson(route('app.reports.exports.store', ['report' => $report->id] + $filters))->assertAccepted();
+        $this->app->call([new GenerateReportExport($response->json('id')), 'handle']);
+
+        return $this->get(route('app.report-exports.download', $response->json('id')))->assertOk()->streamedContent();
     }
 
     private function createAnalyticsSchema(): void
