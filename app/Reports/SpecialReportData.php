@@ -4,443 +4,258 @@ namespace App\Reports;
 
 use App\Analytics\DateRange;
 use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class SpecialReportData
 {
-    /** @return Collection<int, array<string, mixed>> */
-    public function attendance(int $dealerId, DateRange $range, ReportRules $rules): Collection
+    public function attendance(int $dealerId, DateRange $range, ReportRules $rules): Builder
     {
-        $selectedTechnicians = collect($rules->values('Technician'));
+        $selected = collect($rules->values('Technician'));
         $users = DB::table('users')->where('dealer_id', $dealerId)->where('status', 'active')
-            ->where(function (Builder $query): void {
-                $query->whereRaw("LOWER(TRIM(COALESCE(type, ''))) = ?", ['technician'])
-                    ->orWhereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']);
-            })
-            ->when($selectedTechnicians->isNotEmpty(), function (Builder $query) use ($selectedTechnicians): void {
-                $ids = $selectedTechnicians->filter(fn (mixed $value): bool => is_numeric($value))->map(fn (mixed $value): int => (int) $value);
-                $names = $selectedTechnicians->reject(fn (mixed $value): bool => is_numeric($value))->map(fn (mixed $value): string => (string) $value);
-                $query->where(function (Builder $query) use ($ids, $names): void {
-                    if ($ids->isNotEmpty()) {
-                        $query->whereIn('id', $ids);
-                    }
-                    if ($names->isNotEmpty()) {
-                        $ids->isEmpty() ? $query->whereIn('name', $names) : $query->orWhereIn('name', $names);
-                    }
-                });
-            })->orderBy('name')->get(['id', 'name']);
-
-        if ($users->isEmpty()) {
-            return collect();
-        }
-
-        $ids = $users->pluck('id');
-        $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)->whereIn('user_id', $ids)
+            ->where(fn (Builder $query) => $query->whereRaw("LOWER(TRIM(COALESCE(type, ''))) = ?", ['technician'])
+                ->orWhereRaw("LOWER(TRIM(COALESCE(permissions, ''))) = ?", ['technician']))
+            ->when($selected->isNotEmpty(), function (Builder $query) use ($selected): void {
+                $ids = $selected->filter(fn ($value) => is_numeric($value))->map(fn ($value) => (int) $value);
+                $names = $selected->reject(fn ($value) => is_numeric($value));
+                $query->where(fn (Builder $query) => $query->whereIn('id', $ids)->orWhereIn('name', $names));
+            });
+        $userIds = (clone $users)->select('id');
+        $duration = ReportSql::hours('start', 'end', $range);
+        $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)->whereIn('user_id', $userIds)
             ->where('end', '>=', $range->startUtc())->where('start', '<=', $range->endUtc())
-            ->get()->groupBy('user_id');
-
-        $jobsQuery = DB::table('job_cards as j')->join('job_cards_extras as je', 'je.id', '=', 'j.id')
+            ->selectRaw("user_id, SUM(CASE WHEN type = 'Available' THEN {$duration} ELSE 0 END) attended,
+                SUM(CASE WHEN type = 'Holiday' THEN {$duration} ELSE 0 END) holiday,
+                SUM(CASE WHEN type = 'Unavailable' THEN {$duration} ELSE 0 END) unavailable")
+            ->groupBy('user_id');
+        $jobs = DB::table('job_cards as j')->join('job_cards_extras as je', 'je.id', '=', 'j.id')
             ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
-            ->where('j.dealer_id', $dealerId)->whereNotNull('je.technician_id')->whereIn('je.technician_id', $ids)
+            ->where('j.dealer_id', $dealerId)->whereIn('je.technician_id', $userIds)
             ->whereBetween('j.date', [$range->startUtc(), $range->endUtc()]);
-        $statuses = collect($rules->values('Job Status'))->map(fn (mixed $value): string => strtolower(trim((string) $value)))->filter();
-        $jobsQuery->whereIn('j.status', $statuses->isEmpty() ? ['closed'] : $statuses->all());
+        $statuses = collect($rules->values('Job Status'))->map(fn ($value) => strtolower(trim((string) $value)))->filter();
+        $jobs->whereIn('j.status', $statuses->isEmpty() ? ['closed'] : $statuses->all());
         $pipelines = collect($rules->values('Closed Pipeline'));
         if ($pipelines->isNotEmpty()) {
-            $pipelineIds = $pipelines->filter(fn (mixed $value): bool => is_numeric($value))->map(fn (mixed $value): int => (int) $value);
-            $pipelineNames = $pipelines->reject(fn (mixed $value): bool => is_numeric($value))->map(fn (mixed $value): string => (string) $value);
-            $jobsQuery->where(function (Builder $query) use ($pipelineIds, $pipelineNames): void {
-                if ($pipelineIds->isNotEmpty()) {
-                    $query->whereIn('j.job_card_work_category_id', $pipelineIds);
-                }
-                if ($pipelineNames->isNotEmpty()) {
-                    $pipelineIds->isEmpty() ? $query->whereIn('wc.name', $pipelineNames) : $query->orWhereIn('wc.name', $pipelineNames);
-                }
-            });
+            $ids = $pipelines->filter(fn ($value) => is_numeric($value))->map(fn ($value) => (int) $value);
+            $names = $pipelines->reject(fn ($value) => is_numeric($value));
+            $jobs->where(fn (Builder $query) => $query->whereIn('j.job_card_work_category_id', $ids)->orWhereIn('wc.name', $names));
         }
-        $jobs = $jobsQuery->get(['j.id', 'je.technician_id']);
-        $jobIds = $jobs->pluck('id');
-
-        $clocked = DB::table('schedule_time_logs')->whereIn('user_id', $ids)->whereNotNull('end')
+        $jobIds = (clone $jobs)->select('j.id');
+        $clocked = DB::table('schedule_time_logs')->whereIn('user_id', $userIds)->whereNotNull('end')
             ->where('end', '>=', $range->startUtc())->where('start', '<=', $range->endUtc())
-            ->when($jobIds->isNotEmpty(), fn (Builder $query) => $query->whereIn('job_card_id', $jobIds))
-            ->when($jobIds->isEmpty(), fn (Builder $query) => $query->whereRaw('1 = 0'))
-            ->get()->groupBy('user_id');
-
-        $lineTotals = $jobIds->isEmpty() ? collect() : DB::table('job_cards_lines as line')
-            ->leftJoin('costs as cost', function ($join) use ($dealerId): void {
-                $join->on('cost.id', '=', 'line.item_id')->where('cost.dealer_id', '=', $dealerId);
-            })
+            ->whereIn('job_card_id', $jobIds)->selectRaw("user_id, SUM({$duration}) clocked")->groupBy('user_id');
+        $lineTotals = DB::table('job_cards_lines as line')->leftJoin('costs as cost', fn ($join) => $join
+            ->on('cost.id', '=', 'line.item_id')->where('cost.dealer_id', $dealerId))
             ->whereIn('line.job_card_id', $jobIds)
             ->selectRaw("line.job_card_id,
                 SUM(CASE WHEN line.item_type = 'cost' AND cost.category_key = 'service_aftersales' THEN line.qty ELSE 0 END) hours_sold,
                 SUM(CASE WHEN line.item_type = 'cost' AND cost.category_key = 'service_aftersales' THEN COALESCE(line.net_amount_snapshot, line.total, 0) ELSE 0 END) labour_net,
                 SUM(CASE WHEN line.item_type = 'part' THEN COALESCE(line.net_amount_snapshot, line.total, 0) ELSE 0 END) parts_net")
-            ->groupBy('line.job_card_id')->get()->keyBy('job_card_id');
+            ->groupBy('line.job_card_id');
+        $jobTotals = (clone $jobs)->leftJoinSub($lineTotals, 'lines', 'lines.job_card_id', '=', 'j.id')
+            ->selectRaw('je.technician_id, COUNT(*) job_count, SUM(lines.hours_sold) hours_sold, SUM(lines.labour_net) labour_net, SUM(lines.parts_net) parts_net')
+            ->groupBy('je.technician_id');
+        $totals = DB::query()->fromSub($jobTotals, 'technician_totals')->selectRaw('SUM(hours_sold) hours_sold, SUM(labour_net) labour_net')->first();
+        $recovery = (float) $totals->hours_sold > 0 ? (float) $totals->labour_net / (float) $totals->hours_sold : 0;
+        $attended = 'COALESCE(capacity.attended, 0)';
+        $holiday = 'COALESCE(capacity.holiday, 0)';
+        $unavailable = 'COALESCE(capacity.unavailable, 0)';
+        $clock = 'COALESCE(clocked.clocked, 0)';
+        $sold = 'COALESCE(jobs.hours_sold, 0)';
+        $parts = 'COALESCE(jobs.parts_net, 0)';
+        $partsPerHour = "CASE WHEN {$clock} > 0 THEN 1.0 * {$parts} / {$clock} ELSE 0 END";
 
-        $jobsByTechnician = $jobs->groupBy('technician_id');
-        $totalsByTechnician = $ids->mapWithKeys(function (mixed $userId) use ($jobsByTechnician, $lineTotals): array {
-            $assigned = $jobsByTechnician->get($userId, collect());
-
-            return [(int) $userId => [
-                'job_count' => $assigned->count(),
-                'hours_sold' => (float) $assigned->sum(fn (object $job): float => (float) ($lineTotals->get($job->id)?->hours_sold ?? 0)),
-                'labour_net' => (float) $assigned->sum(fn (object $job): float => (float) ($lineTotals->get($job->id)?->labour_net ?? 0)),
-                'parts_net' => (float) $assigned->sum(fn (object $job): float => (float) ($lineTotals->get($job->id)?->parts_net ?? 0)),
-            ]];
-        });
-        $totalHoursSold = (float) $totalsByTechnician->sum('hours_sold');
-        $recoveryRate = $totalHoursSold > 0 ? (float) $totalsByTechnician->sum('labour_net') / $totalHoursSold : 0.0;
-
-        return $users->map(function (object $user) use ($capacity, $clocked, $totalsByTechnician, $range, $recoveryRate): array {
-            $duration = fn (object $entry): float => $this->durationInRange($entry->start, $entry->end, $range);
-            $targetRows = $capacity->get($user->id, collect());
-            $hoursAttended = (float) $targetRows->where('type', 'Available')->sum($duration);
-            $holiday = (float) $targetRows->where('type', 'Holiday')->sum($duration);
-            $unavailable = (float) $targetRows->where('type', 'Unavailable')->sum($duration);
-            $clockedHours = (float) $clocked->get($user->id, collect())->sum($duration);
-            $totals = $totalsByTechnician->get((int) $user->id, [
-                'job_count' => 0, 'hours_sold' => 0.0, 'labour_net' => 0.0, 'parts_net' => 0.0,
-            ]);
-            $hoursSold = (float) $totals['hours_sold'];
-            $parts = (float) $totals['parts_net'];
-            $partsPerHour = $clockedHours > 0 ? $parts / $clockedHours : 0.0;
-
-            return [
-                'technician' => $user->name,
-                'hours_attended' => round($hoursAttended, 2),
-                'hours_available' => round($hoursAttended, 2),
-                'holiday_hours' => round($holiday, 2),
-                'unavailable_hours' => round($unavailable, 2),
-                'hours_clocked' => round($clockedHours, 2),
-                'hours_sold' => round($hoursSold, 2),
-                '_labour_net' => (float) $totals['labour_net'],
-                'parts_sold' => round($parts, 2),
-                'parts_per_hour' => round($partsPerHour, 2),
-                'parts_per_job_card' => round($totals['job_count'] > 0 ? $parts / $totals['job_count'] : 0, 2),
-                'productivity' => round($clockedHours > 0 ? ($hoursSold / $clockedHours) * 100 : 0, 2),
-                'efficiency' => round($hoursAttended > 0 ? ($hoursSold / $hoursAttended) * 100 : 0, 2),
-                'utilisation' => round($hoursAttended > 0 ? ($clockedHours / $hoursAttended) * 100 : 0, 2),
-                'capacity_utilisation' => round(($hoursAttended - $holiday) > 0 ? ($hoursSold / ($hoursAttended - $holiday)) * 100 : 0, 2),
-                'idle_time' => round($hoursAttended - $clockedHours, 2),
-                'opportunity_lost' => round($unavailable * ($partsPerHour + $recoveryRate), 2),
-            ];
-        });
+        return $users->leftJoinSub($capacity, 'capacity', 'capacity.user_id', '=', 'users.id')
+            ->leftJoinSub($clocked, 'clocked', 'clocked.user_id', '=', 'users.id')
+            ->leftJoinSub($jobTotals, 'jobs', 'jobs.technician_id', '=', 'users.id')
+            ->selectRaw("users.id record_id, users.name technician,
+                ROUND({$attended}, 2) hours_attended, ROUND({$attended}, 2) hours_available,
+                ROUND({$holiday}, 2) holiday_hours, ROUND({$unavailable}, 2) unavailable_hours,
+                ROUND({$clock}, 2) hours_clocked, ROUND({$sold}, 2) hours_sold,
+                COALESCE(jobs.labour_net, 0) _labour_net, ROUND({$parts}, 2) parts_sold,
+                ROUND({$partsPerHour}, 2) parts_per_hour,
+                ROUND(CASE WHEN jobs.job_count > 0 THEN 1.0 * {$parts} / jobs.job_count ELSE 0 END, 2) parts_per_job_card,
+                ROUND(CASE WHEN {$clock} > 0 THEN 1.0 * {$sold} / {$clock} * 100 ELSE 0 END, 2) productivity,
+                ROUND(CASE WHEN {$attended} > 0 THEN 1.0 * {$sold} / {$attended} * 100 ELSE 0 END, 2) efficiency,
+                ROUND(CASE WHEN {$attended} > 0 THEN 1.0 * {$clock} / {$attended} * 100 ELSE 0 END, 2) utilisation,
+                ROUND(CASE WHEN {$attended} - {$holiday} > 0 THEN 1.0 * {$sold} / ({$attended} - {$holiday}) * 100 ELSE 0 END, 2) capacity_utilisation,
+                ROUND({$attended} - {$clock}, 2) idle_time,
+                ROUND({$unavailable} * (({$partsPerHour}) + ?), 2) opportunity_lost", [$recovery])
+            ->orderBy('users.name')->orderBy('users.id');
     }
 
-    /** @return Collection<int, array<string, mixed>> */
-    public function tax(int $dealerId, DateRange $range, ReportRules $rules): Collection
+    public function tax(int $dealerId, DateRange $range, ReportRules $rules): Builder
     {
-        $departments = collect($rules->values('Department'))->map(fn (mixed $value): string => $this->normalize((string) $value));
-        $rows = collect();
-
+        $departments = collect($rules->values('Department'))->map(fn ($value) => trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower((string) $value))));
+        $queries = [];
         if ($departments->isEmpty() || $departments->contains('sales department')) {
-            $rows->push(...$this->vehicleTaxRows($dealerId, $range));
+            array_push($queries, ...$this->vehicleTaxRows($dealerId, $range));
         }
         if ($departments->isEmpty() || $departments->contains('service department')) {
-            $rows->push(...$this->partSaleTaxRows($dealerId, $range));
-            $rows->push(...$this->partPurchaseTaxRows($dealerId, $range));
-            $rows->push(...$this->jobCardTaxRows($dealerId, $range));
-            $rows->push(...$this->jobCardCreditTaxRows($dealerId, $range));
+            $queries[] = $this->partSaleTaxRows($dealerId, $range);
+            $queries[] = $this->partPurchaseTaxRows($dealerId, $range);
+            $queries[] = $this->jobCardTaxRows($dealerId, $range);
+            $queries[] = $this->jobCardCreditTaxRows($dealerId, $range);
         }
         if ($departments->isEmpty() || $departments->contains('overheads')) {
-            $rows->push(...$this->overheadTaxRows($dealerId, $range));
+            $queries[] = $this->overheadTaxRows($dealerId, $range);
+        }
+        $union = array_shift($queries);
+        if (! $union) {
+            $union = $this->partSaleTaxRows($dealerId, $range)->whereRaw('1 = 0');
+        }
+        foreach ($queries as $query) {
+            $union->unionAll($query);
         }
 
-        return $rows->sortBy(fn (array $row): string => implode('|', [
-            (string) $row['transaction_date'], (string) $row['operation'], (string) $row['reference'],
-        ]))->values();
+        return DB::query()->fromSub($union, 'tax_rows')
+            ->orderByRaw(DB::connection()->getDriverName() === 'sqlite' ? '_tax_order COLLATE BINARY' : 'BINARY _tax_order')
+            ->orderBy('_tax_line_id');
     }
 
-    /** @return array<int, array<string, mixed>> */
+    /** @return array<int, Builder> */
     private function vehicleTaxRows(int $dealerId, DateRange $range): array
     {
-        $rows = [];
         $sales = DB::table('sales as s')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
             ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('sales_extras as se', 'se.id', '=', 's.id')
-            ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
-            ->leftJoin('vat_types as vt', function ($join): void {
-                $join->on('vt.id', '=', DB::raw('COALESCE(sf.vat_type_id, se.vat_type_id)'));
-            })
-            ->where('s.dealer_id', $dealerId)
-            ->where(fn (Builder $query) => $query->where('s.status', 'sold')->orWhereNotNull('s.financial_document_id'))
-            ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
-            ->get([
-                's.id', 's.date', 's.xero_id', 's.customer_name', 's.retail_price', 's.net_invoice', 's.vat',
-                'v.registration', 'v.chassis', 'v.type as vehicle_type', 'v.make_name as make',
-                'v.model_name as model', 'vehicle_category.name as vehicle_category',
-                DB::raw('COALESCE(sf.vat_scheme, se.vat_scheme) vat_scheme'), 'sf.taxable_vehicle_gross', 'sf.taxable_margin',
-                'sf.vehicle_output_vat', 'sf.margin_vat', 'sf.sale_vat_rate', 'sf.margin_vat_rate',
-                'vt.name as vat_name', 'vt.include_in_tax_report',
-            ]);
-        foreach ($sales as $sale) {
-            $margin = $sale->vat_scheme === 'margin';
-            $gross = $margin ? (float) ($sale->taxable_margin ?? 0) : (float) ($sale->taxable_vehicle_gross ?? $sale->retail_price ?? 0);
-            $vat = $margin ? (float) ($sale->margin_vat ?? 0) : (float) ($sale->vehicle_output_vat ?? $sale->vat ?? 0);
-            $rows[] = $this->taxRow($sale->date, $sale->xero_id ?: 'SALE-'.$sale->id, $sale->customer_name,
-                $gross - $vat, $vat, $gross, $margin ? 'Vehicle Accounts' : 'Vehicle Sales',
-                "Reg: {$sale->registration}; Chassis: {$sale->chassis}", $sale->vat_name,
-                $margin ? $sale->margin_vat_rate : $sale->sale_vat_rate, $sale->include_in_tax_report,
-                $this->vehicleFields($sale));
-        }
-
-        $charges = DB::table('sale_charges as charge')->join('sales as s', 's.id', '=', 'charge.sale_id')
-            ->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'charge.vat_type_id')
-            ->where('charge.dealer_id', $dealerId)->where('charge.status', 'active')->where('s.status', 'sold')
-            ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
-            ->get(['s.id', 's.date', 's.xero_id', 's.customer_name', 'charge.description', 'charge.net_amount',
-                'charge.vat_amount', 'charge.gross_amount', 'charge.vat_rate', 'vt.name as vat_name', 'vt.include_in_tax_report',
-                'v.type as vehicle_type', 'v.make_name as make', 'v.model_name as model', 'v.registration',
-                'vehicle_category.name as vehicle_category']);
-        foreach ($charges as $charge) {
-            $rows[] = $this->taxRow($charge->date, $charge->xero_id ?: 'SALE-'.$charge->id, $charge->customer_name,
-                $charge->net_amount, $charge->vat_amount, $charge->gross_amount, 'Vehicle Sale Additions',
-                $charge->description, $charge->vat_name, $charge->vat_rate, $charge->include_in_tax_report,
-                $this->vehicleFields($charge));
-        }
-
-        $purchases = DB::table('vehicles as v')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'v.vat_type_id')
-            ->where('v.dealer_id', $dealerId)->where('v.status', '!=', 'deleted')
-            ->whereBetween('v.date_bought', [$range->startUtc(), $range->endUtc()])
-            ->get(['v.id', 'v.date_bought', 'v.stock_number', 'v.registration', 'v.chassis', 'v.supplier_name',
-                'v.purchase_price', 'v.vat', 'v.type as vehicle_type', 'v.make_name as make', 'v.model_name as model',
-                'vehicle_category.name as vehicle_category', 'vt.name as vat_name', 'vt.rate as vat_rate', 'vt.include_in_tax_report']);
-        foreach ($purchases as $purchase) {
-            $gross = -(float) $purchase->purchase_price;
-            $vat = -(float) $purchase->vat;
-            $rows[] = $this->taxRow($purchase->date_bought, 'STOCK-'.$purchase->stock_number, $purchase->supplier_name,
-                $gross - $vat, $vat, $gross, 'Vehicle Purchases',
-                "Reg: {$purchase->registration}; Chassis: {$purchase->chassis}", $purchase->vat_name,
-                $purchase->vat_rate, $purchase->include_in_tax_report, $this->vehicleFields($purchase));
-        }
-
-        $saleCredits = DB::table('vehicle_sale_credit_notes as credit')->join('sales as s', 's.id', '=', 'credit.sale_id')
-            ->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
             ->leftJoin('sales_extras as se', 'se.id', '=', 's.id')->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
-            ->leftJoin('vat_types as vt', function ($join): void {
-                $join->on('vt.id', '=', DB::raw('COALESCE(sf.vat_type_id, se.vat_type_id)'));
-            })->where('credit.dealer_id', $dealerId)
-            ->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['credit.number', 'credit.document_date', 'credit.net_total', 'credit.vat_total', 'credit.gross_total',
-                'credit.reason', 's.customer_name', DB::raw('COALESCE(sf.vat_scheme, se.vat_scheme) vat_scheme'),
-                'sf.sale_vat_rate', 'sf.margin_vat_rate', 'vt.name as vat_name', 'vt.include_in_tax_report',
-                'v.type as vehicle_type', 'v.make_name as make', 'v.model_name as model', 'v.registration',
-                'vehicle_category.name as vehicle_category']);
-        foreach ($saleCredits as $credit) {
-            $rate = $credit->vat_scheme === 'margin' ? $credit->margin_vat_rate : $credit->sale_vat_rate;
-            $rows[] = $this->taxRow($credit->document_date, 'VCN-'.$credit->number, $credit->customer_name,
-                -(float) $credit->net_total, -(float) $credit->vat_total, -(float) $credit->gross_total,
-                'Vehicle Sales Credit Note', $credit->reason, $credit->vat_name, $rate,
-                $credit->include_in_tax_report, $this->vehicleFields($credit));
-        }
-
+            ->leftJoin('vat_types as vt', fn ($join) => $join->on('vt.id', '=', DB::raw('COALESCE(sf.vat_type_id, se.vat_type_id)')))
+            ->where('s.dealer_id', $dealerId)->where(fn (Builder $query) => $query->where('s.status', 'sold')->orWhereNotNull('s.financial_document_id'))
+            ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()]);
+        $margin = "COALESCE(sf.vat_scheme, se.vat_scheme) = 'margin'";
+        $gross = "CASE WHEN {$margin} THEN COALESCE(sf.taxable_margin, 0) ELSE COALESCE(sf.taxable_vehicle_gross, s.retail_price, 0) END";
+        $vat = "CASE WHEN {$margin} THEN COALESCE(sf.margin_vat, 0) ELSE COALESCE(sf.vehicle_output_vat, s.vat, 0) END";
+        $saleRows = $this->taxRows($sales, 's.date', "COALESCE(NULLIF(s.xero_id, ''), ".$this->concat("'SALE-'", 's.id').')', 's.customer_name',
+            "({$gross}) - ({$vat})", $vat, $gross, "CASE WHEN {$margin} THEN 'Vehicle Accounts' ELSE 'Vehicle Sales' END",
+            $this->concat("'Reg: '", "COALESCE(v.registration, '')", "'; Chassis: '", "COALESCE(v.chassis, '')"),
+            "CASE WHEN {$margin} THEN sf.margin_vat_rate ELSE sf.sale_vat_rate END", $this->vehicleFields());
+        $charges = DB::table('sale_charges as charge')->join('sales as s', 's.id', '=', 'charge.sale_id')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
+            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('vat_types as vt', 'vt.id', '=', 'charge.vat_type_id')
+            ->where('charge.dealer_id', $dealerId)->where('charge.status', 'active')->where('s.status', 'sold')->whereBetween('s.date', [$range->startUtc(), $range->endUtc()]);
+        $chargeRows = $this->taxRows($charges, 's.date', "COALESCE(NULLIF(s.xero_id, ''), ".$this->concat("'SALE-'", 's.id').')', 's.customer_name',
+            'charge.net_amount', 'charge.vat_amount', 'charge.gross_amount', "'Vehicle Sale Additions'", 'charge.description', 'charge.vat_rate', $this->vehicleFields());
+        $purchases = DB::table('vehicles as v')->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'v.vat_type_id')->where('v.dealer_id', $dealerId)->where('v.status', '!=', 'deleted')
+            ->whereBetween('v.date_bought', [$range->startUtc(), $range->endUtc()]);
+        $purchaseRows = $this->taxRows($purchases, 'v.date_bought', $this->concat("'STOCK-'", "COALESCE(v.stock_number, '')"), 'v.supplier_name',
+            '-COALESCE(v.purchase_price, 0) + COALESCE(v.vat, 0)', '-COALESCE(v.vat, 0)', '-COALESCE(v.purchase_price, 0)', "'Vehicle Purchases'",
+            $this->concat("'Reg: '", "COALESCE(v.registration, '')", "'; Chassis: '", "COALESCE(v.chassis, '')"), 'vt.rate', $this->vehicleFields());
+        $credits = DB::table('vehicle_sale_credit_notes as credit')->join('sales as s', 's.id', '=', 'credit.sale_id')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
+            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('sales_extras as se', 'se.id', '=', 's.id')
+            ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')->leftJoin('vat_types as vt', fn ($join) => $join->on('vt.id', '=', DB::raw('COALESCE(sf.vat_type_id, se.vat_type_id)')))
+            ->where('credit.dealer_id', $dealerId)->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()]);
+        $creditRows = $this->taxRows($credits, 'credit.document_date', $this->concat("'VCN-'", 'credit.number'), 's.customer_name',
+            '-credit.net_total', '-credit.vat_total', '-credit.gross_total', "'Vehicle Sales Credit Note'", 'credit.reason',
+            "CASE WHEN {$margin} THEN sf.margin_vat_rate ELSE sf.sale_vat_rate END", $this->vehicleFields());
         $supplierCredits = DB::table('vehicle_supplier_credit_notes as credit')->join('vehicles as v', 'v.id', '=', 'credit.vehicle_id')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('contacts as supplier', 'supplier.id', '=', 'credit.supplier_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'credit.vat_type_id')
-            ->where('credit.dealer_id', $dealerId)
-            ->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['credit.number', 'credit.document_date', 'credit.reason', 'credit.net_total', 'credit.vat_total',
-                'credit.gross_total', 'credit.vat_rate', 'v.supplier_name', 'supplier.name as supplier_company',
-                'supplier.first_name', 'supplier.last_name', 'vt.name as vat_name', 'vt.include_in_tax_report',
-                'v.type as vehicle_type', 'v.make_name as make', 'v.model_name as model', 'v.registration',
-                'vehicle_category.name as vehicle_category']);
-        foreach ($supplierCredits as $credit) {
-            $contact = $credit->supplier_company ?: trim("{$credit->first_name} {$credit->last_name}") ?: $credit->supplier_name;
-            $rows[] = $this->taxRow($credit->document_date, 'VS-CN-'.$credit->number, $contact,
-                $credit->net_total, $credit->vat_total, $credit->gross_total, 'Vehicle Purchase Credit Note',
-                $credit->reason, $credit->vat_name, $credit->vat_rate, $credit->include_in_tax_report,
-                $this->vehicleFields($credit));
+            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('contacts as supplier', 'supplier.id', '=', 'credit.supplier_id')
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'credit.vat_type_id')->where('credit.dealer_id', $dealerId)
+            ->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()]);
+        $supplierRows = $this->taxRows($supplierCredits, 'credit.document_date', $this->concat("'VS-CN-'", 'credit.number'),
+            "COALESCE(NULLIF(supplier.name, ''), NULLIF(TRIM(".$this->concat("COALESCE(supplier.first_name, '')", "' '", "COALESCE(supplier.last_name, '')")."), ''), v.supplier_name)",
+            'credit.net_total', 'credit.vat_total', 'credit.gross_total', "'Vehicle Supplier Credit Note'", 'credit.reason', 'credit.vat_rate', $this->vehicleFields());
+
+        return [$saleRows, $chargeRows, $purchaseRows, $creditRows, $supplierRows];
+    }
+
+    private function partSaleTaxRows(int $dealerId, DateRange $range): Builder
+    {
+        $query = DB::table('parts_sales as h')->join('parts_sales_lines as l', 'l.part_sale_id', '=', 'h.id')->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
+            ->where('h.dealer_id', $dealerId)->where('h.status', 'posted')->whereBetween('h.document_date', [$range->from->toDateString(), $range->to->toDateString()]);
+        $sign = "CASE WHEN h.document_type = 'credit_note' THEN -1 ELSE 1 END";
+
+        return $this->taxRows($query, 'h.document_date', "COALESCE(NULLIF(h.xero_id, ''), NULLIF(h.reference, ''), ".$this->concat("'PARTS-'", 'h.number').')', 'h.customer_name_snapshot',
+            "({$sign}) * l.net_amount", "({$sign}) * l.vat_amount", "({$sign}) * l.gross_amount", "'Parts Sales'", 'l.description_snapshot', 'l.vat_rate');
+    }
+
+    private function partPurchaseTaxRows(int $dealerId, DateRange $range): Builder
+    {
+        $query = DB::table('parts_purchases as h')->join('parts_purchases_lines as l', 'l.purchase_id', '=', 'h.id')->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
+            ->where('h.dealer_id', $dealerId)->where('h.status', 'posted')->whereBetween('h.document_date', [$range->from->toDateString(), $range->to->toDateString()]);
+        $sign = "CASE WHEN h.type = 'credit_note' THEN 1 ELSE -1 END";
+
+        return $this->taxRows($query, 'h.document_date', "COALESCE(NULLIF(h.supplier_reference, ''), ".$this->concat("'PURCHASE-'", 'h.number').')', 'h.supplier_name_snapshot',
+            "({$sign}) * ABS(l.net_amount)", "({$sign}) * ABS(l.vat_amount)", "({$sign}) * ABS(l.gross_amount)", "'Parts Purchases'", 'l.description_snapshot', 'l.vat_rate');
+    }
+
+    private function jobCardTaxRows(int $dealerId, DateRange $range): Builder
+    {
+        $query = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')->leftJoin('vehicles as v', 'v.id', '=', 'j.vehicle_id')
+            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.contact_id', '>', 0)
+            ->where(fn (Builder $query) => $query->whereNull('wc.name')->orWhereNotIn('wc.name', ['Internal Work', 'Internal Warranty']))
+            ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()]);
+        $net = 'COALESCE(l.net_amount_snapshot, l.total, 0)';
+        $vat = "COALESCE(l.vat_amount_snapshot, ({$net}) * COALESCE(l.vat, 0) / 100)";
+        $vehicle = $this->vehicleFields('COALESCE(v.registration, j.registration)', 'COALESCE(v.make_name, j.vehicle_make)', 'COALESCE(v.model_name, j.vehicle_model)');
+
+        return $this->taxRows($query, 'COALESCE(j.closure_document_date, j.date)', "COALESCE(NULLIF(j.xero_id, ''), ".$this->concat("'JC-'", 'j.number').')', 'j.contact_name',
+            $net, $vat, "COALESCE(l.gross_amount_snapshot, ({$net}) + ({$vat}))", "'Job Cards'",
+            "COALESCE(NULLIF(l.additional_description, ''), NULLIF(l.description, ''), ".$this->concat("'Vehicle '", "COALESCE(j.registration, '')").')', 'l.vat', $vehicle);
+    }
+
+    private function jobCardCreditTaxRows(int $dealerId, DateRange $range): Builder
+    {
+        $query = DB::table('job_card_credit_notes as credit')->join('job_card_credit_note_lines as credit_line', 'credit_line.job_card_credit_note_id', '=', 'credit.id')
+            ->join('job_cards as j', 'j.id', '=', 'credit.job_card_id')->leftJoin('vehicles as v', 'v.id', '=', 'j.vehicle_id')
+            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('job_cards_lines as original', 'original.id', '=', 'credit_line.job_card_line_id')
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'original.vat_type_id')->where('credit.dealer_id', $dealerId)
+            ->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()]);
+
+        return $this->taxRows($query, 'credit.document_date', $this->concat("'JC-CN-'", 'credit.number'), 'j.contact_name',
+            '-credit_line.net_amount', '-credit_line.vat_amount', '-credit_line.gross_amount', "'Job Card Credit Note'",
+            "COALESCE(NULLIF(original.additional_description, ''), NULLIF(original.description, ''), credit.reason)", 'original.vat',
+            $this->vehicleFields('COALESCE(v.registration, j.registration)', 'COALESCE(v.make_name, j.vehicle_make)', 'COALESCE(v.model_name, j.vehicle_model)'));
+    }
+
+    private function overheadTaxRows(int $dealerId, DateRange $range): Builder
+    {
+        $query = DB::table('overheads_transactions as h')->join('overheads_transactions_lines as l', 'l.transaction_id', '=', 'h.id')
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')->where('h.dealer_id', $dealerId)->where('h.status', 'posted')
+            ->whereBetween('h.date', [$range->from->toDateString(), $range->to->toDateString()]);
+        $sign = "CASE WHEN h.document_type = 'credit_note' THEN 1 ELSE -1 END";
+        $net = 'COALESCE(l.net_amount, 0)';
+        $vat = 'COALESCE(l.vat_amount, 0)';
+
+        return $this->taxRows($query, 'h.date', "COALESCE(NULLIF(h.xero_id, ''), NULLIF(h.reference, ''), ".$this->concat("'OVERHEAD-'", 'h.number').')', 'h.contact_name',
+            "({$sign}) * ABS({$net})", "({$sign}) * ABS({$vat})", "({$sign}) * ABS(COALESCE(l.gross_amount, ({$net}) + ({$vat})))", "'Overheads'",
+            "COALESCE(NULLIF(l.description, ''), l.overhead_name)", 'l.vat_rate');
+    }
+
+    private function taxRows(Builder $query, string $date, string $reference, string $contact, string $net, string $vat, string $gross, string $operation, string $description, string $rate, array $vehicle = []): Builder
+    {
+        $formattedRate = DB::connection()->getDriverName() === 'sqlite' ? "printf('%.2f', COALESCE({$rate}, 0))" : "FORMAT(COALESCE({$rate}, 0), 2)";
+        $vatName = "COALESCE(NULLIF(TRIM(vt.name), ''), ".$this->concat($formattedRate, "'% VAT'").')';
+        $columns = [
+            'transaction_date' => $date, 'reference' => "COALESCE({$reference}, '')", 'contact' => "COALESCE({$contact}, '')",
+            'net_amount' => "ROUND(COALESCE({$net}, 0), 2)", 'vat_amount' => "ROUND(COALESCE({$vat}, 0), 2)", 'gross_amount' => "ROUND(COALESCE({$gross}, 0), 2)",
+            'operation' => $operation, 'description' => "COALESCE({$description}, '')", 'vat_type' => $vatName,
+            'vat_rate' => "ROUND(COALESCE({$rate}, 0), 2)", 'included_in_tax_report' => 'COALESCE(vt.include_in_tax_report, 1)',
+        ];
+        // Preserve the previous lexical ordering, including date-only versus datetime sources.
+        $dateText = DB::connection()->getDriverName() === 'sqlite' ? "CAST({$date} AS TEXT)" : "CAST({$date} AS CHAR)";
+        $columns['_tax_order'] = $this->concat("COALESCE({$dateText}, '')", "'|'", $operation, "'|'", "COALESCE({$reference}, '')");
+        $columns['_tax_line_id'] = match ($query->from) {
+            'sales as s' => 's.id',
+            'sale_charges as charge' => 'charge.id',
+            'vehicles as v' => 'v.id',
+            'vehicle_sale_credit_notes as credit', 'vehicle_supplier_credit_notes as credit' => 'credit.id',
+            'job_card_credit_notes as credit' => 'credit_line.id',
+            default => 'l.id',
+        };
+        foreach (['vehicle_category', 'vehicle_type', 'make', 'model', 'registration'] as $field) {
+            $columns[$field] = 'COALESCE('.($vehicle[$field] ?? "''").", '')";
         }
 
-        return $rows;
+        return $query->select(array_map(fn ($expression, $alias) => DB::raw("{$expression} AS {$alias}"), $columns, array_keys($columns)));
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function partSaleTaxRows(int $dealerId, DateRange $range): array
+    private function vehicleFields(string $registration = 'v.registration', string $make = 'v.make_name', string $model = 'v.model_name'): array
     {
-        return DB::table('parts_sales as h')->join('parts_sales_lines as l', 'l.part_sale_id', '=', 'h.id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
-            ->where('h.dealer_id', $dealerId)->where('h.status', 'posted')
-            ->whereBetween('h.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['h.document_type', 'h.number', 'h.xero_id', 'h.reference', 'h.document_date',
-                'h.customer_name_snapshot', 'l.description_snapshot', 'l.net_amount', 'l.vat_amount', 'l.gross_amount',
-                'l.vat_rate', 'vt.name as vat_name', 'vt.include_in_tax_report'])
-            ->map(function (object $line): array {
-                $sign = $line->document_type === 'credit_note' ? -1 : 1;
-
-                return $this->taxRow($line->document_date, $line->xero_id ?: $line->reference ?: 'PARTS-'.$line->number,
-                    $line->customer_name_snapshot, $sign * (float) $line->net_amount, $sign * (float) $line->vat_amount,
-                    $sign * (float) $line->gross_amount, 'Parts Sales', $line->description_snapshot, $line->vat_name,
-                    $line->vat_rate, $line->include_in_tax_report);
-            })->all();
+        return ['vehicle_category' => 'vehicle_category.name', 'vehicle_type' => 'v.type', 'make' => $make, 'model' => $model, 'registration' => $registration];
     }
 
-    /** @return array<int, array<string, mixed>> */
-    private function partPurchaseTaxRows(int $dealerId, DateRange $range): array
+    private function concat(string ...$values): string
     {
-        return DB::table('parts_purchases as h')->join('parts_purchases_lines as l', 'l.purchase_id', '=', 'h.id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
-            ->where('h.dealer_id', $dealerId)->where('h.status', 'posted')
-            ->whereBetween('h.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['h.type', 'h.number', 'h.supplier_reference', 'h.document_date', 'h.supplier_name_snapshot',
-                'l.description_snapshot', 'l.net_amount', 'l.vat_amount', 'l.gross_amount', 'l.vat_rate',
-                'vt.name as vat_name', 'vt.include_in_tax_report'])
-            ->map(function (object $line): array {
-                $sign = $line->type === 'credit_note' ? 1 : -1;
-
-                return $this->taxRow($line->document_date, $line->supplier_reference ?: 'PURCHASE-'.$line->number,
-                    $line->supplier_name_snapshot, $sign * abs((float) $line->net_amount),
-                    $sign * abs((float) $line->vat_amount), $sign * abs((float) $line->gross_amount),
-                    'Parts Purchases', $line->description_snapshot, $line->vat_name, $line->vat_rate,
-                    $line->include_in_tax_report);
-            })->all();
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    private function jobCardTaxRows(int $dealerId, DateRange $range): array
-    {
-        return DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
-            ->leftJoin('vehicles as v', 'v.id', '=', 'j.vehicle_id')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.contact_id', '>', 0)
-            ->where(fn (Builder $query) => $query->whereNull('wc.name')->orWhereNotIn('wc.name', ['Internal Work', 'Internal Warranty']))
-            ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['j.number', 'j.xero_id', 'j.contact_name', 'j.registration', 'j.closure_document_date',
-                'j.date', 'l.description', 'l.additional_description', 'l.net_amount_snapshot', 'l.vat_amount_snapshot',
-                'l.gross_amount_snapshot', 'l.total', 'l.vat', 'vt.name as vat_name', 'vt.include_in_tax_report',
-                'v.type as vehicle_type', DB::raw('COALESCE(v.make_name, j.vehicle_make) as make'),
-                DB::raw('COALESCE(v.model_name, j.vehicle_model) as model'),
-                DB::raw('COALESCE(v.registration, j.registration) as vehicle_registration'),
-                'vehicle_category.name as vehicle_category'])
-            ->map(function (object $line): array {
-                $net = (float) ($line->net_amount_snapshot ?? $line->total ?? 0);
-                $vat = (float) ($line->vat_amount_snapshot ?? ($net * (float) $line->vat / 100));
-                $gross = (float) ($line->gross_amount_snapshot ?? ($net + $vat));
-
-                return $this->taxRow($line->closure_document_date ?: $line->date, $line->xero_id ?: 'JC-'.$line->number,
-                    $line->contact_name, $net, $vat, $gross, 'Job Cards',
-                    $line->additional_description ?: $line->description ?: "Vehicle {$line->registration}",
-                    $line->vat_name, $line->vat, $line->include_in_tax_report,
-                    $this->vehicleFields($line, 'vehicle_registration'));
-            })->all();
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    private function jobCardCreditTaxRows(int $dealerId, DateRange $range): array
-    {
-        return DB::table('job_card_credit_notes as credit')
-            ->join('job_card_credit_note_lines as credit_line', 'credit_line.job_card_credit_note_id', '=', 'credit.id')
-            ->join('job_cards as j', 'j.id', '=', 'credit.job_card_id')
-            ->leftJoin('vehicles as v', 'v.id', '=', 'j.vehicle_id')
-            ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')
-            ->leftJoin('job_cards_lines as original', 'original.id', '=', 'credit_line.job_card_line_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'original.vat_type_id')
-            ->where('credit.dealer_id', $dealerId)
-            ->whereBetween('credit.document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['credit.number', 'credit.document_date', 'credit.reason', 'j.contact_name', 'original.description',
-                'original.additional_description', 'original.vat', 'credit_line.net_amount', 'credit_line.vat_amount',
-                'credit_line.gross_amount', 'vt.name as vat_name', 'vt.include_in_tax_report',
-                'v.type as vehicle_type', DB::raw('COALESCE(v.make_name, j.vehicle_make) as make'),
-                DB::raw('COALESCE(v.model_name, j.vehicle_model) as model'),
-                DB::raw('COALESCE(v.registration, j.registration) as vehicle_registration'),
-                'vehicle_category.name as vehicle_category'])
-            ->map(fn (object $line): array => $this->taxRow($line->document_date, 'JC-CN-'.$line->number,
-                $line->contact_name, -(float) $line->net_amount, -(float) $line->vat_amount,
-                -(float) $line->gross_amount, 'Job Card Credit Note',
-                $line->additional_description ?: $line->description ?: $line->reason,
-                $line->vat_name, $line->vat, $line->include_in_tax_report,
-                $this->vehicleFields($line, 'vehicle_registration')))->all();
-    }
-
-    /** @return array<int, array<string, mixed>> */
-    private function overheadTaxRows(int $dealerId, DateRange $range): array
-    {
-        return DB::table('overheads_transactions as h')->join('overheads_transactions_lines as l', 'l.transaction_id', '=', 'h.id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')
-            ->where('h.dealer_id', $dealerId)->where('h.status', 'posted')
-            ->whereBetween('h.date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['h.document_type', 'h.number', 'h.xero_id', 'h.reference', 'h.date', 'h.contact_name',
-                'l.description', 'l.overhead_name', 'l.net_amount', 'l.vat_amount', 'l.gross_amount', 'l.vat_rate',
-                'vt.name as vat_name', 'vt.include_in_tax_report'])
-            ->map(function (object $line): array {
-                $sign = $line->document_type === 'credit_note' ? 1 : -1;
-                $net = (float) ($line->net_amount ?? 0);
-                $vat = (float) ($line->vat_amount ?? 0);
-                $gross = (float) ($line->gross_amount ?? ($net + $vat));
-
-                return $this->taxRow($line->date, $line->xero_id ?: $line->reference ?: 'OVERHEAD-'.$line->number,
-                    $line->contact_name, $sign * abs($net), $sign * abs($vat), $sign * abs($gross), 'Overheads',
-                    $line->description ?: $line->overhead_name, $line->vat_name, $line->vat_rate,
-                    $line->include_in_tax_report);
-            })->all();
-    }
-
-    /** @return array<string, mixed> */
-    private function taxRow(
-        mixed $date,
-        mixed $reference,
-        mixed $contact,
-        mixed $net,
-        mixed $vat,
-        mixed $gross,
-        string $operation,
-        mixed $description,
-        mixed $vatName,
-        mixed $vatRate,
-        mixed $included,
-        array $vehicle = [],
-    ): array {
-        $rate = round((float) ($vatRate ?? 0), 2);
-
-        return [
-            'transaction_date' => $date,
-            'reference' => (string) ($reference ?? ''),
-            'contact' => (string) ($contact ?? ''),
-            'net_amount' => round((float) $net, 2),
-            'vat_amount' => round((float) $vat, 2),
-            'gross_amount' => round((float) $gross, 2),
-            'operation' => $operation,
-            'description' => trim(strip_tags((string) ($description ?? ''))),
-            'vat_type' => trim((string) $vatName) ?: number_format($rate, 2).'% VAT',
-            'vat_rate' => $rate,
-            'included_in_tax_report' => $included === null || (bool) $included,
-            ...$vehicle,
-        ];
-    }
-
-    /** @return array<string, string> */
-    private function vehicleFields(object $vehicle, string $registrationField = 'registration'): array
-    {
-        return [
-            'vehicle_category' => (string) ($vehicle->vehicle_category ?? ''),
-            'vehicle_type' => (string) ($vehicle->vehicle_type ?? ''),
-            'make' => (string) ($vehicle->make ?? ''),
-            'model' => (string) ($vehicle->model ?? ''),
-            'registration' => (string) ($vehicle->{$registrationField} ?? ''),
-        ];
-    }
-
-    private function durationInRange(mixed $startValue, mixed $endValue, DateRange $range): float
-    {
-        $start = Carbon::parse($startValue)->max($range->startUtc());
-        $end = Carbon::parse($endValue)->min($range->endUtc());
-
-        return $end->gt($start) ? $start->diffInMinutes($end) / 60 : 0.0;
-    }
-
-    private function normalize(string $value): string
-    {
-        return trim((string) preg_replace('/[^a-z0-9]+/', ' ', strtolower($value)));
+        return DB::connection()->getDriverName() === 'sqlite' ? '('.implode(' || ', $values).')' : 'CONCAT('.implode(', ', $values).')';
     }
 }

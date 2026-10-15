@@ -1203,6 +1203,189 @@ class AnalyticsReportingAutomationTest extends TestCase
         $this->assertDatabaseHas('parts_sales_lines', ['legacy_net_amount' => 54, 'net_amount' => 67.50]);
     }
 
+    public function test_large_parts_report_pages_keep_memory_bounded_and_totals_complete(): void
+    {
+        $dealer = Dealer::factory()->create(['parts_depreciation' => ['Days Period 1' => 365, 'Percentage Period 1' => 25]]);
+        $payload = json_encode(['large import field' => str_repeat('x', 65536)]);
+        for ($batch = 0; $batch < 10; $batch++) {
+            $parts = $extras = [];
+            for ($index = 1; $index <= 100; $index++) {
+                $id = 10000 + $batch * 100 + $index;
+                $parts[] = ['id' => $id, 'dealer_id' => $dealer->id, 'code' => sprintf('P%05d', $id), 'name' => 'Large part', 'stock' => 2, 'last_bought' => '2026-07-01'];
+                $extras[] = ['id' => $id, 'cost_price' => 10, 'custom' => $payload];
+            }
+            DB::table('parts')->insert($parts);
+            DB::table('parts_extras')->insert($extras);
+        }
+        unset($parts, $extras);
+        Carbon::setTestNow('2026-08-15 12:00:00');
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'parts', 'fields' => ['code'], 'rules' => []]);
+        gc_collect_cycles();
+        memory_reset_peak_usage();
+        $baseline = memory_get_usage(true);
+        $runner = app(ReportRunner::class);
+        $result = $runner->run($report, page: 2, perPage: 25, from: '2026-07-01', to: '2026-07-31');
+        self::assertLessThan(16 * 1024 * 1024, memory_get_peak_usage(true) - $baseline, 'A page must not load all large part payloads for its summary.');
+        self::assertSame(1000, $result['rows']->total());
+        self::assertCount(25, $result['rows']->items());
+        self::assertSame('P10026', $result['rows']->items()[0]['code']);
+        self::assertSame(0.0, collect($result['summary'])->firstWhere('key', 'total_part_sales')['value']);
+        $report->rules = [['title' => 'Status parts', 'value' => ['Current Stock']]];
+        $current = $runner->run($report, perPage: 25);
+        $cards = collect($current['summary'])->keyBy('key');
+        self::assertSame(20000.0, $cards['stock_value']['value']);
+        self::assertSame(1000.0, $cards['parts_in_stock']['value']);
+        self::assertSame(7500.0, $cards['depreciated_value']['value']);
+        self::assertSame(12500.0, $cards['accumulated_depreciation']['value']);
+        Carbon::setTestNow();
+    }
+
+    public function test_stock_summary_batches_preserve_historical_costs_and_workshop_rounding(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Retail']);
+        $cost = DB::table('costs')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Admin', 'category' => 'Administration', 'category_key' => 'administration', 'description' => '', 'default_amount' => 0, 'vat_rate' => 23]);
+        $vehicles = [];
+        for ($id = 1000; $id <= 1300; $id++) {
+            $vehicles[] = ['id' => $id, 'dealer_id' => $dealer->id, 'type_id' => $type, 'registration' => 'BATCH-'.$id, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'stock_number' => $id, 'status' => 'stock', 'purchase_price' => 1000, 'vat' => 100, 'date_bought' => '2026-08-01'];
+        }
+        DB::table('vehicles')->insert($vehicles);
+        foreach ([[1000, 5, '2026-08-05'], [1300, 10, '2026-08-20']] as [$id, $amount, $date]) {
+            DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $id, 'cost_id' => $cost, 'cost_category_key_snapshot' => 'administration', 'amount' => $amount, 'vat' => 0, 'date_applied' => $date, 'status' => 'active']);
+        }
+        $job = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => 1000, 'status' => 'closed', 'date' => '2026-08-05']);
+        DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'part', 'item_id' => 1, 'qty' => 1, 'total' => 3.33, 'vat' => 13.5]);
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'stock', 'fields' => ['registration'], 'rules' => []]);
+        $runner = app(ReportRunner::class);
+        $first = $runner->run($report, perPage: 25);
+        self::assertSame(301, $first['rows']->total());
+        self::assertSame(270918.33, collect($first['summary'])->firstWhere('key', 'stock_value')['value']);
+        self::assertSame($first['summary'], $runner->run($report, page: 12, perPage: 25)['summary']);
+        $report->rules = [['title' => 'Current Stock Date', 'option' => '<=', 'value' => '2026-08-10']];
+        $historical = $runner->run($report, perPage: 25);
+        self::assertSame(270908.33, collect($historical['summary'])->firstWhere('key', 'stock_value')['value']);
+    }
+
+    public function test_sales_database_paginates_unique_contacts_after_filtering_matching_sales(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $otherDealer = Dealer::factory()->create();
+        $a = Contact::query()->create(['dealer_id' => $dealer->id, 'first_name' => 'Ava', 'last_name' => 'One', 'email' => 'ava@example.test', 'phone_number' => '', 'mobile' => '', 'status' => 'active']);
+        $b = Contact::query()->create(['dealer_id' => $dealer->id, 'first_name' => 'Ben', 'last_name' => 'Two', 'email' => 'ben@example.test', 'phone_number' => '', 'mobile' => '', 'status' => 'active']);
+        foreach ([[$a, 'MATCH-OLD', '2026-07-05', $dealer], [$a, 'MATCH-NEW', '2026-07-15', $dealer], [$a, 'EXCLUDED', '2026-07-25', $dealer], [$b, 'MATCH-B', '2026-07-10', $dealer], [$b, 'MATCH-FOREIGN', '2026-07-30', $otherDealer]] as [$contact, $registration, $date, $owner]) {
+            $vehicle = Vehicle::query()->create(['dealer_id' => $owner->id, 'registration' => $registration, 'make_name' => 'Toyota', 'model_name' => 'Corolla']);
+            DB::table('sales')->insert(['dealer_id' => $owner->id, 'vehicle_id' => $vehicle->id, 'customer_id' => $contact->id, 'status' => 'sold', 'date' => $date]);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'sales database', 'fields' => ['first_name', 'registration'], 'rules' => [['field' => 'registration', 'operator' => 'contains', 'value' => 'MATCH-']]]);
+        $runner = app(ReportRunner::class);
+        $first = $runner->run($report, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        $second = $runner->run($report, page: 2, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(2, $first['rows']->total());
+        self::assertSame(['first_name' => 'Ava', 'registration' => 'MATCH-NEW'], $first['rows']->items()[0]);
+        self::assertSame('MATCH-B', $second['rows']->items()[0]['registration']);
+        self::assertSame(2.0, $first['summary'][0]['value']);
+        self::assertSame($first['summary'], $second['summary']);
+        self::assertSame(['MATCH-NEW', 'MATCH-B'], $runner->export($report, '2026-07-01', '2026-07-31')['rows']->pluck('registration')->all());
+    }
+
+    public function test_attendance_paginates_technicians_and_aggregates_overlapping_logs_without_double_counting_lines(): void
+    {
+        $dealer = Dealer::factory()->create(['lifts' => 2]);
+        $a = $this->dealerUser($dealer, 'technician');
+        $a->update(['name' => 'Alice']);
+        $b = $this->dealerUser($dealer, 'technician');
+        $b->update(['name' => 'Bob']);
+        $other = $this->dealerUser(Dealer::factory()->create(), 'technician');
+        $cost = DB::table('costs')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Labour', 'category' => 'Service Aftersales', 'category_key' => 'service_aftersales', 'description' => '', 'default_amount' => 100, 'vat_rate' => 0]);
+        foreach ([$a, $b, $other] as $tech) {
+            DB::table('target_hours')->insert(['dealer_id' => $tech->dealer_id, 'user_id' => $tech->id, 'type' => 'Available', 'start' => '2026-07-01 08:00:00', 'end' => '2026-07-01 16:00:00']);
+            $job = DB::table('job_cards')->insertGetId(['dealer_id' => $tech->dealer_id, 'status' => 'closed', 'date' => '2026-07-01 10:00:00']);
+            DB::table('job_cards_extras')->insert(['id' => $job, 'technician_id' => $tech->id]);
+            foreach ([[1.5, 150], [0.5, 50]] as [$hours, $amount]) {
+                DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'cost', 'item_id' => $cost, 'qty' => $hours, 'total' => $amount]);
+            }
+            DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'part', 'item_id' => 1, 'qty' => 1, 'total' => 90]);
+            DB::table('schedule_time_logs')->insert(['job_card_id' => $job, 'user_id' => $tech->id, 'start' => '2026-07-01 09:00:00', 'end' => '2026-07-01 12:00:00']);
+        }
+        // An overlap at the Dublin start of July contributes one hour, despite starting in June.
+        DB::table('target_hours')->insert(['dealer_id' => $dealer->id, 'user_id' => $a->id, 'type' => 'Available', 'start' => '2026-06-30 22:00:00', 'end' => '2026-07-01 00:00:00']);
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'attendance', 'fields' => ['technician', 'hours_attended', 'hours_clocked', 'hours_sold', 'productivity'], 'rules' => []]);
+        $runner = app(ReportRunner::class);
+        $result = $runner->run($report, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(2, $result['rows']->total());
+        self::assertSame(['technician' => 'Alice', 'hours_attended' => 9.0, 'hours_clocked' => 3.0, 'hours_sold' => 2.0, 'productivity' => 66.67], $result['rows']->items()[0]);
+        $cards = collect($result['summary'])->keyBy('key');
+        self::assertSame(17.0, $cards['hours_attended']['value']);
+        self::assertSame(6.0, $cards['hours_clocked']['value']);
+        self::assertSame(4.0, $cards['hours_sold']['value']);
+        self::assertSame(100.0, $cards['recovery_rate']['value']);
+        self::assertSame($result['summary'], $runner->run($report, page: 2, perPage: 1, from: '2026-07-01', to: '2026-07-31')['summary']);
+        $report->rules = [['title' => 'Technician', 'value' => [(string) $b->id]]];
+        $filtered = $runner->run($report, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(1, $filtered['rows']->total());
+        self::assertSame('Bob', $filtered['rows']->items()[0]['technician']);
+        self::assertSame(8.0, collect($filtered['summary'])->firstWhere('key', 'hours_attended')['value']);
+    }
+
+    public function test_tax_pagination_and_summary_preserve_signed_lines_excluded_vat_and_department_filters(): void
+    {
+        Schema::table('job_cards_lines', fn (Blueprint $table) => $table->decimal('gross_amount_snapshot', 14, 2)->nullable());
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        $vat = DB::table('vat_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => '23% VAT', 'rate' => 23]);
+        $excluded = DB::table('vat_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Excluded', 'rate' => 23, 'include_in_tax_report' => false]);
+        foreach ([[$dealer, 'invoice', $vat, 100, 23], [$dealer, 'credit_note', $vat, 20, 4.6], [$dealer, 'invoice', $excluded, 1000, 230], [$other, 'invoice', $vat, 9000, 2070]] as $index => [$owner, $kind, $vatId, $net, $tax]) {
+            $sale = DB::table('parts_sales')->insertGetId(['dealer_id' => $owner->id, 'document_type' => $kind, 'number' => $index + 1, 'document_date' => '2026-07-01', 'added_by' => 'Test', 'customer_name_snapshot' => 'Customer']);
+            DB::table('parts_sales_lines')->insert(['part_sale_id' => $sale, 'part_id' => 1, 'quantity' => 1, 'unit_price_net' => $net, 'unit_price_after_discount_net' => $net, 'net_amount' => $net, 'vat_amount' => $tax, 'gross_amount' => $net + $tax, 'vat_type_id' => $vatId, 'vat_rate' => 23, 'description_snapshot' => '<b>Part</b>', 'part_code_snapshot' => 'P']);
+        }
+        Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'PURCHASE', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'date_bought' => '2026-07-02', 'purchase_price' => 123, 'vat' => 23, 'vat_type_id' => $vat]);
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'tax', 'fields' => ['reference', 'net_amount', 'vat_amount', 'description', 'operation'], 'rules' => []]);
+        $runner = app(ReportRunner::class);
+        $result = $runner->run($report, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(4, $result['rows']->total());
+        self::assertSame('Part', $result['rows']->items()[0]['description']);
+        $cards = collect($result['summary'])->keyBy('key');
+        self::assertSame(23.0, $cards['vat_to_pay']['value']);
+        self::assertSame(-27.6, $cards['vat_credits']['value']);
+        self::assertSame(-4.6, $cards['vat_due']['value']);
+        self::assertSame($result['summary'], $runner->run($report, page: 4, perPage: 1, from: '2026-07-01', to: '2026-07-31')['summary']);
+        $report->rules = [['title' => 'Department', 'value' => ['Service Department']]];
+        $service = $runner->run($report, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(3, $service['rows']->total());
+        self::assertSame(18.4, collect($service['summary'])->firstWhere('key', 'vat_due')['value']);
+        $report->rules = [['title' => 'Department', 'value' => ['Sales Department']]];
+        $sales = $runner->run($report, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(1, $sales['rows']->total());
+        self::assertSame('Vehicle Purchases', $sales['rows']->items()[0]['operation']);
+        self::assertSame(-23.0, collect($sales['summary'])->firstWhere('key', 'vat_due')['value']);
+    }
+
+    public function test_after_sales_database_pages_keep_one_contact_and_the_latest_job_details(): void
+    {
+        Schema::table('job_cards_extras', function (Blueprint $table): void {
+            $table->dateTime('next_service')->nullable();
+            $table->integer('next_service_odometer')->nullable();
+        });
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        foreach ([[$dealer, 'Ava'], [$dealer, 'Ben'], [$other, 'Foreign']] as [$owner, $name]) {
+            $contact = Contact::query()->create(['dealer_id' => $owner->id, 'first_name' => $name, 'last_name' => 'Customer', 'email' => '', 'phone_number' => '', 'xero_id' => 'CONTACT-'.$name]);
+            foreach ([1, 2] as $number) {
+                $job = DB::table('job_cards')->insertGetId(['dealer_id' => $owner->id, 'contact_id' => $contact->id, 'status' => 'closed', 'date' => '2026-07-0'.$number, 'number' => $number, 'xero_id' => 'JOB-'.$name.'-'.$number]);
+                DB::table('job_cards_extras')->insert(['id' => $job]);
+            }
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'after sales database', 'fields' => ['first_name', 'job_number', 'xero_id'], 'rules' => []]);
+        $runner = app(ReportRunner::class);
+        $first = $runner->run($report, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        $second = $runner->run($report, page: 2, perPage: 1, from: '2026-07-01', to: '2026-07-31');
+        self::assertSame(2, $first['rows']->total());
+        self::assertSame(['first_name' => 'Ben', 'job_number' => 2.0, 'xero_id' => 'JOB-Ben-2'], $first['rows']->items()[0]);
+        self::assertSame('Ava', $second['rows']->items()[0]['first_name']);
+        self::assertSame(2.0, $first['summary'][0]['value']);
+        self::assertSame($first['summary'], $second['summary']);
+    }
+
     private function createAnalyticsSchema(): void
     {
         Schema::create('job_card_work_categories', function (Blueprint $table): void {

@@ -3,14 +3,16 @@
 namespace App\Reports;
 
 use App\Analytics\DateRange;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Enumerable;
 use Illuminate\Support\Facades\DB;
 
 /** The legacy report cards, calculated before pagination and column selection. */
 final class ReportSummary
 {
-    public function build(ReportSection $section, int $dealerId, Collection $rows, DateRange $range, ReportRules $rules): array
+    public function build(ReportSection $section, int $dealerId, Builder|Enumerable $rows, DateRange $range, ReportRules $rules): array
     {
         return match ($section) {
             ReportSection::Stock => $this->stock($dealerId, $rows),
@@ -18,125 +20,212 @@ final class ReportSummary
             ReportSection::StockNumber => $this->stockNumbers($rows, $range),
             ReportSection::JobCards => $this->jobs($dealerId, $rows, $range, $rules),
             ReportSection::Parts => $this->parts($dealerId, $rows, $range, $rules),
-            ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase => [$this->item('contacts_selected', 'Contacts Selected', $rows->count())],
+            ReportSection::SalesDatabase, ReportSection::AfterSalesDatabase => [$this->item('contacts_selected', 'Contacts Selected', $rows instanceof Builder ? $this->query($rows)->count() : $rows->count())],
             ReportSection::Attendance => $this->attendance($dealerId, $rows, $range),
             ReportSection::Tax => $this->tax($rows),
             ReportSection::Contacts => [],
         };
     }
 
-    private function stock(int $dealerId, Collection $rows): array
+    private function stock(int $dealerId, Enumerable $rows): array
     {
         $types = DB::table('vehicle_types')->where('dealer_id', $dealerId)->get()->keyBy('id');
-        $counted = $rows->filter(fn (array $row): bool => (bool) ($types->get($row['_vehicle_type_id'])?->include_vehicle_stock_calc ?? false));
-        $stock = $rows->filter(fn (array $row): bool => (bool) ($types->get($row['_vehicle_type_id'])?->include_current_stock_calc ?? false));
-        $days = $rows->filter(fn (array $row): bool => (bool) ($types->get($row['_vehicle_type_id'])?->include_days_in_stock_calc ?? false));
+        $count = $days = $value = 0;
+        foreach ($rows as $row) {
+            $type = $types->get($row['_vehicle_type_id']);
+            $count += (int) ($type?->include_vehicle_stock_calc ?? false);
+            if ($type?->include_days_in_stock_calc) {
+                $days += (float) $row['days_in_stock'];
+            }
+            if ($type?->include_current_stock_calc) {
+                foreach (['purchase_net', 'warranty_cost_net', 'administration_cost_net', 'aftersales_cost_net', 'reconditioning_cost_net', 'parts_cost_net'] as $key) {
+                    $value += (float) $row[$key];
+                }
+            }
+        }
 
         return [
-            $this->item('vehicles_in_stock', 'Vehicles in Stock', $counted->count()),
-            $this->item('days_in_stock', 'Days in Stock', $this->ratio((float) $days->sum('days_in_stock'), $counted->count()), 'number', 0),
-            $this->item('stock_value', 'Stock Value', $stock->sum(fn (array $row): float => (float) $row['purchase_net']
-                + (float) $row['warranty_cost_net'] + (float) $row['administration_cost_net']
-                + (float) $row['aftersales_cost_net'] + (float) $row['reconditioning_cost_net'] + (float) $row['parts_cost_net']), 'money'),
+            $this->item('vehicles_in_stock', 'Vehicles in Stock', $count),
+            $this->item('days_in_stock', 'Days in Stock', $this->ratio($days, $count), 'number', 0),
+            $this->item('stock_value', 'Stock Value', $value, 'money'),
         ];
     }
 
-    private function sales(int $dealerId, Collection $rows): array
+    private function sales(int $dealerId, Builder|Collection $rows): array
     {
         $types = DB::table('vehicle_types')->where('dealer_id', $dealerId)->get()->keyBy('id');
-        $counted = $rows->filter(fn (array $row): bool => (bool) ($types->get($row['_vehicle_type_id'])?->include_vehicle_stock_calc ?? false));
-        $retail = $rows->filter(fn (array $row): bool => (bool) ($types->get($row['_vehicle_type_id'])?->include_retail_average_calc ?? false));
-        $newUsed = $rows->filter(fn (array $row): bool => in_array(strtolower((string) ($types->get($row['_vehicle_type_id'])?->type ?? '')), ['new vehicle', 'new', 'used vehicle', 'used', 'used retail'], true));
-        $financeBase = $rows->filter(fn (array $row): bool => in_array(strtolower((string) ($types->get($row['_vehicle_type_id'])?->type ?? '')), ['new vehicle', 'new', 'used vehicle', 'used'], true));
-        $profit = (float) $rows->sum('actual_net_profit');
-        $cards = [$this->item('vehicles_sold', 'Vehicles Sold', $counted->count())];
-        foreach ($counted->groupBy(fn (array $row): string => $row['vehicle_type'] ?: 'Unknown') as $name => $group) {
-            $cards[] = $this->item('vehicle_type_'.sha1($name), $name, $group->count());
+        $groups = $rows instanceof Builder
+            ? $this->query($rows)->selectRaw('vehicle_type_id, vehicle_type, COUNT(*) units, SUM(actual_net_profit) profit,
+                SUM(invoice_net) invoice_net, SUM(CASE WHEN finance_subsidy > 0 THEN 1 ELSE 0 END) financed')
+                ->groupBy('vehicle_type_id', 'vehicle_type')->orderByRaw('MAX(sale_date) DESC, MAX(sale_id) DESC')->get()
+            : $rows->groupBy('_vehicle_type_id')->map(fn ($group) => (object) [
+                'vehicle_type_id' => $group->first()['_vehicle_type_id'], 'vehicle_type' => $group->first()['vehicle_type'],
+                'units' => $group->count(), 'profit' => $group->sum('actual_net_profit'),
+                'invoice_net' => $group->sum('invoice_net'), 'financed' => $group->where('finance_subsidy', '>', 0)->count(),
+            ]);
+        $count = $profit = $invoice = $newUsed = $financed = $financeBase = $retailProfit = $retailCount = 0;
+        $categories = [];
+        foreach ($groups as $group) {
+            $type = $types->get($group->vehicle_type_id);
+            $typeName = strtolower((string) ($type?->type ?? ''));
+            $profit += (float) $group->profit;
+            $invoice += (float) $group->invoice_net;
+            $financed += (int) $group->financed;
+            if ($type?->include_vehicle_stock_calc) {
+                $count += (int) $group->units;
+                $name = $group->vehicle_type ?: 'Unknown';
+                $categories[$name] = ($categories[$name] ?? 0) + (int) $group->units;
+            }
+            if ($type?->include_retail_average_calc) {
+                $retailCount += (int) $group->units;
+                $retailProfit += (float) $group->profit;
+            }
+            if (in_array($typeName, ['new vehicle', 'new', 'used vehicle', 'used', 'used retail'], true)) {
+                $newUsed += (int) $group->units;
+            }
+            if (in_array($typeName, ['new vehicle', 'new', 'used vehicle', 'used'], true)) {
+                $financeBase += (int) $group->units;
+            }
         }
-        $cards[] = [...$this->item('actual_net_profit', 'Actual Net Profit', $profit, 'money'), 'percentage' => round($this->ratio($profit, (float) $rows->sum('invoice_net')) * 100, 2)];
-        $cards[] = $this->item('average_net_profit', 'Average Net Profit', $this->ratio($profit, $newUsed->count()), 'money');
-        $cards[] = $this->item('finance_penetration', 'Finance Penetration', $this->ratio($rows->where('finance_subsidy', '>', 0)->count(), $financeBase->count()) * 100, 'percentage');
-        $cards[] = $this->item('retail_average_net_profit', 'Retail Average Net Profit', $this->ratio((float) $retail->sum('actual_net_profit'), $retail->count()), 'money');
+        $cards = [$this->item('vehicles_sold', 'Vehicles Sold', $count)];
+        foreach ($categories as $name => $units) {
+            $cards[] = $this->item('vehicle_type_'.sha1($name), $name, $units);
+        }
+        $cards[] = [...$this->item('actual_net_profit', 'Actual Net Profit', $profit, 'money'), 'percentage' => round($this->ratio($profit, $invoice) * 100, 2)];
+        $cards[] = $this->item('average_net_profit', 'Average Net Profit', $this->ratio($profit, $newUsed), 'money');
+        $cards[] = $this->item('finance_penetration', 'Finance Penetration', $this->ratio($financed, $financeBase) * 100, 'percentage');
+        $cards[] = $this->item('retail_average_net_profit', 'Retail Average Net Profit', $this->ratio($retailProfit, $retailCount), 'money');
 
         return $cards;
     }
 
-    private function stockNumbers(Collection $rows, DateRange $range): array
+    private function stockNumbers(Builder|Collection $rows, DateRange $range): array
     {
         $start = $range->startUtc();
         $end = $range->endUtc();
-        $bought = fn (array $row): bool => filled($row['date_purchased']) && Carbon::parse($row['date_purchased'])->betweenIncluded($start, $end);
-        $sold = fn (array $row): bool => filled($row['sale_date']) && Carbon::parse($row['sale_date'])->lte($end) && in_array($row['_sale_status'] ?? '', ['sold', 'credited'], true);
-        $opening = $rows->filter(fn (array $row): bool => filled($row['date_purchased']) && Carbon::parse($row['date_purchased'])->lt($start) && (! $sold($row) || Carbon::parse($row['sale_date'])->gte($start)));
-        $closing = $rows->reject($sold);
+        if ($rows instanceof Builder) {
+            $from = DB::getPdo()->quote($start->format('Y-m-d H:i:s'));
+            $to = DB::getPdo()->quote($end->format('Y-m-d H:i:s.u'));
+            $purchase = DB::connection()->getDriverName() === 'sqlite' ? 'datetime(date_purchased)' : 'date_purchased';
+            $soldSql = "COALESCE(sale_date IS NOT NULL AND sale_date <= {$to} AND _sale_status IN ('sold', 'credited'), 0)";
+            $totals = $this->query($rows)->selectRaw("SUM(CASE WHEN {$purchase} < {$from} AND (NOT ({$soldSql}) OR sale_date >= {$from}) THEN 1 ELSE 0 END) opening,
+                SUM(CASE WHEN NOT ({$soldSql}) THEN 1 ELSE 0 END) closing,
+                SUM(CASE WHEN NOT ({$soldSql}) AND _vehicle_status IN ('booked', 'awaiting invoice', 'awaiting approval') THEN 1 ELSE 0 END) awaiting,
+                SUM(CASE WHEN {$soldSql} AND sale_date >= {$from} THEN 1 ELSE 0 END) sold,
+                SUM(CASE WHEN {$purchase} BETWEEN {$from} AND {$to} THEN 1 ELSE 0 END) purchased")->first();
+        } else {
+            $bought = fn (array $row): bool => filled($row['date_purchased']) && Carbon::parse($row['date_purchased'])->betweenIncluded($start, $end);
+            $sold = fn (array $row): bool => filled($row['sale_date']) && Carbon::parse($row['sale_date'])->lte($end) && in_array($row['_sale_status'] ?? '', ['sold', 'credited'], true);
+            $opening = $rows->filter(fn (array $row): bool => filled($row['date_purchased']) && Carbon::parse($row['date_purchased'])->lt($start) && (! $sold($row) || Carbon::parse($row['sale_date'])->gte($start)));
+            $closing = $rows->reject($sold);
+            $totals = (object) ['opening' => $opening->count(), 'closing' => $closing->count(),
+                'awaiting' => $closing->filter(fn (array $row): bool => in_array($row['_vehicle_status'] ?? '', ['booked', 'awaiting invoice', 'awaiting approval'], true))->count(),
+                'sold' => $rows->filter(fn (array $row): bool => $sold($row) && Carbon::parse($row['sale_date'])->gte($start))->count(),
+                'purchased' => $rows->filter($bought)->count()];
+        }
 
         return [
-            $this->item('opening_stock', 'Opening Stock', $opening->count()),
-            $this->item('closing_stock', 'Current & Closing Stock Units', $closing->count()),
-            $this->item('awaiting_invoice', 'Awaiting Invoice', $closing->filter(fn (array $row): bool => in_array($row['_vehicle_status'] ?? '', ['booked', 'awaiting invoice', 'awaiting approval'], true))->count()),
-            $this->item('sold_stock', 'Sold Stock', $rows->filter(fn (array $row): bool => $sold($row) && Carbon::parse($row['sale_date'])->gte($start))->count()),
-            $this->item('vehicles_purchased', 'Vehicles Purchased During This Period', $rows->filter($bought)->count()),
+            $this->item('opening_stock', 'Opening Stock', (int) $totals->opening),
+            $this->item('closing_stock', 'Current & Closing Stock Units', (int) $totals->closing),
+            $this->item('awaiting_invoice', 'Awaiting Invoice', (int) $totals->awaiting),
+            $this->item('sold_stock', 'Sold Stock', (int) $totals->sold),
+            $this->item('vehicles_purchased', 'Vehicles Purchased During This Period', (int) $totals->purchased),
         ];
     }
 
-    private function jobs(int $dealerId, Collection $rows, DateRange $range, ReportRules $rules): array
+    private function jobs(int $dealerId, Builder|Collection $rows, DateRange $range, ReportRules $rules): array
     {
         $technicians = collect($rules->values('Technician'))->filter(fn (mixed $id): bool => is_numeric($id))->map(fn (mixed $id): int => (int) $id);
         $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)->whereBetween('start', [$range->startUtc(), $range->endUtc()])
-            ->when($technicians->isNotEmpty(), fn ($query) => $query->whereIn('user_id', $technicians))->get();
-        $duration = fn (object $entry): float => $this->duration($entry, $range);
-        $available = (float) $capacity->where('type', 'Available')->sum($duration);
-        $holiday = (float) $capacity->where('type', 'Holiday')->sum($duration);
-        $unavailable = (float) $capacity->where('type', 'Unavailable')->sum($duration);
-        $clocked = DB::table('schedule_time_logs')->whereIn('job_card_id', $rows->pluck('record_id'))->whereNotNull('end')
+            ->when($technicians->isNotEmpty(), fn ($query) => $query->whereIn('user_id', $technicians))
+            ->selectRaw('type, SUM('.ReportSql::hours('start', 'end', $range).') hours')->groupBy('type')->pluck('hours', 'type');
+        $available = (float) $capacity->get('Available', 0);
+        $holiday = (float) $capacity->get('Holiday', 0);
+        $unavailable = (float) $capacity->get('Unavailable', 0);
+        $ids = $rows instanceof Builder ? $this->query($rows)->select('record_id') : $rows->pluck('record_id');
+        $clocked = DB::table('schedule_time_logs')->whereIn('job_card_id', $ids)->whereNotNull('end')
             ->whereBetween('start', [$range->startUtc(), $range->endUtc()])
-            ->when($technicians->isNotEmpty(), fn ($query) => $query->whereIn('user_id', $technicians))->get()->sum($duration);
-        $sold = (float) $rows->sum('aftersales_hours');
-        $parts = (float) $rows->sum('parts_net');
+            ->when($technicians->isNotEmpty(), fn ($query) => $query->whereIn('user_id', $technicians))->sum(DB::raw(ReportSql::hours('start', 'end', $range)));
+        $categoryNames = ['Internal Work', 'Manufacturer Warranty', '3rd Party Warranty', 'Internal Warranty', 'Retail Work'];
+        if ($rows instanceof Builder) {
+            $aggregate = $this->query($rows)->selectRaw('COUNT(*) units, SUM(aftersales_hours) sold, SUM(parts_net) parts, SUM(aftersales_labour) labour');
+            foreach ($categoryNames as $index => $name) {
+                $aggregate->selectRaw("SUM(CASE WHEN work_category = ? THEN aftersales_hours ELSE 0 END) category_{$index}", [$name]);
+            }
+            $totals = $aggregate->first();
+            $categories = collect($categoryNames)->mapWithKeys(fn ($name, $index) => [$name => $totals->{'category_'.$index}]);
+        } else {
+            $totals = (object) ['units' => $rows->count(), 'sold' => $rows->sum('aftersales_hours'), 'parts' => $rows->sum('parts_net'), 'labour' => $rows->sum('aftersales_labour')];
+            $categories = $rows->groupBy('work_category')->map(fn ($group) => $group->sum('aftersales_hours'));
+        }
+        $sold = (float) $totals->sold;
+        $parts = (float) $totals->parts;
         $cards = [
             $this->item('workshop_hours_open', 'Workshop Hours Open', $this->workshopOpen($dealerId, $range), 'hours'),
             $this->item('hours_available', 'Technician Hours Available', $available, 'hours'),
             $this->item('hours_clocked', 'Technician Hours Clocked', $clocked, 'hours'),
             $this->item('hours_sold', 'Hours Sold', $sold, 'hours'),
-            $this->item('recovery_rate', 'Recovery Rate', $this->ratio((float) $rows->sum('aftersales_labour'), $sold), 'money'),
+            $this->item('recovery_rate', 'Recovery Rate', $this->ratio((float) $totals->labour, $sold), 'money'),
             $this->item('unavailable', 'Unavailable', $unavailable, 'hours'),
             $this->item('holidays', 'Holidays', $holiday, 'hours'),
             $this->item('efficiency', 'Workshop Efficiency', $this->ratio($sold, $available) * 100, 'percentage', 0),
             $this->item('productivity', 'Workshop Productivity', $this->ratio($sold, (float) $clocked) * 100, 'percentage', 0),
             $this->item('utilisation', 'Workshop Utilisation', $this->ratio((float) $clocked, $available) * 100, 'percentage', 0),
         ];
-        foreach (['Internal Work', 'Manufacturer Warranty', '3rd Party Warranty', 'Internal Warranty', 'Retail Work'] as $name) {
-            $cards[] = $this->item('work_'.sha1($name), $name, $this->ratio((float) $rows->where('work_category', $name)->sum('aftersales_hours'), $sold) * 100, 'percentage');
+        foreach ($categoryNames as $name) {
+            $cards[] = $this->item('work_'.sha1($name), $name, $this->ratio((float) $categories->get($name, 0), $sold) * 100, 'percentage');
         }
 
         return [...$cards,
-            $this->item('job_cards_closed', 'Jobcards Closed', $rows->count()),
+            $this->item('job_cards_closed', 'Jobcards Closed', (int) $totals->units),
             $this->item('parts_sold', 'Parts Sold', $parts, 'money'),
-            $this->item('parts_per_job', 'Parts Sold per Jobcard', $this->ratio($parts, $rows->count()), 'money'),
+            $this->item('parts_per_job', 'Parts Sold per Jobcard', $this->ratio($parts, (int) $totals->units), 'money'),
             $this->item('parts_per_hour', 'Parts Sold per Hour', $this->ratio($parts, $sold), 'money'),
         ];
     }
 
-    private function parts(int $dealerId, Collection $rows, DateRange $range, ReportRules $rules): array
+    private function parts(int $dealerId, Builder|Collection $rows, DateRange $range, ReportRules $rules): array
     {
         if (collect($rules->values('Status parts'))->contains(fn (mixed $mode): bool => strtolower((string) $mode) === 'current stock')) {
-            $value = (float) $rows->sum(fn (array $row): float => max(0, (float) $row['stock']) * (float) $row['cost_price']);
-            $depreciated = (float) $rows->sum('depreciation_cost');
+            if ($rows instanceof Builder) {
+                $totals = $this->query($rows)->selectRaw('COUNT(*) units, SUM(CASE WHEN stock > 0 THEN stock * cost_price ELSE 0 END) value')->first();
+                $value = (float) $totals->value;
+                $count = (int) $totals->units;
+                $settings = json_decode((string) DB::table('dealers')->where('id', $dealerId)->value('parts_depreciation'), true) ?: [];
+                $depreciated = $this->query($rows)->select(['last_purchase', 'stock', 'cost_price'])->orderBy('part_id')->lazy(500)->sum(
+                    fn (object $row): float => ReportSql::partDepreciation($settings, $row->last_purchase, (float) $row->stock, (float) $row->cost_price)[1],
+                );
+            } else {
+                $value = (float) $rows->sum(fn (array $row): float => max(0, (float) $row['stock']) * (float) $row['cost_price']);
+                $depreciated = (float) $rows->sum('depreciation_cost');
+                $count = $rows->count();
+            }
 
             return [
                 $this->item('stock_value', 'Current Stock Value', $value, 'money'),
-                $this->item('parts_in_stock', 'Parts in Stock', $rows->count()),
+                $this->item('parts_in_stock', 'Parts in Stock', $count),
                 $this->item('depreciated_value', 'Depreciated Parts Value', $depreciated, 'money'),
                 $this->item('accumulated_depreciation', 'Accumulated Depreciation Value', $value - $depreciated, 'money'),
             ];
         }
-        $retail = (float) $rows->sum('retail_sold_value');
-        $internal = (float) $rows->sum('internal_sold_value');
-        $counter = (float) $rows->sum('counter_sold_value');
-        $jobCost = (float) $rows->sum(fn (array $row): float => ((float) $row['retail_sold_quantity'] + (float) $row['internal_sold_quantity']) * (float) $row['cost_price']);
-        $counterCost = (float) $rows->sum(fn (array $row): float => (float) $row['counter_sold_quantity'] * (float) $row['cost_price']);
+        if ($rows instanceof Builder) {
+            $totals = $this->query($rows)->selectRaw('SUM(retail_sold_value) retail, SUM(internal_sold_value) internal, SUM(counter_sold_value) counter,
+                SUM((retail_sold_quantity + internal_sold_quantity) * cost_price) job_cost, SUM(counter_sold_quantity * cost_price) counter_cost')->first();
+            $retail = (float) $totals->retail;
+            $internal = (float) $totals->internal;
+            $counter = (float) $totals->counter;
+            $jobCost = (float) $totals->job_cost;
+            $counterCost = (float) $totals->counter_cost;
+        } else {
+            $retail = (float) $rows->sum('retail_sold_value');
+            $internal = (float) $rows->sum('internal_sold_value');
+            $counter = (float) $rows->sum('counter_sold_value');
+            $jobCost = (float) $rows->sum(fn (array $row): float => ((float) $row['retail_sold_quantity'] + (float) $row['internal_sold_quantity']) * (float) $row['cost_price']);
+            $counterCost = (float) $rows->sum(fn (array $row): float => (float) $row['counter_sold_quantity'] * (float) $row['cost_price']);
+        }
+        $ids = $rows instanceof Builder ? $this->query($rows)->select('part_id') : $rows->pluck('part_id');
         $jobs = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('l.item_type', 'part')->whereIn('l.item_id', $rows->pluck('part_id'))
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('l.item_type', 'part')->whereIn('l.item_id', $ids)
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()]);
         $modes = collect($rules->values('Status parts'))->map(fn (mixed $value): string => strtolower((string) $value));
         if ($modes->isNotEmpty()) {
@@ -166,8 +255,12 @@ final class ReportSummary
         ];
     }
 
-    private function attendance(int $dealerId, Collection $rows, DateRange $range): array
+    private function attendance(int $dealerId, Builder|Collection $rows, DateRange $range): array
     {
+        if ($rows instanceof Builder) {
+            $fields = ['hours_attended', 'hours_clocked', 'hours_sold', 'holiday_hours', '_labour_net', 'idle_time', 'opportunity_lost'];
+            $rows = collect([(array) $this->query($rows)->selectRaw(implode(', ', array_map(fn ($field) => "SUM({$field}) {$field}", $fields)))->first()]);
+        }
         $attended = (float) $rows->sum('hours_attended');
         $clocked = (float) $rows->sum('hours_clocked');
         $sold = (float) $rows->sum('hours_sold');
@@ -188,35 +281,34 @@ final class ReportSummary
         ];
     }
 
-    private function tax(Collection $rows): array
+    private function tax(Builder|Collection $rows): array
     {
-        $included = $rows->filter(fn (array $row): bool => (bool) ($row['included_in_tax_report'] ?? true));
-        $vat = (float) $included->sum('vat_amount');
+        if ($rows instanceof Builder) {
+            $totals = $this->query($rows)->where('included_in_tax_report', true)->selectRaw('SUM(vat_amount) vat,
+                SUM(CASE WHEN vat_amount > 0 THEN vat_amount ELSE 0 END) payable, SUM(CASE WHEN vat_amount < 0 THEN vat_amount ELSE 0 END) credits')->first();
+        } else {
+            $included = $rows->filter(fn (array $row): bool => (bool) ($row['included_in_tax_report'] ?? true));
+            $totals = (object) ['vat' => $included->sum('vat_amount'), 'payable' => $included->where('vat_amount', '>', 0)->sum('vat_amount'), 'credits' => $included->where('vat_amount', '<', 0)->sum('vat_amount')];
+        }
 
         return [
-            $this->item('vat_to_pay', 'Total Tax to Pay', $included->where('vat_amount', '>', 0)->sum('vat_amount'), 'money'),
-            $this->item('vat_credits', 'Total Tax Credits', $included->where('vat_amount', '<', 0)->sum('vat_amount'), 'money'),
-            $this->item('vat_due', 'Liability', $vat, 'money'),
+            $this->item('vat_to_pay', 'Total Tax to Pay', (float) $totals->payable, 'money'),
+            $this->item('vat_credits', 'Total Tax Credits', (float) $totals->credits, 'money'),
+            $this->item('vat_due', 'Liability', (float) $totals->vat, 'money'),
         ];
     }
 
     private function workshopOpen(int $dealerId, DateRange $range): float
     {
         $hours = DB::table('opening_times')->where('dealer_id', $dealerId)->where('type', 'open')->where('status', 'active')
-            ->whereBetween('start', [$range->startUtc(), $range->endUtc()])->get();
+            ->whereBetween('start', [$range->startUtc(), $range->endUtc()])->sum(DB::raw(ReportSql::hours('start', 'end', $range)));
 
-        return (float) $hours->sum(fn (object $entry): float => $this->duration($entry, $range)) * (int) DB::table('dealers')->where('id', $dealerId)->value('lifts');
+        return (float) $hours * (int) DB::table('dealers')->where('id', $dealerId)->value('lifts');
     }
 
-    private function duration(object $entry, DateRange $range): float
+    private function query(Builder $rows): Builder
     {
-        if (! $entry->start || ! $entry->end) {
-            return 0;
-        }
-        $start = Carbon::parse($entry->start)->max($range->startUtc());
-        $end = Carbon::parse($entry->end)->min($range->endUtc());
-
-        return $end->gt($start) ? $start->diffInSeconds($end) / 3600 : 0;
+        return DB::query()->fromSub((clone $rows)->reorder(), 'report_rows');
     }
 
     private function ratio(float $amount, float $denominator): float
