@@ -46,6 +46,12 @@ Report print views read at most 5,000 rows / 50,000 cells and shorten long text.
 CSV preserves the full cell text. VRT17 rejects results above 5,000 vehicles;
 narrow the period rather than producing an incomplete return.
 
+## Lead email imports
+
+Lead email imports read one message at a time, up to the command's message limit.
+Messages larger than 10 MB remain unread for manual review; the application log
+records the dealer and message UID without storing its contents or credentials.
+
 ## Native development
 
 ```bash

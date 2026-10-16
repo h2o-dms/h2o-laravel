@@ -28,16 +28,47 @@ final class ReportExport extends Model
             'started_at' => 'datetime', 'finished_at' => 'datetime', 'expires_at' => 'datetime'];
     }
 
+    public static function definitionFor(Report $report, ?string $from, ?string $to, string $timezone): array
+    {
+        return ['report' => $report->only(['id', 'dealer_id', 'title', 'description', 'section', 'fields', 'rules', 'share', 'is_system', 'created_by_user_id']),
+            'from' => $from, 'to' => $to, 'timezone' => $timezone];
+    }
+
+    public function matchesDefinition(array $definition, string $from, string $to): bool
+    {
+        return self::canonicalDefinition($this->definition) === self::canonicalDefinition($definition)
+            && $this->from_date->toDateString() === $from && $this->to_date->toDateString() === $to;
+    }
+
+    private static function canonicalDefinition(array $value): array
+    {
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = self::canonicalDefinition($item);
+            }
+        }
+        if (! array_is_list($value)) {
+            ksort($value);
+        }
+
+        return $value;
+    }
+
+    public function markFailed(string $message): void
+    {
+        self::query()->whereKey($this->id)->whereIn('status', ['queued', 'processing'])->update([
+            'status' => 'failed', 'finished_at' => now('UTC'), 'error' => $message,
+        ]);
+        $this->refresh();
+        if ($this->status === 'failed' && $this->path) {
+            Storage::disk('local')->delete($this->path);
+        }
+    }
+
     public function expireStalled(): void
     {
         if ($this->status === 'processing' && $this->started_at?->lt(now('UTC')->subSeconds(self::TIMEOUT + 60))) {
-            $changed = self::query()->whereKey($this->id)->where('status', 'processing')->update([
-                'status' => 'failed', 'finished_at' => now('UTC'), 'error' => 'CSV generation exceeded its time or memory limit. Generate the file again with a shorter period.',
-            ]);
-            if ($changed && $this->path) {
-                Storage::disk('local')->delete($this->path);
-            }
-            $this->refresh();
+            $this->markFailed('CSV generation exceeded its time or memory limit. Generate the file again with a shorter period.');
         }
     }
 

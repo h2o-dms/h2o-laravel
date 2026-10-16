@@ -61,6 +61,7 @@ class VehicleController extends Controller
                 ...VehicleData::forIndex(
                     $vehicle,
                     $views->customValues($request->user(), 'vehicles', $vehicle->extra?->custom),
+                    Gate::allows('viewPurchaseAccounting', $vehicle),
                 ),
                 'price_checker_days' => $priceChecker->days($vehicle, $priceCheckInterval),
                 'price_checker_url' => Gate::allows('updatePriceCheck', $vehicle)

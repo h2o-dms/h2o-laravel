@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Communications\ConversationManager;
+use App\Jobs\SendReminderDueEmail;
 use App\Mail\ConversationMessageMail;
 use App\Mail\ReminderAssignedMail;
 use App\Models\Conversation;
@@ -11,6 +12,7 @@ use App\Models\Reminder;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -192,5 +194,26 @@ class CommunicationManagementTest extends TestCase
 
         $this->assertDatabaseCount('user_notifications', 1);
         $this->assertDatabaseCount('reminder_email_deliveries', 1);
+    }
+
+    public function test_due_reminder_has_one_job_while_the_queue_is_waiting(): void
+    {
+        Event::fake();
+        Mail::fake();
+        Queue::fake();
+        $dealer = Dealer::factory()->create();
+        $user = User::factory()->forDealer($dealer)->create();
+        $reminder = Reminder::query()->create([
+            'dealer_id' => $dealer->id, 'created_by_user_id' => $user->id, 'title' => 'Waiting reminder',
+            'status' => 'active', 'due_at' => now()->subMinute(), 'email_notifications' => true,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $reminder->assignedUsers()->attach($user);
+        $this->artisan('reminders:process-due')->assertSuccessful();
+        Queue::assertPushed(SendReminderDueEmail::class, 1);
+        $this->artisan('reminders:process-due')->assertSuccessful();
+        $this->artisan('reminders:process-due')->assertSuccessful();
+        Queue::assertPushed(SendReminderDueEmail::class, 1);
+        Mail::assertNothingSent();
     }
 }

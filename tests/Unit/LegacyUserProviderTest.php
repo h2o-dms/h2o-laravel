@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Auth\LegacyUserProvider;
+use App\Models\Dealer;
 use App\Models\User;
 use Illuminate\Hashing\BcryptHasher;
 use PHPUnit\Framework\TestCase;
@@ -98,6 +99,7 @@ class LegacyUserProviderTest extends TestCase
             'admin_password' => null,
             'admin_permissions' => [],
         ], $attributes));
+        $user->setRelation('dealer', $user->dealer_id ? new Dealer(['id' => $user->dealer_id, 'status' => 'active']) : null);
 
         return $user;
     }

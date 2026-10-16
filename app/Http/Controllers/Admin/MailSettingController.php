@@ -9,6 +9,7 @@ use App\Mail\CentralMailSettings;
 use App\Models\MailSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -66,6 +67,7 @@ final class MailSettingController extends Controller
             'host' => $settings->host,
             'from_address' => $settings->from_address,
         ]);
+        Artisan::call('queue:restart');
 
         return back()->with('status', 'Central email settings updated successfully.');
     }

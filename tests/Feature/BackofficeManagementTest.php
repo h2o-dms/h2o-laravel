@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\VehicleType;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -140,6 +141,7 @@ final class BackofficeManagementTest extends TestCase
 
     public function test_central_mail_password_is_encrypted_and_can_be_left_unchanged(): void
     {
+        $this->freezeTime();
         $admin = $this->admin();
         $payload = [
             'enabled' => true,
@@ -155,17 +157,20 @@ final class BackofficeManagementTest extends TestCase
 
         $this->actingAs($admin, 'admin')->put(route('admin.mail-settings.update'), $payload)
             ->assertSessionHasNoErrors();
+        self::assertSame(now()->timestamp, Cache::get('illuminate:queue:restart'));
 
         $stored = DB::table('mail_settings')->value('password');
         $this->assertNotSame('not-plain-text', $stored);
         $this->assertSame('not-plain-text', MailSetting::query()->firstOrFail()->password);
 
+        $this->travel(1)->seconds();
         $this->actingAs($admin, 'admin')->put(route('admin.mail-settings.update'), [
             ...$payload,
             'password' => '',
             'host' => 'smtp2.example.ie',
         ])->assertSessionHasNoErrors();
 
+        self::assertSame(now()->timestamp, Cache::get('illuminate:queue:restart'));
         $this->assertSame('not-plain-text', MailSetting::query()->firstOrFail()->password);
     }
 
@@ -192,6 +197,21 @@ final class BackofficeManagementTest extends TestCase
         $this->assertGuest('web');
         $this->assertAuthenticatedAs($admin, 'admin');
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'impersonation.stopped']);
+    }
+
+    public function test_archiving_a_dealer_blocks_existing_sessions_and_new_logins(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = User::factory()->forDealer($dealer)->create([
+            'type' => 'sales executive', 'permissions' => 'sales executive', 'password' => bcrypt('test-password'),
+        ]);
+        $this->actingAs($user)->get(route('app.vehicles.index'))->assertOk();
+        $dealer->update(['status' => 'archived']);
+        $this->actingAs($user->fresh())->get(route('app.vehicles.index'))->assertForbidden();
+        $this->post(route('logout'))->assertRedirect();
+        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'test-password'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
     }
 
     public function test_admin_permissions_are_enforced(): void

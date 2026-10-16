@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\Dealer;
 use App\Models\User;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,16 @@ class UserAccessTest extends TestCase
         ]);
 
         self::assertTrue($user->canAccessAdmin());
+    }
+
+    public function test_app_access_rejects_an_archived_or_missing_dealer(): void
+    {
+        $user = $this->makeUser(['dealer_id' => 6, 'status' => 'active']);
+        $user->setRelation('dealer', new Dealer(['id' => 6, 'status' => 'archived']));
+        self::assertFalse($user->canAccessApp());
+        self::assertFalse($user->hasOperationalPermission(['accounts']));
+        $user->setRelation('dealer', null);
+        self::assertFalse($user->canAccessApp());
     }
 
     public function test_operational_permissions_keep_legacy_admin_override(): void
@@ -76,6 +87,7 @@ class UserAccessTest extends TestCase
             'admin_status' => null,
             'admin_permissions' => [],
         ], $attributes));
+        $user->setRelation('dealer', $user->dealer_id ? new Dealer(['id' => $user->dealer_id, 'status' => 'active']) : null);
 
         return $user;
     }

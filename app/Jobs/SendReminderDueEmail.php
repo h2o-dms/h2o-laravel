@@ -4,18 +4,24 @@ namespace App\Jobs;
 
 use App\Mail\ReminderDueMail;
 use App\Models\ReminderEmailDelivery;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
-class SendReminderDueEmail implements ShouldQueue
+class SendReminderDueEmail implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
     public int $tries = 3;
 
     public function __construct(public int $deliveryId) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->deliveryId;
+    }
 
     public function handle(): void
     {

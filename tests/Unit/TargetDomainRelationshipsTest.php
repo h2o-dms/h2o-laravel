@@ -67,7 +67,7 @@ class TargetDomainRelationshipsTest extends TestCase
             'status' => 'active',
             'permissions' => $accessLevel,
             'type' => $accessLevel,
-        ]);
+        ])->setRelation('dealer', new Dealer(['id' => $dealerId, 'status' => 'active']));
     }
 
     private static function assertBelongsTo(

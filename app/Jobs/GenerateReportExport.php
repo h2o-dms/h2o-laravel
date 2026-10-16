@@ -78,15 +78,6 @@ final class GenerateReportExport implements ShouldQueue
             ])) {
                 $disk->delete($path);
             }
-        } catch (Throwable $exception) {
-            if (is_resource($stream)) {
-                fclose($stream);
-                $stream = null;
-            }
-            $disk->delete($path);
-            $this->failed($exception);
-
-            throw $exception;
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
@@ -96,13 +87,6 @@ final class GenerateReportExport implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $export = ReportExport::query()->whereKey($this->exportId)->where('status', '!=', 'ready')->first();
-        if ($export) {
-            if ($export->path) {
-                Storage::disk('local')->delete($export->path);
-            }
-            $export->update(['status' => 'failed', 'finished_at' => now('UTC'),
-                'error' => 'CSV generation did not complete. Check your report access or try a shorter period.']);
-        }
+        ReportExport::query()->find($this->exportId)?->markFailed('CSV generation did not complete. Check your report access or try a shorter period.');
     }
 }

@@ -158,7 +158,7 @@ class AppliedCostManagementTest extends TestCase
     public function test_vehicle_page_exposes_active_cost_snapshots_and_hides_reversed_costs(): void
     {
         $dealer = Dealer::factory()->create();
-        $user = $this->dealerUser($dealer, 'service manager');
+        $user = $this->dealerUser($dealer, 'sales manager');
         $creator = $this->dealerUser($dealer, 'accounts');
         $vehicle = $this->vehicle($dealer);
         $cost = $this->cost($dealer);
@@ -176,6 +176,12 @@ class AppliedCostManagementTest extends TestCase
                 ->where('vehicle.applied_costs.0.id', $active->id)
                 ->where('vehicle.counts.costs', 1)
                 ->where('actions.cost_create_url', null));
+
+        $this->actingAs($this->dealerUser($dealer, 'service manager'))
+            ->get(route('app.vehicles.show', $vehicle))
+            ->assertInertia(fn (Assert $page): Assert => $page
+                ->where('vehicle.permissions.can_view_purchase_accounting', false)
+                ->has('vehicle.applied_costs', 0));
 
         self::assertNotSame($active->id, $reversed->id);
     }

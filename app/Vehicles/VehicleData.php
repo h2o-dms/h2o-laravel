@@ -9,7 +9,7 @@ use App\Models\Vehicle;
 class VehicleData
 {
     /** @param array<string, string|null> $customFields */
-    public static function forIndex(Vehicle $vehicle, array $customFields = []): array
+    public static function forIndex(Vehicle $vehicle, array $customFields, bool $canViewPurchaseAccounting): array
     {
         return [
             'id' => (int) $vehicle->getKey(),
@@ -34,10 +34,12 @@ class VehicleData
             'chassis' => $vehicle->chassis,
             'colour' => $vehicle->extra?->colour,
             'fuel' => $vehicle->extra?->fuel,
-            'purchase_price' => (float) $vehicle->purchase_price,
-            'vat' => (float) $vehicle->vat,
-            'total_cost' => (float) $vehicle->total_cost,
-            'supplier' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
+            ...($canViewPurchaseAccounting ? [
+                'purchase_price' => (float) $vehicle->purchase_price,
+                'vat' => (float) $vehicle->vat,
+                'total_cost' => (float) $vehicle->total_cost,
+                'supplier' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
+            ] : []),
             'salesperson' => $vehicle->salesperson?->name,
             'days_in_stock' => $vehicle->date_bought
                 ? (int) $vehicle->date_bought->copy()->startOfDay()->diffInDays(now()->startOfDay())
@@ -99,25 +101,16 @@ class VehicleData
 
     public static function forShow(
         Vehicle $vehicle,
-        bool $canViewPurchaseAccounting = true,
-        bool $canViewInvoice = true,
+        bool $canViewPurchaseAccounting,
+        bool $canViewInvoice,
     ): array {
         $extra = $vehicle->extra;
-        $summary = self::forIndex($vehicle, $extra?->custom ?? []);
+        $summary = self::forIndex($vehicle, $extra?->custom ?? [], $canViewPurchaseAccounting);
         $importData = is_array($extra?->import_data) ? $extra->import_data : [];
         $jobCards = self::jobCards($vehicle);
         $documents = self::documents($vehicle);
         $viewedByLeads = self::viewedByLeads($vehicle);
         $notes = self::notes($vehicle);
-
-        if (! $canViewPurchaseAccounting) {
-            unset(
-                $summary['purchase_price'],
-                $summary['vat'],
-                $summary['total_cost'],
-                $summary['supplier'],
-            );
-        }
 
         return [
             ...$summary,
@@ -180,7 +173,7 @@ class VehicleData
                 'can_view_purchase_accounting' => $canViewPurchaseAccounting,
                 'can_view_invoice' => $canViewInvoice,
             ],
-            'applied_costs' => $vehicle->relationLoaded('appliedCosts')
+            'applied_costs' => $canViewPurchaseAccounting && $vehicle->relationLoaded('appliedCosts')
                 ? $vehicle->appliedCosts
                     ->map(fn ($appliedCost): array => AppliedCostData::forVehicle($appliedCost))
                     ->values()

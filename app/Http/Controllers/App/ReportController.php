@@ -109,12 +109,11 @@ final class ReportController extends Controller
             $validated['from'] ?? null,
             $validated['to'] ?? null,
         );
+        $definition = ReportExport::definitionFor($report, $validated['from'] ?? null, $validated['to'] ?? null, $result['range']['timezone']);
         $export = ReportExport::query()->where('dealer_id', $report->dealer_id)->where('user_id', $request->user()->id)
             ->where('report_id', $report->id)->whereDate('from_date', $result['range']['from'])->whereDate('to_date', $result['range']['to'])
-            ->where('expires_at', '>', now('UTC'))->latest()->first();
-        if ($export && (($export->definition['from'] ?? null) !== ($validated['from'] ?? null) || ($export->definition['to'] ?? null) !== ($validated['to'] ?? null))) {
-            $export = null;
-        }
+            ->where('expires_at', '>', now('UTC'))->latest()->lazy(50)
+            ->first(fn (ReportExport $export): bool => $export->matchesDefinition($definition, $result['range']['from'], $result['range']['to']));
         $export?->expireStalled();
 
         return Inertia::render('App/Reports/Show', [

@@ -28,19 +28,7 @@ final class ReportRunner
         $rules = new ReportRules($report);
         [$columns, $unmappedFields] = $this->selectedFields($report, $section);
         $range = $this->dateRange($rules, $section, $from, $to);
-        $unmappedRules = [];
-
-        if ($section === ReportSection::Attendance) {
-            $query = $this->special->attendance((int) $report->dealer_id, $range, $rules);
-        } elseif ($section === ReportSection::Tax) {
-            $query = $this->special->tax((int) $report->dealer_id, $range, $rules);
-        } else {
-            $query = $this->query($section, $report, $range);
-            $unmappedRules = $this->applyRules($query, $report, $section);
-            $this->applyOverrideRange($query, $section, $from, $to);
-            $this->sort($query, $section);
-            $query = $this->uniqueContacts($query, $section);
-        }
+        [$query, $unmappedRules] = $this->reportQuery($section, $report, $range, $rules, $from, $to);
         $summary = $this->summary($query, $section, (int) $report->dealer_id, $range, $rules);
         $paginator = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
         $paginator->setCollection(in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)
@@ -64,13 +52,7 @@ final class ReportRunner
         $rules = new ReportRules($report);
         [$columns, $unmappedFields] = $this->selectedFields($report, $section);
         $range = $fixedRange ?? $this->dateRange($rules, $section, $from, $to);
-        $unmappedRules = [];
-
-        $query = $this->exportQuery($section, $report, $range, $rules, $from, $to);
-        if (! in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)) {
-            // Resolve warnings without applying the same rules to the query twice.
-            $unmappedRules = $this->applyRules($this->query($section, $report, $range), $report, $section);
-        }
+        [$query, $unmappedRules] = $this->reportQuery($section, $report, $range, $rules, $from, $to);
         $maxRows = max(1, min(100000, $maxRows));
         if ($maxCells !== null) {
             $maxRows = min($maxRows, max(1, intdiv($maxCells, max(1, count($columns)))));
@@ -97,20 +79,21 @@ final class ReportRunner
         return $this->dateRange(new ReportRules($report), ReportSection::from($report->section), $from, $to);
     }
 
-    private function exportQuery(ReportSection $section, Report $report, DateRange $range, ReportRules $rules, ?string $from, ?string $to): Builder
+    /** @return array{Builder, array<int, string>} */
+    private function reportQuery(ReportSection $section, Report $report, DateRange $range, ReportRules $rules, ?string $from, ?string $to): array
     {
         if ($section === ReportSection::Attendance) {
-            return $this->special->attendance((int) $report->dealer_id, $range, $rules);
+            return [$this->special->attendance((int) $report->dealer_id, $range, $rules), []];
         }
         if ($section === ReportSection::Tax) {
-            return $this->special->tax((int) $report->dealer_id, $range, $rules);
+            return [$this->special->tax((int) $report->dealer_id, $range, $rules), []];
         }
         $query = $this->query($section, $report, $range);
-        $this->applyRules($query, $report, $section);
+        $unmappedRules = $this->applyRules($query, $report, $section);
         $this->applyOverrideRange($query, $section, $from, $to);
         $this->sort($query, $section);
 
-        return $this->uniqueContacts($query, $section);
+        return [$this->uniqueContacts($query, $section), $unmappedRules];
     }
 
     private function exportRows(Report $report, ReportSection $section, DateRange $range, ReportRules $rules, array $columns, bool $allValues, int $limit, ?string $from, ?string $to): LazyCollection
@@ -128,7 +111,7 @@ final class ReportRunner
                     $config['options'][PDO::MYSQL_ATTR_USE_BUFFERED_QUERY] = false;
                     DB::connectUsing($name, $config);
                 }
-                $query = DB::usingConnection($name ?? DB::getDefaultConnection(), fn () => $this->exportQuery($section, $report, $range, $rules, $from, $to));
+                [$query] = DB::usingConnection($name ?? DB::getDefaultConnection(), fn () => $this->reportQuery($section, $report, $range, $rules, $from, $to));
                 $cursor = $query->limit($limit)->cursor();
                 $batch = [];
                 foreach ($cursor as $row) {

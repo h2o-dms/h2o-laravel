@@ -9,6 +9,8 @@ class ReminderEmailDelivery extends Model
 {
     protected $guarded = [];
 
+    protected $attributes = ['status' => 'pending', 'attempts' => 0];
+
     protected function casts(): array
     {
         return [

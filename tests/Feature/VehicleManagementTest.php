@@ -458,7 +458,12 @@ class VehicleManagementTest extends TestCase
     public function test_vehicle_financial_sections_follow_legacy_role_visibility(): void
     {
         $dealer = Dealer::factory()->create();
-        $vehicle = $this->vehicle($dealer, ['status' => 'awaiting invoice']);
+        $vehicle = $this->vehicle($dealer, ['status' => 'awaiting invoice', 'purchase_price' => 1230]);
+        DB::table('applied_costs')->insert([
+            'dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'status' => 'active',
+            'amount' => 500, 'vat' => 115, 'gross_amount' => 615, 'date_applied' => '2026-07-10',
+            'cost_name_snapshot' => 'Preparation',
+        ]);
         $customer = Contact::factory()->forDealer($dealer)->create([
             'first_name' => 'Visible',
             'last_name' => 'Customer',
@@ -477,9 +482,20 @@ class VehicleManagementTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->where('vehicle.permissions.can_view_purchase_accounting', false)
                 ->where('vehicle.permissions.can_view_invoice', true)
+                ->missing('vehicle.purchase_price')
+                ->missing('vehicle.vat')
+                ->missing('vehicle.total_cost')
+                ->missing('vehicle.supplier')
+                ->has('vehicle.applied_costs', 0)
                 ->where('vehicle.purchase', null)
                 ->where('vehicle.accounting', null)
                 ->where('vehicle.invoice.customer.name', 'Visible Customer'));
+
+        $this->get(route('app.vehicles.index'))->assertInertia(fn (Assert $page): Assert => $page
+            ->missing('vehicles.data.0.purchase_price')->missing('vehicles.data.0.vat')
+            ->missing('vehicles.data.0.total_cost')->missing('vehicles.data.0.supplier'));
+        $this->actingAs($this->dealerUser($dealer, 'sales manager'))->get(route('app.vehicles.index'))
+            ->assertInertia(fn (Assert $page): Assert => $page->where('vehicles.data.0.purchase_price', 1230));
 
         $this->actingAs($this->dealerUser($dealer, 'technician'))
             ->get(route('app.vehicles.show', $vehicle))

@@ -10,6 +10,7 @@ use App\Models\ReportExport;
 use App\Models\User;
 use App\Reports\ReportCsv;
 use App\Reports\ReportRunner;
+use Illuminate\Queue\SyncQueue;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -57,18 +58,27 @@ class ReportExportTest extends TestCase
         $finished = $export->finished_at->toIso8601String();
         $this->app->call([new GenerateReportExport($export->id), 'handle']);
         self::assertSame($finished, $export->fresh()->finished_at->toIso8601String());
+        (new GenerateReportExport($export->id))->failed(new \RuntimeException('Late callback'));
+        self::assertSame('ready', $export->fresh()->status);
+        Storage::disk('local')->assertExists($export->path);
     }
 
     public function test_duplicate_requests_reuse_the_active_export_and_other_requests_wait(): void
     {
         [$dealer, $user, $report] = $this->fixture();
         $first = $this->actingAs($user)->postJson(route('app.reports.exports.store', $report))->assertAccepted();
+        $export = ReportExport::query()->findOrFail($first->json('id'));
+        $definition = array_reverse($export->definition, true);
+        $definition['report'] = array_reverse($definition['report'], true);
+        $export->update(['definition' => $definition]);
         $second = $this->postJson(route('app.reports.exports.store', $report))->assertAccepted();
         self::assertSame($first->json('id'), $second->json('id'));
         Queue::assertPushed(GenerateReportExport::class, 1);
         self::assertSame(1, ReportExport::query()->count());
         $this->postJson(route('app.reports.exports.store', $report), ['from' => '2026-07-01', 'to' => '2026-07-31'])->assertUnprocessable()->assertJsonValidationErrors('export');
         $this->postJson(route('app.reports.exports.store', $report), ['from' => '2026-07-31', 'to' => '2026-07-01'])->assertUnprocessable()->assertJsonValidationErrors('to');
+        $report->update(['fields' => array_reverse($report->fields)]);
+        $this->postJson(route('app.reports.exports.store', $report))->assertUnprocessable()->assertJsonValidationErrors('export');
     }
 
     public function test_exports_are_private_to_the_requester_and_recheck_current_report_access(): void
@@ -105,6 +115,8 @@ class ReportExportTest extends TestCase
         self::assertStringContainsString('Ava', $csv);
         self::assertStringNotContainsString('Ben', $csv);
         self::assertSame(1, $export->processed_rows);
+        $this->get(route('app.reports.show', ['report' => $report->id, 'from' => '2026-07-01', 'to' => '2026-07-31']))
+            ->assertInertia(fn (Assert $page) => $page->where('csv_export', null));
     }
 
     public function test_worker_marks_failure_and_removes_partial_file_when_csv_generation_fails(): void
@@ -121,17 +133,18 @@ class ReportExportTest extends TestCase
         DB::listen(function ($query) use ($id, &$interrupted): void {
             if (! $interrupted && str_contains($query->sql, 'from "contacts"')) {
                 $interrupted = true;
-                ReportExport::query()->whereKey($id)->update(['status' => 'failed']);
+                ReportExport::query()->whereKey($id)->update(['status' => 'failed', 'error' => 'The export was cancelled.', 'finished_at' => now('UTC')]);
             }
         });
         try {
-            (new GenerateReportExport($id))->handle(app(ReportRunner::class), app(ReportCsv::class));
+            $this->runWorker($id);
             self::fail('Generation should fail.');
         } catch (\RuntimeException $exception) {
             self::assertSame('Report export is no longer active.', $exception->getMessage());
         }
         $export = ReportExport::query()->findOrFail($id);
         self::assertSame('failed', $export->status);
+        self::assertSame('The export was cancelled.', $export->error);
         Storage::disk('local')->assertMissing($export->path);
         $this->getJson(route('app.report-exports.show', $id))->assertOk()->assertJsonPath('status', 'failed')->assertJsonPath('download_url', null);
         self::assertStringNotContainsString('no longer active', $export->error);
@@ -145,7 +158,7 @@ class ReportExportTest extends TestCase
         $response = $this->actingAs($user)->postJson(route('app.reports.exports.store', $report))->assertAccepted();
         $user->update(['type' => 'technician', 'permissions' => 'technician']);
         try {
-            $this->app->call([new GenerateReportExport($response->json('id')), 'handle']);
+            $this->runWorker($response->json('id'));
             self::fail('A revoked report permission must prevent generation.');
         } catch (\RuntimeException $exception) {
             self::assertStringContainsString('no longer available or permitted', $exception->getMessage());
@@ -178,6 +191,14 @@ class ReportExportTest extends TestCase
         Storage::disk('local')->put($partialPath, 'partial');
         $export->update(['status' => 'processing', 'path' => $partialPath, 'started_at' => now('UTC')->subSeconds(ReportExport::TIMEOUT + 70)]);
         $this->getJson(route('app.report-exports.show', $export))->assertOk()->assertJsonPath('status', 'failed');
+        Storage::disk('local')->assertMissing($partialPath);
+        $finished = $export->fresh()->finished_at->toIso8601String();
+        $error = $export->fresh()->error;
+        $this->travel(1)->minutes();
+        Storage::disk('local')->put($partialPath, 'late partial file');
+        (new GenerateReportExport($export->id))->failed(new \RuntimeException('Late callback'));
+        self::assertSame($finished, $export->fresh()->finished_at->toIso8601String());
+        self::assertSame($error, $export->fresh()->error);
         Storage::disk('local')->assertMissing($partialPath);
         $response = $this->postJson(route('app.reports.exports.store', $report))->assertAccepted();
         $id = $response->json('id');
@@ -269,6 +290,13 @@ class ReportExportTest extends TestCase
         $response = $this->get(route('app.reports.print', $report))->assertOk()->assertSee('first 5,000 rows');
         $response->assertSee('Print4998')->assertDontSee('Print4999');
         self::assertStringNotContainsString(str_repeat('x', 3000), $response->getContent());
+    }
+
+    private function runWorker(string $id): void
+    {
+        $queue = new SyncQueue;
+        $queue->setContainer($this->app);
+        $queue->push(new GenerateReportExport($id));
     }
 
     private function fixture(): array

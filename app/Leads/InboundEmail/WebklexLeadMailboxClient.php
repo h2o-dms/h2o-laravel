@@ -4,13 +4,17 @@ namespace App\Leads\InboundEmail;
 
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 use Webklex\PHPIMAP\Client;
 use Webklex\PHPIMAP\ClientManager;
+use Webklex\PHPIMAP\IMAP;
 
 final class WebklexLeadMailboxClient implements LeadMailboxClient
 {
+    public const MAX_MESSAGE_BYTES = 10 * 1024 * 1024;
+
     public function __construct(private readonly ClientManager $clients) {}
 
     public function test(ImapAccount $account): void
@@ -37,7 +41,20 @@ final class WebklexLeadMailboxClient implements LeadMailboxClient
                 throw new RuntimeException('The configured IMAP mailbox does not exist.');
             }
 
-            foreach ($folder->query()->whereUnseen()->limit(max(1, $limit))->get() as $message) {
+            $query = $folder->query()->whereUnseen()->setSequence(IMAP::ST_UID)->fetchOptions(IMAP::FT_PEEK)->fetchBody(false);
+            // Keep stable UIDs while successful imports remove messages from the unread search.
+            $uids = $query->search()->take(max(1, $limit));
+            foreach ($uids as $uid) {
+                $message = $query->getMessageByUid($uid);
+                $size = $message->getSize();
+                if ($size > self::MAX_MESSAGE_BYTES) {
+                    Log::warning('Lead email exceeds the import size limit and remains unread.', [
+                        'dealer_id' => $account->dealerId, 'uid' => $uid, 'bytes' => $size,
+                    ]);
+
+                    continue;
+                }
+                $message->parseBody();
                 $messageId = trim((string) $message->getMessageId());
                 if ($messageId === '') {
                     $messageId = hash('sha256', implode('|', [

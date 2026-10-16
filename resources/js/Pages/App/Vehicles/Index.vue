@@ -42,10 +42,10 @@ interface VehicleSummary {
     chassis: string;
     colour: string | null;
     fuel: string | null;
-    purchase_price: number;
-    vat: number;
-    total_cost: number;
-    supplier: string | null;
+    purchase_price?: number;
+    vat?: number;
+    total_cost?: number;
+    supplier?: string | null;
     days_in_stock: number | null;
     key_location: string | number | null;
     price_checker: string | null;
@@ -125,7 +125,7 @@ const paginationLabel = (label: string): string => label
     .replace('&laquo; Previous', 'Previous')
     .replace('Next &raquo;', 'Next');
 
-const formatCurrency = (value: number): string => new Intl.NumberFormat('en-IE', {
+const formatCurrency = (value: number | undefined): string => value === undefined ? '—' : new Intl.NumberFormat('en-IE', {
     style: 'currency',
     currency: page.props.dealer?.currency || 'EUR',
     maximumFractionDigits: 0,

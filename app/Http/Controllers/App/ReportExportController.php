@@ -26,15 +26,14 @@ final class ReportExportController extends Controller
         Gate::authorize('view', $report);
         $data = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
         $range = $runner->rangeFor($report, $data['from'] ?? null, $data['to'] ?? null);
-        $definition = ['report' => $report->only(['id', 'dealer_id', 'title', 'description', 'section', 'fields', 'rules', 'share', 'is_system', 'created_by_user_id']),
-            'from' => $data['from'] ?? null, 'to' => $data['to'] ?? null, 'timezone' => $range->timezone];
+        $definition = ReportExport::definitionFor($report, $data['from'] ?? null, $data['to'] ?? null, $range->timezone);
         $export = DB::transaction(function () use ($request, $report, $range, $definition): ReportExport {
             User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $active = ReportExport::query()->where('user_id', $request->user()->id)->where('dealer_id', $report->dealer_id)
                 ->whereIn('status', ['queued', 'processing'])->where('expires_at', '>', now('UTC'))->oldest()->first();
             $active?->expireStalled();
             if ($active && in_array($active->status, ['queued', 'processing'], true)) {
-                if ($active->definition === $definition && $active->from_date->toDateString() === $range->from->toDateString() && $active->to_date->toDateString() === $range->to->toDateString()) {
+                if ($active->matchesDefinition($definition, $range->from->toDateString(), $range->to->toDateString())) {
                     return $active;
                 }
                 throw ValidationException::withMessages(['export' => 'You already have a CSV export in progress. Wait until it finishes before generating another file.']);
@@ -51,7 +50,7 @@ final class ReportExportController extends Controller
             try {
                 GenerateReportExport::dispatch($export->id);
             } catch (Throwable $exception) {
-                $export->update(['status' => 'failed', 'finished_at' => now('UTC'), 'error' => 'The export queue is unavailable. Please try again shortly.']);
+                $export->markFailed('The export queue is unavailable. Please try again shortly.');
                 report($exception);
 
                 return response()->json(self::data($export), 503);

@@ -604,7 +604,8 @@ class User extends Authenticatable
     public function canAccessApp(): bool
     {
         return \$this->normalizeValue(\$this->status) === 'active'
-            && ! is_null(\$this->dealer_id);
+            && ! is_null(\$this->dealer_id)
+            && \$this->dealer?->status === 'active';
     }
 
     public function canAccessAdmin(): bool

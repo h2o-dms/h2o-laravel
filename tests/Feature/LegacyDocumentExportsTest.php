@@ -116,6 +116,30 @@ final class LegacyDocumentExportsTest extends TestCase
         $jobs->disconnectWorksheets();
     }
 
+    public function test_stock_excel_purchase_values_require_accounting_permission_even_in_a_saved_view(): void
+    {
+        $dealer = Dealer::factory()->create();
+        Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'registration' => 'TEST-01', 'status' => 'stock',
+            'make_name' => 'Toyota', 'model_name' => 'Corolla',
+            'purchase_price' => 10000, 'vat' => 2300, 'total_cost' => 12500, 'supplier_name' => 'Supplier',
+        ]);
+        foreach (['sales executive', 'sales manager'] as $role) {
+            $user = User::factory()->forDealer($dealer)->create(['type' => $role, 'permissions' => $role]);
+            $view = SavedView::query()->create([
+                'dealer_id' => $dealer->id, 'owner_id' => $user->id, 'listing_key' => 'vehicles',
+                'title' => 'Purchase values', 'visibility' => 'private', 'status' => 'active',
+                'columns' => ['registration', 'purchase_price', 'vat', 'total_cost', 'supplier'],
+            ]);
+            UserViewPreference::query()->create(['user_id' => $user->id, 'listing_key' => 'vehicles', 'view_id' => $view->id]);
+            $this->actingAs($user);
+            $book = $this->workbook(route('app.vehicles.excel'));
+            $expected = $role === 'sales manager' ? ['10000', '2300', '12500', 'Supplier'] : [null, null, null, null];
+            $this->assertSame(['TEST-01', ...$expected], $book->getActiveSheet()->rangeToArray('A2:E2')[0]);
+            $book->disconnectWorksheets();
+        }
+    }
+
     public function test_invoice_excel_supports_every_source_and_signed_parts_credit_notes(): void
     {
         $dealer = Dealer::factory()->create();
