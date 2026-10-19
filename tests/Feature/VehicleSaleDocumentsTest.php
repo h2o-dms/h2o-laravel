@@ -96,6 +96,58 @@ final class VehicleSaleDocumentsTest extends TestCase
         }
     }
 
+    public function test_simi_trade_in_fields_fit_both_purchase_contract_copies(): void
+    {
+        $dealer = Dealer::factory()->create(['simi' => true]);
+        $sale = $this->sale($dealer);
+        $sale->update(['discount' => 750, 'salesperson_name' => 'Sales Person']);
+        $trade = Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'make_name' => 'Vauxhall', 'model_name' => 'Zafira',
+            'registration' => '141 MO 1655', 'chassis' => 'W0LPD9EN0E2046255',
+            'stock_number' => 11335, 'purchase_price' => 12500, 'date_bought' => '2026-10-14',
+        ]);
+        $extra = VehicleExtra::query()->create(['id' => $trade->id, 'colour' => 'White', 'first_reg' => '2014-01-13']);
+        $sale->extra->update(['trade_vehicle_id' => $trade->id]);
+
+        foreach ([0, 182000, 1234567] as $reading) {
+            $extra->update(['odometer' => $reading]);
+            $sale->extra->unsetRelation('tradeVehicle');
+            $reader = new PdfReader(new PdfParser(StreamReader::createByString(app(VehicleSalePdf::class)->simi($sale))));
+            foreach ([2, 5] as $page) {
+                $positions = collect($this->pdfTextPositions($reader->getPage($page)->getContentStream()));
+                $fields = $positions->keyBy('text');
+                foreach ([
+                    ['Vauxhall', 37.8, 42], ['Zafira', 37.8, 42], ['White', 37.8, 42],
+                    ['141 MO 1655', 42.5, 46.8], ['13/01/2014', 42.5, 46.8], ['W0LPD9EN0E2046255', 47.3, 51.5],
+                    ['14/10/2026', 214.8, 219.8], ['Sales Person', 214.8, 219.8],
+                    ['13,250.00', 130.5, 134.7], ['750.00', 135.3, 139.4], ['12,500.00', 140.1, 144.2],
+                ] as [$text, $top, $bottom]) {
+                    self::assertArrayHasKey($text, $fields->all());
+                    self::assertGreaterThan($top, $fields[$text]['baseline']);
+                    self::assertLessThan($bottom, $fields[$text]['baseline']);
+                }
+                $references = $positions->where('text', '11335')->values();
+                self::assertCount(2, $references);
+                self::assertLessThan(22.2, $references[0]['baseline']);
+                self::assertLessThan(219.8, $references[1]['baseline']);
+                $digits = $positions->filter(fn ($field) => $field['x'] >= 60.37 && $field['x'] < 88.6
+                    && $field['baseline'] > 85 && $field['baseline'] < 89.45)->values();
+                self::assertSame((string) $reading, $digits->pluck('text')->implode(''));
+                self::assertCount(strlen((string) $reading) <= 6 ? strlen((string) $reading) : 1, $digits);
+                foreach ($digits as $index => $digit) {
+                    self::assertGreaterThan(60.37 + $index * 4.7, $digit['x']);
+                    self::assertLessThan(65.07 + $index * 4.7, $digit['x']);
+                }
+                self::assertLessThan(89.45, $fields['XX']['baseline']);
+            }
+            foreach ([3, 6] as $page) {
+                $positions = $this->pdfTextPositions($reader->getPage($page)->getContentStream());
+                self::assertSame('11335', $positions[0]['text']);
+                self::assertLessThan(22.2, $positions[0]['baseline']);
+            }
+        }
+    }
+
     public function test_email_uses_the_same_simi_pdf_and_validates_recipient(): void
     {
         Mail::fake();

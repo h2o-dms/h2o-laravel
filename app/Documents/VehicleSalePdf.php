@@ -160,14 +160,7 @@ final class VehicleSalePdf
                 ] as [$y, $value]) {
                     $this->text($pdf, 28, $y, $value, 20.5);
                 }
-                $odometer = (string) ($sale->extra?->odometer ?: $vehicle->extra?->odometer);
-                if (ctype_digit($odometer) && strlen($odometer) <= 6) {
-                    foreach (str_split($odometer) as $index => $digit) {
-                        $this->text($pdf, 46.7 + $index * 4.75, 169.4, $digit, 3);
-                    }
-                } else {
-                    $this->text($pdf, 46.7, 169.4, $odometer, 26);
-                }
+                $this->odometer($pdf, 46.7, 169.4, $sale->extra?->odometer ?: $vehicle->extra?->odometer, 4.75);
                 $this->text($pdf, ($sale->extra?->odometer_type ?: 'km') === 'km' ? 79.5 : 75, 169.4, 'XX', 3.5, 7);
 
                 foreach ($charges->take(10) as $index => $charge) {
@@ -205,25 +198,26 @@ final class VehicleSalePdf
                     $this->text($pdf, 101.5, 143.5, $sale->extra?->payment_method, 80);
                 }
             } elseif (($page === 2 || $page === 5) && $trade) {
-                $this->text($pdf, 152, 18.8, $trade->stock_number, 30, 12);
+                $this->text($pdf, 152, 17, $trade->stock_number, 30, 12);
                 foreach ([
-                    [29, 40, $trade->make_name], [89, 40, $trade->model_name],
-                    [150, 40, $trade->extra?->colour], [31, 45, $trade->registration],
-                    [95, 45, $trade->extra?->first_reg?->format('d/m/Y')],
-                    [89, 49.9, $trade->chassis], [62, 85, $trade->extra?->odometer],
-                    [19, 217, $trade->stock_number], [48, 217, $trade->date_bought?->format('d/m/Y')],
-                    [76, 217, $sale->salesperson?->name ?: $sale->salesperson_name],
-                ] as [$x, $y, $value]) {
-                    $this->text($pdf, $x, $y, $value);
+                    [29, 38, $trade->make_name, 44], [89, 38, $trade->model_name, 44],
+                    [150, 38, $trade->extra?->colour, 38.5], [31, 42.7, $trade->registration, 42.5],
+                    [97, 42.7, $trade->extra?->first_reg?->format('d/m/Y'), 36],
+                    [91, 47.5, $trade->chassis, 42],
+                    [19, 215.2, $trade->stock_number, 26], [48, 215.2, $trade->date_bought?->format('d/m/Y'), 25],
+                    [76, 215.2, $sale->salesperson?->name ?: $sale->salesperson_name, 26],
+                ] as [$x, $y, $value, $width]) {
+                    $this->text($pdf, $x, $y, $value, $width);
                 }
-                $this->text($pdf, ($trade->extra?->odometer_type ?: 'km') === 'km' ? 94.8 : 90.2, 87.4, 'XX', 20, 7);
+                $this->odometer($pdf, 61.9, 84.9, $trade->extra?->odometer, 4.7);
+                $this->text($pdf, ($trade->extra?->odometer_type ?: 'km') === 'km' ? 94.8 : 90.2, 84.9, 'XX', 3.5, 7);
                 if ($sale->status === 'sold') {
-                    $this->text($pdf, 80, 133, $this->number($tradePrice + (float) $sale->discount));
-                    $this->text($pdf, 80, 137.7, $this->number($sale->discount));
-                    $this->text($pdf, 80, 142.3, $this->number($tradePrice));
+                    $this->text($pdf, 80, 130.7, $this->number($tradePrice + (float) $sale->discount), 27);
+                    $this->text($pdf, 80, 135.4, $this->number($sale->discount), 27);
+                    $this->text($pdf, 80, 140.2, $this->number($tradePrice), 27);
                 }
             } elseif (($page === 3 || $page === 6) && $trade) {
-                $this->text($pdf, 152, 18.8, $trade->stock_number, 30, 12);
+                $this->text($pdf, 152, 17, $trade->stock_number, 30, 12);
             }
         }
 
@@ -257,6 +251,18 @@ final class VehicleSalePdf
         }
         $pdf->SetXY($x, $y);
         $pdf->Cell($width, 4, mb_strimwidth($value, 0, 90, '…'));
+    }
+
+    private function odometer(Mpdf $pdf, float $x, float $y, mixed $value, float $boxWidth): void
+    {
+        $value = (string) $value;
+        if (ctype_digit($value) && strlen($value) <= 6) {
+            foreach (str_split($value) as $index => $digit) {
+                $this->text($pdf, $x + $index * $boxWidth, $y, $digit, 3);
+            }
+        } else {
+            $this->text($pdf, $x, $y, $value, 6 * $boxWidth - 2.5);
+        }
     }
 
     private function number(mixed $value): string
