@@ -133,18 +133,18 @@ final class VehicleSalePdf
             $pdf->UseTemplate($pdf->importPage(1));
 
             if ($page === 1 || $page === 4) {
-                $this->text($pdf, 152, 18.7, $sale->xero_id ?: $vehicle->stock_number, 30, 12);
+                $this->text($pdf, 153, 17, $sale->xero_id ?: $vehicle->stock_number, 30, 12);
                 foreach ([
-                    [28, 40.2, $sale->dealer?->name],
-                    [30, 42.8, $this->address($sale->dealer?->address)],
-                    [30, 54.7, $sale->dealer?->contact_number],
-                    [30, 64, $sale->dealer?->email],
-                    [122, 40.2, $this->contactName($sale)],
+                    [30, 38.5, $sale->dealer?->name],
+                    [30, 43, $this->address($sale->dealer?->address)],
+                    [30, 52.5, $sale->dealer?->contact_number],
+                    [30, 62, $sale->dealer?->email],
+                    [122, 38.5, $this->contactName($sale)],
                     [122, 42.8, $this->address($contact)],
-                    [122, 54.7, $contact?->phone_number ?: $contact?->mobile],
-                    [122, 59.1, $contact?->email],
-                    [45, 157.7, strtoupper((string) $vehicle->registration)],
-                    [45, 162.2, $vehicle->extra?->first_reg?->format('d/m/Y')],
+                    [122, 52.5, $contact?->phone_number ?: $contact?->mobile],
+                    [122, 57.1, $contact?->email],
+                    [46, 155.7, strtoupper((string) $vehicle->registration)],
+                    [46, 160.2, $vehicle->extra?->first_reg?->format('d/m/Y')],
                     [130, 160.2, strtoupper((string) $vehicle->chassis)],
                     [130, 166.7, $vehicle->stock_number],
                 ] as [$x, $y, $value]) {
@@ -168,7 +168,7 @@ final class VehicleSalePdf
                     $this->text($pdf, 51, $y, $charge->description, 32);
                     $this->text($pdf, 83.5, $y, $this->number($charge->gross_amount), 32);
                 }
-                $this->text($pdf, 83.5, 134.1, $this->number($chargeTotal));
+                $this->text($pdf, 83.5, 132.1, $this->number($chargeTotal));
 
                 if ($sale->status === 'sold') {
                     foreach ([
