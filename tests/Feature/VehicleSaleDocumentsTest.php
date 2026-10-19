@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Documents\VehicleSalePdf;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Mail\SimiFormMail;
 use App\Models\Contact;
@@ -14,6 +15,10 @@ use App\Models\VehicleExtra;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfParser\Type\PdfString;
+use setasign\Fpdi\PdfReader\PdfReader;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -54,6 +59,41 @@ final class VehicleSaleDocumentsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('props.actions.simi_pdf_url', route('app.vehicle-sales.simi', $sale))
             ->assertJsonPath('props.actions.sales_sheet_url', route('app.vehicle-sales.sales-sheet', $sale));
+    }
+
+    public function test_simi_vehicle_details_and_odometer_fit_both_contract_copies(): void
+    {
+        $sale = $this->sale(Dealer::factory()->create(['simi' => true]));
+        $sale->vehicle->update(['chassis' => 'JTDBR32E720123456', 'trim' => 'Dynamic Edition']);
+        $sale->vehicle->extra->update(['engine' => '1798', 'fuel' => 'Petrol']);
+
+        foreach (['182000', '1234567'] as $reading) {
+            $sale->extra->update(['odometer' => $reading]);
+            $reader = new PdfReader(new PdfParser(StreamReader::createByString(app(VehicleSalePdf::class)->simi($sale))));
+            self::assertSame(6, $reader->getPageCount());
+            foreach ([1, 4] as $page) {
+                $positions = collect($this->pdfTextPositions($reader->getPage($page)->getContentStream()));
+                $fields = $positions->keyBy('text');
+                foreach ([
+                    ['Toyota', 83.3, 88.3], ['Corolla', 92.8, 97.8], ['1798', 102.3, 107.3],
+                    ['Blue', 111.8, 116.8], ['Dynamic Edition', 121.3, 126.3], ['Petrol', 130.8, 135.8],
+                    ['JTDBR32E720123456', 160.5, 164],
+                ] as [$text, $top, $bottom]) {
+                    self::assertArrayHasKey($text, $fields->all());
+                    self::assertGreaterThan($top, $fields[$text]['baseline']);
+                    self::assertLessThan($bottom, $fields[$text]['baseline']);
+                }
+                $digits = $positions->filter(fn ($field) => $field['x'] >= 45.17 && $field['x'] < 73.66
+                    && $field['baseline'] > 170 && $field['baseline'] < 174)->values();
+                self::assertSame($reading, $digits->pluck('text')->implode(''));
+                self::assertCount(strlen($reading) <= 6 ? strlen($reading) : 1, $digits);
+                foreach ($digits as $index => $digit) {
+                    self::assertGreaterThan(45.17 + $index * 4.75, $digit['x']);
+                    self::assertLessThan(49.91 + $index * 4.75, $digit['x']);
+                }
+                self::assertLessThan(174, $fields['XX']['baseline']);
+            }
+        }
     }
 
     public function test_email_uses_the_same_simi_pdf_and_validates_recipient(): void
@@ -114,6 +154,17 @@ final class VehicleSaleDocumentsTest extends TestCase
         $this->actingAs($otherUser)->post(route('app.vehicle-sales.simi.email', $sale), [
             'recipient' => 'customer@example.ie', 'subject' => 'SIMI', 'message' => 'Attached',
         ])->assertNotFound();
+    }
+
+    private function pdfTextPositions(string $content): array
+    {
+        preg_match_all('/BT ([\d.]+) ([\d.]+) Td\s+\((.*?)\) Tj/s', $content, $matches, PREG_SET_ORDER);
+
+        return array_map(fn ($match) => [
+            'text' => mb_convert_encoding(PdfString::unescape($match[3]), 'UTF-8', 'UTF-16BE'),
+            'x' => (float) $match[1] * 25.4 / 72,
+            'baseline' => 297 - (float) $match[2] * 25.4 / 72,
+        ], $matches);
     }
 
     private function user(Dealer $dealer, string $role): User

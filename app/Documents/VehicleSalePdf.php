@@ -143,21 +143,32 @@ final class VehicleSalePdf
                     [122, 42.8, $this->address($contact)],
                     [122, 54.7, $contact?->phone_number ?: $contact?->mobile],
                     [122, 59.1, $contact?->email],
-                    [18, 85, $vehicle->make_name],
-                    [18, 93, $vehicle->model_name],
-                    [18, 104, $vehicle->extra?->engine],
-                    [18, 114, $vehicle->extra?->colour],
-                    [18, 121, $vehicle->trim],
-                    [18, 132, $vehicle->extra?->fuel],
                     [45, 157.7, strtoupper((string) $vehicle->registration)],
                     [45, 162.2, $vehicle->extra?->first_reg?->format('d/m/Y')],
-                    [46.5, 169.5, $sale->extra?->odometer ?: $vehicle->extra?->odometer],
-                    [130, 162.2, strtoupper((string) $vehicle->chassis)],
+                    [130, 160.2, strtoupper((string) $vehicle->chassis)],
                     [130, 166.7, $vehicle->stock_number],
                 ] as [$x, $y, $value]) {
                     $this->text($pdf, $x, $y, $value);
                 }
-                $this->text($pdf, ($sale->extra?->odometer_type ?: 'km') === 'km' ? 79.5 : 75, 172, 'XX', 20, 7);
+                foreach ([
+                    [83.8, $vehicle->make_name],
+                    [93.3, $vehicle->model_name],
+                    [102.8, $vehicle->extra?->engine],
+                    [112.3, $vehicle->extra?->colour],
+                    [121.8, $vehicle->trim],
+                    [131.3, $vehicle->extra?->fuel],
+                ] as [$y, $value]) {
+                    $this->text($pdf, 28, $y, $value, 20.5);
+                }
+                $odometer = (string) ($sale->extra?->odometer ?: $vehicle->extra?->odometer);
+                if (ctype_digit($odometer) && strlen($odometer) <= 6) {
+                    foreach (str_split($odometer) as $index => $digit) {
+                        $this->text($pdf, 46.7 + $index * 4.75, 169.4, $digit, 3);
+                    }
+                } else {
+                    $this->text($pdf, 46.7, 169.4, $odometer, 26);
+                }
+                $this->text($pdf, ($sale->extra?->odometer_type ?: 'km') === 'km' ? 79.5 : 75, 169.4, 'XX', 3.5, 7);
 
                 foreach ($charges->take(10) as $index => $charge) {
                     $y = 86.7 + $index * 4.72;
