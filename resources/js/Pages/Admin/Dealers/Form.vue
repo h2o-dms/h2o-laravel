@@ -8,6 +8,7 @@ interface DealerUser { id: number; name: string; email: string; role: string | n
 interface DealerData { id: number; name: string; email: string; contact_number: string; status: string; currency: string; simi: boolean; sales_sheet: number; closed_pipeline_enabled: boolean; reply_to_name: string | null; reply_to_email: string | null; plan_id: number | null; subscription_status: string; trial_end: string | null; period_start: string | null; period_end: string | null; subscription_notes: string | null; users: DealerUser[] }
 const props = defineProps<{ mode: 'create' | 'edit'; dealer: DealerData | null; plans: PlanOption[]; action: string; can_impersonate: boolean }>();
 const form = useForm({
+    first_name: '', last_name: '',
     name: props.dealer?.name ?? '', email: props.dealer?.email ?? '', contact_number: props.dealer?.contact_number ?? '', status: props.dealer?.status ?? 'active', currency: props.dealer?.currency ?? 'EUR',
     simi: props.dealer?.simi ?? false, sales_sheet: props.dealer?.sales_sheet ?? 0, closed_pipeline_enabled: props.dealer?.closed_pipeline_enabled ?? false,
     reply_to_name: props.dealer?.reply_to_name ?? '', reply_to_email: props.dealer?.reply_to_email ?? '', plan_id: props.dealer?.plan_id ?? null, subscription_status: props.dealer?.subscription_status ?? 'active',
@@ -23,7 +24,21 @@ const page = usePage<import("../../../types/page").AppPageProps>();
         <div><p class="text-xs font-bold uppercase text-h2o-700">Dealers</p><h1 class="mt-1 text-2xl font-bold text-slate-950">{{ mode === 'create' ? 'Add dealer' : dealer?.name }}</h1></div>
         <Link v-if="dealer && page.props.auth.can.admin_manage_dealers" :href="`/admin/dealers/${dealer.id}/xero-contacts`" class="h2o-button-secondary mt-5">Bulk Xero contact sync</Link>
         <Link v-if="dealer" :href="`/admin/dealers/${dealer.id}/activity`" class="h2o-button-secondary ml-3 mt-5">User activity</Link>
+        <section v-if="page.props.flash.temporary_password" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950" role="status">
+            <h2 class="font-bold">Administrator access for {{ page.props.flash.temporary_password_for }}</h2>
+            <p class="mt-2">Login email: {{ dealer?.email }}</p>
+            <p class="mt-2">Temporary password: <code class="select-all font-mono font-bold">{{ page.props.flash.temporary_password }}</code></p>
+            <p class="mt-2">Save and share this password securely. It is shown once. Change it in My Profile after signing in.</p>
+        </section>
         <form class="mt-6 space-y-5" @submit.prevent="submit">
+            <section v-if="mode === 'create'" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="font-bold text-slate-900">First administrator</h2>
+                <p class="mt-1 text-sm text-slate-500">The company email will be used for this administrator's login. Standard views, reports, email templates and sample data will be created automatically.</p>
+                <div class="mt-4 grid gap-5 sm:grid-cols-2">
+                    <div><label for="dealer-first-name" class="h2o-label">First name *</label><input id="dealer-first-name" v-model="form.first_name" required maxlength="100" autocomplete="given-name" class="h2o-field mt-1 w-full"><span v-if="form.errors.first_name" class="h2o-error">{{ form.errors.first_name }}</span></div>
+                    <div><label for="dealer-last-name" class="h2o-label">Last name *</label><input id="dealer-last-name" v-model="form.last_name" required maxlength="100" autocomplete="family-name" class="h2o-field mt-1 w-full"><span v-if="form.errors.last_name" class="h2o-error">{{ form.errors.last_name }}</span></div>
+                </div>
+            </section>
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><Building2 :size="19" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Company access</h2></div><div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-3"><div><label class="h2o-label">Dealer name *</label><input v-model="form.name" class="h2o-field mt-1 w-full"><span v-if="form.errors.name" class="h2o-error">{{ form.errors.name }}</span></div><div><label class="h2o-label">Company email *</label><input v-model="form.email" type="email" class="h2o-field mt-1 w-full"><span v-if="form.errors.email" class="h2o-error">{{ form.errors.email }}</span></div><div><label class="h2o-label">Contact number *</label><input v-model="form.contact_number" class="h2o-field mt-1 w-full"><span v-if="form.errors.contact_number" class="h2o-error">{{ form.errors.contact_number }}</span></div><div><label class="h2o-label">Status</label><select v-model="form.status" class="h2o-field mt-1 w-full"><option value="active">Active</option><option value="inactive">Inactive</option><option value="archived">Archived</option></select></div><div><label class="h2o-label">Currency</label><select v-model="form.currency" class="h2o-field mt-1 w-full"><option>EUR</option><option>GBP</option><option>USD</option></select></div></div></section>
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><Settings2 :size="19" class="text-h2o-800" /><h2 class="font-bold text-slate-900">Dealer features</h2></div>

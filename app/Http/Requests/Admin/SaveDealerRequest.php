@@ -17,6 +17,8 @@ final class SaveDealerRequest extends FormRequest
     {
         $this->merge([
             'name' => trim((string) $this->input('name')),
+            'first_name' => trim((string) $this->input('first_name')),
+            'last_name' => trim((string) $this->input('last_name')),
             'email' => mb_strtolower(trim((string) $this->input('email'))),
             'contact_number' => trim((string) $this->input('contact_number')),
             'reply_to_name' => trim((string) $this->input('reply_to_name')),
@@ -33,7 +35,10 @@ final class SaveDealerRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email:rfc', 'max:255', Rule::unique('dealers', 'email')->ignore($dealerId)],
+            'first_name' => [$this->isMethod('post') ? 'required' : 'exclude', 'string', 'max:100'],
+            'last_name' => [$this->isMethod('post') ? 'required' : 'exclude', 'string', 'max:100'],
+            'email' => ['required', 'email:rfc', 'max:255', Rule::unique('dealers', 'email')->ignore($dealerId),
+                ...($this->isMethod('post') ? [Rule::unique('users', 'email')] : [])],
             'contact_number' => ['required', 'string', 'max:255'],
             'status' => ['required', Rule::in(['active', 'inactive', 'archived'])],
             'currency' => ['required', Rule::in(['EUR', 'GBP', 'USD'])],

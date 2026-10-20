@@ -3,18 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Admin\AdminAuditLogger;
+use App\Admin\DealerDefaults;
 use App\Admin\DealerSubscriptionManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveDealerRequest;
 use App\ListViews\ListSorting;
-use App\Models\Category;
 use App\Models\Dealer;
 use App\Models\Plan;
-use App\Models\VehicleType;
-use App\VatRates\VatRateDefaults;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -66,10 +65,12 @@ final class DealerController extends Controller
         SaveDealerRequest $request,
         DealerSubscriptionManager $subscriptions,
         AdminAuditLogger $audit,
+        DealerDefaults $defaults,
     ): RedirectResponse {
         $data = $request->validated();
+        $temporaryPassword = Str::random(20);
 
-        $dealer = DB::transaction(function () use ($data, $subscriptions, $request): Dealer {
+        $dealer = DB::transaction(function () use ($data, $subscriptions, $request, $defaults, $temporaryPassword, $audit): Dealer {
             $dealer = Dealer::query()->create([
                 'name' => $data['name'],
                 'address' => [],
@@ -91,37 +92,23 @@ final class DealerController extends Controller
 
             $subscriptions->update($dealer, $data);
 
-            VatRateDefaults::createForDealer($dealer->getKey(), $request->user('admin')->getKey());
+            $defaults->create($dealer, $request->user('admin'), $data['first_name'], $data['last_name'], $temporaryPassword);
 
-            Category::query()->create([
-                'dealer_id' => $dealer->getKey(),
-                'name' => 'Sample',
-                'order' => 0,
-                'status' => 'active',
+            $audit->record($request, 'dealer.created', $dealer, $dealer, [
+                'name' => $dealer->name,
+                'plan_id' => $data['plan_id'] ?? null,
+                'simi' => $dealer->simi,
+                'sales_sheet' => $dealer->sales_sheet,
+                'closed_pipeline_enabled' => $dealer->closed_pipeline_enabled,
             ]);
-
-            foreach (['New Vehicle', 'Used Vehicle', 'Other Vehicle'] as $name) {
-                VehicleType::query()->create([
-                    'dealer_id' => $dealer->getKey(),
-                    'name' => $name,
-                    'type' => strtolower($name),
-                    'status' => 'active',
-                ]);
-            }
 
             return $dealer;
         });
 
-        $audit->record($request, 'dealer.created', $dealer, $dealer, [
-            'name' => $dealer->name,
-            'plan_id' => $data['plan_id'] ?? null,
-            'simi' => $dealer->simi,
-            'sales_sheet' => $dealer->sales_sheet,
-            'closed_pipeline_enabled' => $dealer->closed_pipeline_enabled,
-        ]);
-
         return redirect()->route('admin.dealers.edit', $dealer)
-            ->with('status', 'Dealer created successfully.');
+            ->with('status', 'Dealer created with standard views, reports and sample data.')
+            ->with('temporary_password', $temporaryPassword)
+            ->with('temporary_password_for', trim($data['first_name'].' '.$data['last_name']));
     }
 
     public function edit(Request $request, Dealer $dealer): Response

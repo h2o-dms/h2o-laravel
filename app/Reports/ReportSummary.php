@@ -185,7 +185,7 @@ final class ReportSummary
 
     private function parts(int $dealerId, Builder|Collection $rows, DateRange $range, ReportRules $rules): array
     {
-        if (collect($rules->values('Status parts'))->contains(fn (mixed $mode): bool => strtolower((string) $mode) === 'current stock')) {
+        if (collect($rules->values(['Status parts', 'parts_mode']))->contains(fn (mixed $mode): bool => strtolower((string) $mode) === 'current stock')) {
             if ($rows instanceof Builder) {
                 $totals = $this->query($rows)->selectRaw('COUNT(*) units, SUM(CASE WHEN stock > 0 THEN stock * cost_price ELSE 0 END) value')->first();
                 $value = (float) $totals->value;
@@ -226,7 +226,7 @@ final class ReportSummary
         $jobs = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
             ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('l.item_type', 'part')->whereIn('l.item_id', $ids)
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()]);
-        $modes = collect($rules->values('Status parts'))->map(fn (mixed $value): string => strtolower((string) $value));
+        $modes = collect($rules->values(['Status parts', 'parts_mode']))->map(fn (mixed $value): string => strtolower((string) $value));
         if ($modes->isNotEmpty()) {
             $jobs->where(function ($query) use ($modes): void {
                 $query->whereRaw('1 = 0');

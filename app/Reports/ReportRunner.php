@@ -559,7 +559,7 @@ final class ReportRunner
                 SUM(CASE WHEN booked_job.status = 'closed' THEN booked_line.qty ELSE 0 END) booked_history")
             ->groupBy('booked_line.item_id');
 
-        $modes = collect($rules->values('Status parts'))->map(fn (mixed $value): string => strtolower(trim((string) $value)));
+        $modes = collect($rules->values(['Status parts', 'parts_mode']))->map(fn (mixed $value): string => strtolower(trim((string) $value)));
         $currentStockOnly = $modes->contains('current stock');
         $retail = ! $currentStockOnly && ($modes->isEmpty() || $modes->contains('job card sold parts - retail'));
         $internal = ! $currentStockOnly && ($modes->isEmpty() || $modes->contains('job card sold parts - internal'));

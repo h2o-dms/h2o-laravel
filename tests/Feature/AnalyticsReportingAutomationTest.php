@@ -24,6 +24,7 @@ use App\Reports\ReportRunner;
 use App\Reports\ReportSection;
 use App\Reports\ReportSummary;
 use App\Scheduler\SaveScheduleEntry;
+use App\Tenancy\DealerContext;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -1391,6 +1392,43 @@ class AnalyticsReportingAutomationTest extends TestCase
         $this->app->call([new GenerateReportExport($response->json('id')), 'handle']);
 
         return $this->get(route('app.report-exports.download', $response->json('id')))->assertOk()->streamedContent();
+    }
+
+    public function test_new_dealer_standard_reports_run_with_valid_fields_rules_and_stock_summary(): void
+    {
+        $this->travelTo(Carbon::parse('2026-10-20 12:00:00'));
+        $admin = User::factory()->create([
+            'admin_name' => 'Backoffice Admin', 'admin_status' => 'active',
+            'can_access_admin' => true, 'admin_permissions' => ['*'],
+        ]);
+        $this->actingAs($admin, 'admin')->post(route('admin.dealers.store'), [
+            'name' => 'New H2O Motors', 'first_name' => 'Ava', 'last_name' => 'Murphy',
+            'email' => 'hello@newh2o.ie', 'contact_number' => '01 555 0100', 'status' => 'active', 'currency' => 'EUR',
+        ])->assertSessionHasNoErrors();
+        $dealer = Dealer::query()->where('email', 'hello@newh2o.ie')->firstOrFail();
+        app(DealerContext::class)->set($dealer);
+        $runner = app(ReportRunner::class);
+        foreach (Report::query()->where('dealer_id', $dealer->id)->get() as $report) {
+            $result = $runner->run($report);
+            $this->assertSame([], $result['unmapped_fields'], $report->title);
+            $this->assertSame([], $result['unmapped_rules'], $report->title);
+            if ($report->title === 'Contact Report') {
+                $this->assertSame(3, $result['rows']->total());
+            }
+            if ($report->title === 'Current Stock Parts Report') {
+                $this->assertSame(0, $result['rows']->total());
+                $this->assertContains('stock_value', array_column($result['summary'], 'key'));
+            }
+            if ($report->title === 'Parts Sold Report') {
+                $this->assertSame('2026-12-01', $result['range']['from']);
+                $this->assertSame('2026-12-31', $result['range']['to']);
+            }
+        }
+        DB::table('parts')->where('dealer_id', $dealer->id)->update(['stock' => 1]);
+        $stockReport = Report::query()->where('dealer_id', $dealer->id)->where('title', 'Current Stock Parts Report')->firstOrFail();
+        $result = $runner->run($stockReport);
+        $this->assertSame(1, $result['rows']->total());
+        $this->assertSame(1.0, collect($result['summary'])->firstWhere('key', 'parts_in_stock')['value']);
     }
 
     private function createAnalyticsSchema(): void

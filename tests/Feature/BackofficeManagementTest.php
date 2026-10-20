@@ -47,6 +47,8 @@ final class BackofficeManagementTest extends TestCase
 
         $response = $this->actingAs($admin, 'admin')->post(route('admin.dealers.store'), [
             'name' => 'Dublin H2O Motors',
+            'first_name' => 'Dublin',
+            'last_name' => 'Administrator',
             'email' => 'hello@dublinh2o.ie',
             'contact_number' => '01 555 0100',
             'status' => 'active',
