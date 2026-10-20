@@ -79,7 +79,6 @@ final class ReportRunner
         return $this->dateRange(new ReportRules($report), ReportSection::from($report->section), $from, $to);
     }
 
-    /** @return array{Builder, array<int, string>} */
     private function reportQuery(ReportSection $section, Report $report, DateRange $range, ReportRules $rules, ?string $from, ?string $to): array
     {
         if ($section === ReportSection::Attendance) {
@@ -145,7 +144,6 @@ final class ReportRunner
         if ($section !== ReportSection::SalesDatabase) {
             return $query;
         }
-        // Keep the latest matching sale per contact, after applying the saved rules.
         $ranked = (clone $query)->reorder()->selectRaw('ROW_NUMBER() OVER (PARTITION BY c.id ORDER BY s.date DESC, s.id DESC) AS _contact_rank');
 
         return DB::query()->fromSub($ranked, 'selected_contacts')->where('_contact_rank', 1)
@@ -154,7 +152,6 @@ final class ReportRunner
 
     private function summary(Builder $query, ReportSection $section, int $dealerId, DateRange $range, ReportRules $rules): array
     {
-        // Historical stock costs use the existing financial rules, in bounded batches.
         $rows = $section === ReportSection::Stock
             ? DB::query()->fromSub((clone $query)->reorder(), 'stock_summary')
                 ->select(['vehicle_id', 'vehicle_type_id', 'purchase_gross', 'purchase_vat', 'date_purchased', '_sold_date', '_historical_as_of'])
@@ -774,7 +771,6 @@ final class ReportRunner
         ]);
     }
 
-    /** @return array{0:array<int,array<string,mixed>>,1:array<int,string>} */
     private function selectedFields(Report $report, ReportSection $section): array
     {
         $identifiers = $this->arrayValue($report->fields);
@@ -801,7 +797,6 @@ final class ReportRunner
         return [array_values($selected), array_values(array_unique($unmapped))];
     }
 
-    /** @return array<int, string> */
     private function applyRules(Builder $query, Report $report, ReportSection $section): array
     {
         $parts = [];
@@ -913,7 +908,6 @@ final class ReportRunner
         };
     }
 
-    /** @param Collection<int, object> $rows @param array<int, array<string,mixed>> $columns */
     private function transform(Collection $rows, array $columns, ReportSection $section, int $dealerId, bool $forSummary = false): Collection
     {
         $fields = collect($columns);
@@ -986,7 +980,6 @@ final class ReportRunner
                     'parts_cost_net' => (float) $vehicleParts->get((int) ($values['vehicle_id'] ?? 0), MoneyBreakdown::zero())->net,
                 ];
             }
-            // Saved category filters use IDs; report cells show the corresponding dealer category name.
             if (array_key_exists('vehicle_type_id', $values)) {
                 $values['vehicle_type_id'] = $values['vehicle_type'] ?? null;
             }
@@ -1150,7 +1143,6 @@ final class ReportRunner
         });
     }
 
-    /** @param Collection<int, object> $logs @return array<string, mixed> */
     private function priceHistory(Collection $logs, mixed $currentPrice): array
     {
         if ($logs->isEmpty()) {
@@ -1183,13 +1175,11 @@ final class ReportRunner
         ];
     }
 
-    /** @return array{0:float|null,1:float} */
     private function partDepreciation(array $settings, mixed $lastPurchase, float $stock, float $cost): array
     {
         return ReportSql::partDepreciation($settings, $lastPurchase, $stock, $cost);
     }
 
-    /** @param Collection<int,array<string,mixed>> $rows @param array<int,array<string,mixed>> $columns */
     private function selectValues(Collection $rows, array $columns): Collection
     {
         return $rows->map(function (array $row) use ($columns): array {
@@ -1240,7 +1230,6 @@ final class ReportRunner
         return $rules->dateRange($names, $from, $to, DateRange::make());
     }
 
-    /** @return array<int,mixed> */
     private function arrayValue(mixed $value): array
     {
         if (is_array($value)) {
@@ -1254,7 +1243,6 @@ final class ReportRunner
         return is_array($decoded) ? $decoded : [];
     }
 
-    /** @return array<string,mixed> */
     private function json(mixed $value): array
     {
         if (is_array($value)) {
@@ -1268,7 +1256,6 @@ final class ReportRunner
         return is_array($decoded) ? $decoded : [];
     }
 
-    /** @return array<string, mixed> */
     private function firstJsonObject(array $value): array
     {
         if (isset($value[0]) && is_array($value[0])) {
@@ -1278,7 +1265,6 @@ final class ReportRunner
         return $value;
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function jsonList(mixed $value): array
     {
         return collect($this->json($value))->filter(fn (mixed $item): bool => is_array($item))->values()->all();
@@ -1349,7 +1335,6 @@ final class ReportRunner
         };
     }
 
-    /** @return array<int,string> */
     private function defaults(ReportSection $section): array
     {
         return match ($section) {
@@ -1364,7 +1349,6 @@ final class ReportRunner
         };
     }
 
-    /** @return array{key:string,label:string,type:string,group:string} */
     private function publicField(array $field): array
     {
         return ['key' => $field['key'], 'label' => $field['label'], 'type' => $field['type'], 'group' => $field['group']];

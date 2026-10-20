@@ -60,7 +60,6 @@ final class ProfitLossController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    /** @param resource $output */
     private function writeRows($output, string $section, iterable $rows, string $parent = '', bool $reference = false): void
     {
         foreach ($rows as $row) {

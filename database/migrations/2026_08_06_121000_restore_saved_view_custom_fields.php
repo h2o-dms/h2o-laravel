@@ -82,7 +82,6 @@ return new class extends Migration
             });
     }
 
-    /** @return array<int, mixed> */
     private function decodeArray(mixed $value): array
     {
         if (is_array($value)) {

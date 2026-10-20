@@ -120,7 +120,6 @@ final class BuildVehicleSaleFinancialInput
         );
     }
 
-    /** @param array<int, array<string, mixed>> $charges */
     private function inputCharges(array $charges): MoneyBreakdown
     {
         $netCents = 0;

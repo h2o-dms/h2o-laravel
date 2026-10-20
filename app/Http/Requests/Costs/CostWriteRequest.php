@@ -152,7 +152,6 @@ abstract class CostWriteRequest extends FormRequest
         });
     }
 
-    /** @return array<string, VatRateType> */
     private function vatFields(): array
     {
         return [

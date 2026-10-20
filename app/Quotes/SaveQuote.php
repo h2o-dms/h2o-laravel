@@ -214,10 +214,6 @@ final class SaveQuote
         return $item;
     }
 
-    /**
-     * @param  array<string, mixed>  $line
-     * @param  array<int, int>  $existingVatTypeIds
-     */
     private function lineVatType(
         array $line,
         QuoteLineType $type,

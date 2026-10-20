@@ -7,7 +7,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
-/** Metrics for the original /manage/dashboard, independent of Dashboard 2.0 settings. */
 final class DealerDashboardMetrics
 {
     public function build(int $dealerId, DateRange $range): array
@@ -194,7 +193,6 @@ final class DealerDashboardMetrics
 
     private function pipelines(int $dealerId, Collection $jobs, float $totalHours): array
     {
-        // Include inactive technicians in historical pipeline totals, even when their row has no capacity.
         $dealerUsers = DB::table('users')->where('dealer_id', $dealerId)->whereIn('id', $jobs->pluck('technician_id'))->whereRaw("LOWER(TRIM(COALESCE(NULLIF(type, ''), permissions, ''))) = 'technician'")->pluck('id')->push(0);
         $rows = $jobs->groupBy('category')->map(function ($group, $name) use ($dealerUsers, $totalHours): array {
             $assigned = $group->filter(fn ($job) => $job->technician_id !== null && $dealerUsers->contains((int) $job->technician_id));

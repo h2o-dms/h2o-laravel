@@ -25,6 +25,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Recovered ownership links remain valid and should survive a rollback.
     }
 };

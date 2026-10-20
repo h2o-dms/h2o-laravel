@@ -813,7 +813,6 @@ class VehicleManagementTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $overrides */
     private function vehicle(Dealer $dealer, array $overrides = []): Vehicle
     {
         return Vehicle::query()->create(array_replace([
@@ -829,7 +828,6 @@ class VehicleManagementTest extends TestCase
         ], $overrides));
     }
 
-    /** @return array<string, int> */
     private function vehicleOptions(Dealer $dealer): array
     {
         $modelId = DB::table('models')->insertGetId(['make' => 'Toyota', 'name' => 'Corolla']);
@@ -862,7 +860,6 @@ class VehicleManagementTest extends TestCase
         return compact('modelId', 'vehicleTypeId', 'categoryId', 'vatTypeId', 'keyboardId');
     }
 
-    /** @param array<string, mixed> $overrides */
     private function payload(Contact $supplier, array $options, array $overrides = []): array
     {
         return array_replace_recursive([

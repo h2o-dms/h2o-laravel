@@ -93,7 +93,6 @@ final class SyncXeroContact
         if (Str::isUuid($contact->xero_id ?? '') && $contact->xero_id !== '00000000-0000-0000-0000-000000000000') {
             $record['ContactID'] = $contact->xero_id;
         } else {
-            // Stable local reference prevents an ambiguous create from becoming a different contact on retry.
             $record['ContactNumber'] = 'CINCH-'.$contact->dealer_id.'-'.$contact->id;
         }
 

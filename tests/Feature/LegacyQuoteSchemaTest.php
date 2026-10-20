@@ -37,7 +37,6 @@ class LegacyQuoteSchemaTest extends TestCase
             'trade_in' => json_encode($tradeIn),
         ]);
 
-        // Source-based imports already have the columns when migrations run.
         $migration->up();
         $quote->refresh();
         self::assertSame('service', $quote->type);

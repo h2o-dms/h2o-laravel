@@ -91,7 +91,6 @@ final class OverheadDocumentController extends Controller
         return $transaction->documents()->where('dealer_id', $transaction->dealer_id)->findOrFail($document);
     }
 
-    /** @return array{string,string}|null */
     private function storedLocation(
         OverheadTransaction $transaction,
         OverheadTransactionDocument $document,

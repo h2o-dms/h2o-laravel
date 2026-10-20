@@ -101,7 +101,6 @@ final class SaveScheduleEntry
         });
     }
 
-    /** @return array<string, mixed> */
     private function snapshot(ScheduleEntry $entry): array
     {
         return collect([

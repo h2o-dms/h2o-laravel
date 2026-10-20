@@ -136,7 +136,6 @@ final class JobCardDocumentController extends Controller
             ->findOrFail($id);
     }
 
-    /** @return array{string,string}|null */
     private function storedLocation(JobCard $jobCard, JobCardDocument $document): ?array
     {
         $file = ltrim(str_replace('\\', '/', (string) $document->file), '/');

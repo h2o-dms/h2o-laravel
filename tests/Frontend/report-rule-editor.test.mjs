@@ -15,7 +15,6 @@ test('a saved period and multiple categories survive opening and saving the edit
     assert.equal(edited[0].operator, 'between');
     assert.equal(edited[0].valueTo, '2026-09-30');
     assert.deepEqual(edited.flatMap(saveRule), saved);
-    // Editing a period changes only its bounds; the category selections survive.
     edited[0].value = '2026-08-01';
     edited[0].valueTo = '2026-08-31';
     assert.deepEqual(edited.flatMap(saveRule), [

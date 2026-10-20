@@ -22,7 +22,6 @@ return new class extends Migration
 
         if (! Schema::hasColumn('quotes', 'converted_id')) {
             Schema::table('quotes', function (Blueprint $table): void {
-                // Legacy targets vary by converted_type: sale, job or parts.
                 $table->integer('converted_id')->nullable();
             });
         }

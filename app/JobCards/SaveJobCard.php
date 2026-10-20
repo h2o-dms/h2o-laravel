@@ -182,7 +182,6 @@ final class SaveJobCard
         return $technician;
     }
 
-    /** @param array<string, mixed> $data */
     private function validateReferences(array $data, int $dealerId, ?JobCard $jobCard): void
     {
         if ($jobCard && strtolower(trim((string) $jobCard->status)) === 'closed') {
@@ -206,10 +205,6 @@ final class SaveJobCard
         }
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $lines
-     * @return array<int, array<string, mixed>>
-     */
     private function linePayloads(array $lines, int $dealerId, JobCard $jobCard): array
     {
         $existingLines = $jobCard->jobCardLines()->get(['item_type', 'item_id', 'vat_type_id']);
@@ -264,10 +259,6 @@ final class SaveJobCard
         })->all();
     }
 
-    /**
-     * @param  array<string, mixed>  $line
-     * @param  array<int, int>  $existingVatTypeIds
-     */
     private function lineVatType(
         array $line,
         Part|Cost $item,
@@ -304,7 +295,6 @@ final class SaveJobCard
         return $vatType;
     }
 
-    /** @param array<int, array<string, mixed>> $schedules */
     private function syncSchedules(JobCard $jobCard, array $schedules, int $dealerId): void
     {
         $submittedIds = collect($schedules)->pluck('id')->filter()->map(fn ($id): int => (int) $id);
@@ -358,7 +348,6 @@ final class SaveJobCard
         }
     }
 
-    /** @param array<string, mixed> $details */
     private function syncVehicleDetail(JobCard $jobCard, array $details): void
     {
         $details = Arr::map($details, fn (mixed $value): mixed => is_string($value) ? $this->nullableString($value) : $value);

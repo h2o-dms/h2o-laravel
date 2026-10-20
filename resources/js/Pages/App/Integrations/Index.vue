@@ -407,11 +407,6 @@ const disconnectXero = (): void => {
                     </button>
                     <span v-if="!integrations.xero.oauth_configured" class="text-sm font-semibold text-amber-700">OAuth credentials need to be configured in backoffice.</span>
                 </div>
-<!-- 
-                <div class="mt-5 rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
-                    <div class="text-xs font-semibold uppercase text-slate-500">Xero redirect URI</div>
-                    <code class="mt-1 block break-all text-xs font-semibold text-slate-700">{{ integrations.xero.callback_url }}</code>
-                </div> -->
 
                 <div class="mt-6">
                     <div>

@@ -133,9 +133,6 @@ class ContactData
         return $location !== '' ? $location : null;
     }
 
-    /**
-     * @return array{line_1: string, line_2: string, town: string, county: string, postcode: string, country: string}
-     */
     private static function address(Contact $contact): array
     {
         $address = is_array($contact->address) ? $contact->address : [];

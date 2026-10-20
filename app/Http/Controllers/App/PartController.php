@@ -288,7 +288,6 @@ final class PartController extends Controller
         }
     }
 
-    /** @return array{retail:array<int, string>,service:array<int, string>} */
     private function vatRates(int $dealerId): array
     {
         $rates = VatType::query()
@@ -304,7 +303,6 @@ final class PartController extends Controller
         ];
     }
 
-    /** @return array{active_parts:int,total_units:string,negative_stock:int,stock_value:string} */
     private function summary(): array
     {
         $summary = Part::query()

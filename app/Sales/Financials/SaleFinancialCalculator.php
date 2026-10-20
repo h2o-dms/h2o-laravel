@@ -101,7 +101,6 @@ final class SaleFinancialCalculator
         ], self::VERSION);
     }
 
-    /** @return array<string, int> */
     private function breakdown(string $prefix, MoneyBreakdown $amount): array
     {
         return [

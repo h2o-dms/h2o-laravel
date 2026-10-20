@@ -79,7 +79,6 @@ final class TechnicianHoursController extends Controller
         return $date->startOfWeek();
     }
 
-    /** @return array<string, mixed> */
     private function payload(User $technician, CarbonImmutable $week): array
     {
         $timezone = config('h2o.display_timezone');
@@ -110,7 +109,6 @@ final class TechnicianHoursController extends Controller
         ];
     }
 
-    /** @param array<string, array<string, float|int|string>> $hours */
     private function replaceWeek(User $technician, CarbonImmutable $week, array $hours, bool $replaceAllTypes): void
     {
         $types = $replaceAllTypes ? self::TYPES : ['available'];

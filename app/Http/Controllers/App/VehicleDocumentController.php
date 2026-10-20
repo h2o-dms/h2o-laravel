@@ -106,7 +106,6 @@ final class VehicleDocumentController extends Controller
             ->findOrFail($document);
     }
 
-    /** @return array{string,string}|null */
     private function storedLocation(Vehicle $vehicle, VehicleDocument $document): ?array
     {
         $file = ltrim(str_replace('\\', '/', (string) $document->file), '/');

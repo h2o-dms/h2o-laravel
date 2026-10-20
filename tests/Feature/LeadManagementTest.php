@@ -321,7 +321,6 @@ class LeadManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function payload(array $overrides = []): array
     {
         return array_replace_recursive([

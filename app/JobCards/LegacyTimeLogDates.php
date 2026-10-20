@@ -14,7 +14,6 @@ final class LegacyTimeLogDates
             ->utc()->toDateTimeString();
     }
 
-    /** Only normalize untouched imported intervals; retain their original end for auditing. */
     public function normalize(string $sourceTable): int
     {
         $count = 0;

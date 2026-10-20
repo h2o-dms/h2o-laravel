@@ -43,7 +43,6 @@ final class ReportRuleCatalog
         })->all();
     }
 
-    /** @return array<string, array<int, array{value:string,label:string}>> */
     private function options(ReportSection $section, int $dealerId): array
     {
         $vehicleTypes = DB::table('vehicle_types')->where('dealer_id', $dealerId)->where('status', 'active')
@@ -131,13 +130,11 @@ final class ReportRuleCatalog
         return $options;
     }
 
-    /** @param array<string, string> $values @return array<int, array{value:string,label:string}> */
     private function list(array $values): array
     {
         return collect($values)->map(fn (string $label, string $value): array => compact('value', 'label'))->values()->all();
     }
 
-    /** @return array<int, array{value:string,label:string}> */
     private function yesNo(): array
     {
         return $this->list(['yes' => 'Yes', 'no' => 'No']);

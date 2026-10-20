@@ -323,7 +323,6 @@ class QuoteManagementTest extends TestCase
         return $part;
     }
 
-    /** @return array<string, mixed> */
     private function validQuote(Lead $lead): array
     {
         return [

@@ -31,7 +31,6 @@ return new class extends Migration
         );
     }
 
-    /** @param callable(array<int, mixed>): array<int, mixed> $update */
     private function updateDefaultViews(callable $update): void
     {
         if (! Schema::hasTable('views')) {

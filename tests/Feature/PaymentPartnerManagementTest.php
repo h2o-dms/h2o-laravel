@@ -169,7 +169,6 @@ class PaymentPartnerManagementTest extends TestCase
         self::assertEquals([$warranty->id], PaymentPartner::query()->forDealer($dealer->id)->warrantyProviders()->pluck('id')->all());
     }
 
-    /** @param array<string, mixed> $attributes */
     private function partner(Dealer $dealer, array $attributes = []): PaymentPartner
     {
         return PaymentPartner::query()->create([

@@ -201,7 +201,6 @@ final class PostOverheadTransaction
         }
     }
 
-    /** @param array<string, mixed> $data */
     private function creditedTransaction(
         array $data,
         int $dealerId,
@@ -229,10 +228,6 @@ final class PostOverheadTransaction
         return $source;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $lines
-     * @return array<int, array{data:array<string,mixed>,cost:Cost,vat_type:?VatType,source_line:?OverheadTransactionLine}>
-     */
     private function resolveLines(
         array $lines,
         int $dealerId,
@@ -306,7 +301,6 @@ final class PostOverheadTransaction
         return $resolved;
     }
 
-    /** @param array<int, array{data:array<string,mixed>,cost:Cost,vat_type:?VatType,source_line:?OverheadTransactionLine}> $resolved */
     private function assertCreditAvailability(array $resolved, int $dealerId): void
     {
         $requested = [];

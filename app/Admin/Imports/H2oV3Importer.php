@@ -61,8 +61,6 @@ final class H2oV3Importer
         $this->currency = strtoupper($dealer->currency ?: 'EUR');
         foreach ($modules['dealer'] ?? [] as $row) {
             $invoice = $dealer->invoice ?? [];
-            // Uploaded paths belong to the source system. Keep the destination's managed logo;
-            // a dealer administrator can upload its replacement after importing.
             $dealer->update(['invoice' => array_replace($invoice, ['Footer Text' => data_get($row, 'userDetails.invoice.footer', $invoice['Footer Text'] ?? '')])]);
             foreach ([$row, ...($row['users'] ?? [])] as $user) {
                 $this->user($user, 'users', 'userId', (string) ($user['userName'] ?? ''), $user['userEmail'] ?? null, data_get($user, 'userDetails.type', 'dealer'));
@@ -124,7 +122,6 @@ final class H2oV3Importer
         foreach ($modules['stock'] ?? [] as $row) {
             $this->vehicle($row);
         }
-        // A second pass resolves trade-in IDs even when the other vehicle appears later in the archive.
         foreach ($modules['stock'] ?? [] as $row) {
             foreach ($row['sale'] ?? [] as $sale) {
                 $this->sale($row, $sale);

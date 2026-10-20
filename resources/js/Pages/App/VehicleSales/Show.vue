@@ -162,15 +162,6 @@ const submitCancellation = (): void => {
             <div class="mt-4 flex justify-end"><button type="submit" class="h2o-button-primary" :disabled="simiForm.processing"><Mail :size="17" /> {{ simiForm.processing ? 'Sending...' : 'Send email' }}</button></div>
         </form>
 
-        <!-- <div v-if="sale.locked" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-900">
-            This invoice snapshot is locked. Corrections must be issued through a vehicle credit note.
-        </div>
-        <div v-else-if="sale.status === 'awaiting invoice'" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-            This vehicle is booked and awaiting invoice details. A sales manager or administrator can send it for approval after reviewing the sale.
-        </div>
-        <div v-else-if="sale.status === 'awaiting approval'" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
-            This sale is awaiting approval. A sales manager or administrator can complete the invoice after the final review.
-        </div> -->
         <div v-if="sale.cancellation" class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-950">
             <div class="font-bold">Sale cancelled by {{ sale.cancellation.cancelled_by || 'Unknown user' }}</div>
             <div class="mt-0.5 text-xs text-red-800">{{ dateTime(sale.cancellation.cancelled_at) }}</div>

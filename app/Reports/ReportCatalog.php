@@ -8,7 +8,6 @@ use Illuminate\Support\Str;
 
 final class ReportCatalog
 {
-    /** @var array<string, array<int, array<string, mixed>>> */
     private array $fieldCache = [];
 
     /** @return array<int, array<string, mixed>> */
@@ -75,7 +74,6 @@ final class ReportCatalog
         });
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function soldVehicleFields(): array
     {
         return [
@@ -183,7 +181,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function stockFields(): array
     {
         return [
@@ -255,7 +252,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function stockNumberFields(): array
     {
         return [
@@ -292,7 +288,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function jobCardFields(): array
     {
         return [
@@ -336,7 +331,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function partFields(): array
     {
         return [
@@ -374,7 +368,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function contactFields(): array
     {
         return [
@@ -422,7 +415,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function salesDatabaseFields(): array
     {
         return [
@@ -470,7 +462,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function afterSalesDatabaseFields(): array
     {
         return [
@@ -497,7 +488,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function attendanceFields(): array
     {
         return [
@@ -523,7 +513,6 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function taxFields(): array
     {
         return [
@@ -548,14 +537,12 @@ final class ReportCatalog
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function costFields(int $dealerId): array
     {
         return Cost::query()->where('dealer_id', $dealerId)
             ->orderBy('category')->orderBy('name')->get()
             ->groupBy(fn (Cost $cost): string => $this->normalize((string) $cost->name).'|'.$this->normalize((string) $cost->category))
             ->map(function ($costs): array {
-                /** @var Cost $cost */
                 $cost = $costs->first();
 
                 return $this->field(
@@ -575,7 +562,6 @@ final class ReportCatalog
             })->values()->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function jobCardCostFields(int $dealerId): array
     {
         return Cost::query()->where('dealer_id', $dealerId)
@@ -583,7 +569,6 @@ final class ReportCatalog
             ->orderBy('category')->orderBy('name')->get()
             ->groupBy(fn (Cost $cost): string => $this->normalize((string) $cost->name).'|'.$this->normalize((string) $cost->category))
             ->map(function ($costs): array {
-                /** @var Cost $cost */
                 $cost = $costs->first();
 
                 return $this->field(
@@ -603,7 +588,6 @@ final class ReportCatalog
             })->values()->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function customFields(ReportSection $section, int $dealerId): array
     {
         $sections = match ($section) {
@@ -618,7 +602,6 @@ final class ReportCatalog
             ->where('status', '!=', 'deleted')->orderBy('category')->orderBy('name')->get()
             ->groupBy(fn (CustomField $field): string => $this->normalize((string) $field->name))
             ->map(function ($fields): array {
-                /** @var CustomField $field */
                 $field = $fields->first();
 
                 return $this->field(
@@ -633,7 +616,6 @@ final class ReportCatalog
             })->values()->all();
     }
 
-    /** @return array<string, mixed> */
     private function field(
         string $key,
         string $label,
@@ -663,7 +645,6 @@ final class ReportCatalog
             ->replaceMatches('/[^a-z0-9]+/', ' ')->squish()->toString();
     }
 
-    /** @return array<int, string> */
     private function legacyCostAliases(Cost $cost): array
     {
         return match (((int) $cost->dealer_id).'|'.$this->normalize((string) $cost->name)) {

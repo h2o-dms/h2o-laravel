@@ -34,7 +34,6 @@ final class MergeContacts
                 $target->$field = array_replace($source->$field ?? [], array_filter($target->$field ?? [], fn ($value) => $value !== null && $value !== ''));
             }
             $target->save();
-            // Move relationships only. Names, prices and addresses on issued documents remain snapshots.
             foreach (['sales', 'jobCards', 'links', 'partPurchases', 'partSales', 'leads', 'suppliedVehicles', 'contactDeposits', 'financialDocuments', 'overheadTransactions', 'vehicleSupplierCreditNotes'] as $relation) {
                 $relationQuery = $source->$relation();
                 $relationQuery->where('dealer_id', $actor->dealer_id)->update([$relationQuery->getForeignKeyName() => $targetId]);

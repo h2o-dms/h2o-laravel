@@ -92,7 +92,6 @@ final class PartPurchaseData
         return sprintf('%s-%06d', $prefix, $purchase->number ?: $purchase->getKey());
     }
 
-    /** @return array{line_1:string,line_2:string,town:string,county:string,postcode:string,country:string} */
     private static function address(mixed $value): array
     {
         $address = is_array($value) ? $value : [];

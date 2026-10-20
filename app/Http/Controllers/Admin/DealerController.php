@@ -195,7 +195,6 @@ final class DealerController extends Controller
         abort_unless($request->user('admin')?->hasAdminPermission($permission), 403);
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function planOptions(): array
     {
         return Plan::query()->where('status', 'active')->orderBy('amount')->get()
@@ -208,7 +207,6 @@ final class DealerController extends Controller
             ])->all();
     }
 
-    /** @return array<string, mixed> */
     private function dealerRow(Dealer $dealer): array
     {
         return [
@@ -223,7 +221,6 @@ final class DealerController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
     private function dealerForm(Dealer $dealer): array
     {
         return [

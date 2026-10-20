@@ -99,10 +99,6 @@ class RebuildLegacyDatabase extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * @param  array<string, bool|string>  $extra
-     * @return array<string, bool|string>
-     */
     private function importOptions(string $map, string $foreignKeysReport, string $cleanupReport, array $extra = []): array
     {
         $options = [

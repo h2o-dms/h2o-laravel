@@ -689,7 +689,6 @@ class JobCardWorkflowTest extends TestCase
         });
     }
 
-    /** @param array<string, mixed> $overrides */
     private function payload(array $overrides = []): array
     {
         return array_replace([

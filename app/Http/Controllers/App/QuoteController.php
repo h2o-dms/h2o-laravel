@@ -264,7 +264,6 @@ final class QuoteController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function workflowData(Quote $quote): array
     {
         $target = QuoteConversion::target($quote);
@@ -300,7 +299,6 @@ final class QuoteController extends Controller
         ];
     }
 
-    /** @return array<string, mixed> */
     private function leadPayload(Lead $lead): array
     {
         $name = trim(implode(' ', array_filter([$lead->first_name, $lead->last_name])));
@@ -313,7 +311,6 @@ final class QuoteController extends Controller
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function vehicleMatches(string $search): array
     {
         return Vehicle::query()
@@ -333,7 +330,6 @@ final class QuoteController extends Controller
             ->all();
     }
 
-    /** @return array<string, mixed> */
     private function vehiclePayload(Vehicle $vehicle): array
     {
         $title = trim(implode(' ', array_filter([
@@ -367,7 +363,6 @@ final class QuoteController extends Controller
         ];
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function partMatches(string $search): array
     {
         return Part::query()
@@ -398,7 +393,6 @@ final class QuoteController extends Controller
             ->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function costMatches(string $search): array
     {
         return Cost::query()
@@ -427,7 +421,6 @@ final class QuoteController extends Controller
             ->all();
     }
 
-    /** @param array<int, mixed> $lines */
     private function templateLines(array $lines): array
     {
         return collect($lines)

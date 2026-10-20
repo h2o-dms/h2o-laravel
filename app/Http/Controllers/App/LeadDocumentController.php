@@ -102,7 +102,6 @@ final class LeadDocumentController extends Controller
             ->findOrFail($id);
     }
 
-    /** @return array{string,string}|null */
     private function storedLocation(Lead $lead, LeadDocument $document): ?array
     {
         $file = ltrim(str_replace('\\', '/', (string) $document->file), '/');

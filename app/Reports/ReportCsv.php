@@ -50,7 +50,6 @@ final class ReportCsv
             try {
                 $value = Carbon::parse((string) $value)->format('d/m/Y');
             } catch (\Throwable) {
-                // Keep malformed imported dates visible.
             }
         }
         if (is_string($value) && preg_match('/^[\x00-\x20]*[=+\-@]/', $value)) {

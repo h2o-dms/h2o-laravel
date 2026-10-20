@@ -31,6 +31,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Retain canonical lookup rows because imported targets may reference them.
     }
 };

@@ -16,7 +16,6 @@ final class GlobalSearchController extends Controller
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
-        /** @var User $user */
         $user = $request->user();
 
         return response()->json($search->search($user, (string) ($validated['q'] ?? '')));

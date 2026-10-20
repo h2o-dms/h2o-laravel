@@ -343,7 +343,6 @@ final class ListViewRegistry
         };
     }
 
-    /** @return array{key:string, label:string, group:string, aliases?:array<int, string>} */
     private function column(string $key, string $label, string $group, array $aliases = []): array
     {
         return array_filter([

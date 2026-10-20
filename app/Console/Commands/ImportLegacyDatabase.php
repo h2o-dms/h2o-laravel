@@ -28,12 +28,10 @@ class ImportLegacyDatabase extends Command
 
     protected $description = 'Create the H2O database schema and import all legacy data.';
 
-    /** @var array<int, string> */
     private array $ignoredLegacyTables = [
         'sys_dealer_contacts_2024-06-19',
     ];
 
-    /** @var array<string, string> */
     private array $tableNameOverrides = [
         'api_log' => 'api_logs',
         'conversations_messages' => 'conversation_messages',
@@ -51,7 +49,6 @@ class ImportLegacyDatabase extends Command
         'targets_fields' => 'target_fields',
     ];
 
-    /** @var array<string, string> */
     private array $columnNameOverrides = [
         'TAN' => 'Tan',
         'VAT' => 'Vat',
@@ -67,7 +64,6 @@ class ImportLegacyDatabase extends Command
         'SEO' => 'Seo',
     ];
 
-    /** @var array<string, string> */
     private array $legacyColumnOverrides = [
         'sys_dealer_contacts.contactAltEmail' => 'alt_email',
         'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
@@ -118,7 +114,6 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_vat_types.vatVehicles' => 'applies_to_vehicles',
     ];
 
-    /** @var array<string, string> */
     private array $legacyUserDetailColumnMap = [
         'dealer' => 'dealer_id',
         'type' => 'type',
@@ -143,7 +138,6 @@ class ImportLegacyDatabase extends Command
         'favourite_5_url' => 'favourite_5_url',
     ];
 
-    /** @var array<int, string> */
     private array $foreignKeyAliases = [
         'admin',
         'alias',
@@ -338,9 +332,6 @@ class ImportLegacyDatabase extends Command
         }
     }
 
-    /**
-     * @return array{host:string, port:string, database:string, username:string, password:string}
-     */
     private function connectionSettings(string $connection, string $envPrefix, string $defaultDatabase): array
     {
         $config = config("database.connections.{$connection}", []);
@@ -354,10 +345,6 @@ class ImportLegacyDatabase extends Command
         ];
     }
 
-    /**
-     * @param  array<string, string>  $source
-     * @param  array<string, string>  $target
-     */
     private function sameServerAndDatabase(array $source, array $target): bool
     {
         return strtolower($source['host']) === strtolower($target['host'])
@@ -365,9 +352,6 @@ class ImportLegacyDatabase extends Command
             && strtolower($source['database']) === strtolower($target['database']);
     }
 
-    /**
-     * @param  array<string, string>  $settings
-     */
     private function serverConnection(array $settings): PDO
     {
         $pdo = new PDO(
@@ -385,9 +369,6 @@ class ImportLegacyDatabase extends Command
         return $pdo;
     }
 
-    /**
-     * @return array{charset_name:string, collation_name:string}|null
-     */
     private function databaseMetadata(PDO $pdo, string $database): ?array
     {
         $statement = $pdo->prepare('
@@ -402,9 +383,6 @@ class ImportLegacyDatabase extends Command
         return $row ?: null;
     }
 
-    /**
-     * @return array<int, array{table:string, rows:int, columns:array<int, array<string, mixed>>}>
-     */
     private function legacyTables(PDO $pdo, string $database): array
     {
         $statement = $pdo->prepare("
@@ -449,10 +427,6 @@ class ImportLegacyDatabase extends Command
         return $tables;
     }
 
-    /**
-     * @param  array<int, array{table:string, rows:int, columns:array<int, array<string, mixed>>}>  $tables
-     * @return array<int, array<string, mixed>>
-     */
     private function buildMap(PDO $pdo, string $database, array $tables): array
     {
         $map = [];
@@ -481,19 +455,11 @@ class ImportLegacyDatabase extends Command
         return $this->applyCustomMappings($pdo, $database, $map);
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     * @return array<int, array<string, mixed>>
-     */
     private function applyCustomMappings(PDO $pdo, string $database, array $map): array
     {
         return $this->replaceLegacyIdentityTables($pdo, $database, $map);
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     * @return array<int, array<string, mixed>>
-     */
     private function replaceLegacyIdentityTables(PDO $pdo, string $database, array $map): array
     {
         $updated = [];
@@ -515,10 +481,6 @@ class ImportLegacyDatabase extends Command
         return $updated;
     }
 
-    /**
-     * @param  array<string, mixed>  $userTable
-     * @return array<string, mixed>
-     */
     private function mergedUsersMapEntry(PDO $pdo, string $database, array $userTable): array
     {
         return [
@@ -597,9 +559,6 @@ class ImportLegacyDatabase extends Command
         return $userCount + $adminOnlyCount;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $columns
-     */
     private function primaryColumn(array $columns): ?string
     {
         foreach ($columns as $column) {
@@ -611,9 +570,6 @@ class ImportLegacyDatabase extends Command
         return null;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $columns
-     */
     private function autoIncrementColumn(array $columns): ?string
     {
         foreach ($columns as $column) {
@@ -667,9 +623,6 @@ class ImportLegacyDatabase extends Command
         return implode('_', $parts);
     }
 
-    /**
-     * @param  array<string, mixed>  $column
-     */
     private function columnName(string $tableName, string $oldName, array $column, ?string $primaryColumn, ?string $prefix): string
     {
         $override = $this->legacyColumnOverrides["{$tableName}.{$oldName}"] ?? null;
@@ -730,9 +683,6 @@ class ImportLegacyDatabase extends Command
         return trim($name, '_');
     }
 
-    /**
-     * @param  array<string, mixed>  $column
-     */
     private function shouldBecomeForeignKey(string $name, array $column): bool
     {
         if (str_ends_with($name, '_id') || ! $this->isIntegerType((string) $column['data_type'])) {
@@ -747,9 +697,6 @@ class ImportLegacyDatabase extends Command
         return in_array($type, ['bigint', 'int', 'integer', 'mediumint', 'smallint', 'tinyint'], true);
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function assertValidMap(array $map): void
     {
         $targetTables = [];
@@ -774,11 +721,6 @@ class ImportLegacyDatabase extends Command
         }
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     * @param  array<string, string>  $source
-     * @param  array<string, string>  $target
-     */
     private function writeMapIfRequested(array $map, array $source, array $target): void
     {
         $path = $this->option('map');
@@ -805,9 +747,6 @@ class ImportLegacyDatabase extends Command
         $this->info("Mapping written to [{$absolutePath}].");
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function displaySummary(array $map): void
     {
         $totalRows = array_sum(array_column($map, 'rows'));
@@ -828,9 +767,6 @@ class ImportLegacyDatabase extends Command
         );
     }
 
-    /**
-     * @param  array{charset_name:string, collation_name:string}  $sourceMeta
-     */
     private function createTargetDatabase(PDO $pdo, string $database, array $sourceMeta): void
     {
         $pdo->exec(sprintf(
@@ -841,9 +777,6 @@ class ImportLegacyDatabase extends Command
         ));
     }
 
-    /**
-     * @return array<int, string>
-     */
     private function targetTables(PDO $pdo, string $database): array
     {
         $statement = $pdo->prepare("
@@ -858,9 +791,6 @@ class ImportLegacyDatabase extends Command
         return array_column($statement->fetchAll(), 'table_name');
     }
 
-    /**
-     * @param  array<int, string>  $tables
-     */
     private function dropTargetTables(PDO $pdo, string $database, array $tables): void
     {
         $this->warn('Dropping '.count($tables)." tables from target database [{$database}].");
@@ -874,16 +804,12 @@ class ImportLegacyDatabase extends Command
         $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
     }
 
-    /**
-     * @return array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}
-     */
     private function loadForeignKeyReport(string $path): array
     {
         if (! is_file($path)) {
             throw new RuntimeException("Foreign-key report not found at [{$path}]. Run [php artisan legacy:generate-migrations] first.");
         }
 
-        /** @var array<string, mixed>|null $payload */
         $payload = json_decode((string) file_get_contents($path), true);
 
         if (! is_array($payload)) {
@@ -903,10 +829,6 @@ class ImportLegacyDatabase extends Command
         ]);
     }
 
-    /**
-     * @param  array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}  $report
-     * @return array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}
-     */
     private function withApplicationForeignKeys(array $report): array
     {
         $required = [
@@ -956,7 +878,6 @@ class ImportLegacyDatabase extends Command
                 'references' => 'users',
                 'references_column' => 'id',
                 'cleanup_action' => 'nullify_invalid_references',
-                // Aggregate targets use 0 in the legacy database and NULL here.
                 'zero_value_rows' => 1,
             ],
         ];
@@ -977,9 +898,6 @@ class ImportLegacyDatabase extends Command
         return $report;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function prepareTargetSchema(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $map): void
     {
         $schemaSource = strtolower((string) $this->option('schema-source'));
@@ -1093,9 +1011,6 @@ class ImportLegacyDatabase extends Command
         $pdo->exec('USE '.$this->identifier($database));
     }
 
-    /**
-     * @return array<int, string>
-     */
     private function preImportMigrationPaths(): array
     {
         $paths = [];
@@ -1157,9 +1072,6 @@ class ImportLegacyDatabase extends Command
         }
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function createSchema(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $map): void
     {
         $this->info("Creating transformed schema in [{$targetDatabase}].");
@@ -1223,9 +1135,6 @@ class ImportLegacyDatabase extends Command
         }
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function importRows(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $map): void
     {
         $this->info("Importing legacy rows into [{$targetDatabase}].");
@@ -1263,9 +1172,6 @@ class ImportLegacyDatabase extends Command
         $this->newLine();
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $map
-     */
     private function validateRowCounts(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $map): void
     {
         $this->info('Validating imported row counts.');
@@ -1329,7 +1235,6 @@ class ImportLegacyDatabase extends Command
             return '';
         }
 
-        // Credentials are supplied through environment configuration, never transplanted as plaintext options.
         return " WHERE LOWER(TRIM(`optionTitle`)) NOT IN ('imap secret')";
     }
 
@@ -1395,9 +1300,6 @@ SQL,
         ));
     }
 
-    /**
-     * @param  array<string, mixed>  $table
-     */
     private function importMergedUsers(PDO $pdo, string $sourceDatabase, string $targetDatabase, array $table): void
     {
         $users = $pdo
@@ -1611,9 +1513,6 @@ SQL,
         }
     }
 
-    /**
-     * @return array{hash:string, reset_required:int}
-     */
     private function importPassword(mixed $password): array
     {
         $password = $this->nullableString($password);
@@ -1633,9 +1532,6 @@ SQL,
         return strtolower(trim((string) $email));
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     private function decodeLegacyJson(mixed $value): array
     {
         if (! is_string($value) || trim($value) === '') {
@@ -1680,9 +1576,6 @@ SQL,
         return $value;
     }
 
-    /**
-     * @return array{first_name: ?string, last_name: ?string}
-     */
     private function splitLegacyName(string $name): array
     {
         $name = trim($name);
@@ -1701,9 +1594,6 @@ SQL,
         ];
     }
 
-    /**
-     * @param  array{applied_foreign_keys: array<int, array<string, mixed>>, skipped_foreign_keys: array<int, array<string, mixed>>}  $foreignKeyReport
-     */
     private function applyImportSanitation(PDO $pdo, string $targetDatabase, array $foreignKeyReport, string $cleanupReportPath): void
     {
         $this->info('Normalizing zero-value relations and resolving legacy orphans before applying foreign keys.');
@@ -1802,9 +1692,6 @@ SQL,
         $this->info("Cleanup summary written to [{$cleanupReportPath}].");
     }
 
-    /**
-     * @return array<int, array{table:string, column:string, from:string, to:string, affected_rows:int}>
-     */
     private function normalizeDomainValues(PDO $pdo, string $targetDatabase): array
     {
         $rules = [
@@ -1919,12 +1806,6 @@ SQL,
         return $updates;
     }
 
-    /**
-     * @return array{
-     *     inferred: array<int, array{type:string, rule:string, affected_rows:int}>,
-     *     unresolved: array<int, array{reason:string, rows:int}>
-     * }
-     */
     private function inferLegacyJobCardLineTypes(PDO $pdo, string $targetDatabase): array
     {
         $tables = $this->targetTables($pdo, $targetDatabase);
@@ -2046,9 +1927,6 @@ SQL,
         return ['inferred' => $inferred, 'unresolved' => $unresolved];
     }
 
-    /**
-     * @return array<int, array<string, int|string>>
-     */
     private function normalizeInvalidTemporalValues(PDO $pdo, string $targetDatabase): array
     {
         $updates = [];
@@ -2091,9 +1969,6 @@ SQL,
         return $updates;
     }
 
-    /**
-     * @return array<int, array{table:string, column:string, data_type:string, is_nullable:string}>
-     */
     private function temporalColumns(PDO $pdo, string $database): array
     {
         $statement = $pdo->prepare("
@@ -2119,9 +1994,6 @@ SQL,
         );
     }
 
-    /**
-     * @param  array{table:string, column:string, data_type:string, is_nullable:string}  $column
-     */
     private function invalidTemporalValueCount(PDO $pdo, string $targetDatabase, array $column): int
     {
         $statement = $pdo->query(sprintf(
@@ -2159,9 +2031,6 @@ SQL,
         }
     }
 
-    /**
-     * @param  array<string, mixed>  $foreignKey
-     */
     private function normalizeZeroToNull(PDO $pdo, string $targetDatabase, array $foreignKey): int
     {
         $statement = $pdo->prepare(sprintf(
@@ -2175,9 +2044,6 @@ SQL,
         return $statement->rowCount();
     }
 
-    /**
-     * @param  array<string, mixed>  $foreignKey
-     */
     private function nullifyInvalidReferences(PDO $pdo, string $targetDatabase, array $foreignKey): int
     {
         $statement = $pdo->prepare(sprintf(
@@ -2200,9 +2066,6 @@ SQL,
         return $statement->rowCount();
     }
 
-    /**
-     * @param  array<string, mixed>  $foreignKey
-     */
     private function deleteOrphanRows(PDO $pdo, string $targetDatabase, array $foreignKey): int
     {
         $statement = $pdo->prepare(sprintf(
@@ -2227,9 +2090,6 @@ SQL,
         return $statement->rowCount();
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $appliedForeignKeys
-     */
     private function assertSanitizedForeignKeys(PDO $pdo, string $targetDatabase, array $appliedForeignKeys): void
     {
         foreach ($appliedForeignKeys as $foreignKey) {
@@ -2264,9 +2124,6 @@ SQL,
         }
     }
 
-    /**
-     * @param  array<string, mixed>  $table
-     */
     private function resetAutoIncrement(PDO $pdo, string $targetDatabase, string $targetTable, array $table): void
     {
         $autoIncrementColumn = $table['auto_increment_column'];
@@ -2300,9 +2157,6 @@ SQL,
         return $this->identifier($database).'.'.$this->identifier($table);
     }
 
-    /**
-     * @return array<string, array<string, mixed>>
-     */
     private function columnMetadata(PDO $pdo, string $database, string $table): array
     {
         $statement = $pdo->prepare('
@@ -2329,9 +2183,6 @@ SQL,
         return $metadata;
     }
 
-    /**
-     * @param  array<string, mixed>  $metadata
-     */
     private function columnDefinitionSql(array $metadata): string
     {
         $parts = [$metadata['column_type']];

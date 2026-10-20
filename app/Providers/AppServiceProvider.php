@@ -75,18 +75,12 @@ use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         $this->app->scoped(DealerContext::class);
         $this->app->bind(LeadMailboxClient::class, WebklexLeadMailboxClient::class);
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
         foreach (array_keys(RecordDealerCreator::MODULES) as $model) {

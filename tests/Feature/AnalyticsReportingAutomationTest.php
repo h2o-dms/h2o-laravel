@@ -264,7 +264,6 @@ class AnalyticsReportingAutomationTest extends TestCase
             $id = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'status' => 'closed', 'date' => $date, 'total' => $total]);
             DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'cost', 'item_id' => $cost, 'qty' => 1, 'total' => $total]);
             DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'part', 'item_id' => 10, 'qty' => 1, 'total' => $total]);
-            // An inferred import type must not add hours or parts the legacy report omitted.
             DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'cost', 'legacy_item_type' => '', 'item_id' => $cost, 'qty' => 3.75, 'total' => 345.94]);
             DB::table('job_cards_lines')->insert(['job_card_id' => $id, 'item_type' => 'part', 'legacy_item_type' => '', 'item_id' => 10, 'qty' => 1, 'total' => 999]);
         }
@@ -1033,7 +1032,6 @@ class AnalyticsReportingAutomationTest extends TestCase
             ]);
             DB::table('job_card_credit_note_lines')->insert(['job_card_credit_note_id' => $credit, 'job_card_line_id' => $lines[$index]['line'], 'quantity' => 0.25, 'net_amount' => $net, 'vat_amount' => 0, 'gross_amount' => $net, 'return_to_stock' => true]);
         }
-        // A closed pipeline category is independent from the work category used for billing.
         DB::table('job_cards')->where('id', $lines[3]['job'])->update(['closed_work_category_id' => DB::table('job_cards')->where('id', $lines[0]['job'])->value('job_card_work_category_id')]);
         $statement = app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-02-01', '2026-02-28'));
         $income = collect($statement['sections'])->firstWhere('key', 'income');
@@ -1307,7 +1305,6 @@ class AnalyticsReportingAutomationTest extends TestCase
             DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'part', 'item_id' => 1, 'qty' => 1, 'total' => 90]);
             DB::table('schedule_time_logs')->insert(['job_card_id' => $job, 'user_id' => $tech->id, 'start' => '2026-07-01 09:00:00', 'end' => '2026-07-01 12:00:00']);
         }
-        // An overlap at the Dublin start of July contributes one hour, despite starting in June.
         DB::table('target_hours')->insert(['dealer_id' => $dealer->id, 'user_id' => $a->id, 'type' => 'Available', 'start' => '2026-06-30 22:00:00', 'end' => '2026-07-01 00:00:00']);
         $report = new Report(['dealer_id' => $dealer->id, 'section' => 'attendance', 'fields' => ['technician', 'hours_attended', 'hours_clocked', 'hours_sold', 'productivity'], 'rules' => []]);
         $runner = app(ReportRunner::class);

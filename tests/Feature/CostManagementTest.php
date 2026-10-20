@@ -178,7 +178,6 @@ class CostManagementTest extends TestCase
         self::assertSame('active', $cost->refresh()->status);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function cost(Dealer $dealer, array $attributes = []): Cost
     {
         return Cost::query()->create([
@@ -203,7 +202,6 @@ class CostManagementTest extends TestCase
         ]);
     }
 
-    /** @param array<int, string> $categories */
     private function vatType(Dealer $dealer, string $type, array $categories): VatType
     {
         return VatType::query()->create([

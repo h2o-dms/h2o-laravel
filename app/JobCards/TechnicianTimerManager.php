@@ -109,7 +109,6 @@ final class TechnicianTimerManager
         }
     }
 
-    /** @return Collection<int, ScheduleTimeLog> */
     private function logs(JobCard $jobCard, User $technician): Collection
     {
         return ScheduleTimeLog::query()

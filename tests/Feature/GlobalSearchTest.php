@@ -156,7 +156,6 @@ final class GlobalSearchTest extends TestCase
             ->assertExactJson(['query' => 'A', 'groups' => [], 'total' => 0]);
     }
 
-    /** @param array<string, mixed> $overrides */
     private function vehicle(Dealer $dealer, array $overrides = []): Vehicle
     {
         return Vehicle::query()->create(array_merge([

@@ -58,7 +58,6 @@ class AuthenticatedSessionController extends Controller
 
     public function destroyAdmin(Request $request): RedirectResponse
     {
-        /** @var User|null $user */
         $user = Auth::guard('admin')->user();
 
         if ($user instanceof User) {
@@ -81,7 +80,6 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        /** @var User $user */
         $user = Auth::guard($guard)->user();
 
         $this->syncLegacyLoginState($user, $scope, $request);

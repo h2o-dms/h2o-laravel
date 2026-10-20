@@ -29,7 +29,7 @@ class LegacySaleAccessoriesSchemaTest extends TestCase
         ], range(1, 100));
         $extra->sale_accessories = $accessories;
         $extra->save();
-        $migration->up(); // Source-built imports already include the new column.
+        $migration->up();
         self::assertSame($accessories, $extra->refresh()->sale_accessories);
         self::assertGreaterThan(1000, strlen(DB::table('sales_extras')->value('sale_accessories')));
         self::assertSame([['name' => 'Delivery', 'amount' => 50]], $extra->sale_costs);

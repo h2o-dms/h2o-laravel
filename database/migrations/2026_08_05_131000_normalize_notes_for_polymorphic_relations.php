@@ -137,10 +137,8 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Legacy note references cannot be reconstructed without ambiguity.
     }
 
-    /** @return array<string, true> */
     private function entityKeys(string $table): array
     {
         return DB::table($table)

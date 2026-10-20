@@ -42,7 +42,6 @@ final class XeroAccountingClient
             } catch (ConnectionException|RequestException $exception) {
                 throw ValidationException::withMessages(['xero' => 'Xero authentication failed. Reconnect or retry before sending.']);
             }
-            // Persist the rotated refresh token before any accounting request.
             $this->settings->rotateXeroToken($dealerId, $tenant, $connection['refresh_token'], $tokens['refresh_token']);
             $cacheKey = 'xero-access:'.$dealerId.':'.hash('sha256', $tenant.'|'.$tokens['refresh_token']);
             Cache::put($cacheKey, $tokens['access_token'], now()->addSeconds(max(1, min(1500, (int) ($tokens['expires_in'] ?? 1800) - 60))));

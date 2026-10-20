@@ -29,7 +29,6 @@ final class RecordDealerCreator
         if ($record instanceof JobCard && preg_match('/^Automations?(?:\s*:|$)/i', (string) $record->created_by)) {
             return;
         }
-        // Only interactive dealer requests have an actor. Imports and background jobs do not.
         $context = app(DealerContext::class);
         $actor = Auth::guard('web')->user();
         if (! $context->hasDealer() || ! $actor || ! request()->is('app/*')
@@ -39,7 +38,6 @@ final class RecordDealerCreator
             return;
         }
 
-        // The insert uses the business transaction; a rollback also removes this attribution.
         DB::table('dealer_record_creators')->insertOrIgnore([
             'dealer_id' => $context->id(), 'user_id' => $actor->getKey(),
             'module' => self::MODULES[$record::class], 'record_id' => $record->getKey(),

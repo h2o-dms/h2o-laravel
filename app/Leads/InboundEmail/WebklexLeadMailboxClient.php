@@ -70,7 +70,6 @@ final class WebklexLeadMailboxClient implements LeadMailboxClient
                     $dateValue = $message->getDate()?->first();
                     $date = $dateValue ? CarbonImmutable::parse((string) $dateValue)->utc() : null;
                 } catch (Throwable) {
-                    // Some providers send malformed Date headers; database receipt time is the fallback.
                 }
 
                 $handled = $handler(new InboundEmailMessage(

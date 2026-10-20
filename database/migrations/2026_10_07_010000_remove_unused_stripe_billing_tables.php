@@ -8,7 +8,6 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Do not discard billing activity if this migration is run in another environment.
         foreach (['billing_webhook_events', 'billing_operations'] as $table) {
             if (Schema::hasTable($table) && DB::table($table)->exists()) {
                 throw new RuntimeException('Billing activity exists. Reconcile it before removing unused billing tables.');
@@ -24,6 +23,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // The unused integration is retired. Baseline subscriptions and dealer data are untouched.
     }
 };

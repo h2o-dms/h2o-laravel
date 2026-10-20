@@ -180,7 +180,6 @@ return new class extends Migration
             });
     }
 
-    /** @return array<int, string|int> */
     private function decodeArray(mixed $value): array
     {
         if (! is_string($value) || trim($value) === '') {

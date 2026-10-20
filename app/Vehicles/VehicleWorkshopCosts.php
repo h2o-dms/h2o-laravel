@@ -27,7 +27,6 @@ final class VehicleWorkshopCosts
         foreach ($jobs as $job) {
             $net = $vat = 0;
             if ($job->closure_parts_cost_net !== null) {
-                // New closures retain acquisition costs; never add their retail lines again.
                 $category = $job->workCategory;
                 if (! $category || ($category->dealer_id && (int) $category->dealer_id !== $dealerId)
                     || ! in_array($category->billingCategory(), ['Internal Work', 'Internal Warranty'], true)) {
@@ -35,7 +34,6 @@ final class VehicleWorkshopCosts
                 }
                 $net = DecimalMoney::cents((string) $job->closure_parts_cost_net);
             } else {
-                // Imported closures have no acquisition snapshot. Match the legacy line totals and per-line VAT rounding.
                 foreach ($job->jobCardLines as $line) {
                     $amount = DecimalMoney::cents($this->decimal($line->total));
                     $net += $amount;

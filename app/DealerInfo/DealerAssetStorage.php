@@ -44,7 +44,6 @@ final class DealerAssetStorage
         }
     }
 
-    /** @return array{disk:string,path:string,name:string}|null */
     private function locate(Dealer $dealer, string $storedPath): ?array
     {
         $storedPath = trim($storedPath);
@@ -116,7 +115,6 @@ final class DealerAssetStorage
         return $path;
     }
 
-    /** @return array{disk:string,path:string,name:string} */
     private function asset(string $disk, string $path): array
     {
         return [

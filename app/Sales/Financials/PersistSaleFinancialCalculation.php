@@ -77,7 +77,6 @@ final class PersistSaleFinancialCalculation
         });
     }
 
-    /** @param array<int, string> $columns */
     private function sum(SaleFinancial $financial, array $columns): string
     {
         return number_format(array_sum(array_map(

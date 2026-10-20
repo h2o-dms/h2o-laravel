@@ -136,7 +136,6 @@ class LeadData
         return (string) ($contact?->getAttribute($attribute) ?? $lead->getAttribute($attribute) ?? '');
     }
 
-    /** @return array{line_1:string, line_2:string, town:string, county:string, postcode:string, country:string} */
     private static function address(Lead $lead, ?Contact $contact): array
     {
         $address = $contact?->address ?? $lead->address ?? [];

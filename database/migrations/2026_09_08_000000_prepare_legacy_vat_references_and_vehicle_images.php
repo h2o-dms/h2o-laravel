@@ -70,7 +70,6 @@ return new class extends Migration
         $this->dropColumns('quotes_lines', ['legacy_vat_type_id']);
     }
 
-    /** @param string|array<int, string> $after */
     private function addLegacyInteger(string $tableName, string $column, string|array $after): void
     {
         if (! Schema::hasTable($tableName) || Schema::hasColumn($tableName, $column)) {
@@ -88,7 +87,6 @@ return new class extends Migration
         });
     }
 
-    /** @param string|array<int, string> $after */
     private function addLegacyDecimal(string $tableName, string $column, string|array $after): void
     {
         if (! Schema::hasTable($tableName) || Schema::hasColumn($tableName, $column)) {
@@ -106,7 +104,6 @@ return new class extends Migration
         });
     }
 
-    /** @param string|array<int, string> $columns */
     private function firstExistingColumn(string $tableName, string|array $columns): ?string
     {
         foreach ((array) $columns as $column) {
@@ -118,7 +115,6 @@ return new class extends Migration
         return null;
     }
 
-    /** @param array<int, string> $columns */
     private function dropColumns(string $tableName, array $columns): void
     {
         if (! Schema::hasTable($tableName)) {

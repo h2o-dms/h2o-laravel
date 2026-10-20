@@ -55,9 +55,6 @@ final class TargetProgress
         return $result;
     }
 
-    /** @param array<string, mixed> $filters
-     *  @return array{0:string,1:?int,2:int}
-     */
     private function dimensions(TargetMetric $metric, array $filters): array
     {
         if ($metric->type() === 'sales') {
@@ -83,7 +80,6 @@ final class TargetProgress
         }, $userId, $splitId];
     }
 
-    /** @return Collection<int, object{year:int,month:int}> */
     private function months(DateRange $range): Collection
     {
         $cursor = $range->from->startOfMonth();

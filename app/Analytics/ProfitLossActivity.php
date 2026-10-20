@@ -5,7 +5,6 @@ namespace App\Analytics;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
-/** Period purchases, preparation and stock movement used by the legacy Profit & Loss report. */
 final class ProfitLossActivity
 {
     public function values(int $dealerId, DateRange $range): array
@@ -99,7 +98,6 @@ final class ProfitLossActivity
         $rows = DB::table('applied_costs as ac')
             ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'ac.cost_id')->where('c.dealer_id', $dealerId))
             ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')
-            // Applied costs retain their UTC timestamps; the selected period is in the dealer display timezone.
             ->whereBetween('ac.date_applied', [$range->startUtc(), $range->endUtc()])
             ->get(['ac.amount', 'c.category']);
         $amounts = ['Labour (Internal)' => 0.0, 'Reconditioning (Internal)' => 0.0, 'Parts (Internal)' => 0.0];

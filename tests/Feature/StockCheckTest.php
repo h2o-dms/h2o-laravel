@@ -180,7 +180,6 @@ class StockCheckTest extends TestCase
         $sheet->getCell('B2')->setCalculatedValue(1234.5);
         $sheet->getStyle('B2')->getNumberFormat()->setFormatCode('#,##0.00');
         $file = $this->workbook($book, 'xlsx');
-        // The writer omits caches when calculation is disabled; supply the saved Excel result explicitly.
         $zip = new \ZipArchive;
         $zip->open($file->getRealPath());
         $xml = $zip->getFromName('xl/worksheets/sheet1.xml');

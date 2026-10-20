@@ -255,7 +255,6 @@ class UserManagementTest extends TestCase
             ->assertSessionHasErrors('user_ids');
     }
 
-    /** @param array<string, mixed> $attributes */
     private function dealerUser(Dealer $dealer, string $accessLevel, array $attributes = []): User
     {
         return User::factory()->forDealer($dealer)->create([
@@ -265,7 +264,6 @@ class UserManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function validUserData(): array
     {
         return [

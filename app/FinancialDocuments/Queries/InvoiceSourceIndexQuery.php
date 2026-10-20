@@ -30,7 +30,6 @@ final class InvoiceSourceIndexQuery
         };
     }
 
-    /** @param array<string, mixed> $filters */
     private function vehicles(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = Sale::query()->forCurrentDealer()
@@ -68,7 +67,6 @@ final class InvoiceSourceIndexQuery
         ]);
     }
 
-    /** @param array<string, mixed> $filters */
     private function services(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = JobCard::query()->forCurrentDealer()
@@ -106,7 +104,6 @@ final class InvoiceSourceIndexQuery
         ]);
     }
 
-    /** @param array<string, mixed> $filters */
     private function leadQuotes(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = Quote::query()->forCurrentDealer()
@@ -149,7 +146,6 @@ final class InvoiceSourceIndexQuery
         ]);
     }
 
-    /** @param array<string, mixed> $filters */
     private function partSales(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = PartSale::query()->forCurrentDealer()->withCount('lines');
@@ -194,7 +190,6 @@ final class InvoiceSourceIndexQuery
         });
     }
 
-    /** @param array<string, mixed> $filters */
     private function partPurchases(array $filters, bool $export = false): LengthAwarePaginator|LazyCollection
     {
         $query = PartPurchase::query()->forCurrentDealer()->withCount('lines');
@@ -253,14 +248,12 @@ final class InvoiceSourceIndexQuery
         return $query->paginate((int) ($filters['per_page'] ?? 25))->withQueryString()->through($format);
     }
 
-    /** @param array<string, mixed> $filters */
     private function dates(Builder $query, string $column, array $filters): void
     {
         $query->when($filters['date_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate($column, '>=', $date))
             ->when($filters['date_to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate($column, '<=', $date));
     }
 
-    /** @param array<string, mixed> $filters */
     private function sort(Builder $query, array $filters, string $date, string $name, string $amount): void
     {
         if (app(ListSorting::class)->apply($query, 'invoice_sources', $filters['sort'] ?? null)) {

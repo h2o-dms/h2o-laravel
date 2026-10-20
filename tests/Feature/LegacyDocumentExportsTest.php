@@ -193,7 +193,6 @@ final class LegacyDocumentExportsTest extends TestCase
         $report->update(['rules' => [['field' => 'registration', 'operator' => 'contains', 'value' => 'Opening', 'boolean' => 'and']]]);
         $filtered = app(Vrt17Data::class)->forReport($report->refresh(), $args['from'], $args['to']);
         $this->assertSame(['Opening Stock' => 2, 'Received Stock' => 0, 'Delivered Stock' => 1, 'Closing Stock' => 1], $filtered['counts']);
-        // A foreign dealer can never use the source report or its annexes.
         $this->actingAs($this->actor(Dealer::factory()->create()))->get(route('app.reports.vrt17', $args))->assertNotFound();
     }
 

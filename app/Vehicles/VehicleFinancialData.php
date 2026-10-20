@@ -245,7 +245,6 @@ final class VehicleFinancialData
         ];
     }
 
-    /** @return array{net:float,vat:float,gross:float} */
     private static function activeCostTotals(Vehicle $vehicle): array
     {
         $costs = $vehicle->relationLoaded('appliedCosts')
@@ -262,7 +261,6 @@ final class VehicleFinancialData
         ];
     }
 
-    /** @return array<string, mixed>|null */
     private static function supplier(Vehicle $vehicle): ?array
     {
         if ($vehicle->supplier && (int) $vehicle->supplier->dealer_id === (int) $vehicle->dealer_id) {
@@ -288,7 +286,6 @@ final class VehicleFinancialData
         ] : null;
     }
 
-    /** @return array{id:int|null,name:string,url:string|null} */
     private static function contact(?Contact $contact, ?string $fallback): array
     {
         if (! $contact) {
@@ -321,7 +318,6 @@ final class VehicleFinancialData
             : null;
     }
 
-    /** @return array<string, mixed> */
     private static function financeData(?SaleExtra $extra): array
     {
         $method = self::invoicedMethod($extra);
@@ -370,7 +366,6 @@ final class VehicleFinancialData
         }));
     }
 
-    /** @return array<string, mixed> */
     private static function invoicedMethod(?SaleExtra $extra): array
     {
         $method = is_array($extra?->invoiced_method) ? $extra->invoiced_method : [];
@@ -382,7 +377,6 @@ final class VehicleFinancialData
         return $method;
     }
 
-    /** @param array<string, mixed> $values */
     private static function arrayValue(array $values, array $keys): mixed
     {
         foreach ($keys as $key) {
@@ -401,7 +395,6 @@ final class VehicleFinancialData
 
     private static function equity(float $totalCostGross, ?float $stockingBalance): float
     {
-        // The legacy calculation treats an empty stocking balance as zero.
         return self::money($totalCostGross - ($stockingBalance ?? 0.0));
     }
 

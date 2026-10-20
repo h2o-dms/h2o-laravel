@@ -138,7 +138,6 @@ final class AutomationController extends Controller
         ]);
     }
 
-    /** @return array<string,mixed> */
     private function data(Automation $automation): array
     {
         return [
@@ -157,7 +156,6 @@ final class AutomationController extends Controller
         ];
     }
 
-    /** @param array<int,array<string,mixed>> $submitted @return array<int,mixed> */
     private function preserveUnknown(Automation $automation, array $submitted, string $kind, AutomationCatalog $catalog): array
     {
         $known = collect($kind === 'rules'

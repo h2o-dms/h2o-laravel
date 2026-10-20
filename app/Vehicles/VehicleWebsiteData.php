@@ -100,7 +100,6 @@ final class VehicleWebsiteData
             return null;
         }
         $input = app(BuildVehicleSaleFinancialInput::class)->preview($vehicle, $vehicle->vatType, now(), number_format($price, 2, '.', ''), '0', '0', []);
-        // Website margin follows the legacy display formula; it is not an invoice calculation.
         $factor = 1.23;
         if ($vehicle->vatType->scheme === 'margin') {
             $gross = DecimalMoney::cents((string) $price) - $input->taxesAndCharges->netCents() - $input->warrantyCost->netCents() - $input->purchase->grossCents();

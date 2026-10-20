@@ -112,7 +112,6 @@ abstract class LeadWriteRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, mixed> */
     private function existingCustomValues(): array
     {
         $lead = $this->route('lead');

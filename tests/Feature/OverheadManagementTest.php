@@ -214,7 +214,6 @@ class OverheadManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function payload(Contact $supplier, Cost $cost, VatType $vat): array
     {
         return [

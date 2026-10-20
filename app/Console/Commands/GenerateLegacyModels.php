@@ -14,7 +14,6 @@ class GenerateLegacyModels extends Command
 
     protected $description = 'Generate Eloquent models from the legacy schema map.';
 
-    /** @var array<string, string> */
     private array $classNameOverrides = [
         'api_logs' => 'ApiLog',
         'breaks' => 'BreakPeriod',
@@ -63,7 +62,6 @@ class GenerateLegacyModels extends Command
         'views' => 'SavedView',
     ];
 
-    /** @var array<string, array{table: string, relation?: string, reverse?: string}> */
     private array $belongsToOverrides = [
         'conversation_messages.author_id' => ['table' => 'users', 'relation' => 'author', 'reverse' => 'authoredConversationMessages'],
         'conversation_messages.conversation_id' => ['table' => 'conversations', 'relation' => 'conversation', 'reverse' => 'messages'],
@@ -116,7 +114,6 @@ class GenerateLegacyModels extends Command
         'reminders.created_by_user_id' => ['table' => 'users', 'relation' => 'createdByUser', 'reverse' => 'createdReminders'],
     ];
 
-    /** @var array<int, string> */
     private array $ignoredForeignKeys = [
         'contacts.xero_id',
         'contact_deposits.xero_id',
@@ -143,14 +140,6 @@ class GenerateLegacyModels extends Command
         'vehicles.xero_id',
     ];
 
-    /**
-     * @var array<int, array{
-     *     source: string,
-     *     target: string,
-     *     source_method: string,
-     *     target_method: string
-     * }>
-     */
     private array $sharedPrimaryRelations = [
         ['source' => 'vehicles', 'target' => 'vehicle_extras', 'source_method' => 'extra', 'target_method' => 'vehicle'],
         ['source' => 'sales', 'target' => 'sales_extras', 'source_method' => 'extra', 'target_method' => 'sale'],
@@ -158,16 +147,6 @@ class GenerateLegacyModels extends Command
         ['source' => 'parts', 'target' => 'parts_extras', 'source_method' => 'extra', 'target_method' => 'part'],
     ];
 
-    /**
-     * @var array<int, array{
-     *     source: string,
-     *     target: string,
-     *     source_method: string,
-     *     target_method: string,
-     *     foreign_key: string,
-     *     local_key: string
-     * }>
-     */
     private array $hasOneOverrides = [
         [
             'source' => 'job_cards',
@@ -179,19 +158,6 @@ class GenerateLegacyModels extends Command
         ],
     ];
 
-    /**
-     * @var array<int, array{
-     *     source: string,
-     *     target: string,
-     *     source_method: string,
-     *     target_method: string,
-     *     pivot_table: string,
-     *     pivot_model: string,
-     *     foreign_pivot_key: string,
-     *     related_pivot_key: string,
-     *     pivot_columns: array<int, string>
-     * }>
-     */
     private array $belongsToManyOverrides = [
         [
             'source' => 'conversations',
@@ -217,15 +183,6 @@ class GenerateLegacyModels extends Command
         ],
     ];
 
-    /**
-     * @var array<int, array{
-     *     source: string,
-     *     method: string,
-     *     type_column: string,
-     *     id_column: string,
-     *     targets: array<string, string>
-     * }>
-     */
     private array $morphToOverrides = [
         [
             'source' => 'reminders',
@@ -250,7 +207,6 @@ class GenerateLegacyModels extends Command
             throw new RuntimeException("Schema map not found at [{$mapPath}].");
         }
 
-        /** @var array<string, mixed>|null $map */
         $map = json_decode((string) file_get_contents($mapPath), true);
 
         if (! is_array($map) || ! isset($map['tables']) || ! is_array($map['tables'])) {
@@ -304,10 +260,6 @@ class GenerateLegacyModels extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $tables
-     * @return array<string, array<int, array<string, string>>>
-     */
     private function buildRelations(array $tables): array
     {
         $tablesByName = [];
@@ -323,7 +275,6 @@ class GenerateLegacyModels extends Command
         $relationsByTable = [];
 
         foreach ($tablesByName as $sourceTable => $table) {
-            /** @var array<string, string> $columns */
             $columns = $table['columns'];
 
             foreach ($columns as $targetColumn) {
@@ -459,10 +410,6 @@ class GenerateLegacyModels extends Command
         return $relationsByTable;
     }
 
-    /**
-     * @param  array<string, array<string, mixed>>  $tablesByName
-     * @return array{method: string, related: string, target_table: string, reverse_method: string}|null
-     */
     private function inferBelongsToRelationship(string $sourceTable, string $column, array $tablesByName): ?array
     {
         $key = $sourceTable.'.'.$column;
@@ -489,10 +436,6 @@ class GenerateLegacyModels extends Command
         ];
     }
 
-    /**
-     * @param  array<string, array<int, array<string, string>>>  $relationsByTable
-     * @param  array<string, string>  $relation
-     */
     private function pushRelation(array &$relationsByTable, string $table, array $relation): void
     {
         $relationsByTable[$table] ??= [];
@@ -510,9 +453,6 @@ class GenerateLegacyModels extends Command
         $relationsByTable[$table][] = $relation;
     }
 
-    /**
-     * @param  array<string, array<string, mixed>>  $tablesByName
-     */
     private function inferTargetTableFromColumn(string $column, array $tablesByName): ?string
     {
         $base = Str::beforeLast($column, '_id');
@@ -550,9 +490,6 @@ class GenerateLegacyModels extends Command
         return implode('', $segments);
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $relations
-     */
     private function modelStub(string $className, string $table, array $relations): string
     {
         $imports = $this->relationImports($relations);
@@ -864,9 +801,6 @@ namespace App\Models;
 PHP;
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $relations
-     */
     private function relationImports(array $relations): string
     {
         $types = [];
@@ -902,9 +836,6 @@ PHP;
         return implode(PHP_EOL, $imports);
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $relations
-     */
     private function relationMethods(array $relations): string
     {
         if ($relations === []) {
@@ -916,9 +847,6 @@ PHP;
         return PHP_EOL.PHP_EOL.implode(PHP_EOL.PHP_EOL, $methods);
     }
 
-    /**
-     * @param  array<string, string>  $relation
-     */
     private function relationMethodStub(array $relation): string
     {
         $related = $relation['related'].'::class';
@@ -970,9 +898,6 @@ PHP,
         };
     }
 
-    /**
-     * @param  array<string, mixed>  $relation
-     */
     private function belongsToManyRelationMethodStub(array $relation): string
     {
         $related = $relation['related'].'::class';
@@ -1001,9 +926,6 @@ PHP,
 PHP;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $tables
-     */
     private function tableNameForClass(string $className, array $tables): string
     {
         foreach ($tables as $table) {

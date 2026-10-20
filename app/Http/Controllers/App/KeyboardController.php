@@ -146,7 +146,6 @@ final class KeyboardController extends Controller
         return Keyboard::query()->forCurrentDealer()->where('status', '!=', 'deleted')->findOrFail($keyboard);
     }
 
-    /** @param Collection<int, int> $keyboardIds */
     private function occupiedPositions(int $dealerId, Collection $keyboardIds): Collection
     {
         if ($keyboardIds->isEmpty()) {

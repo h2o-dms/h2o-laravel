@@ -27,7 +27,6 @@ final class ProfitLossStatement
             $this->group('Vehicle preparation costs', $inventory['preparation'], 'sales'),
             $this->row('Vehicle stock movement', $inventory['stock_movement'], $inventory['stock_movement'], 0),
         ];
-        // Round after aggregation, as in the legacy report, rather than rounding each vehicle invoice.
         $salesIncome = array_sum(array_column($vehicle['categories'], 'amount')) + $vehicle['subsidy'];
         $serviceIncome = array_sum(array_column($workshop['labour'], 'amount')) + array_sum(array_column($workshop['parts'], 'amount')) + $parts['total'];
         $salesCost = array_sum(array_column($inventory['vehicle_purchases'], 'amount')) + array_sum(array_column($inventory['preparation'], 'amount')) + $inventory['stock_movement'];
@@ -96,7 +95,6 @@ final class ProfitLossStatement
             $amounts[$sale->name] = ($amounts[$sale->name] ?? 0) + $net;
             $subsidy += max(0, (float) $sale->finance_subsidy);
         }
-        // Rebuild credit notes are separate posted documents, so apply them in their own period.
         $credits = DB::table('vehicle_sale_credit_notes as credit')->join('sales as s', 's.id', '=', 'credit.sale_id')
             ->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
             ->join('vehicle_types as vt', fn ($join) => $join->on('vt.id', '=', 'v.type_id')->where('vt.dealer_id', $dealerId)->where('vt.status', 'active'))

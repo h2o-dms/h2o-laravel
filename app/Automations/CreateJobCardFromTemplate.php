@@ -136,7 +136,6 @@ final class CreateJobCardFromTemplate
         }, 3);
     }
 
-    /** @return array<int,mixed> */
     private function decode(mixed $value): array
     {
         if (is_array($value)) {

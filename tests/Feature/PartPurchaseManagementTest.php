@@ -473,7 +473,6 @@ class PartPurchaseManagementTest extends TestCase
             ->assertMethodNotAllowed();
     }
 
-    /** @param array<string, mixed> $attributes */
     private function supplier(Dealer $dealer, array $attributes = []): Contact
     {
         return Contact::query()->create([
@@ -515,7 +514,6 @@ class PartPurchaseManagementTest extends TestCase
         return $part->load('extra');
     }
 
-    /** @param array<string, mixed> $attributes */
     private function postedPurchase(Dealer $dealer, Contact $supplier, array $attributes = []): PartPurchase
     {
         return PartPurchase::query()->create([
@@ -560,7 +558,6 @@ class PartPurchaseManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function creditDocument(
         Contact $supplier,
         Part $part,
@@ -607,7 +604,6 @@ class PartPurchaseManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function validDocument(Contact $supplier, Part $part): array
     {
         return [

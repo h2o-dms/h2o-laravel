@@ -710,7 +710,6 @@ final class VehicleSaleWorkflowTest extends TestCase
         return User::query()->findOrFail(10);
     }
 
-    /** @param array<string, mixed> $overrides */
     private function completeSale(array $overrides = []): Sale
     {
         $manager = User::query()->findOrFail(12);
@@ -736,7 +735,6 @@ final class VehicleSaleWorkflowTest extends TestCase
         );
     }
 
-    /** @return array<string, mixed> */
     private function payload(): array
     {
         return [
@@ -765,7 +763,6 @@ final class VehicleSaleWorkflowTest extends TestCase
         ];
     }
 
-    /** @return array<string, mixed> */
     private function tradeInPayload(): array
     {
         return [

@@ -115,7 +115,6 @@ abstract class ContactWriteRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, mixed> */
     private function existingCustomValues(): array
     {
         $id = $this->contactId();

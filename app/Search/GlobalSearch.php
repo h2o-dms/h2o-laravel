@@ -89,7 +89,6 @@ final class GlobalSearch
         return $this->response($term, $groups);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function vehicles(string $term): array
     {
         $items = Vehicle::query()
@@ -117,7 +116,6 @@ final class GlobalSearch
         return $this->group('vehicles', 'Vehicles', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function contacts(string $term): array
     {
         $items = Contact::query()
@@ -143,7 +141,6 @@ final class GlobalSearch
         return $this->group('contacts', 'Contacts', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function leads(string $term): array
     {
         $items = Lead::query()
@@ -165,7 +162,6 @@ final class GlobalSearch
         return $this->group('leads', 'Leads', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function jobCards(string $term): array
     {
         $query = JobCard::query()->forCurrentDealer();
@@ -173,13 +169,11 @@ final class GlobalSearch
         return $this->jobCardGroup($query, $term, false);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function technicianJobCards(User $user, string $term): array
     {
         return $this->jobCardGroup($this->technicianAccess->query($user), $term, true);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function jobCardGroup(Builder $query, string $term, bool $technician): array
     {
         $items = $query
@@ -206,7 +200,6 @@ final class GlobalSearch
         return $this->group('job_cards', $technician ? 'My Job Cards' : 'Job Cards', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function parts(string $term): array
     {
         $items = Part::query()
@@ -228,7 +221,6 @@ final class GlobalSearch
         return $this->group('parts', 'Parts', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function quotes(string $term): array
     {
         $items = Quote::query()
@@ -255,7 +247,6 @@ final class GlobalSearch
         return $this->group('quotes', 'Quotes', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function vehicleSales(string $term): array
     {
         $items = Sale::query()
@@ -289,7 +280,6 @@ final class GlobalSearch
         return $this->group('vehicle_sales', 'Vehicle Sales', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function partPurchases(string $term): array
     {
         $items = PartPurchase::query()
@@ -316,7 +306,6 @@ final class GlobalSearch
         return $this->group('part_purchases', 'Part Purchases', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function partSales(string $term): array
     {
         $items = PartSale::query()
@@ -343,7 +332,6 @@ final class GlobalSearch
         return $this->group('part_sales', 'Part Sales', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function financialDocuments(string $term): array
     {
         $items = FinancialDocument::query()
@@ -370,7 +358,6 @@ final class GlobalSearch
         return $this->group('financial_documents', 'Invoices & Credit Notes', $items);
     }
 
-    /** @return array{type: string, label: string, items: array<int, array<string, mixed>>} */
     private function users(User $requestingUser, string $term): array
     {
         $items = User::query()
@@ -418,7 +405,6 @@ final class GlobalSearch
         return (int) $matches[1];
     }
 
-    /** @param array<int, string|null> $parts */
     private function join(array $parts): string
     {
         return collect($parts)
@@ -426,7 +412,6 @@ final class GlobalSearch
             ->implode(' · ');
     }
 
-    /** @return array<string, mixed> */
     private function item(string $type, int $id, string $title, string $subtitle, ?string $meta, string $url): array
     {
         return [
@@ -439,16 +424,11 @@ final class GlobalSearch
         ];
     }
 
-    /** @param array<int, array<string, mixed>> $items */
     private function group(string $type, string $label, array $items): array
     {
         return compact('type', 'label', 'items');
     }
 
-    /**
-     * @param  array<int, array{type: string, label: string, items: array<int, array<string, mixed>>}>  $groups
-     * @return array{query: string, groups: array<int, array{type: string, label: string, items: array<int, array<string, mixed>>}>, total: int}
-     */
     private function response(string $term, array $groups): array
     {
         $groups = array_values(array_filter($groups, fn (array $group): bool => $group['items'] !== []));

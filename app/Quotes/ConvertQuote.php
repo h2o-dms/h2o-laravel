@@ -66,7 +66,6 @@ final class ConvertQuote
         }, 3);
     }
 
-    /** @param array<string, mixed> $data */
     private function sale(Quote $quote, Contact $contact, array $data, User $actor): Model
     {
         Gate::forUser($actor)->authorize('create', Sale::class);
@@ -93,7 +92,6 @@ final class ConvertQuote
                 $tradeValue = DecimalMoney::decimal(abs(DecimalMoney::cents((string) $line->net_amount)));
             } elseif (strcasecmp(trim((string) $line->description), 'Deposit to be Paid') === 0
                 || strcasecmp(trim((string) $line->additional_description), 'Deposit to be Paid') === 0) {
-                // A requested deposit is not evidence that money was received.
                 $deposits[] = ['amount' => (string) $line->gross_amount, 'note' => $line->description, 'source' => 'quote', 'received' => false];
             } else {
                 $charges[] = ['description' => $line->description, 'net_amount' => $line->net_amount,
@@ -142,7 +140,6 @@ final class ConvertQuote
         return $sale;
     }
 
-    /** @param array<string, mixed> $data */
     private function job(Quote $quote, Contact $contact, array $data, User $actor): Model
     {
         Gate::forUser($actor)->authorize('create', JobCard::class);

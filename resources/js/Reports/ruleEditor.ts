@@ -4,7 +4,6 @@ export type RuleInput = 'date' | 'number' | 'select' | 'text' | null;
 
 export function editRules(rules: SavedRule[], inputFor: (field: string) => RuleInput | undefined): EditorRule[] {
     const result: EditorRule[] = [];
-    // Mixed combinations retain their original rows and order.
     const simple = rules.slice(1).every((rule) => rule.boolean === 'and');
     for (let index = 0; index < rules.length; index++) {
         const rule = rules[index];
@@ -31,7 +30,6 @@ export function saveRule(rule: EditorRule): SavedRule[] {
         const bounds: SavedRule[] = [];
         if (rule.value) bounds.push({ field: rule.field, operator: '>=', value: rule.value, boolean: rule.boolean });
         if (rule.valueTo) bounds.push({ field: rule.field, operator: '<=', value: rule.valueTo, boolean: 'and' });
-        // Keep an empty filter visible to server validation rather than silently dropping it.
         return bounds.length ? bounds : [{ field: rule.field, operator: '>=', value: '', boolean: rule.boolean }];
     }
     return [{

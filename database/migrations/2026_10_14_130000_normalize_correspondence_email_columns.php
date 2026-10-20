@@ -18,7 +18,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Keep the wider columns: shrinking them can truncate history or turn an
-        // unconfirmed delivery into an unsent email that could be sent twice.
     }
 };

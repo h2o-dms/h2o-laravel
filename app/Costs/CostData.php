@@ -51,7 +51,6 @@ final class CostData
         ];
     }
 
-    /** @return array{id:int,name:string,rate:string,status:string}|null */
     private static function vatSummary(mixed $vatType): ?array
     {
         if ($vatType === null) {

@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
-/** SQL expressions are built from application-owned columns; values remain bound. */
 final readonly class SortValue
 {
     public function __construct(public string $sql, public array $bindings = []) {}

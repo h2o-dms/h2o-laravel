@@ -104,7 +104,6 @@ class ListViewManager
         return $this->columns->values((int) $user->dealer_id, $listingKey, $legacyValues);
     }
 
-    /** @return Collection<int, SavedView> */
     private function visibleViews(User $user, string $listingKey): Collection
     {
         return SavedView::query()
@@ -116,7 +115,6 @@ class ListViewManager
             ->get();
     }
 
-    /** @param Collection<int, SavedView> $views */
     private function selectedView(User $user, string $listingKey, Collection $views): ?SavedView
     {
         $viewId = UserViewPreference::query()
@@ -127,7 +125,6 @@ class ListViewManager
         return $viewId ? $views->firstWhere('id', (int) $viewId) : null;
     }
 
-    /** @return array<string, mixed> */
     private function viewPayload(User $user, SavedView $view, bool $includeDetails = false): array
     {
         $payload = [
@@ -160,10 +157,6 @@ class ListViewManager
         return $payload;
     }
 
-    /**
-     * @param  array<int, mixed>  $columns
-     * @return array<int, array{key:string, label:string, group:string}>
-     */
     private function columnPayload(User $user, string $listingKey, array $columns): array
     {
         $normalized = $this->columns->normalize((int) $user->dealer_id, $listingKey, $columns);

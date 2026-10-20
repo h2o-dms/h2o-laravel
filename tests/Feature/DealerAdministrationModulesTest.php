@@ -183,7 +183,6 @@ class DealerAdministrationModulesTest extends TestCase
         return User::factory()->forDealer($dealer)->create(['permissions' => $accessLevel, 'type' => $accessLevel]);
     }
 
-    /** @param array<string, mixed> $overrides @return array<string, mixed> */
     private function contactPayload(array $overrides = []): array
     {
         return array_replace_recursive([

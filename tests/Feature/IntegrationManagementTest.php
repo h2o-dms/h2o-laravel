@@ -328,9 +328,6 @@ class IntegrationManagementTest extends TestCase
         ]);
     }
 
-    /**
-     * @return array<string, string>
-     */
     private function xeroCodes(): array
     {
         return [

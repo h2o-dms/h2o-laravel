@@ -112,7 +112,6 @@ final class SpecialReportData
             ->orderBy('_tax_line_id');
     }
 
-    /** @return array<int, Builder> */
     private function vehicleTaxRows(int $dealerId, DateRange $range): array
     {
         $sales = DB::table('sales as s')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
@@ -231,7 +230,6 @@ final class SpecialReportData
             'operation' => $operation, 'description' => "COALESCE({$description}, '')", 'vat_type' => $vatName,
             'vat_rate' => "ROUND(COALESCE({$rate}, 0), 2)", 'included_in_tax_report' => 'COALESCE(vt.include_in_tax_report, 1)',
         ];
-        // Preserve the previous lexical ordering, including date-only versus datetime sources.
         $dateText = DB::connection()->getDriverName() === 'sqlite' ? "CAST({$date} AS TEXT)" : "CAST({$date} AS CHAR)";
         $columns['_tax_order'] = $this->concat("COALESCE({$dateText}, '')", "'|'", $operation, "'|'", "COALESCE({$reference}, '')");
         $columns['_tax_line_id'] = match ($query->from) {

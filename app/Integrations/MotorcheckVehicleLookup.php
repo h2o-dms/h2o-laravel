@@ -41,7 +41,6 @@ class MotorcheckVehicleLookup
         ];
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function mapVehicle(array $vehicle, string $registration): array
     {
         $models = VehicleModel::query()->selectable()->get();
@@ -85,7 +84,6 @@ class MotorcheckVehicleLookup
         ];
     }
 
-    /** @param Collection<int, VehicleModel> $models */
     private function matchMake(Collection $models, string $make): string
     {
         return (string) ($models
@@ -94,7 +92,6 @@ class MotorcheckVehicleLookup
             ?->make ?? $make);
     }
 
-    /** @param Collection<int, VehicleModel> $models */
     private function matchModel(Collection $models, string $make, string $model): string
     {
         return (string) ($models
@@ -134,7 +131,6 @@ class MotorcheckVehicleLookup
         return $value;
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function yearCode(array $vehicle, string $registration, ?string $registrationDate): ?int
     {
         if (preg_match('/^(\d{2,3})[A-Z]/', $registration, $matches) === 1) {
@@ -158,7 +154,6 @@ class MotorcheckVehicleLookup
         return (int) sprintf('%02d%d', $shortYear, $month > 6 ? 2 : 1);
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function emissions(array $vehicle): string
     {
         $value = $vehicle['co2_emissions'] ?? $vehicle['co2'] ?? null;
@@ -170,7 +165,6 @@ class MotorcheckVehicleLookup
         return rtrim(rtrim(number_format(round((float) $value, 2), 2, '.', ''), '0'), '.');
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function date(array $vehicle, string $key): ?string
     {
         $value = trim((string) ($vehicle[$key] ?? ''));
@@ -187,7 +181,6 @@ class MotorcheckVehicleLookup
                     return $date->format('Y-m-d');
                 }
             } catch (\Throwable) {
-                // Try the next known Motorcheck format.
             }
         }
 
@@ -198,19 +191,16 @@ class MotorcheckVehicleLookup
         }
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function text(array $vehicle, string $key): string
     {
         return trim((string) ($vehicle[$key] ?? ''));
     }
 
-    /** @param array<string, mixed> $vehicle */
     private function integer(array $vehicle, string $key): ?int
     {
         return is_numeric($vehicle[$key] ?? null) ? (int) round((float) $vehicle[$key]) : null;
     }
 
-    /** @return array{id:int,registration:string,url:string}|null */
     private function existingVehicle(int $dealerId, string $registration, ?int $excludeVehicleId): ?array
     {
         $vehicle = Vehicle::query()

@@ -71,9 +71,6 @@ final class DealerPerformanceMetrics
         return $this->period($dealerId, $range, $filters, includeCurrentSnapshot: false)['actuals'];
     }
 
-    /** @param array<string, mixed> $filters
-     * @return array{sales:array<string,mixed>,service:array<string,mixed>,actuals:array<string,int|float>}
-     */
     private function period(int $dealerId, DateRange $range, array $filters, bool $includeCurrentSnapshot = true): array
     {
         $salesRows = $this->salesRows($dealerId, $range, $filters);
@@ -102,7 +99,6 @@ final class DealerPerformanceMetrics
         return ['sales' => $sales, 'service' => $service, 'actuals' => $targetActuals];
     }
 
-    /** @return Collection<int, object> */
     private function salesRows(int $dealerId, DateRange $range, array $filters): Collection
     {
         return DB::table('sales as s')
@@ -127,7 +123,6 @@ final class DealerPerformanceMetrics
             ])->get();
     }
 
-    /** @param Collection<int, object> $rows */
     private function sales(int $dealerId, Collection $rows): array
     {
         $settings = Dealer::query()->find($dealerId)?->dashboard_settings ?? [];
@@ -224,7 +219,6 @@ final class DealerPerformanceMetrics
         ];
     }
 
-    /** @return Collection<int, object> */
     private function serviceRows(int $dealerId, DateRange $range, array $filters): Collection
     {
         $lineTotals = DB::table('job_cards_lines')
@@ -272,7 +266,6 @@ final class DealerPerformanceMetrics
             ])->get();
     }
 
-    /** @param Collection<int, object> $rows */
     private function service(int $dealerId, DateRange $range, Collection $rows, array $counterParts, array $filters, bool $includeCurrentSnapshot): array
     {
         $external = $rows->reject(fn (object $row): bool => in_array($row->billing_category, ['Internal Work', 'Internal Warranty'], true));
@@ -311,7 +304,6 @@ final class DealerPerformanceMetrics
         ];
     }
 
-    /** @return array{rows:array<int, array<string, int|float|string>>,totals:array<string, int|float>} */
     private function closedPipeline(Collection $rows): array
     {
         $closed = $rows->filter(fn (object $row): bool => (float) $row->net_total > 0);
@@ -341,7 +333,6 @@ final class DealerPerformanceMetrics
         return ['rows' => $breakdown, 'totals' => $totals];
     }
 
-    /** @return Collection<int, array<string, mixed>> */
     private function attendance(int $dealerId, DateRange $range, Collection $jobRows, ?int $technicianId): Collection
     {
         $users = DB::table('users')->where('dealer_id', $dealerId)->where('status', 'active')
@@ -395,7 +386,6 @@ final class DealerPerformanceMetrics
         });
     }
 
-    /** @return array{net:float,count:int} */
     private function counterPartSales(int $dealerId, DateRange $range): array
     {
         $rows = DB::table('parts_sales')->where('dealer_id', $dealerId)->where('status', 'posted')
@@ -408,7 +398,6 @@ final class DealerPerformanceMetrics
         ];
     }
 
-    /** @return array{count:int,net:float} */
     private function futureServiceRevenue(int $dealerId): array
     {
         $row = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
@@ -419,7 +408,6 @@ final class DealerPerformanceMetrics
         return ['count' => (int) ($row->count ?? 0), 'net' => round((float) ($row->net ?? 0), 2)];
     }
 
-    /** @return array<string, mixed> */
     private function stock(int $dealerId): array
     {
         $costs = DB::table('applied_costs')
@@ -470,7 +458,6 @@ final class DealerPerformanceMetrics
         ];
     }
 
-    /** @return Collection<int, array{label:string,value:int}> */
     private function distribution(Collection $rows, string $property, string $fallback): Collection
     {
         return $rows->countBy(fn (object $row): string => trim((string) ($row->{$property} ?? '')) ?: $fallback)

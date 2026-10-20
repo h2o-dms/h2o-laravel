@@ -13,7 +13,6 @@ final class LegacyPartSaleDates
             ->setTimezone(config('h2o.display_timezone', 'Europe/Dublin'))->toDateString();
     }
 
-    /** Run before the imported UTC timestamp column is reduced to a date. */
     public function normalize(): void
     {
         DB::table('parts_sales')->select(['id', 'document_date'])->whereNotNull('document_date')

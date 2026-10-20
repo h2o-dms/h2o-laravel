@@ -287,7 +287,6 @@ class PartSaleManagementTest extends TestCase
         $this->actingAs($user)->put("/app/parts/sales/{$sale->id}", [])->assertMethodNotAllowed();
     }
 
-    /** @param array<string, mixed> $attributes */
     private function customer(Dealer $dealer, array $attributes = []): Contact
     {
         return Contact::query()->create([
@@ -342,7 +341,6 @@ class PartSaleManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function validInvoice(Contact $customer, Part $part): array
     {
         return [

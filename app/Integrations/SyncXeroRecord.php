@@ -63,7 +63,6 @@ final class SyncXeroRecord
                 $sync = XeroSync::query()->updateOrCreate(['dealer_id' => $actor->dealer_id, 'entity_type' => $type, 'entity_id' => $id],
                     ['tenant_id' => $connection['tenant_id'], ...$built, 'request_key' => (string) Str::uuid(), 'status' => 'prepared', 'first_sent_at' => null, 'error' => null]);
             }
-            // Authenticate before recording that the accounting POST may have reached Xero.
             $token = $this->client->authenticate($actor->dealer_id, $sync->tenant_id);
             $attempt = $sync->attempts()->create(['user_id' => $actor->id, 'status' => 'unknown']);
             $sync->update(['status' => 'unknown', 'first_sent_at' => $sync->first_sent_at ?? now('UTC'), 'error' => null]);
@@ -172,7 +171,6 @@ final class SyncXeroRecord
             $this->invalid('The Xero record does not match the saved contact, date, reference, currency and totals. Review it before linking.');
         }
         $state = array_intersect_key($record, array_flip(['Status', 'CurrencyCode', 'Total', 'TotalTax', 'AmountPaid', 'AmountDue', 'AmountCredited', 'Payments', 'OverpaymentID']));
-        // Synchronisation metadata may change; the posted financial amounts remain immutable.
         DB::transaction(function () use ($sync, $source, $record, $idField, $numberField, $state): void {
             $sync->update(['status' => 'synced', 'remote_id' => $record[$idField], 'remote_number' => $record[$numberField] ?? $record['Reference'],
                 'error' => null, 'remote_state' => $state, 'checked_at' => now('UTC')]);

@@ -38,7 +38,6 @@ final class DashboardOptions
         ];
     }
 
-    /** @param array<int, string> $roles */
     private function users(int $dealerId, array $roles): mixed
     {
         return User::query()->where('dealer_id', $dealerId)->where('status', 'active')

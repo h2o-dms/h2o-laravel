@@ -37,7 +37,6 @@ final class SaveTradeInVehicle
             'dealer_id' => $dealerId,
             'registration' => $data['registration'],
             'chassis' => $data['chassis'],
-            // Optional legacy references use zero when no selection was made.
             'model_id' => (int) ($data['model_id'] ?? 0),
             'make_name' => $data['make_name'],
             'model_name' => $data['model_name'],

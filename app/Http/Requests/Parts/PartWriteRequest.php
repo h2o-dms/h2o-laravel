@@ -92,7 +92,6 @@ abstract class PartWriteRequest extends FormRequest
         ];
     }
 
-    /** @return array<string, mixed> */
     private function existingCustomValues(): array
     {
         $part = $this->route('part');

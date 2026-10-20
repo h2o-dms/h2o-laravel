@@ -10,7 +10,6 @@ final class LegacyJobCardLineTypes
     {
         $source = DB::connection()->getQueryGrammar()->wrapTable($sourceDatabase.'.sys_dealer_job_cards_lines');
 
-        // Preserve reporting semantics even when import sanitation infers a type for editing.
         return DB::update("UPDATE job_cards_lines AS line
             INNER JOIN {$source} AS original ON original.lineId = line.id
                 AND original.lineJobcard = line.job_card_id AND original.lineLink = line.item_id

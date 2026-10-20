@@ -129,7 +129,6 @@ final class CustomFieldController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function data(CustomField $field): array
     {
         return [

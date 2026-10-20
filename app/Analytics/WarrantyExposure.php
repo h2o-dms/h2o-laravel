@@ -48,7 +48,6 @@ final class WarrantyExposure
         ];
     }
 
-    /** @param Collection<int, object> $expired */
     private function expiredAverage(int $dealerId, Collection $expired): float
     {
         if ($expired->isEmpty()) {

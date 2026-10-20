@@ -99,7 +99,6 @@ final class DealerUserActivity
             ->where('r.code', '>=', 400)->orderByDesc('r.date')->orderByDesc('r.id')
             ->select(['r.id', 'r.date', 'r.code', 'r.user_id', 'r.user_name', 'r.subsection', 'r.uri']);
         if ($userId !== null) {
-            // Resolve historical names the same way as the totals, including ambiguous names.
             $identities = (clone $errors)->where('r.date', '>=', $start)->where('r.date', '<', $end)
                 ->select('r.user_id', 'r.user_name')->distinct()->get()
                 ->filter(fn ($error): bool => $this->resolveActor($error->user_id, $error->user_name, $rows, $names) === $userId);
@@ -136,7 +135,6 @@ final class DealerUserActivity
     private function resolveActor(mixed $id, ?string $name, array $rows, Collection $names): int
     {
         if ((int) $id > 0) {
-            // A known ID always takes precedence; never reassign a foreign/deleted ID by name.
             return isset($rows[(int) $id]) ? (int) $id : 0;
         }
         $name = trim((string) $name);

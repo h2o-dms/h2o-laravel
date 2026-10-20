@@ -116,7 +116,6 @@ final class SaveVehicleSale
                     ? CarbonImmutable::createFromFormat('!Y-m-d', $data['expected_date'], config('h2o.display_timezone'))->utc()
                     : null,
                 'status' => $data['status'],
-                // The legacy column stores the final gross Sales Invoice, not the sticker price.
                 'retail_price' => $salesInvoice,
                 'discount' => $data['discount'],
                 'salesperson_id' => $salesperson->getKey(),
@@ -212,7 +211,6 @@ final class SaveVehicleSale
             ?: "Contact #{$contact->getKey()}";
     }
 
-    /** @param array<string, mixed> $data */
     private function assertStatusTransition(Vehicle $vehicle, array $data, User $actor, ?Sale $sale): void
     {
         $current = $sale?->status;

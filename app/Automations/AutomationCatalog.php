@@ -77,13 +77,11 @@ final class AutomationCatalog
         };
     }
 
-    /** @return array<string,mixed> */
     private function rule(string $title, string $type, array $operators, array $values = []): array
     {
         return compact('title', 'type', 'operators', 'values');
     }
 
-    /** @return array<string,mixed> */
     private function action(string $title, array $values, bool $hasTiming = false): array
     {
         return compact('title', 'values', 'hasTiming');

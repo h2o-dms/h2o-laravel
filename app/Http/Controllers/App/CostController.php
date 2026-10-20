@@ -127,7 +127,6 @@ final class CostController extends Controller
             ->findOrFail($cost);
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function vatTypeOptions(?Cost $cost = null): array
     {
         $selectedIds = collect([

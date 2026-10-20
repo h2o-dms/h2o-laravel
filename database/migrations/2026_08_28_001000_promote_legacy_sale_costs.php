@@ -64,7 +64,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        // The source JSON remains available, but promoted financial rows may already be in use.
     }
 
     private function rateKey(mixed $rate): string

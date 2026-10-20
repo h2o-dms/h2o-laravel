@@ -50,7 +50,6 @@ final class VatRateDefaults
             ->all();
     }
 
-    /** @return array<string, mixed> */
     private static function rate(
         string $name,
         float $rate,

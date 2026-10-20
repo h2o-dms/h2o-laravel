@@ -167,7 +167,6 @@ final class DealerUserActivityTest extends TestCase
         $this->assertDatabaseCount('dealer_record_creators', 8);
         $this->assertDatabaseCount('parts', 1);
         $this->assertDatabaseHas('error_logs', ['code' => '422', 'user_id' => $actor->id]);
-        // Console / import creations have no interactive dealer context and are not attributed.
         Part::query()->create(['dealer_id' => $dealer->id, 'name' => 'Imported']);
         $this->assertDatabaseCount('dealer_record_creators', 8);
     }

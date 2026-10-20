@@ -31,7 +31,6 @@ final class SignatureService
             if (! in_array($envelope->status, ['pending', 'rejected'], true)) {
                 throw ValidationException::withMessages(['recipient_email' => 'The previous send needs a status refresh before it can be attempted again.']);
             }
-            // Persist before the remote call. An interrupted request is never blindly resent.
             $envelope->update(['status' => 'sending']);
             try {
                 $remote = $this->client->request($connection, 'POST', 'envelopes', ['transactionId' => $envelope->request_uuid, 'emailSubject' => $envelope->subject, 'documents' => [['documentBase64' => $envelope->document_content, 'name' => $type === 'simi' ? 'SIMI form.pdf' : 'Service invoice.pdf', 'fileExtension' => 'pdf', 'documentId' => '1']], 'recipients' => ['signers' => [['email' => $envelope->recipient_email, 'name' => $envelope->recipient_name, 'recipientId' => '1', 'routingOrder' => '1', 'tabs' => ['signHereTabs' => $this->tabs($type, $data['signature_page'] ?? 1)]]]], 'status' => 'sent'])->json();

@@ -100,7 +100,6 @@ final class DealerInfoController extends Controller
         return back()->with('status', 'Dealer information updated successfully.');
     }
 
-    /** @return array<string, mixed> */
     private function data(Dealer $dealer, DealerAssetStorage $assets): array
     {
         $address = is_array($dealer->address) ? $dealer->address : [];
@@ -158,7 +157,6 @@ final class DealerInfoController extends Controller
         ];
     }
 
-    /** @param array<int, array<string, mixed>> $periods @return array<string, mixed> */
     private function partsDepreciation(array $periods): array
     {
         return collect($periods)->take(4)->values()->flatMap(fn (array $period, int $index): array => [

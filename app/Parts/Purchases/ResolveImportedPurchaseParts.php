@@ -10,7 +10,6 @@ use Illuminate\Validation\ValidationException;
 
 final class ResolveImportedPurchaseParts
 {
-    // Called inside the purchase transaction after locking the dealer.
     public function handle(array $lines, PartPurchaseType $type, User $actor): array
     {
         $retailPrices = [];

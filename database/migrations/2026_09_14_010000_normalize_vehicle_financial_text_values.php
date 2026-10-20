@@ -26,6 +26,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Empty legacy money values intentionally remain normalized as NULL.
     }
 };

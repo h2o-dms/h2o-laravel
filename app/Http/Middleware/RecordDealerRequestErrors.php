@@ -58,7 +58,6 @@ final class RecordDealerRequestErrors
             if (! Schema::hasTable('error_logs')) {
                 return;
             }
-            // Never persist submitted values, query strings, exception messages or traces here.
             $message = match (true) {
                 $code === 422 => 'The submitted information could not be validated.',
                 $code >= 500 => 'The request could not be completed because of a system error.',
@@ -70,12 +69,10 @@ final class RecordDealerRequestErrors
                 'user_name' => $request->user()->name, 'section' => 'rebuild',
                 'subsection' => Str::limit((string) $request->route()?->getName(), 120, ''),
                 'method' => $request->method(),
-                // Route patterns identify the screen without storing names, tokens or record IDs.
                 'uri' => Str::limit((string) $request->route()?->uri(), 500, ''),
                 'message' => $message, 'public_message' => $message,
             ]);
         } catch (Throwable) {
-            // Observability must not replace the original response if the database is unavailable.
             Log::warning('Unable to record dealer request error statistics.');
         }
     }

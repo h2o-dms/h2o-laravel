@@ -75,7 +75,6 @@ final class AutomationRunner
             ]);
     }
 
-    /** @return array<string,mixed> */
     private function runVehicleAutomation(Automation $automation, Vehicle $vehicle, User $actor): array
     {
         [$matched, $warnings] = $this->matches($automation, function (array $rule) use ($vehicle): ?bool {
@@ -141,7 +140,6 @@ final class AutomationRunner
         return ['matched' => true, 'warnings' => $warnings, 'actions' => $actions];
     }
 
-    /** @return array<string,mixed> */
     private function runScheduleAutomation(Automation $automation, ScheduleEntry $entry, User $actor): array
     {
         [$matched, $warnings] = $this->matches($automation, function (array $rule) use ($entry): ?bool {
@@ -201,7 +199,6 @@ final class AutomationRunner
         return ['matched' => true, 'warnings' => $warnings, 'actions' => $actions];
     }
 
-    /** @return array{0:bool,1:array<int,string>} */
     private function matches(Automation $automation, callable $evaluate): array
     {
         $rules = collect((array) ($automation->rules ?? []))->filter(fn (mixed $rule): bool => is_array($rule))->values();
@@ -260,7 +257,6 @@ final class AutomationRunner
         return $local?->utc() ?? CarbonImmutable::now('UTC');
     }
 
-    /** @return array<string,mixed> */
     private function run(
         Automation $automation,
         string $trigger,

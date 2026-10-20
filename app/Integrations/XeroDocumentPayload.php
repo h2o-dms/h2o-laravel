@@ -65,7 +65,6 @@ final class XeroDocumentPayload
             }
             $net += DecimalMoney::cents($line->net_amount);
             $vat += DecimalMoney::cents($line->vat_amount);
-            // Send the discounted, rounded snapshot amounts; do not recalculate catalogue prices.
             $tracking = $this->tracking($selections[$line->id]['tracking'] ?? [], $trackingCatalogue);
             $items[] = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
                 'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount,

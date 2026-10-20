@@ -29,6 +29,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Imported inboxes must be re-enabled explicitly after rollback as well.
     }
 };

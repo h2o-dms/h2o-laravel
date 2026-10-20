@@ -258,7 +258,6 @@ final class UserController extends Controller
             ->findOrFail($user);
     }
 
-    /** @return array<string, mixed> */
     private function formOptions(User $actor): array
     {
         return [

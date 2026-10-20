@@ -151,7 +151,6 @@ class VehiclePriceCheckerTest extends TestCase
         }
     }
 
-    /** @param array<string, mixed> $overrides */
     private function vehicle(Dealer $dealer, array $overrides = []): Vehicle
     {
         return Vehicle::query()->create(array_replace([

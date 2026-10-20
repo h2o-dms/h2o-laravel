@@ -14,6 +14,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Legacy status values cannot be reconstructed after normalization.
     }
 };

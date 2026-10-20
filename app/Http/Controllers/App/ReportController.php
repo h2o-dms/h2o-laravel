@@ -251,7 +251,6 @@ final class ReportController extends Controller
         ]);
     }
 
-    /** @return array<string,mixed> */
     private function data(Report $report): array
     {
         return [
@@ -265,7 +264,6 @@ final class ReportController extends Controller
         ];
     }
 
-    /** @return array<int,array<string,mixed>> */
     private function normalizedRules(Report $report, ReportCatalog $catalog, ReportSection $section): array
     {
         return collect((array) ($report->rules ?? []))->map(function (mixed $rule) use ($report, $catalog, $section): ?array {
@@ -281,7 +279,6 @@ final class ReportController extends Controller
         })->filter()->values()->all();
     }
 
-    /** @return array{0:array<int,string>,1:array<int,string>} */
     private function unmappedDefinition(Report $report, ReportCatalog $catalog, ReportSection $section): array
     {
         $fields = collect((array) ($report->fields ?? []))->filter(fn (mixed $field): bool => is_scalar($field) && ! $catalog->resolve($section, (int) $report->dealer_id, (string) $field))
@@ -297,7 +294,6 @@ final class ReportController extends Controller
         return [$fields, $rules];
     }
 
-    /** @param array<int,string> $fields @return array<int,mixed> */
     private function preserveUnmappedFields(Report $report, array $fields): array
     {
         $section = ReportSection::from($report->section);
@@ -307,7 +303,6 @@ final class ReportController extends Controller
         return collect($fields)->merge($legacy)->unique(fn (mixed $field): string => (string) $field)->values()->all();
     }
 
-    /** @param array<int,array<string,mixed>> $rules @return array<int,mixed> */
     private function preserveUnmappedRules(Report $report, array $rules): array
     {
         $section = ReportSection::from($report->section);

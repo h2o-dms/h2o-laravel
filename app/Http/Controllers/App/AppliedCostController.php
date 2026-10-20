@@ -144,7 +144,6 @@ final class AppliedCostController extends Controller
         ]);
     }
 
-    /** @return array<int, array<string, int|string|null>> */
     private function costOptions(): array
     {
         return Cost::query()

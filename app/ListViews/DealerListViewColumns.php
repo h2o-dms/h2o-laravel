@@ -8,7 +8,6 @@ use Illuminate\Support\Str;
 
 class DealerListViewColumns
 {
-    /** @var array<string, Collection<int, CustomField>> */
     private array $customFields = [];
 
     public function __construct(private readonly ListViewRegistry $registry) {}
@@ -75,7 +74,6 @@ class DealerListViewColumns
             ->all();
     }
 
-    /** @return Collection<int, CustomField> */
     private function customFields(int $dealerId, string $listingKey): Collection
     {
         $cacheKey = "{$dealerId}:{$listingKey}";

@@ -227,7 +227,6 @@ class PartManagementTest extends TestCase
         $this->assertDatabaseCount('part_inventory_movements', 1);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function part(Dealer $dealer, array $attributes = []): Part
     {
         $part = Part::query()->create([
@@ -253,7 +252,6 @@ class PartManagementTest extends TestCase
         return $part;
     }
 
-    /** @return array<string, string> */
     private function validPartData(): array
     {
         return [

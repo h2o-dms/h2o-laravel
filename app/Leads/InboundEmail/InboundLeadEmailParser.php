@@ -200,7 +200,6 @@ final class InboundLeadEmailParser
         return substr($body, $start, $end !== false ? $end - $start : strlen($body) - $start);
     }
 
-    /** @param array<int, string> $endings */
     private function messageText(string $body, string $startLabel, array $endings): string
     {
         $start = stripos($body, $startLabel.':');

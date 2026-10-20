@@ -125,7 +125,6 @@ final class JobCardAuditSnapshot
         };
     }
 
-    /** @return array<string, string> */
     private function inspectionLabels(): array
     {
         return [

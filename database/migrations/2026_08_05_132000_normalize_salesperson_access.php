@@ -18,6 +18,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Original salesperson values cannot be distinguished after normalization.
     }
 };

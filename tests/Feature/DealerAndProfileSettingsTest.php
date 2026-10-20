@@ -326,7 +326,6 @@ class DealerAndProfileSettingsTest extends TestCase
         return User::factory()->forDealer($dealer)->create(['permissions' => $accessLevel, 'type' => $accessLevel]);
     }
 
-    /** @param array<string, mixed> $overrides @return array<string, mixed> */
     private function dealerPayload(array $overrides = []): array
     {
         return array_replace_recursive([
@@ -343,7 +342,6 @@ class DealerAndProfileSettingsTest extends TestCase
         ], $overrides);
     }
 
-    /** @param array<string, array{open: float|int, closed: float|int}> $overrides */
     private function workshopHours(array $overrides = []): array
     {
         return array_replace_recursive([

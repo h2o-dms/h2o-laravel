@@ -53,7 +53,6 @@ final class JobCardActivityData
         ];
     }
 
-    /** @return array<string, mixed> */
     private static function legacy(JobCardLog $log): array
     {
         $event = trim((string) $log->event) ?: 'Legacy activity';
@@ -90,7 +89,6 @@ final class JobCardActivityData
         ];
     }
 
-    /** @return array<string, mixed> */
     private static function decode(mixed $value): array
     {
         if (is_array($value)) {

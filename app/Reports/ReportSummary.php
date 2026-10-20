@@ -9,7 +9,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Enumerable;
 use Illuminate\Support\Facades\DB;
 
-/** The legacy report cards, calculated before pagination and column selection. */
 final class ReportSummary
 {
     public function build(ReportSection $section, int $dealerId, Builder|Enumerable $rows, DateRange $range, ReportRules $rules): array

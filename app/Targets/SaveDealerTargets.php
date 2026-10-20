@@ -91,12 +91,6 @@ final class SaveDealerTargets
         });
     }
 
-    /**
-     * @param  array<int, array{month:int,user_id:int|null,split_id:int,value:int|float|string}>  $changes
-     * @param  array<int, int>  $validSplitIds
-     * @param  array<int, int>  $validUserIds
-     * @return array<int, array{month:int,user_id:int|null,split_id:int,value:string}>
-     */
     private function normalizeAndValidate(array $changes, array $validSplitIds, array $validUserIds): array
     {
         $normalized = [];
@@ -137,11 +131,6 @@ final class SaveDealerTargets
         return $normalized;
     }
 
-    /**
-     * @param  array<string, float>  $values
-     * @param  array<int, int>  $splitIds
-     * @param  array<int, int>  $userIds
-     */
     private function validateBreakdowns(
         TargetMetric $metric,
         array $values,
@@ -209,7 +198,6 @@ final class SaveDealerTargets
         }
     }
 
-    /** @param array<int, float> $values */
     private function containsTarget(array $values): bool
     {
         return collect($values)->contains(fn (float $value): bool => abs($value) > 0.00001);
@@ -222,7 +210,6 @@ final class SaveDealerTargets
         return round($first, $precision) === round($second, $precision);
     }
 
-    /** @param array<string, float> $values */
     private function value(array $values, int $month, ?int $userId, int $splitId): float
     {
         return $values[$this->key($month, $userId, $splitId)] ?? 0.0;

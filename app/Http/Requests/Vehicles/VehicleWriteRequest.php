@@ -203,7 +203,6 @@ abstract class VehicleWriteRequest extends FormRequest
             'purchase_price',
             'sticker_price',
         ]) + [
-            // These legacy columns use zero for an unassigned optional reference.
             'model_id' => $this->integer('model_id'),
             'category_id' => $this->integer('category_id'),
             'type_id' => $this->integer('vehicle_type_id'),
@@ -252,7 +251,6 @@ abstract class VehicleWriteRequest extends FormRequest
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function existingCustomValues(): array
     {
         $vehicle = $this->route('vehicle');

@@ -186,7 +186,6 @@ class AppliedCostManagementTest extends TestCase
         self::assertNotSame($active->id, $reversed->id);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function cost(Dealer $dealer, array $attributes = []): Cost
     {
         return Cost::query()->create([
@@ -203,7 +202,6 @@ class AppliedCostManagementTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function vehicle(Dealer $dealer, array $attributes = []): Vehicle
     {
         return Vehicle::query()->create([
@@ -215,7 +213,6 @@ class AppliedCostManagementTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function appliedCost(
         Dealer $dealer,
         Vehicle $vehicle,

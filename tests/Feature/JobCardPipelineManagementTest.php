@@ -140,7 +140,6 @@ class JobCardPipelineManagementTest extends TestCase
         ]);
     }
 
-    /** @param array<string, mixed> $overrides */
     private function pipeline(Dealer $dealer, array $overrides = []): JobCardPipeline
     {
         return JobCardPipeline::query()->create(array_replace([

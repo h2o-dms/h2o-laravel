@@ -7,7 +7,6 @@ use App\Models\Report;
 
 final class ReportRules
 {
-    /** @var array<int, array<string, mixed>> */
     private array $rules;
 
     public function __construct(Report|array $source)
@@ -96,7 +95,6 @@ final class ReportRules
         );
     }
 
-    /** @param string|array<int, string> $names @return array<int, array<string, mixed>> */
     private function matching(string|array $names): array
     {
         $normalized = collect((array) $names)->map(fn (string $name): string => $this->normalize($name));
@@ -120,7 +118,6 @@ final class ReportRules
         return is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : null;
     }
 
-    /** @return array<int, mixed> */
     private function arrayValue(mixed $value): array
     {
         if (is_array($value)) {

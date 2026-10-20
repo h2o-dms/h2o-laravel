@@ -420,7 +420,6 @@ class JobCardManagementTest extends TestCase
             $this->get(route('app.job-cards.index', ['sort' => 'wip:'.$direction]))->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('job_cards.data', fn ($rows) => collect($rows)->pluck('wip.state')->all() === $states));
         }
-        // No scheduled work in the filtered result: the legacy leaves automated jobs without a red alert.
         $this->get(route('app.job-cards.index', ['search' => 'alert', 'sort' => 'wip:asc']))->assertInertia(fn (Assert $page) => $page
             ->where('job_cards.data.0.has_alert', false)->where('job_cards.data.0.wip.state', 'sent'));
         $this->assign($jobs['alert'], $tech, ['start' => '2026-04-01 09:00:00']);
@@ -448,7 +447,6 @@ class JobCardManagementTest extends TestCase
         $this->put(route('app.views.preference'), ['listing_key' => 'job_cards', 'view_id' => $view->id])->assertNotFound();
     }
 
-    /** @param array<string, mixed> $query */
     private function assertSingleFilteredJob(User $user, array $query, string $filter, mixed $value, JobCard $jobCard): void
     {
         $this->actingAs($user)
@@ -514,7 +512,6 @@ class JobCardManagementTest extends TestCase
         });
     }
 
-    /** @param array<string, mixed> $overrides */
     private function dealerUser(Dealer $dealer, string $accessLevel, array $overrides = []): User
     {
         return User::factory()->forDealer($dealer)->create(array_replace([
@@ -524,7 +521,6 @@ class JobCardManagementTest extends TestCase
         ], $overrides));
     }
 
-    /** @param array<string, mixed> $overrides */
     private function pipeline(Dealer $dealer, array $overrides = []): JobCardPipeline
     {
         return JobCardPipeline::query()->create(array_replace([
@@ -536,7 +532,6 @@ class JobCardManagementTest extends TestCase
         ], $overrides));
     }
 
-    /** @param array<string, mixed> $overrides */
     private function workCategory(array $overrides = []): JobCardWorkCategory
     {
         return JobCardWorkCategory::query()->create(array_replace([
@@ -547,7 +542,6 @@ class JobCardManagementTest extends TestCase
         ], $overrides));
     }
 
-    /** @param array<string, mixed> $overrides */
     private function jobCard(Dealer $dealer, array $overrides = []): JobCard
     {
         return JobCard::query()->create(array_replace([
@@ -570,7 +564,6 @@ class JobCardManagementTest extends TestCase
         ], $overrides));
     }
 
-    /** @param array<string, mixed> $overrides */
     private function assign(JobCard $jobCard, User $technician, array $overrides = []): ScheduleEntry
     {
         return ScheduleEntry::query()->create(array_replace([

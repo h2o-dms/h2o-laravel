@@ -333,7 +333,6 @@ class LeadController extends Controller
         ]);
     }
 
-    /** @param array<string, mixed> $address */
     private function addressData(array $address): array
     {
         return [

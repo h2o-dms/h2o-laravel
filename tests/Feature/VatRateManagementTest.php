@@ -299,7 +299,6 @@ class VatRateManagementTest extends TestCase
         self::assertSame('13.50', $vatRate->refresh()->rate);
     }
 
-    /** @param array<string, mixed> $attributes */
     private function vatRate(Dealer $dealer, array $attributes = []): VatType
     {
         return VatType::query()->create([
@@ -326,7 +325,6 @@ class VatRateManagementTest extends TestCase
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function validVatRateData(): array
     {
         return [

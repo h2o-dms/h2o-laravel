@@ -62,10 +62,6 @@ final class TargetDimensionCatalog
         ];
     }
 
-    /**
-     * @param  array<int, DealerUserRole>  $roles
-     * @return array<int, array{id:int,label:string}>
-     */
     private function usersForRoles(int $dealerId, array $roles): array
     {
         $roleValues = array_map(static fn (DealerUserRole $role): string => $role->value, $roles);

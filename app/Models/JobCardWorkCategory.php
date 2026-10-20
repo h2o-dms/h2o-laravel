@@ -33,8 +33,6 @@ class JobCardWorkCategory extends LegacyModel
 
     public function scopeClosedPipelines(Builder $query): Builder
     {
-        // Legacy jobClosedPipeline uses active global catDealer=0 categories,
-        // independently of catJobStatus. Older rebuild data used NULL for globals.
         return $query->where('status', 'active')->where(fn ($global) => $global->where('dealer_id', 0)
             ->orWhere(fn ($legacy) => $legacy->whereNull('dealer_id')->whereIn('name', self::CANONICAL_NAMES)));
     }

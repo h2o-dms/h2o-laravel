@@ -57,7 +57,6 @@ final class ImportXeroContacts
                             }
                             $contact ??= new Contact(['dealer_id' => $dealerId, 'status' => 'active', 'created_date' => now('UTC'), 'gdpr' => [], 'comms' => [], 'custom' => []]);
                             $contact->fill($this->data($remote))->save();
-                            // Record the imported version so an unchanged save does not immediately send it back.
                             XeroSync::query()->updateOrCreate(['dealer_id' => $dealerId, 'entity_type' => 'contact', 'entity_id' => $contact->id], [
                                 'tenant_id' => $tenant, 'endpoint' => 'Contacts', 'payload' => SyncXeroContact::payload($contact),
                                 'request_key' => (string) Str::uuid(), 'status' => 'synced', 'remote_id' => $contact->xero_id,

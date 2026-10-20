@@ -127,7 +127,6 @@ final class EmailTemplateController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function data(EmailTemplate $template): array
     {
         return [

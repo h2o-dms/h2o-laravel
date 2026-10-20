@@ -237,7 +237,6 @@ final class BackofficeManagementTest extends TestCase
             ->assertRedirect(route('app.technician.job-cards.index'));
     }
 
-    /** @param array<int, string> $permissions */
     private function admin(array $permissions = ['*']): User
     {
         return User::factory()->create([

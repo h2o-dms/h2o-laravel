@@ -38,6 +38,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Imported views keep the field selected by their original configuration.
     }
 };

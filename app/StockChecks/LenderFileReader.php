@@ -92,7 +92,6 @@ final class LenderFileReader
                 $cells = array_fill(0, $info['totalColumns'], '');
                 foreach ($columns as $letter) {
                     $cell = $sheet->getCell($letter.$row);
-                    // Use the saved result only. Never evaluate formulas supplied by a lender.
                     $value = $cell->getDataType() === DataType::TYPE_FORMULA ? $cell->getOldCalculatedValue() : $cell->getValue();
                     if (is_numeric($value) && $cell->getDataType() !== DataType::TYPE_STRING) {
                         $value = NumberFormat::toFormattedString($value, $sheet->getStyle($letter.$row)->getNumberFormat()->getFormatCode());

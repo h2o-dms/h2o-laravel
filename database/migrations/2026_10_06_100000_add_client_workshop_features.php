@@ -78,7 +78,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Imported legacy records are retained when rolling back this additive migration.
         Schema::table('contacts', fn (Blueprint $table) => $table->dropColumn('merged_into_contact_id'));
         Schema::table('links', fn (Blueprint $table) => $table->dropColumn('status'));
         Schema::table('emails', function (Blueprint $table): void {

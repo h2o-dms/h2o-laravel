@@ -489,7 +489,6 @@ class VehicleController extends Controller
         return trim(implode(' ', array_filter([$contact->first_name, $contact->last_name]))) ?: $companyName;
     }
 
-    /** @return array<string, mixed> */
     private function extraDefaults(): array
     {
         return [
@@ -513,7 +512,6 @@ class VehicleController extends Controller
         ];
     }
 
-    /** @return array<int, array{id:int,name:string}> */
     private function vehicleTypeOptions(int $dealerId): array
     {
         return VehicleType::query()
@@ -528,7 +526,6 @@ class VehicleController extends Controller
             ->all();
     }
 
-    /** @return array<int, array{id:int,name:string}> */
     private function stockListOptions(int $dealerId): array
     {
         return Category::query()
@@ -543,7 +540,6 @@ class VehicleController extends Controller
             ->all();
     }
 
-    /** @return array{enabled:bool,lookup_url:string} */
     private function motorcheckData(DealerIntegrationSettings $settings, int $dealerId): array
     {
         return [

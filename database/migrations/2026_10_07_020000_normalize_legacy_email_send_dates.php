@@ -15,6 +15,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Unknown legacy send dates must remain nullable.
     }
 };

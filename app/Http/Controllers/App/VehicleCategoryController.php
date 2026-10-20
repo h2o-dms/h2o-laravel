@@ -188,7 +188,6 @@ final class VehicleCategoryController extends Controller
             ->count();
     }
 
-    /** @param array<string, mixed> $before @param array<string, mixed> $after */
     private function log(VehicleType $category, int $userId, string $action, array $before, array $after): void
     {
         VehicleTypeLog::query()->create([

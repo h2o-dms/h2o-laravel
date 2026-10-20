@@ -160,7 +160,6 @@ final class SchedulerController extends Controller
         return back()->with('status', 'Appointment archived.');
     }
 
-    /** @return Collection<int, User> */
     private function technicians(int $dealerId)
     {
         return User::query()->forDealer($dealerId)->where('status', 'active')
@@ -170,7 +169,6 @@ final class SchedulerController extends Controller
             })->orderBy('display_order')->orderBy('name')->get();
     }
 
-    /** @return array<string, mixed> */
     private function eventData(ScheduleEntry $entry, string $timezone): array
     {
         $start = $entry->start?->clone()->setTimezone($timezone);

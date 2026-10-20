@@ -224,7 +224,6 @@ final class PostPartPurchase
         }, 3);
     }
 
-    /** @param array<string, mixed> $data */
     private function creditedPurchase(
         array $data,
         int $dealerId,
@@ -252,10 +251,6 @@ final class PostPartPurchase
         return $source;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $lines
-     * @return array<int, array{data:array<string, mixed>,part:Part,quantity:int,credited_line_id:?int}>
-     */
     private function resolveLines(
         array $lines,
         int $dealerId,

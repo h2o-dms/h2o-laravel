@@ -262,7 +262,6 @@ final class CloseJobCard
         }, 3);
     }
 
-    /** @return array{0:?Contact,1:?PaymentPartner} */
     private function billingTarget(JobCard $jobCard, string $category): array
     {
         if (in_array($category, self::WARRANTY_INVOICE_CATEGORIES, true)) {
@@ -288,7 +287,6 @@ final class CloseJobCard
         return [null, null];
     }
 
-    /** @return array{net:int,vat:int,discount:int} */
     private function amounts(JobCardLine $line): array
     {
         $quantity = DecimalQuantity::thousandths((string) $line->qty);

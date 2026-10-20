@@ -238,7 +238,6 @@ class VehicleData
             : $location;
     }
 
-    /** @return array<int, array<string, mixed>> */
     private static function jobCards(Vehicle $vehicle): array
     {
         if (! $vehicle->relationLoaded('jobCards')) {
@@ -256,7 +255,6 @@ class VehicleData
         ])->values()->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private static function documents(Vehicle $vehicle): array
     {
         if (! $vehicle->relationLoaded('vehicleDocuments')) {
@@ -276,7 +274,6 @@ class VehicleData
         ])->values()->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private static function viewedByLeads(Vehicle $vehicle): array
     {
         if (! $vehicle->relationLoaded('leadVehicles')) {
@@ -303,7 +300,6 @@ class VehicleData
             ->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private static function notes(Vehicle $vehicle): array
     {
         if (! $vehicle->relationLoaded('notes')) {

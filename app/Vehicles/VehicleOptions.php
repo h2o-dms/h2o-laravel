@@ -91,7 +91,6 @@ class VehicleOptions
         ];
     }
 
-    /** @return array<int, string> */
     private function namedOptionValues(string $title): array
     {
         $value = Option::query()->where('title', $title)->value('value');

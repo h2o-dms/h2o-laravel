@@ -596,7 +596,6 @@ final class JobCardController extends Controller
         $scheduleScope = fn (Builder $query) => $query->where('dealer_id', $dealerId)->where('status', '!=', 'deleted')
             ->when($dateFrom !== null, fn ($query) => $query->where('start', '>=', "{$dateFrom} 00:00:00"))
             ->when($dateTo !== null, fn ($query) => $query->where('start', '<=', "{$dateTo} 23:59:59"));
-        // The legacy alert applies to automated jobs missing an event when the result set has scheduled work.
         $hasScheduledJobs = (clone $jobCards)->whereHas('scheduleEntries', $scheduleScope)->exists();
         $jobCards = $jobCards->withExists([
             'scheduleEntries as wip_scheduled' => $scheduleScope,
@@ -803,7 +802,6 @@ final class JobCardController extends Controller
         ]);
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function partMatches(string $search): array
     {
         return Part::query()->forCurrentDealer()->where('status', 'active')->with('extra.serviceVatType')
@@ -825,7 +823,6 @@ final class JobCardController extends Controller
             ])->all();
     }
 
-    /** @return array<int, array<string, mixed>> */
     private function costMatches(string $search): array
     {
         return Cost::query()->forCurrentDealer()->where('status', 'active')

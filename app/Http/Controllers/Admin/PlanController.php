@@ -87,7 +87,6 @@ final class PlanController extends Controller
         ]);
     }
 
-    /** @return array<string, mixed> */
     private function attributes(SavePlanRequest $request): array
     {
         $data = $request->validated();

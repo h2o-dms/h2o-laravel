@@ -84,7 +84,6 @@ final class H2oV3Package
                         $this->invalid($filename.' contains a non-object record.');
                     }
                     $id = $row[self::MODULES[$module]] ?? null;
-                    // Old clock/events/customfield exports may omit their own ID; their parent links remain validated.
                     if ($id === null && in_array($module, ['clock', 'events', 'customfields'], true)) {
                         $id = 'row-'.$number;
                     }

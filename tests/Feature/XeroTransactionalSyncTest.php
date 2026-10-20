@@ -41,7 +41,7 @@ class XeroTransactionalSyncTest extends TestCase
         $this->fake();
         $this->actingAs($user)->postJson($this->sendUrl('deposit', $deposit->id))->assertOk()->assertJsonPath('status', 'synced');
         $this->postJson($this->sendUrl('deposit', $deposit->id))->assertOk();
-        Http::assertSentCount(2); // OAuth refresh and one accounting POST.
+        Http::assertSentCount(2);
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/BankTransactions')
             && $request['BankTransactions'][0]['Type'] === 'RECEIVE-OVERPAYMENT' && $request['BankTransactions'][0]['BankAccount']['Code'] === '090'
             && $request['BankTransactions'][0]['LineItems'][0]['TaxType'] === 'NONE' && $request->hasHeader('Idempotency-Key'));

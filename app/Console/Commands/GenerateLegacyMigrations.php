@@ -21,7 +21,6 @@ class GenerateLegacyMigrations extends Command
 
     protected $description = 'Generate Laravel migrations for the restructured legacy schema, including real foreign keys where the data allows it.';
 
-    /** @var array<string, array<string, string>|null> */
     private array $columnMetadataCache = [];
 
     public function handle(): int
@@ -32,7 +31,6 @@ class GenerateLegacyMigrations extends Command
             throw new RuntimeException("Schema map not found at [{$mapPath}].");
         }
 
-        /** @var array<string, mixed>|null $payload */
         $payload = json_decode((string) file_get_contents($mapPath), true);
 
         if (! is_array($payload) || ! isset($payload['tables']) || ! is_array($payload['tables'])) {
@@ -140,15 +138,6 @@ class GenerateLegacyMigrations extends Command
         return self::SUCCESS;
     }
 
-    /**
-     * @param  array<int, array<string, mixed>>  $tables
-     * @return array<int, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>
-     */
     private function normalizedTables(array $tables): array
     {
         $normalized = [];
@@ -158,7 +147,6 @@ class GenerateLegacyMigrations extends Command
                 continue;
             }
 
-            /** @var array<string, string> $columns */
             $columns = $table['columns'];
 
             $normalized[] = [
@@ -172,10 +160,6 @@ class GenerateLegacyMigrations extends Command
         return $normalized;
     }
 
-    /**
-     * @param  array<int, string>  $tables
-     * @return array<string, string>
-     */
     private function createStatements(PDO $pdo, array $tables): array
     {
         $statements = [];
@@ -195,15 +179,6 @@ class GenerateLegacyMigrations extends Command
         return $statements;
     }
 
-    /**
-     * @param  array<int, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>  $tables
-     * @return array{0: array<int, array<string, string>>, 1: array<int, array<string, string>>}
-     */
     private function validatedForeignKeys(array $tables, string $connectionName, string $legacyConnectionName): array
     {
         $candidates = $this->inferForeignKeys($tables);
@@ -261,15 +236,6 @@ class GenerateLegacyMigrations extends Command
         return [$applied, $skipped];
     }
 
-    /**
-     * @param  array<int, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>  $tables
-     * @return array<int, array<string, string>>
-     */
     private function inferForeignKeys(array $tables): array
     {
         $tablesByName = $this->tablesByName($tables);
@@ -323,10 +289,6 @@ class GenerateLegacyMigrations extends Command
         return $foreignKeys;
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $foreignKeys
-     * @param  array<string, string>  $foreignKey
-     */
     private function pushForeignKey(array &$foreignKeys, array $foreignKey): void
     {
         foreach ($foreignKeys as $existing) {
@@ -342,14 +304,6 @@ class GenerateLegacyMigrations extends Command
         $foreignKeys[] = $foreignKey;
     }
 
-    /**
-     * @param  array<string, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>  $tablesByName
-     */
     private function inferTargetTableFromColumn(string $column, array $tablesByName): ?string
     {
         $base = Str::beforeLast($column, '_id');
@@ -358,9 +312,6 @@ class GenerateLegacyMigrations extends Command
         return isset($tablesByName[$candidate]) ? $candidate : null;
     }
 
-    /**
-     * @param  array<string, string>  $foreignKey
-     */
     private function orphanCount(string $connectionName, array $foreignKey, array $tablesByName): int
     {
         $childReference = $this->sourceColumnReference($tablesByName, $foreignKey['table'], $foreignKey['column']);
@@ -394,9 +345,6 @@ class GenerateLegacyMigrations extends Command
         return (int) ($result->orphan_count ?? 0);
     }
 
-    /**
-     * @param  array<string, string>  $foreignKey
-     */
     private function zeroValueCount(string $connectionName, array $foreignKey, array $tablesByName): int
     {
         $childReference = $this->sourceColumnReference($tablesByName, $foreignKey['table'], $foreignKey['column']);
@@ -420,9 +368,6 @@ class GenerateLegacyMigrations extends Command
         return (int) ($result->zero_value_count ?? 0);
     }
 
-    /**
-     * @param  array<string, string>  $foreignKey
-     */
     private function compatibilityIssue(string $connectionName, array $foreignKey): ?string
     {
         $child = $this->columnMetadata($connectionName, $foreignKey['table'], $foreignKey['column']);
@@ -458,9 +403,6 @@ class GenerateLegacyMigrations extends Command
         return null;
     }
 
-    /**
-     * @return array<string, string>|null
-     */
     private function columnMetadata(string $connectionName, string $table, string $column): ?array
     {
         $cacheKey = "{$connectionName}.{$table}.{$column}";
@@ -508,10 +450,6 @@ class GenerateLegacyMigrations extends Command
         return $metadata;
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $foreignKeys
-     * @return array<int, array<string, string>>
-     */
     private function nullableNormalizations(string $connectionName, array $foreignKeys): array
     {
         $normalizations = [];
@@ -546,9 +484,6 @@ class GenerateLegacyMigrations extends Command
         return array_values($normalizations);
     }
 
-    /**
-     * @return array<int, array<string, string>>
-     */
     private function temporalZeroDateColumns(string $connectionName, string $legacyConnectionName, array $tables): array
     {
         $database = DB::connection($connectionName)->getDatabaseName();
@@ -616,20 +551,6 @@ class GenerateLegacyMigrations extends Command
         return $columns;
     }
 
-    /**
-     * @param  array<int, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>  $tables
-     * @return array<string, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>
-     */
     private function tablesByName(array $tables): array
     {
         $tablesByName = [];
@@ -641,15 +562,6 @@ class GenerateLegacyMigrations extends Command
         return $tablesByName;
     }
 
-    /**
-     * @param  array<string, array{
-     *     source_table:string,
-     *     target_table:string,
-     *     columns:array<string, string>,
-     *     target_to_source_columns:array<string, string>
-     * }>  $tablesByName
-     * @return array{table:string, column:string, json_key?:string}|null
-     */
     private function sourceColumnReference(array $tablesByName, string $targetTable, string $targetColumn): ?array
     {
         $table = $tablesByName[$targetTable] ?? null;
@@ -687,9 +599,6 @@ class GenerateLegacyMigrations extends Command
         ];
     }
 
-    /**
-     * @param  array{table:string, column:string, json_key?:string}  $reference
-     */
     private function sourceReferenceSql(array $reference, string $alias): string
     {
         $columnSql = $alias.'.'.$this->identifier($reference['column']);
@@ -734,10 +643,6 @@ class GenerateLegacyMigrations extends Command
         return (int) ($result->invalid_value_count ?? 0);
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $temporalColumns
-     * @return array<int, array<string, string>>
-     */
     private function nullableTemporalNormalizations(string $connectionName, array $temporalColumns): array
     {
         $normalizations = [];
@@ -767,10 +672,6 @@ class GenerateLegacyMigrations extends Command
         return array_values($normalizations);
     }
 
-    /**
-     * @param  array<int, array<string, string>>  ...$normalizationSets
-     * @return array<int, array<string, string>>
-     */
     private function mergeNormalizations(array ...$normalizationSets): array
     {
         $merged = [];
@@ -807,9 +708,6 @@ class GenerateLegacyMigrations extends Command
         return $directory.DIRECTORY_SEPARATOR.$timestamp.'_'.$suffix;
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $normalizations
-     */
     private function normalizeForeignKeyColumnsMigrationStub(array $normalizations): string
     {
         if ($normalizations === []) {
@@ -849,10 +747,6 @@ return new class extends Migration
 PHP;
     }
 
-    /**
-     * @param  array<int, string>  $tableNames
-     * @param  array<string, string>  $createStatements
-     */
     private function createTablesMigrationStub(array $tableNames, array $createStatements): string
     {
         $createBlocks = [];
@@ -905,9 +799,6 @@ return new class extends Migration
 PHP;
     }
 
-    /**
-     * @param  array<int, array<string, string>>  $foreignKeys
-     */
     private function addForeignKeysMigrationStub(array $foreignKeys): string
     {
         $grouped = [];
@@ -990,9 +881,6 @@ PHP;
         return trim($sql);
     }
 
-    /**
-     * @param  array<string, string>  $metadata
-     */
     private function nullableColumnDefinitionSql(array $metadata): string
     {
         $parts = [$metadata['column_type']];

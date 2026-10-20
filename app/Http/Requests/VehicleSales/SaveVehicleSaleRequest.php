@@ -225,7 +225,6 @@ final class SaveVehicleSaleRequest extends FormRequest
             : 0;
     }
 
-    /** @return array<string, mixed> */
     private function tradeInCustomFieldRules(int $dealerId): array
     {
         return collect(app(DealerCustomFieldManager::class)->rules($dealerId, 'current stock'))

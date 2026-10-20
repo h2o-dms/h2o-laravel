@@ -29,7 +29,6 @@ SQL);
 
     public function down(): void
     {
-        // Snapshot links are additive and safe to retain when rolling back application code.
     }
 
     private function link(string $sourceType, string $sourceTable, string $creditedColumn): void

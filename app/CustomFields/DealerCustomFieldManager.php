@@ -86,7 +86,6 @@ final class DealerCustomFieldManager
         return $values;
     }
 
-    /** @return array<int, string> */
     private function options(CustomField $field): array
     {
         return collect($field->options ?? [])

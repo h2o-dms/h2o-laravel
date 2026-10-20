@@ -37,6 +37,5 @@ return new class extends Migration
 
     public function down(): void
     {
-        // Hashed PINs cannot be safely restored to plaintext.
     }
 };

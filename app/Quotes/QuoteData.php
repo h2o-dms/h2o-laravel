@@ -128,7 +128,6 @@ final class QuoteData
         return (int) $quote->version > 1 ? "{$label}-V{$quote->version}" : $label;
     }
 
-    /** @return array{line_1:string,line_2:string,town:string,county:string,postcode:string,country:string} */
     private static function address(mixed $value): array
     {
         $address = is_array($value) ? $value : [];

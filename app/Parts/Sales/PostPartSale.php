@@ -260,7 +260,6 @@ final class PostPartSale
         }, 3);
     }
 
-    /** @param array<string, mixed> $data */
     private function creditedSale(
         array $data,
         int $dealerId,
@@ -288,10 +287,6 @@ final class PostPartSale
         return $source;
     }
 
-    /**
-     * @param  array<string, mixed>  $lineData
-     * @return array{credited_line_id:null,unit_price:int,unit_after_discount:int,discount_rate:int,discount:int,vat_rate:int,net:int,vat:int,unit_cost:int}
-     */
     private function invoiceAmounts(array $lineData, int $quantity): array
     {
         $unitPrice = DecimalMoney::cents((string) $lineData['unit_price_net']);
@@ -315,10 +310,6 @@ final class PostPartSale
         ];
     }
 
-    /**
-     * @param  array<string, mixed>  $lineData
-     * @return array{credited_line_id:int,unit_price:int,unit_after_discount:int,discount_rate:int,discount:int,vat_rate:int,net:int,vat:int,unit_cost:int,description:string,part_code:string,additional_description:?string,xero_code:?string}
-     */
     private function creditAmounts(
         ?PartSale $creditedSale,
         array $lineData,

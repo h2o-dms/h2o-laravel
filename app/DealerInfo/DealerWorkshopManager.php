@@ -105,7 +105,6 @@ final class DealerWorkshopManager
         });
     }
 
-    /** @param array<string, array{open: float|int|string, closed: float|int|string}> $hours */
     private function carryOpenHoursToYearEnd(Dealer $dealer, CarbonImmutable $weekStart, array $hours): void
     {
         $week = $weekStart->addWeek();
@@ -156,7 +155,6 @@ final class DealerWorkshopManager
         ]);
     }
 
-    /** @return array<string, array{open: float, closed: float}> */
     private function blankWeek(): array
     {
         return array_fill_keys(self::DAYS, ['open' => 0.0, 'closed' => 0.0]);
