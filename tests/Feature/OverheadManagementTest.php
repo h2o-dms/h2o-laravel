@@ -93,7 +93,6 @@ class OverheadManagementTest extends TestCase
             'reference' => 'CN-RENT-1',
             'document_date' => '2026-08-24',
             'credited_transaction_id' => $invoice->id,
-            'xero_tracking' => [],
             'lines' => [[
                 'overhead_id' => $cost->id,
                 'description' => 'Changed input must be ignored',
@@ -180,6 +179,64 @@ class OverheadManagementTest extends TestCase
         $this->post(route('app.overheads.store'), $bad)->assertSessionHasErrors('vehicle_allocations.0.vehicle_id');
         $this->assertDatabaseCount('overheads_transactions', 1);
         $this->getJson(route('app.overheads.vehicle-matches', ['search' => 'ALLOCATION']))->assertOk()->assertJsonCount(2, 'vehicles');
+    }
+
+    public function test_invoice_without_optional_xero_tracking_posts_two_vehicle_allocations(): void
+    {
+        $dealer = Dealer::factory()->create(['active_period_start' => '2026-10-01', 'active_period_end' => '2026-10-31']);
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $supplier = $this->supplier($dealer);
+        $supplier->update(['type' => 'both']);
+        $overhead = $this->cost($dealer);
+        $vehicleCost = $overhead->replicate();
+        $vehicleCost->fill(['name' => 'Test Internal', 'category' => 'Warranty', 'category_key' => 'warranty'])->save();
+        $vat = $this->vat($dealer);
+        $vehicles = collect(['stock', 'sold'])->map(fn ($status) => Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'registration' => 'OVERHEAD-'.$status,
+            'make_name' => 'Peugeot', 'model_name' => '208', 'status' => $status, 'archive' => false,
+        ]));
+
+        $this->actingAs($actor)->post(route('app.overheads.store'), [
+            'type' => 'invoice', 'supplier_id' => $supplier->id, 'reference' => 'Supplier invoice test overhead',
+            'document_date' => '2026-10-22', 'credited_transaction_id' => null,
+            'lines' => [[
+                'key' => '1', 'overhead_id' => (string) $overhead->id, 'overhead_name' => 'Test',
+                'description' => 'Testando', 'quantity' => '1.000', 'unit_amount_net' => '1500',
+                'vat_type_id' => (string) $vat->id, 'vat_rate' => '23.00',
+            ]],
+            'vehicle_allocations' => $vehicles->map(fn ($vehicle) => [
+                'vehicle_id' => (string) $vehicle->id, 'cost_id' => (string) $vehicleCost->id,
+                'vat_type_id' => (string) $vat->id, 'net_amount' => '750',
+            ])->all(),
+        ])->assertSessionHasNoErrors();
+
+        $invoice = OverheadTransaction::query()->with('financialDocument')->sole();
+        $this->assertSame('1500.00', $invoice->net_total);
+        $this->assertSame('345.00', $invoice->vat_total);
+        $this->assertSame('1845.00', $invoice->gross_total);
+        $this->assertSame([], $invoice->xero_tracking);
+        $this->assertSame('1845.00', $invoice->financialDocument->gross_total);
+        $this->assertEqualsCanonicalizing($vehicles->pluck('id')->all(), AppliedCost::query()->pluck('vehicle_id')->all());
+        foreach (AppliedCost::query()->get() as $allocation) {
+            $this->assertSame('750.00', $allocation->amount);
+            $this->assertSame('172.50', $allocation->vat);
+            $this->assertSame('922.50', $allocation->gross_amount);
+        }
+    }
+
+    public function test_optional_xero_tracking_still_validates_and_preserves_supplied_categories(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $data = $this->payload($this->supplier($dealer), $this->cost($dealer), $this->vat($dealer));
+        $this->actingAs($actor)->post(route('app.overheads.store'), [...$data, 'xero_tracking' => 'invalid'])
+            ->assertSessionHasErrors('xero_tracking');
+        $this->assertDatabaseCount('overheads_transactions', 0);
+        $this->assertDatabaseCount('financial_documents', 0);
+
+        $tracking = [['tracking_category_id' => 'department', 'tracking_option_id' => 'workshop', 'name' => 'Department', 'option' => 'Workshop']];
+        $this->post(route('app.overheads.store'), [...$data, 'xero_tracking' => $tracking])->assertSessionHasNoErrors();
+        $this->assertSame($tracking, OverheadTransaction::query()->sole()->xero_tracking);
     }
 
     private function dealerUser(Dealer $dealer, string $level): User

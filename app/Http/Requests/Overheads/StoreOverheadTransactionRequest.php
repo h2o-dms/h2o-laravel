@@ -64,7 +64,7 @@ final class StoreOverheadTransactionRequest extends FormRequest
                     ->where('document_type', 'invoice')
                     ->where('status', 'posted')),
             ],
-            'xero_tracking' => ['present', 'array'],
+            'xero_tracking' => ['sometimes', 'array'],
             'xero_tracking.*.tracking_category_id' => ['nullable', 'string', 'max:255'],
             'xero_tracking.*.tracking_option_id' => ['nullable', 'string', 'max:255'],
             'xero_tracking.*.name' => ['nullable', 'string', 'max:255'],
