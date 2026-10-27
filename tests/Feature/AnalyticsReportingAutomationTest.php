@@ -126,7 +126,7 @@ class AnalyticsReportingAutomationTest extends TestCase
         $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'new vehicle', 'name' => 'New Vehicle']);
         $excludedType = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Used Vehicle']);
         $foreignType = DB::table('vehicle_types')->insertGetId(['dealer_id' => $otherDealer->id, 'type' => 'used vehicle', 'name' => 'Other dealer category']);
-        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $type, 'registration' => 'NAMED-CATEGORY', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-05', 'purchase_price' => 0]);
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $type, 'registration' => 'NAMED-CATEGORY', 'supplier_reference' => 'SUP-REPORT-123', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-05', 'purchase_price' => 0]);
         foreach ([$excludedType, $foreignType] as $otherType) {
             Vehicle::query()->create(['dealer_id' => $dealer->id, 'type_id' => $otherType, 'registration' => 'EXCLUDED-'.$otherType, 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock', 'date_bought' => '2026-08-05', 'purchase_price' => 0]);
         }
@@ -137,13 +137,15 @@ class AnalyticsReportingAutomationTest extends TestCase
             }
             $report = Report::query()->create(['dealer_id' => $dealer->id, 'title' => 'Named category '.$section, 'section' => $section,
                 'created_date' => now('UTC'), 'created_by' => $user->name, 'created_by_user_id' => $user->id, 'status' => 'active',
-                'fields' => ['Registration', 'Vehicle Category'], 'rules' => [['title' => 'Vehicle Category', 'option' => '=', 'value' => [(string) $type]]], 'share' => []]);
+                'fields' => ['Registration', 'Vehicle Category', 'Supplier Reference'], 'rules' => [['title' => 'Vehicle Category', 'option' => '=', 'value' => [(string) $type]]], 'share' => []]);
             $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
             self::assertSame(1, $result['rows']->total());
             self::assertSame('New Vehicle', $result['rows']->items()[0]['vehicle_type_id']);
+            self::assertSame('SUP-REPORT-123', $result['rows']->items()[0]['supplier_reference']);
             self::assertSame('text', collect($result['columns'])->firstWhere('key', 'vehicle_type_id')['type']);
             $csv = $this->queuedReportCsv($report, $user, ['from' => '2026-08-01', 'to' => '2026-08-31']);
             self::assertStringContainsString('New Vehicle', $csv);
+            self::assertStringContainsString('SUP-REPORT-123', $csv);
             self::assertStringNotContainsString('EXCLUDED-', $csv);
         }
         $report->update(['rules' => []]);

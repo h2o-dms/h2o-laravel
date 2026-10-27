@@ -107,6 +107,7 @@ interface VatSummary {
 interface PurchaseDetails {
     date_purchased: string | null;
     supplier: (LinkedRecord & { source: string }) | null;
+    supplier_reference: string | null;
     vat_type: VatSummary | null;
     price_excluding_vat: number;
     price_including_vat: number;
@@ -744,6 +745,10 @@ const confirmPriceCheck = (): void => {
                                 </Link>
                                 <span v-else class="text-slate-800">{{ vehicle.purchase.supplier?.name || '-' }}</span>
                             </dd>
+                        </div>
+                        <div class="bg-white px-5 py-4">
+                            <dt class="text-xs font-bold uppercase text-slate-500">Supplier reference</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ vehicle.purchase.supplier_reference || '-' }}</dd>
                         </div>
                         <div class="bg-white px-5 py-4">
                             <dt class="text-xs font-bold uppercase text-slate-500">Purchase VAT type</dt>

@@ -110,6 +110,34 @@ class VehicleManagementTest extends TestCase
         ]);
     }
 
+    public function test_supplier_reference_can_be_created_edited_cleared_and_validated(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $supplier = Contact::factory()->forDealer($dealer)->create(['type' => 'supplier', 'status' => 'active']);
+        $payload = $this->payload($supplier, $this->vehicleOptions($dealer), ['supplier_reference' => 'SUP-2026/123']);
+
+        $this->actingAs($user)->post(route('app.vehicles.store'), $payload)->assertSessionHasNoErrors();
+        $vehicle = Vehicle::query()->sole();
+        self::assertSame('SUP-2026/123', $vehicle->supplier_reference);
+        $this->get(route('app.vehicles.edit', $vehicle))->assertInertia(fn (Assert $page) => $page
+            ->where('vehicle.supplier_reference', 'SUP-2026/123'));
+        $this->get(route('app.vehicles.show', $vehicle))->assertInertia(fn (Assert $page) => $page
+            ->where('vehicle.purchase.supplier_reference', 'SUP-2026/123'));
+        $this->get(route('app.vehicles.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('vehicles.data.0.supplier_reference', 'SUP-2026/123'));
+
+        $this->put(route('app.vehicles.update', $vehicle), array_replace($payload, ['supplier_reference' => str_repeat('R', 255)]))
+            ->assertSessionHasNoErrors();
+        self::assertSame(str_repeat('R', 255), $vehicle->fresh()->supplier_reference);
+        $this->put(route('app.vehicles.update', $vehicle), array_replace($payload, ['supplier_reference' => str_repeat('R', 256)]))
+            ->assertSessionHasErrors('supplier_reference');
+        self::assertSame(str_repeat('R', 255), $vehicle->fresh()->supplier_reference);
+        $this->put(route('app.vehicles.update', $vehicle), array_replace($payload, ['supplier_reference' => '']))
+            ->assertSessionHasNoErrors();
+        self::assertNull($vehicle->fresh()->supplier_reference);
+    }
+
     public function test_registration_and_chassis_must_be_unique_only_within_the_dealers_active_stock_cycle(): void
     {
         $dealer = Dealer::factory()->create();

@@ -24,6 +24,7 @@ final class VehicleFinancialData
         return [
             'date_purchased' => $vehicle->date_bought?->toIso8601String(),
             'supplier' => self::supplier($vehicle),
+            'supplier_reference' => $vehicle->supplier_reference,
             'vat_type' => $vehicle->vatType ? [
                 'id' => (int) $vehicle->vatType->getKey(),
                 'name' => $vehicle->vatType->name,

@@ -348,6 +348,7 @@ trait CreatesTenantTestSchema
             $table->decimal('sticker_price', 10, 2)->default(0);
             $table->foreignId('category_id')->nullable();
             $table->string('supplier_name')->default('');
+            $table->string('supplier_reference')->nullable();
             $table->string('type')->default('used vehicle');
             $table->string('ready_for_sale')->default('no');
             $table->decimal('vat', 10, 2)->default(0);

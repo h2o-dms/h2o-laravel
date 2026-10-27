@@ -46,6 +46,7 @@ interface VehicleSummary {
     vat?: number;
     total_cost?: number;
     supplier?: string | null;
+    supplier_reference?: string | null;
     days_in_stock: number | null;
     key_location: string | number | null;
     price_checker: string | null;
@@ -375,6 +376,7 @@ const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
                 <template #cell-vat="{ row }"><span class="whitespace-nowrap">{{ formatCurrency(vehicleRow(row).vat) }}</span></template>
                 <template #cell-total_cost="{ row }"><span class="whitespace-nowrap">{{ formatCurrency(vehicleRow(row).total_cost) }}</span></template>
                 <template #cell-supplier="{ row }">{{ vehicleRow(row).supplier || '-' }}</template>
+                <template #cell-supplier_reference="{ row }">{{ vehicleRow(row).supplier_reference || '-' }}</template>
                 <template #cell-purchased="{ row }"><span class="whitespace-nowrap">{{ formatDate(vehicleRow(row).date_bought) }}</span></template>
                 <template #cell-days_in_stock="{ row }"><span class="whitespace-nowrap">{{ vehicleRow(row).days_in_stock ?? '-' }}</span></template>
                 <template #cell-key_location="{ row }">{{ vehicleRow(row).key_location || '-' }}</template>

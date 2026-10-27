@@ -88,6 +88,7 @@ interface VehicleFormData {
     date_bought: string;
     supplier_id: number | null;
     supplier_name: string;
+    supplier_reference: string | null;
     vat_type_id: number | null;
     vehicle_type_id: number | null;
     category_id: number | null;
@@ -152,6 +153,7 @@ const form = useForm<VehicleFormData>({
     date_bought: props.vehicle.date_bought,
     supplier_id: props.vehicle.supplier_id,
     supplier_name: props.vehicle.supplier_name || '',
+    supplier_reference: props.vehicle.supplier_reference || '',
     vat_type_id: props.vehicle.vat_type_id,
     vehicle_type_id: props.vehicle.vehicle_type_id,
     category_id: props.vehicle.category_id,
@@ -606,6 +608,11 @@ const submit = (): void => {
                             {{ form.errors.supplier_id || form.errors.supplier_name }}
                         </span>
                     </div>
+                    <label class="block">
+                        <span class="h2o-label">Supplier reference</span>
+                        <input v-model="form.supplier_reference" type="text" maxlength="255" class="h2o-field mt-1 w-full">
+                        <span v-if="form.errors.supplier_reference" class="h2o-error">{{ form.errors.supplier_reference }}</span>
+                    </label>
                     <label class="block">
                         <span class="h2o-label">Purchase VAT type *</span>
                         <select v-model="form.vat_type_id" class="h2o-field mt-1 w-full">

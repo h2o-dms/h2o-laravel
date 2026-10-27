@@ -97,7 +97,7 @@ final class ListSorting
                 'ready_for_sale' => $c('ready_for_sale'), 'advertise' => $r('extra', 'advertise'),
                 'retail_price' => $c('sticker_price')->number(), 'purchase_price' => $c('purchase_price')->number(),
                 'vat' => $c('vat')->number(), 'total_cost' => $c('total_cost')->number(),
-                'supplier' => $co($r('supplier', 'name')->nonempty(), SortValue::join($query, $r('supplier', 'first_name'), $r('supplier', 'last_name'))->nonempty(), $c('supplier_name')), 'purchased' => $c('date_bought'),
+                'supplier' => $co($r('supplier', 'name')->nonempty(), SortValue::join($query, $r('supplier', 'first_name'), $r('supplier', 'last_name'))->nonempty(), $c('supplier_name')), 'purchased' => $c('date_bought'), 'supplier_reference' => $c('supplier_reference'),
                 'days_in_stock' => SortValue::days($query, $c('date_bought'), new SortValue('CURRENT_TIMESTAMP')),
                 'key_location' => [$co($r('extra', 'key_location_text')->nonempty(), $r('extra.keyboard', 'name')->nonempty(), $r('extra', 'key_location')->text()), $r('extra', 'key_position')->number()],
             ],

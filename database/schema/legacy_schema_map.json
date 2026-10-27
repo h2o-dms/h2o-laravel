@@ -1499,6 +1499,7 @@
                 "vehicleMakeName": "make_name",
                 "vehicleModelName": "model_name",
                 "vehicleSupplierName": "supplier_name",
+                "vehicleSupplierReference": "supplier_reference",
                 "vehicleType": "type",
                 "vehicleReadyForSale": "ready_for_sale",
                 "vehicleVAT": "vat",

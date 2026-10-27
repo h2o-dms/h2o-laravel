@@ -43,6 +43,7 @@ final class ListViewRegistry
                     $this->column('vat', 'VAT', 'Financial'),
                     $this->column('total_cost', 'Total cost', 'Financial', ['All Costs']),
                     $this->column('supplier', 'Supplier', 'Purchase'),
+                    $this->column('supplier_reference', 'Supplier Reference', 'Purchase', ['vehicleSupplierReference']),
                     $this->column('purchased', 'Date purchased', 'Purchase', ['Date Bought', 'Date Purchased (Vehicle)']),
                     $this->column('days_in_stock', 'Days in stock', 'Stock', ['Days', 'Days In Stock (Vehicle)']),
                     $this->column('key_location', 'Key location', 'Stock', ['Key Loc']),

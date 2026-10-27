@@ -39,6 +39,7 @@ class VehicleData
                 'vat' => (float) $vehicle->vat,
                 'total_cost' => (float) $vehicle->total_cost,
                 'supplier' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
+                'supplier_reference' => $vehicle->supplier_reference,
             ] : []),
             'salesperson' => $vehicle->salesperson?->name,
             'days_in_stock' => $vehicle->date_bought
@@ -67,6 +68,7 @@ class VehicleData
             'reg_book' => $vehicle->reg_book ?? '',
             'date_bought' => $vehicle->date_bought?->format('Y-m-d') ?? now()->format('Y-m-d'),
             'supplier_id' => $vehicle->supplier_id,
+            'supplier_reference' => $vehicle->supplier_reference,
             'supplier_name' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,
             'vat_type_id' => $vehicle->vat_type_id,
             'vehicle_type_id' => $vehicle->type_id,

@@ -67,6 +67,7 @@ abstract class VehicleWriteRequest extends FormRequest
                     ->whereIn('type', ['supplier', 'both'])),
             ],
             'supplier_name' => ['required', 'string', 'max:255'],
+            'supplier_reference' => ['nullable', 'string', 'max:255'],
             'vat_type_id' => [
                 'required',
                 'integer',
@@ -198,6 +199,7 @@ abstract class VehicleWriteRequest extends FormRequest
             'date_bought',
             'supplier_id',
             'supplier_name',
+            'supplier_reference',
             'vat_type_id',
             'salesperson_id',
             'purchase_price',
