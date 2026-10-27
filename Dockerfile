@@ -2,9 +2,11 @@ FROM php:8.3-fpm-bookworm
 
 ARG WWWGROUP=1000
 ARG WWWUSER=1000
+ARG COMPOSER_NO_DEV=0
 
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV COMPOSER_HOME=/tmp/composer
+ENV COMPOSER_NO_DEV=${COMPOSER_NO_DEV}
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
