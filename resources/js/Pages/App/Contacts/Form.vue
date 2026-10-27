@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Building2, Mail, MapPin, Save, ShieldCheck, TriangleAlert, UserRound } from '@lucide/vue';
 import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
@@ -92,6 +93,7 @@ const submit = (): void => {
 
 const cancelUrl = props.contact ? `/app/contacts/${props.contact.id}` : '/app/contacts';
 const pageTitle = props.mode === 'create' ? 'New contact' : 'Edit contact';
+useUnsavedChanges(form);
 </script>
 
 <template>

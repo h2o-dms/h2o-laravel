@@ -7,7 +7,6 @@ use App\Models\Vehicle;
 use App\Models\VehicleModel;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Collection;
 
 class MotorcheckVehicleLookup
 {
@@ -43,12 +42,10 @@ class MotorcheckVehicleLookup
 
     private function mapVehicle(array $vehicle, string $registration): array
     {
-        $models = VehicleModel::query()->selectable()->get();
-        $make = $this->matchMake($models, $this->text($vehicle, 'make'));
-        $model = $this->matchModel($models, $make, $this->text($vehicle, 'model'));
-        $modelId = $models->first(fn (VehicleModel $option): bool => strcasecmp($option->make, $make) === 0
-            && strcasecmp($option->name, $model) === 0
-        )?->getKey();
+        $match = VehicleModel::matchNames($this->text($vehicle, 'make'), $this->text($vehicle, 'model'));
+        $make = $match?->make ?? $this->text($vehicle, 'make');
+        $model = $match?->name ?? $this->text($vehicle, 'model');
+        $modelId = $match?->id;
         $firstRegistration = $this->date($vehicle, 'reg_date')
             ?? $this->date($vehicle, 'reg_date_ie');
         $irishRegistration = $this->date($vehicle, 'reg_date_ie');
@@ -80,24 +77,11 @@ class MotorcheckVehicleLookup
             'doors' => $this->integer($vehicle, 'doors'),
             'bhp' => $this->integer($vehicle, 'bhp'),
             'seats' => $this->integer($vehicle, 'seats'),
-            'transmission' => $this->text($vehicle, 'transmission'),
+            'transmission' => match (strtoupper($this->text($vehicle, 'transmission'))) {
+                'M', 'MANUAL' => 'Manual', 'A', 'AUTOMATIC' => 'Automatic',
+                default => $this->text($vehicle, 'transmission'),
+            },
         ];
-    }
-
-    private function matchMake(Collection $models, string $make): string
-    {
-        return (string) ($models
-            ->first(fn (VehicleModel $model): bool => strcasecmp($model->make, $make) === 0
-                || strcasecmp((string) $model->motorcheck_make, $make) === 0)
-            ?->make ?? $make);
-    }
-
-    private function matchModel(Collection $models, string $make, string $model): string
-    {
-        return (string) ($models
-            ->first(fn (VehicleModel $option): bool => strcasecmp($option->make, $make) === 0
-                && (strcasecmp($option->name, $model) === 0 || strcasecmp((string) $option->motorcheck_model, $model) === 0)
-            )?->name ?? $model);
     }
 
     private function mappedOption(string $title, string $value): string

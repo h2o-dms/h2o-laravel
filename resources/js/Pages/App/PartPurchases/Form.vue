@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CirclePlus, PackageSearch, ReceiptText, Save, Search, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -170,6 +171,7 @@ const removeLine = (index: number): void => {
 const lineNet = (line: PurchaseLine): number => Number(line.qty || 0) * Number(line.unit_cost_net || 0);
 const lineGross = (line: PurchaseLine): number => lineNet(line) * (1 + Number(line.vat_rate || 0) / 100);
 const submit = (): void => { form.post(props.action); };
+useUnsavedChanges(form);
 </script>
 
 <template>

@@ -7,6 +7,7 @@ enum DealerUserRole: string
     case Administrator = 'administrator';
     case Accounts = 'accounts';
     case PartsAdvisor = 'parts advisor';
+    case PartsManager = 'parts manager';
     case SalesExecutive = 'sales executive';
     case SalesManager = 'sales manager';
     case ServiceAdvisor = 'service advisor';
@@ -20,6 +21,7 @@ enum DealerUserRole: string
             self::Administrator => 'Administrator',
             self::Accounts => 'Accounts',
             self::PartsAdvisor => 'Parts Advisor',
+            self::PartsManager => 'Parts Manager',
             self::SalesExecutive => 'Sales Executive',
             self::SalesManager => 'Sales Manager',
             self::ServiceAdvisor => 'Service Advisor',

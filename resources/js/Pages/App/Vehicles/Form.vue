@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -89,6 +90,7 @@ interface VehicleFormData {
     supplier_id: number | null;
     supplier_name: string;
     supplier_reference: string | null;
+    price_check: string;
     vat_type_id: number | null;
     vehicle_type_id: number | null;
     category_id: number | null;
@@ -154,6 +156,7 @@ const form = useForm<VehicleFormData>({
     supplier_id: props.vehicle.supplier_id,
     supplier_name: props.vehicle.supplier_name || '',
     supplier_reference: props.vehicle.supplier_reference || '',
+    price_check: props.vehicle.price_check,
     vat_type_id: props.vehicle.vat_type_id,
     vehicle_type_id: props.vehicle.vehicle_type_id,
     category_id: props.vehicle.category_id,
@@ -400,6 +403,7 @@ const submit = (): void => {
 
     form.put(props.action);
 };
+useUnsavedChanges(form);
 </script>
 
 <template>
@@ -559,7 +563,7 @@ const submit = (): void => {
                     </label>
                     <label class="block sm:col-span-2">
                         <span class="h2o-label">Transmission</span>
-                        <input v-model="form.transmission" class="h2o-field mt-1 w-full">
+                        <select v-model="form.transmission" class="h2o-field mt-1 w-full"><option value="">Please choose</option><option v-for="value in ['Manual', 'Automatic']" :key="value" :value="value">{{ value }}</option><option v-if="form.transmission && !['Manual', 'Automatic'].includes(form.transmission)" :value="form.transmission">{{ form.transmission }}</option></select>
                     </label>
                 </div>
             </details>
@@ -608,6 +612,7 @@ const submit = (): void => {
                             {{ form.errors.supplier_id || form.errors.supplier_name }}
                         </span>
                     </div>
+                    <label class="block"><span class="h2o-label">Price checker</span><select v-model="form.price_check" class="h2o-field mt-1 w-full"><option value="green">Green</option><option value="orange">Orange</option><option value="red">Red</option><option value="x">Not checked</option></select><span v-if="form.errors.price_check" class="h2o-error">{{ form.errors.price_check }}</span></label>
                     <label class="block">
                         <span class="h2o-label">Supplier reference</span>
                         <input v-model="form.supplier_reference" type="text" maxlength="255" class="h2o-field mt-1 w-full">

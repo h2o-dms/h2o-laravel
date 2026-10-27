@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Calculator, CirclePlus, FileText, Save, Search, Trash2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
@@ -29,7 +30,7 @@ interface QuoteTemplate { id: number; title: string; lines: StoredLine[]; delete
 
 const props = defineProps<{
     mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_lines: StoredLine[]; action: string;
-    lead_matches_url: string; item_matches_url: string;
+    lead_matches_url: string; customer_matches_url: string; item_matches_url: string;
     line_types: { value: LineType; label: string }[]; default_vat_rate: string; document_date: string;
     aprs: AprOption[]; templates: QuoteTemplate[]; template_store_url: string;
     motorcheck: { enabled: boolean; lookup_url: string };
@@ -53,6 +54,7 @@ const form = useForm({
     type: props.quote?.type || 'sales' as 'sales' | 'service',
     trade_in: props.quote?.trade_in ? { ...props.quote.trade_in } : null as QuoteTradeIn | null,
     lead_id: props.quote?.lead_id || props.initial_lead?.id || null as number | null,
+    contact_id: null as number | null,
     document_date: props.quote?.document_date || props.document_date,
     reference: props.quote?.reference || '',
     note: props.quote?.note || '',
@@ -67,6 +69,7 @@ const existingTradeLine = form.lines.find((line) => line.item_code.trim().toLowe
 if (form.trade_in) form.trade_in.value = String(Math.abs(Number(existingTradeLine?.unit_price_net || form.trade_in.value || 0)).toFixed(2));
 form.lines = form.lines.filter((line) => line.item_code.trim().toLowerCase() !== 'trade in');
 if (!form.lines.length) form.lines = [makeLine()];
+form.defaults();
 const allowedLineTypes = computed(() => props.line_types.filter((line) =>
     (form.type === 'sales' ? line.value !== 'part' : line.value !== 'stock') || props.quote?.lines.some((stored) => stored.item_type === line.value)));
 const changeQuoteType = (): void => {
@@ -74,6 +77,7 @@ const changeQuoteType = (): void => {
     form.lines = form.lines.filter((line) => allowedLineTypes.value.some((type) => type.value === line.item_type));
     if (!form.lines.length) form.lines = [makeLine({ item_type: form.type === 'service' ? 'cost' : 'stock' })];
 };
+const recipientType = ref<'lead' | 'customer'>('lead');
 const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || '');
 const leadMatches = ref<LeadMatch[]>([]);
 const leadOpen = ref(false);
@@ -87,14 +91,18 @@ watch(leadQuery, (value) => {
     window.clearTimeout(leadTimer);
     if (value.trim().length < 2) { leadMatches.value = []; leadOpen.value = false; return; }
     leadTimer = window.setTimeout(async () => {
-        const response = await fetch(`${props.lead_matches_url}?search=${encodeURIComponent(value.trim())}`);
-        leadMatches.value = (await response.json()).leads;
+        const response = await fetch(`${recipientType.value === 'lead' ? props.lead_matches_url : props.customer_matches_url}?search=${encodeURIComponent(value.trim())}`);
+        const data = await response.json();
+        leadMatches.value = data.leads || data.contacts;
         leadOpen.value = true;
     }, 220);
 });
-const invalidateLead = (): void => { form.lead_id = null; };
+const invalidateLead = (): void => { form.lead_id = null; form.contact_id = null; };
+watch(recipientType, () => { invalidateLead(); leadQuery.value = ''; leadMatches.value = []; });
 const chooseLead = (lead: LeadMatch): void => {
-    form.lead_id = lead.id; leadQuery.value = lead.name; leadOpen.value = false;
+    form.lead_id = recipientType.value === 'lead' ? lead.id : null;
+    form.contact_id = recipientType.value === 'customer' ? lead.id : null;
+    leadQuery.value = lead.name; leadOpen.value = false;
 };
 const lineLabel = (type: LineType): string => props.line_types.find((option) => option.value === type)?.label || type;
 const changeLineType = (line: QuoteLine): void => {
@@ -166,6 +174,7 @@ const deleteSelectedTemplate = (): void => {
     const template = props.templates.find((item) => item.id === Number(templateId.value));
     if (template) deleteTemplate(template);
 };
+useUnsavedChanges(form);
 </script>
 
 <template>
@@ -180,10 +189,12 @@ const deleteSelectedTemplate = (): void => {
                 <div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6">
                     <div><label for="quote-document-type" class="h2o-label">Quote type</label><select id="quote-document-type" v-model="form.type" :disabled="mode === 'edit'" class="h2o-field mt-1 w-full" @change="changeQuoteType"><option value="sales">Sales</option><option value="service">Service</option></select><span v-if="form.errors.type" class="h2o-error">{{ form.errors.type }}</span></div>
                     <div class="relative lg:col-span-2">
-                        <label for="quote-lead" class="h2o-label">Lead</label>
-                        <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="quote-lead" v-model="leadQuery" type="text" autocomplete="off" required placeholder="Search open leads" class="h2o-field w-full pl-9" @input="invalidateLead"></div>
-                        <div v-if="leadOpen" class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="lead in leadMatches" :key="lead.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseLead(lead)"><span class="block text-sm font-bold text-slate-800">{{ lead.name }}</span><span class="block text-xs text-slate-500">{{ lead.email || lead.phone || `Lead #${lead.id}` }}</span></button><div v-if="!leadMatches.length" class="px-3 py-2 text-sm text-slate-500">No open leads found.</div></div>
-                        <span v-if="form.errors.lead_id" class="h2o-error">{{ form.errors.lead_id }}</span>
+                        <label for="quote-recipient-type" class="h2o-label">Quote for</label>
+                        <select id="quote-recipient-type" v-model="recipientType" class="h2o-field mt-1 mb-2 w-full"><option value="lead">Lead</option><option value="customer">Existing customer</option></select>
+                        <label for="quote-lead" class="h2o-label">{{ recipientType === 'lead' ? 'Lead' : 'Customer' }}</label>
+                        <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="quote-lead" v-model="leadQuery" type="text" autocomplete="off" required :placeholder="recipientType === 'lead' ? 'Search open leads' : 'Search existing customers'" class="h2o-field w-full pl-9" @input="invalidateLead"></div>
+                        <div v-if="leadOpen" class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="lead in leadMatches" :key="lead.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseLead(lead)"><span class="block text-sm font-bold text-slate-800">{{ lead.name }}</span><span class="block text-xs text-slate-500">{{ lead.email || lead.phone || `Lead #${lead.id}` }}</span></button><div v-if="!leadMatches.length" class="px-3 py-2 text-sm text-slate-500">No matches found.</div></div>
+                        <span v-if="form.errors.lead_id || form.errors.contact_id" class="h2o-error">{{ form.errors.lead_id || form.errors.contact_id }}</span>
                     </div>
                     <div><label for="quote-date" class="h2o-label">Quote date</label><input id="quote-date" v-model="form.document_date" type="date" required class="h2o-field mt-1 w-full"><span v-if="form.errors.document_date" class="h2o-error">{{ form.errors.document_date }}</span></div>
                     <div><label for="quote-reference" class="h2o-label">Reference</label><input id="quote-reference" v-model="form.reference" type="text" maxlength="255" placeholder="Optional reference" class="h2o-field mt-1 w-full"></div>

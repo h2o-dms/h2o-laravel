@@ -48,6 +48,7 @@ final class SaveTradeInVehicle
             'date_bought' => $data['date_bought'],
             'supplier_id' => $customer->getKey(),
             'supplier_name' => $this->contactName($customer),
+            'salesperson_id' => array_key_exists('salesperson_id', $data) ? $data['salesperson_id'] : $vehicle->salesperson_id,
             'sticker_price' => $data['sticker_price'] ?? 0,
             'category_id' => (int) ($data['category_id'] ?? 0),
             'type' => strtolower((string) $vehicleType->type),
@@ -61,6 +62,11 @@ final class SaveTradeInVehicle
             'type_id' => $vehicleType->getKey(),
         ])->save();
 
+        $priceCheck = $data['price_check'] ?? $vehicle->extra?->price_check ?: 'orange';
+        $lastCheck = $vehicle->extra?->last_check;
+        if (filled($data['price_check'] ?? null) && $priceCheck !== $vehicle->extra?->price_check) {
+            $lastCheck = $priceCheck === 'x' ? null : now(config('h2o.display_timezone'))->toDateString();
+        }
         VehicleExtra::query()->updateOrCreate(['id' => $vehicle->getKey()], [
             'colour' => $data['colour'],
             'engine' => $data['engine'],
@@ -84,7 +90,8 @@ final class SaveTradeInVehicle
             ),
             'trade_in' => 'yes',
             'trade_in_contact_id' => $customer->getKey(),
-            'price_check' => $vehicle->extra?->price_check ?: 'orange',
+            'price_check' => $priceCheck,
+            'last_check' => $lastCheck,
             'features' => $vehicle->extra?->features ?? [],
             'exciting_features' => $vehicle->extra?->exciting_features ?? [],
             'emissions' => $data['emissions'] ?? null,

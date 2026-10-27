@@ -282,6 +282,7 @@ final class VehicleSaleController extends Controller
             ],
             'sale' => $sale ? [
                 'id' => (int) $sale->getKey(),
+                'company' => $sale->extra?->company,
                 'customer_id' => $sale->customer_id,
                 'customer_name' => $sale->customer ? ContactData::forIndex($sale->customer)['display_name'] : $sale->customer_name,
                 'salesperson_id' => $sale->salesperson_id,
@@ -344,6 +345,7 @@ final class VehicleSaleController extends Controller
                 ),
             ],
             'action' => $sale ? route('app.vehicle-sales.update', $sale) : route('app.vehicle-sales.store', $vehicle),
+            'locations' => collect(auth()->user()->dealer->multi_address ?? [])->pluck('location')->filter()->values(),
             'customer_matches_url' => route('app.vehicle-sales.customer-matches'),
             'financial_preview_url' => route('app.vehicle-sales.financial-preview', $vehicle),
             'can_view_profit' => auth()->user()->hasOperationalPermission('sales manager'),

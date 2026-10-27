@@ -9,7 +9,7 @@ class ContactPolicy
 {
     private const ACCESS_LEVELS = [
         'accounts',
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'sales executive',
         'sales manager',
         'salesperson',

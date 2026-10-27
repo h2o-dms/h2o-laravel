@@ -67,6 +67,7 @@ class VehicleData
             'trim' => $vehicle->trim ?? '',
             'reg_book' => $vehicle->reg_book ?? '',
             'date_bought' => $vehicle->date_bought?->format('Y-m-d') ?? now()->format('Y-m-d'),
+            'price_check' => $extra?->price_check ?? 'orange',
             'supplier_id' => $vehicle->supplier_id,
             'supplier_reference' => $vehicle->supplier_reference,
             'supplier_name' => $vehicle->supplier ? self::contactName($vehicle->supplier) : $vehicle->supplier_name,

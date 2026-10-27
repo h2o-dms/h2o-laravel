@@ -8,7 +8,7 @@ use App\Models\User;
 final class JobCardPolicy
 {
     private const EDIT_LEVELS = [
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'service advisor',
         'service manager',
     ];
@@ -17,7 +17,7 @@ final class JobCardPolicy
     {
         return $user->hasOperationalPermission([
             'accounts',
-            'parts advisor',
+            'parts advisor', 'parts manager',
             'service advisor',
             'service manager',
         ]);

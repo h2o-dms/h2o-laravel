@@ -99,6 +99,7 @@ final class ReportController extends Controller
         $validated = $request->validate([
             'page' => ['nullable', 'integer', 'min:1'],
             'per_page' => ['nullable', 'integer', 'in:25,50,100'],
+            'sort' => ['nullable', 'string', 'max:100'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
         ]);
@@ -108,8 +109,9 @@ final class ReportController extends Controller
             (int) ($validated['per_page'] ?? 50),
             $validated['from'] ?? null,
             $validated['to'] ?? null,
+            $validated['sort'] ?? null,
         );
-        $definition = ReportExport::definitionFor($report, $validated['from'] ?? null, $validated['to'] ?? null, $result['range']['timezone']);
+        $definition = ReportExport::definitionFor($report, $validated['from'] ?? null, $validated['to'] ?? null, $result['range']['timezone'], $validated['sort'] ?? null);
         $export = ReportExport::query()->where('dealer_id', $report->dealer_id)->where('user_id', $request->user()->id)
             ->where('report_id', $report->id)->whereDate('from_date', $result['range']['from'])->whereDate('to_date', $result['range']['to'])
             ->where('expires_at', '>', now('UTC'))->latest()->lazy(50)
@@ -125,10 +127,10 @@ final class ReportController extends Controller
                 'vrt17_url' => $report->section === ReportSection::StockNumber->value ? route('app.reports.vrt17', array_filter(['report' => $report->id, 'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null])) : null,
                 'edit_url' => Gate::allows('update', $report) ? route('app.reports.edit', $report) : null,
                 'export_url' => route('app.reports.exports.store', array_filter(['report' => $report->getKey(),
-                    'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null,
+                    'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null, 'sort' => $validated['sort'] ?? null,
                 ])),
                 'print_url' => route('app.reports.print', array_filter(['report' => $report->getKey(),
-                    'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null,
+                    'from' => $validated['from'] ?? null, 'to' => $validated['to'] ?? null, 'sort' => $validated['sort'] ?? null,
                 ])),
             ],
         ]);
@@ -179,7 +181,7 @@ final class ReportController extends Controller
     {
         $report = $this->find($report);
         Gate::authorize('view', $report);
-        $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
+        $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'sort' => ['nullable', 'string', 'max:100']]);
 
         return redirect()->route('app.reports.show', ['report' => $report->id] + $validated)
             ->with('status', 'Use the CSV button to generate a file in the background.');
@@ -189,8 +191,8 @@ final class ReportController extends Controller
     {
         $report = $this->find($report);
         Gate::authorize('view', $report);
-        $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
-        $result = $runner->export($report, $validated['from'] ?? null, $validated['to'] ?? null, maxRows: 5000, maxCells: 50000);
+        $validated = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'sort' => ['nullable', 'string', 'max:100']]);
+        $result = $runner->export($report, $validated['from'] ?? null, $validated['to'] ?? null, maxRows: 5000, maxCells: 50000, sort: $validated['sort'] ?? null);
         $rows = $result['rows']->map(fn (array $row): array => array_map(
             fn ($value) => is_string($value) ? Str::limit($value, 2000) : $value,
             $row,

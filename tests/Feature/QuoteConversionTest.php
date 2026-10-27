@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\MotorcheckVehicleLookup;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\JobCard;
@@ -16,6 +18,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleType;
 use App\Quotes\SaveQuote;
 use App\Sales\CancelVehicleSale;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesJobCardWorkflowSchema;
@@ -127,12 +130,35 @@ class QuoteConversionTest extends TestCase
         $part = $this->part();
         $part->extra->update(['service_vat_type_id' => $serviceVat->id]);
         $quote = $this->quote('service', [$this->line('part', $part->id), $this->line('freetype', null)]);
+        $vehicle = Vehicle::query()->create(['dealer_id' => $this->dealer->id, 'registration' => '251-D-99', 'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'stock']);
         $this->post(route('app.quotes.convert', $quote), ['type' => 'job', 'registration' => '251D99'])->assertSessionHasNoErrors()->assertRedirect();
         $job = JobCard::query()->with('jobCardLines')->sole();
         self::assertSame('active', $job->status);
         self::assertSame('21.00', number_format((float) $job->jobCardLines->sole()->vat, 2, '.', ''));
         self::assertSame('5.000', $part->refresh()->stock);
         self::assertSame('job', $quote->refresh()->converted_type);
+        self::assertSame($vehicle->id, $job->vehicle_id);
+        self::assertSame('Toyota', $job->vehicle_make);
+    }
+
+    public function test_service_quote_uses_motorcheck_before_opening_the_conversion_transaction(): void
+    {
+        $quote = $this->quote('service', [$this->line('part', $this->part()->id)]);
+        $this->partialMock(DealerIntegrationSettings::class)->shouldReceive('motorcheckAvailable')->andReturn(true);
+        $this->mock(MotorcheckVehicleLookup::class)->shouldReceive('lookup')->once()
+            ->with($this->dealer->id, '261D222')->andReturnUsing(function (): array {
+                self::assertSame(0, DB::transactionLevel());
+
+                return ['vehicle' => ['make_name' => 'Toyota', 'model_name' => 'Corolla', 'trim' => 'Luna',
+                    'chassis' => 'NEWCUSTOMERVIN', 'engine' => '1800', 'fuel' => 'petrol',
+                    'first_reg' => '2026-01-01', 'original_registration' => null]];
+            });
+        $this->post(route('app.quotes.convert', $quote), ['type' => 'job', 'registration' => '261-D-222'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $job = JobCard::query()->sole();
+        self::assertSame('261D222', $job->registration);
+        self::assertSame('NEWCUSTOMERVIN', $job->vehicle_vin);
+        self::assertSame('Toyota', $job->vehicle_make);
     }
 
     public function test_failed_parts_conversion_rolls_back_stock_documents_and_quote_link(): void

@@ -32,6 +32,7 @@ export interface VehicleFormOptions {
     keyboards: KeyboardOption[];
     fuel_types: string[];
     body_types: string[];
+    salespeople: NamedVehicleOption[];
 }
 
 export interface TradeInVehicleFormData {
@@ -47,6 +48,8 @@ export interface TradeInVehicleFormData {
     vat_type_id: number | null;
     vehicle_type_id: number | null;
     category_id: number | null;
+    price_check: string;
+    salesperson_id: number | null;
     purchase_price: number;
     sticker_price: number;
     ready_for_sale: boolean;

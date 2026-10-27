@@ -249,7 +249,7 @@ final class VehicleFinancialData
     private static function activeCostTotals(Vehicle $vehicle): array
     {
         $costs = $vehicle->relationLoaded('appliedCosts')
-            ? $vehicle->appliedCosts->where('status', 'active')
+            ? $vehicle->appliedCosts->where('status', 'active')->reject(fn ($cost): bool => (bool) $cost->is_internal_warranty_snapshot)
             : collect();
 
         return [

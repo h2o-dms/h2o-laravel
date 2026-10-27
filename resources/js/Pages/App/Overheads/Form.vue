@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CirclePlus, Paperclip, ReceiptText, Save, Search, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -49,6 +50,7 @@ const allocatedNet = computed(() => form.vehicle_allocations.reduce((sum, row) =
 const allocatedGross = computed(() => form.vehicle_allocations.reduce((sum, row) => { const net = Math.round(Number(row.net_amount || 0) * 100); const rate = Number(props.vat_rates.find(vat => vat.id === row.vat_type_id)?.rate || 0); return sum + net + Math.round(net * rate / 100); }, 0) / 100);
 watch(allocating, value => { if (value && !form.vehicle_allocations.length) addVehicle(); });
 const submit = (): void => form.transform(data => ({ ...data, vehicle_allocations: allocating.value ? data.vehicle_allocations : [] })).post(props.action, { forceFormData: true });
+useUnsavedChanges(form);
 </script>
 <template>
     <Head :title="title" /><DealerLayout>

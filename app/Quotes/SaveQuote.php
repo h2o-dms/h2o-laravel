@@ -4,6 +4,7 @@ namespace App\Quotes;
 
 use App\Documents\DealerDocumentNumber;
 use App\Models\Apr;
+use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Lead;
 use App\Models\Part;
@@ -51,6 +52,20 @@ final class SaveQuote
                 ->map(fn (mixed $id): int => (int) $id)
                 ->all() ?? [];
             $existingItems = $quote?->quoteLines()->get()->map(fn ($line): string => "{$line->item_type}:{$line->item_id}")->all() ?? [];
+            if (! empty($data['contact_id'])) {
+                $contact = Contact::query()->forDealer($dealerId)->whereIn('status', ['active', 'contact'])
+                    ->whereIn('type', ['customer', 'both'])->lockForUpdate()->findOrFail($data['contact_id']);
+                $lead = Lead::query()->forDealer($dealerId)->where('customer_id', $contact->id)
+                    ->where('status', 'open')->orderByDesc('id')->first();
+                $lead ??= Lead::query()->create([
+                    'dealer_id' => $dealerId, 'customer_id' => $contact->id, 'status' => 'open',
+                    'first_name' => $contact->first_name ?: $contact->name, 'last_name' => $contact->last_name,
+                    'email' => $contact->email, 'mobile_number' => (string) $contact->mobile, 'phone_number' => $contact->phone_number,
+                    'address' => $contact->address ?? [], 'salesperson_id' => $actor->id,
+                    'created_date' => now('UTC'),
+                ]);
+                $data['lead_id'] = $lead->id;
+            }
             $lead = Lead::query()
                 ->forDealer($dealerId)
                 ->when(

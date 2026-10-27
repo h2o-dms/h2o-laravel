@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Communications\ConversationManager;
+use App\Events\ConversationRead;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Conversations\StoreConversationRequest;
 use App\Models\Conversation;
@@ -62,7 +63,9 @@ final class ConversationController extends Controller
 
         $model->participants()->updateExistingPivot($request->user()->getKey(), ['last_read_at' => now('UTC')]);
 
-        return response()->json(['messages' => $messages]);
+        event(new ConversationRead($model, $request->user()->id));
+
+        return response()->json(['messages' => $messages, 'read_receipts' => $model->participants()->pluck('conversation_user.last_read_at', 'users.id')]);
     }
 
     public function read(Request $request, int $conversation): JsonResponse
@@ -70,6 +73,8 @@ final class ConversationController extends Controller
         $model = $this->findConversation($request, $conversation);
         Gate::authorize('view', $model);
         $model->participants()->updateExistingPivot($request->user()->getKey(), ['last_read_at' => now('UTC')]);
+
+        event(new ConversationRead($model, $request->user()->id));
 
         return response()->json(['read_at' => now('UTC')->toIso8601String()]);
     }

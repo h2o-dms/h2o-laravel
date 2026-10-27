@@ -232,6 +232,7 @@ final class QuoteController extends Controller
                 ? route('app.quotes.update', $quote)
                 : route('app.quotes.store'),
             'lead_matches_url' => route('app.quotes.lead-matches'),
+            'customer_matches_url' => route('app.quotes.customer-matches'),
             'item_matches_url' => route('app.quotes.item-matches'),
             'line_types' => QuoteLineType::options(),
             'default_vat_rate' => (string) $vatRate,

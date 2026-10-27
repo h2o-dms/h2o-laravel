@@ -137,6 +137,7 @@ abstract class VehicleWriteRequest extends FormRequest
             'mpg' => ['nullable', 'numeric', 'min:0', 'max:999'],
             'seats' => ['nullable', 'integer', 'min:0', 'max:99'],
             'transmission' => ['nullable', 'string', 'max:11'],
+            'price_check' => ['sometimes', 'nullable', Rule::in(['green', 'orange', 'red', 'x'])],
         ] + app(DealerCustomFieldManager::class)->rules((int) $this->user()->dealer_id, 'current stock');
     }
 
@@ -235,7 +236,14 @@ abstract class VehicleWriteRequest extends FormRequest
             'mpg',
             'seats',
             'transmission',
+            'price_check',
         ]);
+        if ($this->filled('price_check')) {
+            $existing = $this->route('vehicle') ? VehicleExtra::query()->find((int) $this->route('vehicle')) : null;
+            if ($this->input('price_check') !== $existing?->price_check) {
+                $attributes['last_check'] = $this->input('price_check') === 'x' ? null : now(config('h2o.display_timezone'))->toDateString();
+            }
+        }
 
         return array_replace($attributes, [
             'key_location' => $this->integer('key_location'),

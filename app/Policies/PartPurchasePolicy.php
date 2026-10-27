@@ -9,7 +9,7 @@ final class PartPurchasePolicy
 {
     private const ACCESS_LEVELS = [
         'accounts',
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'service advisor',
         'service manager',
     ];

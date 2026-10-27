@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CirclePlus, PackageSearch, Save, Search, Trash2, Undo2 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
@@ -92,7 +93,11 @@ const netTotal = computed(() => form.lines.reduce((total, line) => total + lineN
 const vatTotal = computed(() => form.lines.reduce((total, line) => total + lineVat(line), 0));
 const money = (value: number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(value);
 const error = (key: string): string | undefined => form.errors[key as keyof typeof form.errors];
-const submit = (): void => form.post(props.action);
+const submit = (): void => {
+    if (props.document_type === 'credit_note' && !window.confirm('Post this credit note and return the selected quantities to stock?')) return;
+    form.post(props.action);
+};
+useUnsavedChanges(form);
 </script>
 
 <template>

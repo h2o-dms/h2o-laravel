@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Link2, Mail, MapPin, Save, TriangleAlert, UserRound, UserSearch, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -148,6 +149,7 @@ const submit = (): void => {
 
     form.put(props.action);
 };
+useUnsavedChanges(form);
 </script>
 
 <template>

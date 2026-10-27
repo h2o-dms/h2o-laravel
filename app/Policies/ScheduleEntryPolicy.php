@@ -9,7 +9,7 @@ final class ScheduleEntryPolicy
 {
     private const VIEW_LEVELS = [
         'accounts',
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'sales manager',
         'service advisor',
         'service manager',
@@ -17,7 +17,7 @@ final class ScheduleEntryPolicy
     ];
 
     private const MANAGE_LEVELS = [
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'service advisor',
         'service manager',
     ];

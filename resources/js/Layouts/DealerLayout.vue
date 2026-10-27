@@ -432,7 +432,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
 
                 <div class="flex items-center gap-2 sm:gap-3">
                     <GlobalSearch />
-                    <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" :class="chatAlert ? 'animate-bounce' : ''" aria-label="Open chat">
+                    <Link v-if="auth.can.use_chat && !isTechnician" href="/app/chat" class="relative grid size-10 place-items-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-50" :class="chatUnreadCount > 0 || chatAlert ? 'motion-safe:animate-pulse' : ''" aria-label="Open chat">
                         <MessageCircle :size="19" />
                         <span v-if="chatUnreadCount" class="absolute -right-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-h2o-800 px-1 text-[10px] font-bold text-white">{{ chatUnreadCount > 99 ? '99+' : chatUnreadCount }}</span>
                     </Link>

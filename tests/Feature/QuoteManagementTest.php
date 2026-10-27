@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\DocumentSequence;
 use App\Models\Lead;
@@ -32,7 +33,7 @@ class QuoteManagementTest extends TestCase
     {
         $dealer = Dealer::factory()->create();
 
-        foreach (['sales executive', 'sales manager', 'administrator', 'super admin', 'accounts', 'parts advisor', 'service advisor', 'service manager'] as $accessLevel) {
+        foreach (['sales executive', 'sales manager', 'administrator', 'super admin', 'accounts', 'parts advisor', 'parts manager', 'service advisor', 'service manager'] as $accessLevel) {
             $this->actingAs($this->dealerUser($dealer, $accessLevel))
                 ->get(route('app.quotes.index'))
                 ->assertOk();
@@ -43,6 +44,31 @@ class QuoteManagementTest extends TestCase
                 ->get(route('app.quotes.index'))
                 ->assertForbidden();
         }
+    }
+
+    public function test_existing_customers_can_be_quoted_and_failed_quotes_do_not_leave_a_lead(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales manager');
+        $contact = Contact::factory()->forDealer($dealer)->create(['type' => 'customer', 'status' => 'active']);
+        $seed = $this->lead($dealer);
+        $payload = $this->validQuote($seed);
+        unset($payload['lead_id']);
+        $payload['contact_id'] = $contact->id;
+        $this->actingAs($user)->post(route('app.quotes.store'), $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $lead = Lead::query()->where('customer_id', $contact->id)->sole();
+        self::assertSame($lead->id, Quote::query()->sole()->lead_id);
+        $this->post(route('app.quotes.store'), $payload)->assertSessionHasNoErrors();
+        self::assertSame(1, Lead::query()->where('customer_id', $contact->id)->count());
+        $other = Contact::factory()->forDealer($dealer)->create(['type' => 'customer', 'status' => 'active']);
+        $payload['contact_id'] = $other->id;
+        $payload['lines'][0]['item_type'] = 'stock';
+        $payload['lines'][0]['item_id'] = 999999;
+        $this->post(route('app.quotes.store'), $payload)->assertSessionHasErrors();
+        self::assertFalse(Lead::query()->where('customer_id', $other->id)->exists());
+        $foreign = Contact::factory()->forDealer(Dealer::factory()->create())->create(['type' => 'customer', 'status' => 'active']);
+        $payload['contact_id'] = $foreign->id;
+        $this->post(route('app.quotes.store'), $payload)->assertNotFound();
     }
 
     public function test_quote_uses_server_calculations_snapshots_sequence_and_does_not_move_stock(): void

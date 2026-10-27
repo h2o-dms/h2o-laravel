@@ -13,7 +13,7 @@ final class QuotePolicy
         'sales executive',
         'sales manager',
         'accounts',
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'service advisor',
         'service manager',
     ];

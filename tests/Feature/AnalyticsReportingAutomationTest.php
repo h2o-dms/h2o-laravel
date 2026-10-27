@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -85,6 +86,21 @@ class AnalyticsReportingAutomationTest extends TestCase
                 ->where('result.rows.total', 1)
                 ->where('result.rows.data.0.first_name', 'Ava')
                 ->where('result.rows.data.0.email', 'ava@example.test'));
+    }
+
+    public function test_report_sorting_applies_before_pagination_and_to_export(): void
+    {
+        $dealer = Dealer::factory()->create();
+        foreach (['Zed', 'Ava'] as $name) {
+            Contact::query()->create(['dealer_id' => $dealer->id, 'first_name' => $name, 'last_name' => '', 'email' => '', 'phone_number' => '', 'status' => 'active', 'type' => 'customer']);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'contacts', 'fields' => ['first_name'], 'rules' => []]);
+        $runner = app(ReportRunner::class);
+        self::assertSame('Ava', $runner->run($report, perPage: 1, sort: 'first_name:asc')['rows']->items()[0]['first_name']);
+        self::assertSame('Zed', $runner->run($report, perPage: 1, sort: 'first_name:desc')['rows']->items()[0]['first_name']);
+        self::assertSame(['Zed', 'Ava'], $runner->export($report)['rows']->pluck('first_name')->all());
+        $this->expectException(ValidationException::class);
+        $runner->run($report, sort: 'first_name:desc;DELETE');
     }
 
     public function test_report_csv_exports_dates_in_the_legacy_day_month_year_format(): void

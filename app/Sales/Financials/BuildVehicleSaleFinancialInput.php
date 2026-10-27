@@ -77,7 +77,7 @@ final class BuildVehicleSaleFinancialInput
         string $financeSubsidy,
     ): SaleFinancialInput {
         $vehicle->loadMissing('appliedCosts');
-        $costs = $vehicle->appliedCosts->where('status', 'active');
+        $costs = $vehicle->appliedCosts->where('status', 'active')->reject(fn ($cost): bool => (bool) $cost->is_internal_warranty_snapshot);
         $categories = $costs->groupBy(fn ($cost): string => $cost->is_internal_warranty_snapshot
             ? CostCategory::Warranty->value
             : ($cost->cost_category_key_snapshot ?: CostCategory::Other->value));

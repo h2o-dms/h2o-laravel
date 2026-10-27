@@ -11,6 +11,11 @@ class LeadPolicy
     private const ACCESS_LEVELS = [
         'sales executive',
         'sales manager',
+        'accounts',
+        'service advisor',
+        'service manager',
+        'parts advisor',
+        'parts manager',
     ];
 
     public function viewAny(User $user): bool

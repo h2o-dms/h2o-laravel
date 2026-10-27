@@ -306,6 +306,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/quotes/create', [QuoteController::class, 'create'])->name('quotes.create');
     Route::get('/quotes/lead-matches', [QuoteController::class, 'leadMatches'])
         ->name('quotes.lead-matches');
+    Route::get('/quotes/customer-matches', [QuoteWorkflowController::class, 'contactMatches'])->name('quotes.customer-matches');
     Route::get('/quotes/item-matches', [QuoteController::class, 'itemMatches'])
         ->name('quotes.item-matches');
     Route::post('/quotes', [QuoteController::class, 'store'])->name('quotes.store');

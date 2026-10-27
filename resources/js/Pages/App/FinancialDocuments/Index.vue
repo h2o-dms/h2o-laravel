@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import SortableTableHeading from '../../../Components/SortableTableHeading.vue';
 import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
-import { computed, ref, watch } from 'vue';
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref, toRef, watch } from 'vue';
+import { Head, Link, useForm, usePage, useRemember } from '@inertiajs/vue3';
 import { ArrowDownToLine, ArrowUpFromLine, ChevronRight, FileText, Search, TriangleAlert } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
@@ -15,11 +15,12 @@ interface SourceRows { data: SourceRow[]; links: PaginationLink[]; total: number
 interface Filters { category: 'documents' | 'vehicles' | 'services' | 'part_sales' | 'part_purchases' | 'lead_quotes'; search: string; direction: string; type: string; source: string; xero: string; date_from: string; date_to: string; sort: string; per_page: number }
 
 const props = defineProps<{ documents: Documents | null; source_rows: SourceRows | null; filters: Filters; summary: { receivable_documents: number; payable_documents: number; receivable_gross: string; payable_gross: string; not_synced: number } }>();
-const selectedInvoices = ref<number[]>([]);
-watch(() => props.filters.category, () => selectedInvoices.value = []);
+const page = usePage<AppPageProps>();
+const selectedInvoices = toRef(useRemember<number[]>([], `invoice-selection:${page.props.auth.user?.id}:${page.props.dealer?.id}`));
+watch(() => [props.filters.category, page.props.dealer?.id], () => selectedInvoices.value = []);
 const batchType = computed(() => ({ documents: 'document', vehicles: 'vehicle_sale', services: 'job_card', part_sales: 'part_sale', part_purchases: 'part_purchase', lead_quotes: '' })[props.filters.category]);
 const batchUrl = computed(() => '/app/invoice-pdf/batch?' + selectedInvoices.value.map((id, i) => `items[${i}][type]=${batchType.value}&items[${i}][id]=${id}`).join('&'));
-const page = usePage<AppPageProps>();
+
 const excelUrl = computed(() => '/app/manage/invoices/export.xlsx?' + (page.url.split('?')[1] ?? ''));
 const form = useForm({ ...props.filters });
 const applyFilters = (): void => form.get('/app/manage/invoices', { preserveState: true, preserveScroll: true, replace: true });

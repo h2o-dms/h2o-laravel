@@ -4,10 +4,14 @@ namespace App\Quotes;
 
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\MotorcheckLookupException;
+use App\Integrations\MotorcheckVehicleLookup;
 use App\JobCards\SaveJobCard;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\JobCard;
+use App\Models\Link;
 use App\Models\Part;
 use App\Models\PartSale;
 use App\Models\Quote;
@@ -16,6 +20,7 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Models\VehicleModel;
 use App\Parts\Sales\PostPartSale;
 use App\Sales\Financials\DecimalMoney;
 use App\Sales\SaveVehicleSale;
@@ -36,6 +41,34 @@ final class ConvertQuote
     /** @param array<string, mixed> $data */
     public function handle(Quote $quote, array $data, User $actor): Model
     {
+        if ($data['type'] === 'job' && $quote->type === 'service' && ! QuoteConversion::target($quote) && $quote->lead?->customer_id) {
+            Gate::forUser($actor)->authorize('view', $quote);
+            Gate::forUser($actor)->authorize('create', JobCard::class);
+            $reg = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $data['registration'] ?? ''));
+            $stock = Vehicle::query()->forDealer((int) $actor->dealer_id)
+                ->whereIn('status', ['stock', 'booked', 'awaiting invoice', 'awaiting approval'])
+                ->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [$reg])->exists();
+            if (! $stock && $reg !== '') {
+                $link = Link::query()->forDealer((int) $actor->dealer_id)->where('status', 'active')
+                    ->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [$reg])->orderByDesc('id')->first();
+                $data['vehicle_snapshot'] = ['vehicle_make' => $link?->make, 'vehicle_model' => $link?->model,
+                    'vehicle_trim' => $link?->trim, 'vehicle_vin' => $link?->vin, 'previous_registration' => $link?->previous_registration];
+                if (app(DealerIntegrationSettings::class)->motorcheckAvailable((int) $actor->dealer_id)) {
+                    try {
+                        $vehicle = app(MotorcheckVehicleLookup::class)->lookup((int) $actor->dealer_id, $reg)['vehicle'];
+                        $data['vehicle_snapshot'] = array_replace($data['vehicle_snapshot'], [
+                            'vehicle_make' => $vehicle['make_name'], 'vehicle_model' => $vehicle['model_name'],
+                            'vehicle_trim' => $vehicle['trim'], 'vehicle_vin' => $vehicle['chassis'],
+                            'vehicle_engine' => $vehicle['engine'], 'vehicle_fuel' => $vehicle['fuel'],
+                            'date_first_reg' => $vehicle['first_reg'], 'previous_registration' => $vehicle['original_registration'],
+                        ]);
+                    } catch (MotorcheckLookupException $exception) {
+                        report($exception);
+                    }
+                }
+            }
+        }
+
         return DB::transaction(function () use ($quote, $data, $actor): Model {
             Dealer::query()->whereKey($actor->dealer_id)->lockForUpdate()->firstOrFail();
             $quote = Quote::query()->forDealer((int) $actor->dealer_id)
@@ -100,6 +133,7 @@ final class ConvertQuote
         }
         $trade = $quote->trade_in;
         $tradeVehicle = $trade ? [
+            'model_id' => VehicleModel::matchNames($trade['make'] ?? '', $trade['model'] ?? '')?->id,
             'registration' => $trade['reg'] ?? '', 'chassis' => $trade['chassis'] ?? '',
             'make_name' => $trade['make'] ?? '', 'model_name' => $trade['model'] ?? '',
             'trim' => $trade['derivative'] ?? '', 'colour' => $trade['colour'] ?? '',
@@ -158,8 +192,14 @@ final class ConvertQuote
         if (! $lines) {
             throw ValidationException::withMessages(['quote' => 'This quote has no cost or part lines to convert to a job card.']);
         }
-        $payload = [
-            'contact_id' => $contact->getKey(), 'registration' => $data['registration'] ?? '',
+        $registration = strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $data['registration'] ?? ''));
+        $vehicle = $registration === '' ? null : Vehicle::query()->forDealer((int) $actor->dealer_id)
+            ->whereIn('status', ['stock', 'booked', 'awaiting invoice', 'awaiting approval'])
+            ->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [$registration])
+            ->orderByDesc('id')->first();
+        $payload = ($data['vehicle_snapshot'] ?? []) + [
+            'vehicle_id' => $vehicle?->id,
+            'contact_id' => $contact->getKey(), 'registration' => $registration,
             'date' => now(config('h2o.display_timezone'))->format('Y-m-d\TH:i'),
             'status' => 'active', 'priority' => 0, 'lines' => $lines, 'faults' => [], 'schedules' => [], 'vehicle_detail' => [],
             'reference' => QuoteData::documentLabel($quote), 'instructions' => $quote->note,

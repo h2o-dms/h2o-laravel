@@ -31,13 +31,13 @@ class LeadManagementTest extends TestCase
     {
         $dealer = Dealer::factory()->create();
 
-        foreach (['sales executive', 'sales manager', 'administrator', 'super admin'] as $accessLevel) {
+        foreach (['sales executive', 'sales manager', 'administrator', 'super admin', 'accounts', 'service manager', 'service advisor', 'parts advisor', 'parts manager'] as $accessLevel) {
             $this->actingAs($this->dealerUser($dealer, $accessLevel))
                 ->get(route('app.leads.index'))
                 ->assertOk();
         }
 
-        foreach (['accounts', 'service manager', 'technician'] as $accessLevel) {
+        foreach (['technician'] as $accessLevel) {
             $this->actingAs($this->dealerUser($dealer, $accessLevel))
                 ->get(route('app.leads.index'))
                 ->assertForbidden();

@@ -65,6 +65,7 @@ final class DealerDashboardMetrics
             ->get(['v.id', 'v.type_id', 'v.status', 'v.date_bought', 'v.purchase_price', 'v.vat', 'e.advertise']);
         $costs = DB::table('applied_costs as a')->join('costs as c', 'c.id', '=', 'a.cost_id')
             ->where('a.dealer_id', $dealerId)->where('c.dealer_id', $dealerId)->where('a.status', 'active')
+            ->where(fn ($query) => $query->whereNull('a.is_internal_warranty_snapshot')->orWhere('a.is_internal_warranty_snapshot', false))
             ->whereIn('a.vehicle_id', $rows->pluck('id'))
             ->whereIn('c.category_key', ['reconditioning', 'administration', 'warranty', 'service_aftersales'])
             ->selectRaw('a.vehicle_id, SUM(a.amount) amount')->groupBy('a.vehicle_id')->pluck('amount', 'vehicle_id');

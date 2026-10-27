@@ -13,7 +13,7 @@ final class ReportPolicy
         'sales manager',
         'service manager',
         'service advisor',
-        'parts advisor',
+        'parts advisor', 'parts manager',
     ];
 
     public function viewAny(User $user): bool

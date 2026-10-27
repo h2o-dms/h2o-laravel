@@ -153,7 +153,7 @@ final class SaveVehicleSale
                 'invoiced_method' => $sale->finance_details ?? $sale->extra?->invoiced_method ?? [],
                 'deposit_payments' => $sale->extra?->deposit_payments ?? [],
                 'xero_tracking' => null,
-                'company' => '',
+                'company' => $data['company'] ?? $sale->extra?->company ?? '',
                 'sale_costs' => [],
                 'sale_accessories' => $accessories,
             ]);

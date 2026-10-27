@@ -11,6 +11,7 @@ use App\Models\Sale;
 use App\Models\VehicleSaleCreditNote;
 use App\Parts\Purchases\PartPurchaseData;
 use App\Parts\Sales\PartSaleData;
+use App\Sales\SalePaymentSummary;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 
@@ -39,13 +40,15 @@ final class InvoiceData
 
     public function data(Model $record): array
     {
+        $sale = $record instanceof Sale ? $record : null;
         if (! $record instanceof FinancialDocument && $record->financial_document_id) {
             $record = FinancialDocument::query()->forDealer($record->dealer_id)->findOrFail($record->financial_document_id);
         }
         if ($record instanceof FinancialDocument) {
             $record->loadMissing(['dealer', 'lines', 'creditedDocument', 'postedBy']);
+            $sale ??= $record->source_type === 'vehicle_sale' ? Sale::query()->forDealer($record->dealer_id)->find($record->source_id) : null;
 
-            return [...FinancialDocumentData::forShow($record), 'dealer' => $record->dealer, 'document_id' => $record->id, 'margin_scheme' => $this->marginScheme($record)];
+            return [...FinancialDocumentData::forShow($record), ...($sale ? SalePaymentSummary::forSale($sale, $record->gross_total) : []), 'dealer' => $record->dealer, 'document_id' => $record->id, 'margin_scheme' => $this->marginScheme($record)];
         }
         $record->loadMissing('dealer');
         $base = ['dealer' => $record->dealer, 'document_id' => null, 'currency' => $record->dealer->currency ?: 'EUR', 'reference' => $record->reference, 'credited_document' => null, 'margin_scheme' => $this->marginScheme($record)];
@@ -55,7 +58,7 @@ final class InvoiceData
             $vat = $record->financial?->invoice_vat ?? $record->vat ?? 0;
             $gross = $record->financial?->invoice_gross ?? ($net + $vat);
 
-            return [...$base, 'document' => 'Vehicle invoice '.($record->xero_id ?: '#'.$record->id), 'type_label' => 'Invoice',
+            return [...$base, ...SalePaymentSummary::forSale($record, (string) $gross), 'document' => 'Vehicle invoice '.($record->xero_id ?: '#'.$record->id), 'type_label' => 'Invoice',
                 'counterparty' => $record->customer_name, 'counterparty_address' => $record->financial?->customer_address_snapshot ?? [],
                 'counterparty_email' => $record->financial?->customer_email_snapshot, 'counterparty_phone' => $record->financial?->customer_phone_snapshot,
                 'document_date' => $record->date?->toDateString(), 'net_total' => $net, 'vat_total' => $vat, 'gross_total' => $gross,

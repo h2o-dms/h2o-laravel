@@ -24,9 +24,9 @@ final class ReportExportController extends Controller
     {
         $report = Report::query()->forCurrentDealer()->where('status', '!=', 'deleted')->findOrFail($report);
         Gate::authorize('view', $report);
-        $data = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from']]);
+        $data = $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'], 'sort' => ['nullable', 'string', 'max:100']]);
         $range = $runner->rangeFor($report, $data['from'] ?? null, $data['to'] ?? null);
-        $definition = ReportExport::definitionFor($report, $data['from'] ?? null, $data['to'] ?? null, $range->timezone);
+        $definition = ReportExport::definitionFor($report, $data['from'] ?? null, $data['to'] ?? null, $range->timezone, $data['sort'] ?? null);
         $export = DB::transaction(function () use ($request, $report, $range, $definition): ReportExport {
             User::query()->whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             $active = ReportExport::query()->where('user_id', $request->user()->id)->where('dealer_id', $report->dealer_id)

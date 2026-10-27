@@ -126,6 +126,6 @@ final class CorrespondenceController extends Controller
         $record = $invoices->resolve($type, $id);
         $invoice = $invoices->data($record);
 
-        return [$record, $invoice, $invoice['counterparty'], $invoice['counterparty_email'], request()->user()->hasOperationalPermission(['accounts', 'sales manager', 'sales executive', 'salesperson', 'service advisor', 'service manager', 'parts advisor'])];
+        return [$record, $invoice, $invoice['counterparty'], $invoice['counterparty_email'], request()->user()->hasOperationalPermission(['accounts', 'sales manager', 'sales executive', 'salesperson', 'service advisor', 'service manager', 'parts advisor', 'parts manager'])];
     }
 }

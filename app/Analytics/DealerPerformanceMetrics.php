@@ -412,6 +412,7 @@ final class DealerPerformanceMetrics
     {
         $costs = DB::table('applied_costs')
             ->where('dealer_id', $dealerId)->where('status', 'active')
+            ->where(fn ($query) => $query->whereNull('is_internal_warranty_snapshot')->orWhere('is_internal_warranty_snapshot', false))
             ->where(function ($query): void {
                 $query->whereNull('cost_category_key_snapshot')
                     ->orWhere('cost_category_key_snapshot', '!=', 'taxes_and_charges');

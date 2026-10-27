@@ -69,7 +69,7 @@ final class DocuSignController extends Controller
     public function send(Request $r, string $type, int $source, SignatureService $service, VehicleSalePdf $simi, InvoiceData $invoices, CommercialInvoicePdf $pdf)
     {
         $data = $r->validate(['request_uuid' => 'required|uuid', 'recipient_email' => 'required|email:rfc|max:255', 'recipient_name' => 'required|string|max:255', 'subject' => 'required|string|max:100']);
-        abort_unless($r->user()->hasOperationalPermission($type === 'simi' ? ['accounts', 'sales executive', 'sales manager', 'salesperson'] : ['accounts', 'service manager', 'service advisor', 'parts advisor']), 403);
+        abort_unless($r->user()->hasOperationalPermission($type === 'simi' ? ['accounts', 'sales executive', 'sales manager', 'salesperson'] : ['accounts', 'service manager', 'service advisor', 'parts advisor', 'parts manager']), 403);
         if ($type === 'simi') {
             $sale = Sale::forCurrentDealer()->with(['dealer', 'vehicle.extra', 'customer', 'salesperson', 'extra.tradeVehicle.extra', 'paymentPartner', 'financial', 'financialDocument', 'charges'])->findOrFail($source);
             Gate::authorize('printSimi', $sale);
@@ -98,7 +98,7 @@ final class DocuSignController extends Controller
         $types = [];
         if ($r->user()->hasOperationalPermission(['accounts', 'sales executive', 'sales manager', 'salesperson'])) {
             $types[] = 'simi';
-        } if ($r->user()->hasOperationalPermission(['accounts', 'service manager', 'service advisor', 'parts advisor'])) {
+        } if ($r->user()->hasOperationalPermission(['accounts', 'service manager', 'service advisor', 'parts advisor', 'parts manager'])) {
             $types[] = 'job_card';
         }
 

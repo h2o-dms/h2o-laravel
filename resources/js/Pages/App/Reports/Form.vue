@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, Plus, Trash2, TriangleAlert, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -96,6 +97,7 @@ const submit = (): void => {
     page.props.mode === 'create' ? form.post(page.props.action) : form.put(page.props.action);
 };
 const archive = (): void => { if (page.props.report && window.confirm('Delete this report?')) router.delete(`/app/manage/reports/${page.props.report.id}`); };
+useUnsavedChanges(form);
 </script>
 
 <template>

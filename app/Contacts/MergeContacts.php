@@ -43,6 +43,19 @@ final class MergeContacts
             $source->notes()->where('dealer_id', $actor->dealer_id)->update(['notable_id' => $targetId]);
             $source->reminders()->where('dealer_id', $actor->dealer_id)->update(['linked_object_id' => $targetId]);
             DB::table('emails')->where('dealer_id', $actor->dealer_id)->where('person_type', 'contact')->where('person', $sourceId)->update(['person' => $targetId]);
+            DB::table('conversation_messages')->where('type', 'tag')
+                ->whereIn('conversation_id', DB::table('conversations')->select('id')->where('dealer_id', $actor->dealer_id))
+                ->orderBy('id')->chunkById(100, function ($messages) use ($sourceId, $target): void {
+                    foreach ($messages as $message) {
+                        $tag = json_decode($message->content, true);
+                        if (! is_array($tag) || ($tag['type'] ?? null) !== 'contact' || (int) ($tag['id'] ?? 0) !== $sourceId) {
+                            continue;
+                        }
+                        $tag = array_replace($tag, ['id' => $target->id, 'name' => ContactData::forIndex($target)['display_name'],
+                            'mobile' => $target->mobile ?: $target->phone_number]);
+                        DB::table('conversation_messages')->where('id', $message->id)->update(['content' => json_encode($tag, JSON_THROW_ON_ERROR)]);
+                    }
+                });
             $source->update(['status' => 'archived', 'merged_into_contact_id' => $targetId, 'xero_id' => null]);
             $target->notes()->create([
                 'dealer_id' => $actor->dealer_id,

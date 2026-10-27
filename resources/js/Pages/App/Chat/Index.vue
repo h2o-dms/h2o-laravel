@@ -18,9 +18,12 @@ const page = usePage<AppPageProps>();
 const conversations = ref<Conversation[]>(props.conversations.map((item) => ({ ...item })));
 const selectedId = ref<number | null>(conversations.value[0]?.id ?? null);
 const messages = ref<Message[]>([]);
+const readReceipts = ref<Record<number, string | null>>({});
 const loading = ref(false);
 const sending = ref(false);
-const messageText = ref('');
+const draftKey = `chat-draft:${page.props.auth.user?.id}:${page.props.dealer?.id}`;
+const messageText = ref(typeof window === 'undefined' ? '' : (sessionStorage.getItem(draftKey) || ''));
+if (typeof window !== 'undefined') sessionStorage.removeItem(draftKey);
 const file = ref<File | null>(null);
 const error = ref('');
 const newDialogOpen = ref(false);
@@ -36,9 +39,9 @@ const loadMessages = async (conversation: Conversation): Promise<void> => {
     loading.value = true;
     error.value = '';
     try {
-        const response = await http<{ messages: Message[] }>(`/app/chat/conversations/${conversation.id}/messages`);
+        const response = await http<{ messages: Message[]; read_receipts: Record<number, string | null> }>(`/app/chat/conversations/${conversation.id}/messages`);
         if (selectedId.value !== conversation.id) return;
-        messages.value = response.messages; conversation.unread_count = 0; await scrollToBottom();
+        messages.value = response.messages; readReceipts.value = response.read_receipts; conversation.unread_count = 0; await scrollToBottom();
     } catch { if (selectedId.value === conversation.id) error.value = 'Messages could not be loaded. Select the conversation to retry.'; }
     finally { if (selectedId.value === conversation.id) loading.value = false; }
 };
@@ -64,6 +67,18 @@ useEcho<{ message: Message }>(`user.${page.props.auth.user?.id ?? 0}`, '.convers
     }
 });
 
+useEcho<{ conversation_id: number; user_id: number; read_at: string }>(`user.${page.props.auth.user?.id ?? 0}`, '.conversation.read', (receipt) => {
+    if (selectedId.value === receipt.conversation_id) readReceipts.value[receipt.user_id] = receipt.read_at;
+});
+const receiptLabel = (message: Message): string => {
+    const others = selected.value?.participants.filter((user) => user.id !== page.props.auth.user?.id) || [];
+    const read = others.length > 0 && others.every((user) => {
+        const readAt = readReceipts.value[user.id];
+        return readAt && new Date(readAt.includes('T') ? readAt : `${readAt.replace(' ', 'T')}Z`).getTime() >= new Date(message.created_at).getTime();
+    });
+    return read ? 'Read' : 'Sent';
+};
+
 const sameGroup = (before: Message | undefined, after: Message | undefined): boolean => {
     if (!before || !after || before.author.id !== after.author.id || before.author.name !== after.author.name) return false;
     const start = new Date(before.created_at); const end = new Date(after.created_at);
@@ -75,7 +90,7 @@ onMounted(() => document.addEventListener('visibilitychange', readVisibleConvers
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', readVisibleConversation));
 
 const sendMessage = async (): Promise<void> => {
-    if (!selected.value || (!messageText.value.trim() && !file.value)) return;
+    if (sending.value || !selected.value || (!messageText.value.trim() && !file.value)) return;
     sending.value = true;
     error.value = '';
     const data = new FormData();
@@ -151,7 +166,7 @@ const fileSize = (size: number | null): string => size === null ? '' : size < 10
                                 <img v-if="message.type === 'image'" :src="message.attachment.url" :alt="message.attachment.name" class="max-h-64 w-full object-contain">
                                 <span v-else class="flex items-center gap-2 p-3"><File :size="19" /><span class="min-w-0"><span class="block truncate text-sm font-semibold">{{ message.attachment.name }}</span><span class="text-xs opacity-70">{{ fileSize(message.attachment.size) }}</span></span></span>
                             </a>
-                            <div v-if="!sameGroup(message, messages[index + 1])" class="mt-1 text-right text-[10px] opacity-65">{{ formatTime(message.created_at) }}</div>
+                            <div v-if="!sameGroup(message, messages[index + 1])" class="mt-1 text-right text-[10px] opacity-65">{{ formatTime(message.created_at) }} <span v-if="message.author.id === page.props.auth.user?.id"> | {{ receiptLabel(message) }}</span></div>
                         </div>
                     </div>
                 </div>

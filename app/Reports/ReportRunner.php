@@ -7,10 +7,12 @@ use App\Models\Report;
 use App\Sales\Financials\MoneyBreakdown;
 use App\Vehicles\VehicleWorkshopCosts;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
+use Illuminate\Validation\ValidationException;
 use PDO;
 
 final class ReportRunner
@@ -22,18 +24,33 @@ final class ReportRunner
     ) {}
 
     /** @return array<string, mixed> */
-    public function run(Report $report, int $page = 1, int $perPage = 50, ?string $from = null, ?string $to = null): array
+    public function run(Report $report, int $page = 1, int $perPage = 50, ?string $from = null, ?string $to = null, ?string $sort = null): array
     {
+        if ($sort !== null) {
+            $report->setAttribute('_sort', $sort);
+        }
         $section = ReportSection::from($report->section);
         $rules = new ReportRules($report);
         [$columns, $unmappedFields] = $this->selectedFields($report, $section);
         $range = $this->dateRange($rules, $section, $from, $to);
         [$query, $unmappedRules] = $this->reportQuery($section, $report, $range, $rules, $from, $to);
         $summary = $this->summary($query, $section, (int) $report->dealer_id, $range, $rules);
-        $paginator = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
-        $paginator->setCollection(in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)
-            ? $this->selectValues($paginator->getCollection()->map(fn (object $row): array => (array) $row), $columns)
-            : $this->transform($paginator->getCollection(), $columns, $section, (int) $report->dealer_id));
+        $calculatedSort = $this->calculatedSort($report, $section);
+        if ($calculatedSort) {
+            $total = (clone $query)->reorder()->count();
+            if ($total > 5000) {
+                throw ValidationException::withMessages(['sort' => 'Sorting calculated columns on screen is limited to 5,000 rows. Use the CSV export or narrow the date range.']);
+            }
+            [$field, $direction] = $calculatedSort;
+            $rows = $this->exportRows($report, $section, $range, $rules, $columns, false, 5000, $from, $to);
+            $items = ReportRowSort::rows($rows, $field, $direction)->skip(($page - 1) * $perPage)->take($perPage)->collect();
+            $paginator = new LengthAwarePaginator($items, $total, $perPage, $page, ['path' => request()->url(), 'query' => request()->query()]);
+        } else {
+            $paginator = $query->paginate($perPage, ['*'], 'page', $page)->withQueryString();
+            $paginator->setCollection(in_array($section, [ReportSection::Attendance, ReportSection::Tax], true)
+                ? $this->selectValues($paginator->getCollection()->map(fn (object $row): array => (array) $row), $columns)
+                : $this->transform($paginator->getCollection(), $columns, $section, (int) $report->dealer_id));
+        }
 
         return [
             'columns' => array_map(fn (array $field): array => $this->publicField($field), $columns),
@@ -46,8 +63,11 @@ final class ReportRunner
     }
 
     /** Rows are read and transformed in bounded batches, only when iterated. */
-    public function export(Report $report, ?string $from = null, ?string $to = null, bool $includeAllValues = false, int $maxRows = 100000, ?int $maxCells = null, ?DateRange $fixedRange = null): array
+    public function export(Report $report, ?string $from = null, ?string $to = null, bool $includeAllValues = false, int $maxRows = 100000, ?int $maxCells = null, ?DateRange $fixedRange = null, ?string $sort = null): array
     {
+        if ($sort !== null) {
+            $report->setAttribute('_sort', $sort);
+        }
         $section = ReportSection::from($report->section);
         $rules = new ReportRules($report);
         [$columns, $unmappedFields] = $this->selectedFields($report, $section);
@@ -60,6 +80,10 @@ final class ReportRunner
         $total = (clone $query)->reorder()->count();
         $summary = $this->summary($query, $section, (int) $report->dealer_id, $range, $rules);
         $rows = $this->exportRows($report, $section, $range, $rules, $columns, $includeAllValues, $maxRows, $from, $to);
+        if ($calculatedSort = $this->calculatedSort($report, $section)) {
+            [$field, $direction] = $calculatedSort;
+            $rows = ReportRowSort::rows($rows, $field, $direction);
+        }
 
         return [
             'columns' => array_map(fn (array $field): array => $this->publicField($field), $columns),
@@ -90,9 +114,27 @@ final class ReportRunner
         $query = $this->query($section, $report, $range);
         $unmappedRules = $this->applyRules($query, $report, $section);
         $this->applyOverrideRange($query, $section, $from, $to);
+        $selectedSort = $report->getAttribute('_sort');
+        if ($selectedSort) {
+            [$key, $direction] = array_pad(explode(':', $selectedSort), 2, '');
+            $field = $this->catalog->resolve($section, (int) $report->dealer_id, $key);
+            $selected = collect($report->fields ?? [])->contains(fn ($name) => ($this->catalog->resolve($section, (int) $report->dealer_id, $name)['key'] ?? null) === $key);
+            if (! $field || ! in_array($direction, ['asc', 'desc'], true) || ! $selected) {
+                throw ValidationException::withMessages(['sort' => 'Choose a sortable report column.']);
+            }
+            if ($field['filter']) {
+                $expression = $field['key'] === 'vehicle_type_id' ? 'vt.name' : $field['filter'];
+                $query->selectRaw("({$expression}) as _sort_value");
+            }
+        }
         $this->sort($query, $section);
 
-        return [$this->uniqueContacts($query, $section), $unmappedRules];
+        $query = $this->uniqueContacts($query, $section);
+        if ($selectedSort && $field['filter']) {
+            $query->reorder()->orderByRaw('CASE WHEN _sort_value IS NULL THEN 1 ELSE 0 END')->orderBy('_sort_value', $direction)->orderBy('record_id');
+        }
+
+        return [$query, $unmappedRules];
     }
 
     private function exportRows(Report $report, ReportSection $section, DateRange $range, ReportRules $rules, array $columns, bool $allValues, int $limit, ?string $from, ?string $to): LazyCollection
@@ -921,6 +963,7 @@ final class ReportRunner
             ? collect()
             : DB::table('applied_costs as ac')->leftJoin('costs as cost', 'cost.id', '=', 'ac.cost_id')
                 ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')->whereIn('ac.vehicle_id', $vehicleIds)
+                ->where(fn ($query) => $query->whereNull('ac.is_internal_warranty_snapshot')->orWhere('ac.is_internal_warranty_snapshot', false))
                 ->when($historicalAsOf, fn (Builder $query, string $date) => $query->whereDate('ac.date_applied', '<=', $date))
                 ->selectRaw("ac.vehicle_id, ac.cost_id,
                     CASE WHEN ac.is_internal_warranty_snapshot = 1 THEN 'warranty'
@@ -1349,8 +1392,24 @@ final class ReportRunner
         };
     }
 
+    private function calculatedSort(Report $report, ReportSection $section): ?array
+    {
+        $sort = $report->getAttribute('_sort');
+        if (! $sort) {
+            return null;
+        }
+        [$key, $direction] = array_pad(explode(':', $sort), 2, '');
+        $field = $this->catalog->resolve($section, (int) $report->dealer_id, $key);
+        [$columns] = $this->selectedFields($report, $section);
+        if (! $field || ! in_array($key, array_column($columns, 'key'), true) || ! in_array($direction, ['asc', 'desc'], true)) {
+            throw ValidationException::withMessages(['sort' => 'Choose a sortable report column.']);
+        }
+
+        return ! $field['filter'] || in_array($section, [ReportSection::Attendance, ReportSection::Tax], true) ? [$field, $direction] : null;
+    }
+
     private function publicField(array $field): array
     {
-        return ['key' => $field['key'], 'label' => $field['label'], 'type' => $field['type'], 'group' => $field['group']];
+        return ['key' => $field['key'], 'label' => $field['label'], 'type' => $field['type'], 'group' => $field['group'], 'sortable' => true];
     }
 }

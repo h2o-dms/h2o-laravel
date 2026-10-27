@@ -68,9 +68,9 @@ final class QuoteWorkflowController extends Controller
         return redirect()->route('app.quotes.show', $quote)->with('status', 'Lead linked to the customer contact.');
     }
 
-    public function contactMatches(Request $request, int $quote): JsonResponse
+    public function contactMatches(Request $request, ?int $quote = null): JsonResponse
     {
-        Gate::authorize('update', $this->quote($quote));
+        $quote ? Gate::authorize('update', $this->quote($quote)) : Gate::authorize('create', Quote::class);
         $search = trim((string) $request->query('search'));
         $contacts = mb_strlen($search) < 2 ? [] : Contact::query()->forCurrentDealer()
             ->whereIn('status', ['active', 'contact'])->whereIn('type', ['customer', 'both'])

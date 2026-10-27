@@ -28,10 +28,10 @@ final class ReportExport extends Model
             'started_at' => 'datetime', 'finished_at' => 'datetime', 'expires_at' => 'datetime'];
     }
 
-    public static function definitionFor(Report $report, ?string $from, ?string $to, string $timezone): array
+    public static function definitionFor(Report $report, ?string $from, ?string $to, string $timezone, ?string $sort = null): array
     {
         return ['report' => $report->only(['id', 'dealer_id', 'title', 'description', 'section', 'fields', 'rules', 'share', 'is_system', 'created_by_user_id']),
-            'from' => $from, 'to' => $to, 'timezone' => $timezone];
+            'from' => $from, 'to' => $to, 'timezone' => $timezone, ...($sort ? ['sort' => $sort] : [])];
     }
 
     public function matchesDefinition(array $definition, string $from, string $to): bool

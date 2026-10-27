@@ -50,6 +50,7 @@ final class GenerateReportExport implements ShouldQueue
             }
             $definition = $export->definition;
             $report = new Report($definition['report']);
+            $report->setAttribute('_sort', $definition['sort'] ?? null);
             $range = DateRange::make($export->from_date->toDateString(), $export->to_date->toDateString(), $definition['timezone']);
             $result = $runner->export($report, $definition['from'], $definition['to'], fixedRange: $range);
             $export->update(['total_rows' => $result['total'], 'truncated' => $result['truncated'], 'path' => $path]);

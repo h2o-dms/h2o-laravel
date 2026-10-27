@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, CalendarClock, Car, CirclePlus, ClipboardList, LoaderCircle, Save, Search, Trash2, UserRound, Wrench } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
@@ -183,6 +184,7 @@ const totalNet = computed(() => form.lines.reduce((sum, line) => sum + lineNet(l
 const money = (value: number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(value);
 const error = (key: string): string | undefined => form.errors[key as keyof typeof form.errors];
 const submit = (): void => { form.transform((data) => ({ ...data, link_vehicle_to_contact: Boolean(data.contact_id) && data.link_vehicle_to_contact, faults: data.faults.map((item) => item.trim()).filter(Boolean), lines: data.lines.map(({ key, item_search, ...line }) => line), schedules: data.schedules.map(({ key, ...entry }) => entry) })); props.mode === 'edit' ? form.put(props.action) : form.post(props.action); };
+useUnsavedChanges(form);
 </script>
 
 <template>

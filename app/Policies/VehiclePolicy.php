@@ -10,7 +10,7 @@ class VehiclePolicy
 {
     private const VIEW_ACCESS_LEVELS = [
         'accounts',
-        'parts advisor',
+        'parts advisor', 'parts manager',
         'sales executive',
         'sales manager',
         'salesperson',
