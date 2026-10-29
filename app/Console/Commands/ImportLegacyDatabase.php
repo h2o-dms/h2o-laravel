@@ -399,7 +399,7 @@ class ImportLegacyDatabase extends Command
         foreach ($statement->fetchAll() as $row) {
             $table = $row['table_name'];
 
-            if (in_array($table, $this->ignoredLegacyTables, true)) {
+            if (str_starts_with($table, 'tmp_') || in_array($table, $this->ignoredLegacyTables, true)) {
                 continue;
             }
 
