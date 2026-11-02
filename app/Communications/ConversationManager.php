@@ -161,7 +161,7 @@ class ConversationManager
                 continue;
             }
 
-            Mail::to($participant->email)->queue(new ConversationMessageMail($message, $participant));
+            Mail::to($participant->email)->queue((new ConversationMessageMail($message, $participant))->delay(now('UTC')->addMinutes(3)));
         }
     }
 }

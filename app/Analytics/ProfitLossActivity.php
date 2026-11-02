@@ -114,7 +114,7 @@ final class ProfitLossActivity
         }
         $jobs = DB::table('job_cards as j')
             ->join('job_cards_lines as l', fn ($join) => $join->on('l.job_card_id', '=', 'j.id')->where('l.item_type', 'part'))
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.vehicle_id', '>', 0)
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->where('j.vehicle_id', '>', 0)
             ->where(fn ($query) => $query->whereNull('j.contact_id')->orWhere('j.contact_id', 0))
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()])
             ->get(['l.net_amount_snapshot', 'l.total']);

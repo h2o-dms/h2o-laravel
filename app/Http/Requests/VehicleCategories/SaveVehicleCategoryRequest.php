@@ -51,6 +51,10 @@ final class SaveVehicleCategoryRequest extends FormRequest
             'type' => ['required', Rule::in(self::TYPES)],
             'xero_purchase_code' => ['nullable', 'string', 'max:100'],
             'xero_sales_code' => ['nullable', 'string', 'max:100'],
+            'xero_purchase_margin_code' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'xero_sales_margin_code' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'xero_purchase_qualifying_code' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'xero_sales_qualifying_code' => ['sometimes', 'nullable', 'string', 'max:100'],
             'include_current_stock_calc' => ['required', 'boolean'],
             'include_days_in_stock_calc' => ['required', 'boolean'],
             'include_vehicle_stock_calc' => ['required', 'boolean'],
@@ -64,7 +68,7 @@ final class SaveVehicleCategoryRequest extends FormRequest
     {
         $data = $this->validated();
 
-        return [
+        return array_intersect_key($data, array_flip(['xero_purchase_margin_code', 'xero_sales_margin_code', 'xero_purchase_qualifying_code', 'xero_sales_qualifying_code'])) + [
             'name' => $data['name'],
             'type' => $data['type'],
             'xero_p_code' => $data['xero_purchase_code'] ?: null,

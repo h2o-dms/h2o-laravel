@@ -6,6 +6,7 @@ use App\Contacts\ContactData;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\SyncXeroContact;
 use App\Integrations\XeroSyncData;
+use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\ContactDeposit;
 use App\Models\Dealer;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Models\VehiclePurchaseBill;
+use App\Models\VehicleType;
 use App\Models\XeroSync;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
@@ -449,6 +451,27 @@ class XeroAdditionalFeaturesTest extends TestCase
         Integration::query()->forDealer($dealer->id)->where('name', 'intXeroStatus')->update(['value' => 'inactive']);
         $this->postJson(route('app.vehicles.purchase-bill.send', $vehicle))->assertUnprocessable()->assertJsonValidationErrors('xero');
         $this->assertDatabaseCount('xero_syncs', 0);
+        Http::assertNothingSent();
+    }
+
+    public function test_supplier_invoice_includes_only_flagged_dealer_purchase_costs_once(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $vehicle = $this->purchaseVehicle($dealer, $contact);
+        $type = VehicleType::query()->create(['dealer_id' => $dealer->id, 'name' => 'Retail', 'type' => 'used vehicle', 'xero_purchase_qualifying_code' => '310']);
+        $vehicle->update(['type_id' => $type->id]);
+        foreach ([[true, $dealer->id], [false, $dealer->id], [true, $dealer->id + 1]] as [$flag, $owner]) {
+            AppliedCost::query()->create(['dealer_id' => $owner, 'vehicle_id' => $vehicle->id, 'status' => 'active',
+                'is_supplier_invoice' => $flag, 'amount' => '10.00', 'vat' => '2.30', 'vat_rate' => '23.00', 'cost_name_snapshot' => 'Delivery']);
+        }
+        $this->actingAs($user)->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk()->assertJsonCount(2, 'document.lines');
+        $bill = VehiclePurchaseBill::query()->sole();
+        $document = $bill->financialDocument;
+        self::assertSame('110.00', $document->net_total);
+        self::assertSame('135.30', $document->gross_total);
+        self::assertSame(['310', '310'], $document->lines->pluck('xero_code_snapshot')->all());
+        $this->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk();
+        self::assertSame(2, $document->lines()->count());
         Http::assertNothingSent();
     }
 

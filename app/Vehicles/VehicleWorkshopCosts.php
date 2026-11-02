@@ -16,7 +16,7 @@ final class VehicleWorkshopCosts
         if ($vehicleIds === []) {
             return collect();
         }
-        $jobs = JobCard::query()->forDealer($dealerId)->whereIn('vehicle_id', $vehicleIds)->where('status', 'closed')
+        $jobs = JobCard::query()->forDealer($dealerId)->whereIn('vehicle_id', $vehicleIds)->where('status', 'closed')->where('archived', false)
             ->where(fn ($query) => $query->whereNull('warranty_partner_id')->orWhere('warranty_partner_id', 0))
             ->when($asOf, fn ($query, $date) => $query->whereDate(DB::raw('COALESCE(closure_document_date, date)'), '<=', $date))
             ->get();

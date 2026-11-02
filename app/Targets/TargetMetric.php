@@ -19,6 +19,7 @@ enum TargetMetric: int
     case AverageDaysInStock = 13;
     case FinancePenetration = 14;
     case AverageRetailProfit = 15;
+    case StockValue = 16;
 
     public function label(): string
     {
@@ -38,6 +39,7 @@ enum TargetMetric: int
             self::AverageDaysInStock => 'Average Days In Stock',
             self::FinancePenetration => 'Finance Penetration',
             self::AverageRetailProfit => 'Average Retail Profit',
+            self::StockValue => 'Stock Value',
         };
     }
 
@@ -46,6 +48,7 @@ enum TargetMetric: int
         return match ($this) {
             self::UnitsSold, self::AverageProfit, self::Turnover, self::FinanceSubsidyPerDeal,
             self::AverageDaysInStock, self::FinancePenetration, self::AverageRetailProfit => 'sales',
+            self::StockValue => 'stock',
             default => 'service',
         };
     }
@@ -55,6 +58,7 @@ enum TargetMetric: int
         return match ($this->type()) {
             'sales' => 'Sales',
             'service' => 'Service',
+            'stock' => 'Stock',
         };
     }
 
@@ -63,7 +67,7 @@ enum TargetMetric: int
         return match ($this) {
             self::UnitsSold, self::PartsSoldPerHour => 'units',
             self::AverageProfit, self::Turnover, self::LabourRate, self::CounterPartSales,
-            self::FinanceSubsidyPerDeal, self::AverageRetailProfit => 'currency',
+            self::FinanceSubsidyPerDeal, self::AverageRetailProfit, self::StockValue => 'currency',
             self::HoursSold => 'hours',
             self::AverageDaysInStock => 'days',
             default => 'percentage',
@@ -76,7 +80,7 @@ enum TargetMetric: int
             self::AverageProfit, self::LabourRate, self::PartsSoldPerHour, self::Efficiency,
             self::Productivity, self::Utilisation, self::CapacityUtilisation,
             self::FinanceSubsidyPerDeal, self::AverageDaysInStock, self::FinancePenetration,
-            self::AverageRetailProfit => 'mean',
+            self::AverageRetailProfit, self::StockValue => 'mean',
             default => 'sum',
         };
     }
@@ -99,6 +103,7 @@ enum TargetMetric: int
             self::AverageDaysInStock => 'average_days_in_stock',
             self::FinancePenetration => 'finance_penetration',
             self::AverageRetailProfit => 'average_retail_profit',
+            self::StockValue => 'stock_value',
         };
     }
 
@@ -125,6 +130,7 @@ enum TargetMetric: int
                 'technician',
                 'technician-pipeline',
             ],
+            self::StockValue => ['dealer', 'category'],
             default => ['dealer', 'category', 'salesperson', 'salesperson-category'],
         };
     }
@@ -177,6 +183,7 @@ enum TargetMetric: int
         return [
             ['value' => 'sales', 'label' => 'Sales'],
             ['value' => 'service', 'label' => 'Service'],
+            ['value' => 'stock', 'label' => 'Stock'],
         ];
     }
 }

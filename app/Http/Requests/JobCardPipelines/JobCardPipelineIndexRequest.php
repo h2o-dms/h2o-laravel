@@ -16,6 +16,7 @@ final class JobCardPipelineIndexRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'job_status' => ['nullable', 'in:active,closed'],
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'in:active,inactive'],
             'sort' => ['nullable', 'string', app(ListSorting::class)->rule('job_card_pipelines', ['name', 'newest', 'usage'])],

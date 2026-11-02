@@ -36,6 +36,9 @@ final class TargetProgress
                     ->where('split_id', $splitId)
                     ->pluck('value')->map(fn (mixed $value): float => (float) $value)
                 : collect();
+            if ($metric === TargetMetric::StockValue) {
+                $values = $values->filter(fn ($value) => $value != 0);
+            }
             $target = $metric->calculation() === 'mean'
                 ? ($values->isEmpty() ? 0.0 : (float) $values->average())
                 : (float) $values->sum();
@@ -57,6 +60,11 @@ final class TargetProgress
 
     private function dimensions(TargetMetric $metric, array $filters): array
     {
+        if ($metric->type() === 'stock') {
+            $splitId = (int) ($filters['vehicle_type_id'] ?? 0);
+
+            return [empty($filters['fuel']) ? ($splitId ? 'category' : 'dealer') : 'unsupported', null, $splitId];
+        }
         if ($metric->type() === 'sales') {
             $userId = (int) ($filters['salesperson_id'] ?? 0) ?: null;
             $splitId = (int) ($filters['vehicle_type_id'] ?? 0);

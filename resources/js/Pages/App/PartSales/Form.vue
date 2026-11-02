@@ -94,8 +94,20 @@ const vatTotal = computed(() => form.lines.reduce((total, line) => total + lineV
 const money = (value: number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: page.props.dealer?.currency || 'EUR' }).format(value);
 const error = (key: string): string | undefined => form.errors[key as keyof typeof form.errors];
 const submit = (): void => {
+    if (form.processing) return;
     if (props.document_type === 'credit_note' && !window.confirm('Post this credit note and return the selected quantities to stock?')) return;
-    form.post(props.action);
+    const preview = props.document_type === 'credit_note' ? window.open('about:blank', '_blank') : null;
+    if (preview) preview.opener = null;
+    let posted = false;
+    form.post(props.action, {
+        onSuccess: (page) => {
+            posted = true;
+            const id = (page.props.sale as { id: number } | undefined)?.id;
+            if (preview && id) preview.location.replace(`/app/invoice-pdf/part_sale/${id}`);
+            else preview?.close();
+        },
+        onFinish: () => { if (!posted) preview?.close(); },
+    });
 };
 useUnsavedChanges(form);
 </script>
@@ -115,7 +127,7 @@ useUnsavedChanges(form);
                         <label for="sale-customer" class="h2o-label">Customer</label>
                         <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="sale-customer" v-model="customerQuery" type="text" autocomplete="off" required :disabled="Boolean(prefill)" placeholder="Search active customers" class="h2o-field w-full pl-9 disabled:bg-slate-100" @input="invalidateCustomer"></div>
                         <div v-if="customerOpen && !prefill" class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="customer in customerMatches" :key="customer.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseCustomer(customer)"><span class="block text-sm font-bold text-slate-800">{{ customer.name }}</span><span class="block text-xs text-slate-500">{{ customer.email || customer.phone || `Customer #${customer.id}` }}</span></button><div v-if="!customerMatches.length && !customerSearching" class="px-3 py-2 text-sm text-slate-500">No customers found.</div></div>
-                        <span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span>
+                        <a v-if="form.customer_id" :href="`/app/contacts/${form.customer_id}/edit`" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-semibold text-h2o-800 underline">Edit customer</a><span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span>
                     </div>
                     <div><label for="sale-date" class="h2o-label">Document date</label><input id="sale-date" v-model="form.document_date" type="date" required class="h2o-field mt-1 w-full"><span v-if="form.errors.document_date" class="h2o-error">{{ form.errors.document_date }}</span></div>
                     <div><label for="sale-reference" class="h2o-label">Reference</label><input id="sale-reference" v-model="form.reference" type="text" maxlength="255" placeholder="Optional customer reference" class="h2o-field mt-1 w-full"><span v-if="form.errors.reference" class="h2o-error">{{ form.errors.reference }}</span></div>

@@ -36,7 +36,7 @@ final class ReportSummary
             if ($type?->include_days_in_stock_calc) {
                 $days += (float) $row['days_in_stock'];
             }
-            if ($type?->include_current_stock_calc) {
+            if (! $type || $type->include_current_stock_calc) {
                 foreach (['purchase_net', 'warranty_cost_net', 'administration_cost_net', 'aftersales_cost_net', 'reconditioning_cost_net', 'parts_cost_net'] as $key) {
                     $value += (float) $row[$key];
                 }
@@ -224,7 +224,7 @@ final class ReportSummary
         }
         $ids = $rows instanceof Builder ? $this->query($rows)->select('part_id') : $rows->pluck('part_id');
         $jobs = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('l.item_type', 'part')->whereIn('l.item_id', $ids)
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->where('l.item_type', 'part')->whereIn('l.item_id', $ids)
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()]);
         $modes = collect($rules->values(['Status parts', 'parts_mode']))->map(fn (mixed $value): string => strtolower((string) $value));
         if ($modes->isNotEmpty()) {

@@ -79,6 +79,7 @@ interface ImportData {
 }
 
 interface VehicleFormData {
+    purchase_costs: { cost_id: number | null; net_amount: string }[];
     registration: string;
     chassis: string;
     model_id: number | null;
@@ -137,6 +138,7 @@ const props = defineProps<{
     };
     action: string;
     supplier_matches_url: string;
+    purchase_cost_options?: { id: number; name: string; default_amount: string }[];
     motorcheck: {
         enabled: boolean;
         lookup_url: string;
@@ -145,6 +147,7 @@ const props = defineProps<{
 }>();
 
 const form = useForm<VehicleFormData>({
+    purchase_costs: [],
     registration: props.vehicle.registration,
     chassis: props.vehicle.chassis,
     model_id: props.vehicle.model_id,
@@ -567,6 +570,16 @@ useUnsavedChanges(form);
                     </label>
                 </div>
             </details>
+
+            <section v-if="mode === 'create' && purchase_cost_options?.length" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex items-center justify-between gap-3"><h2 class="font-bold">Costs on the Supplier Invoice</h2><button type="button" class="h2o-button-secondary" @click="form.purchase_costs.push({ cost_id: null, net_amount: '0.00' })">Add cost</button></div>
+                <div v-for="(row, index) in form.purchase_costs" :key="index" class="mt-4 grid items-start gap-3 sm:grid-cols-[1fr_12rem_auto]">
+                    <div><label :for="`purchase-cost-${index}`" class="h2o-label">Cost</label><select :id="`purchase-cost-${index}`" v-model="row.cost_id" required class="h2o-field mt-1 w-full" @change="row.net_amount = purchase_cost_options?.find(cost => cost.id === Number(row.cost_id))?.default_amount ?? '0.00'"><option :value="null">Please choose</option><option v-for="cost in purchase_cost_options" :key="cost.id" :value="cost.id">{{ cost.name }}</option></select><span class="h2o-error">{{ form.errors[`purchase_costs.${index}.cost_id`] }}</span></div>
+                    <div><label :for="`purchase-amount-${index}`" class="h2o-label">Net amount</label><input :id="`purchase-amount-${index}`" v-model="row.net_amount" type="number" min="0.01" max="99999999.99" step="0.01" required class="h2o-field mt-1 w-full"><span class="h2o-error">{{ form.errors[`purchase_costs.${index}.net_amount`] }}</span></div>
+                    <button type="button" class="h2o-button-secondary sm:mt-6" @click="form.purchase_costs.splice(index, 1)">Remove</button>
+                </div>
+                <p class="mt-3 text-sm text-slate-500">These costs will be included on the vehicle's supplier invoice.</p>
+            </section>
 
             <details open class="group overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-bold text-slate-900">

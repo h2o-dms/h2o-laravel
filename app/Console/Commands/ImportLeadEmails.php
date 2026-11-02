@@ -7,6 +7,7 @@ use App\Leads\InboundEmail\LeadMailboxClient;
 use App\Leads\InboundEmail\ProcessInboundLeadEmail;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 
 class ImportLeadEmails extends Command
@@ -52,10 +53,12 @@ class ImportLeadEmails extends Command
                 $processed += $count;
                 $this->components->info("Dealer {$dealerId}: {$count} message(s) processed.");
             } catch (Throwable $exception) {
+                Log::withContext(['dealer_id' => $dealerId]);
                 report($exception);
                 $failed++;
                 $this->components->error("Dealer {$dealerId}: import failed.");
             } finally {
+                Log::withoutContext(['dealer_id']);
                 $lock->release();
             }
         }

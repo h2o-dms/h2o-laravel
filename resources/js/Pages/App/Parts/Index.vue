@@ -56,6 +56,7 @@ interface PartFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     parts: PaginatedParts;
     filters: PartFilters;
     list_view: ListViewConfig;
@@ -169,10 +170,10 @@ const partRow = (row: object): PartSummary => row as PartSummary;
                 </select>
 
                 <select v-model="form.stock" aria-label="Stock filter" class="h2o-field w-full" @change="applyFilters">
-                    <option value="">All stock levels</option>
-                    <option value="in_stock">In stock</option>
-                    <option value="out_of_stock">Out of stock</option>
-                    <option value="negative">Negative stock</option>
+                    <option value="">All stock levels ({{ category_counts['all'] ?? 0 }})</option>
+                    <option value="in_stock">In stock ({{ category_counts['in_stock'] ?? 0 }})</option>
+                    <option value="out_of_stock">Out of stock ({{ category_counts['out_of_stock'] ?? 0 }})</option>
+                    <option value="negative">Negative stock ({{ category_counts['negative'] ?? 0 }})</option>
                 </select>
 
                 <select v-model="form.sort" aria-label="Sort parts" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />

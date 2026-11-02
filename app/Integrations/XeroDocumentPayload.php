@@ -110,7 +110,7 @@ final class XeroDocumentPayload
 
     private function contactId(Contact $contact): void
     {
-        if (! Str::isUuid($contact->xero_id ?? '')) {
+        if (! Str::isUuid($contact->xero_id ?? '') || $contact->xero_id === '00000000-0000-0000-0000-000000000000') {
             $this->invalid('Link this contact to a Xero ContactID first.');
         }
     }

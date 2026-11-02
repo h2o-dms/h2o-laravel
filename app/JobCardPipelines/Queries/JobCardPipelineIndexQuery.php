@@ -15,6 +15,11 @@ final class JobCardPipelineIndexQuery
     /** @param array<string, mixed> $filters */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = JobCardPipeline::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
@@ -22,7 +27,8 @@ final class JobCardPipelineIndexQuery
             ->withCount(['jobCards' => fn (Builder $query) => $query
                 ->where('dealer_id', $this->dealerContext->id())])
             ->when($filters['search'] ?? null, fn (Builder $query, string $search) => $query
-                ->where('name', 'like', '%'.trim($search).'%'));
+                ->where('name', 'like', '%'.trim($search).'%'))
+            ->when($filters['job_status'] ?? null, fn ($query, $status) => $query->where('job_status', $status));
 
         if (($filters['status'] ?? 'active') === 'inactive') {
             $query->whereIn('status', ['archived', 'inactive']);
@@ -38,9 +44,7 @@ final class JobCardPipelineIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 
     /** @return array{active:int,defaults:int,in_use:int,inactive:int} */

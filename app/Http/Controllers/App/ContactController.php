@@ -14,6 +14,7 @@ use App\Http\Requests\Contacts\StoreContactRequest;
 use App\Http\Requests\Contacts\UpdateContactRequest;
 use App\Integrations\SyncXeroContact;
 use App\Integrations\XeroSyncData;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\ContactDeposit;
@@ -47,7 +48,13 @@ class ContactController extends Controller
         }
         $contacts = $query->get($filters)->through($format);
 
+        $categoryCounts = ListingCounts::group($query->query([...$filters, 'type' => '']), 'contacts.type');
+        foreach (['customer', 'supplier'] as $kind) {
+            $categoryCounts[$kind] = ($categoryCounts[$kind] ?? 0) + ($categoryCounts['both'] ?? 0);
+        }
+
         return Inertia::render('App/Contacts/Index', [
+            'category_counts' => $categoryCounts,
             'contacts' => $contacts,
             'filters' => [
                 'search' => $filters['search'] ?? '',

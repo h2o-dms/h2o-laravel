@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Costs\CostIndexRequest;
 use App\Http\Requests\Costs\StoreCostRequest;
 use App\Http\Requests\Costs\UpdateCostRequest;
+use App\ListViews\ListingCounts;
 use App\Models\Cost;
 use App\Models\VatType;
 use App\Tenancy\DealerContext;
@@ -25,7 +26,10 @@ final class CostController extends Controller
         $costs = $query->get($filters);
         $costs->through(fn (Cost $cost): array => CostData::forIndex($cost));
 
+        $categoryCounts = ListingCounts::group($query->query([...$filters, 'category' => '']), 'category_key');
+
         return Inertia::render('App/Costs/Index', [
+            'category_counts' => $categoryCounts,
             'costs' => $costs,
             'categories' => CostCategory::options(),
             'filters' => [

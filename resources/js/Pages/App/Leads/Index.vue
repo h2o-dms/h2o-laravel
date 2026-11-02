@@ -69,6 +69,7 @@ interface LeadFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     leads: PaginatedLeads;
     filters: LeadFilters;
     statuses: Option[];
@@ -143,8 +144,8 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
                     <input v-model="form.search" type="search" class="h2o-field w-full pl-10" placeholder="Name, email or phone">
                 </label>
                 <select v-model="form.status" class="h2o-field w-full" aria-label="Status">
-                    <option value="all">All statuses</option>
-                    <option v-for="status in statuses" :key="status.value" :value="status.value">{{ status.label }}</option>
+                    <option value="all">All statuses ({{ category_counts.all ?? 0 }})</option>
+                    <option v-for="status in statuses" :key="status.value" :value="status.value">{{ status.label }} ({{ category_counts[status.value] ?? 0 }})</option>
                 </select>
                 <select v-model="form.source" class="h2o-field w-full" aria-label="Source">
                     <option :value="null">All sources</option>

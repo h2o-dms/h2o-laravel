@@ -70,7 +70,7 @@ final class DealerDashboardMetrics
             ->whereIn('c.category_key', ['reconditioning', 'administration', 'warranty', 'service_aftersales'])
             ->selectRaw('a.vehicle_id, SUM(a.amount) amount')->groupBy('a.vehicle_id')->pluck('amount', 'vehicle_id');
         $parts = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->whereIn('j.vehicle_id', $rows->pluck('id'))
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->whereIn('j.vehicle_id', $rows->pluck('id'))
             ->where(fn ($query) => $query->whereNull('j.warranty_partner_id')->orWhere('j.warranty_partner_id', 0))
             ->where('l.item_type', 'part')->where('l.item_id', '>', 0)
             ->selectRaw('j.vehicle_id, SUM(COALESCE(l.net_amount_snapshot, l.total, 0)) amount')
@@ -143,7 +143,7 @@ final class DealerDashboardMetrics
                 ->where(fn ($query) => $query->whereNull('wc.dealer_id')->orWhere('wc.dealer_id', 0)->orWhere('wc.dealer_id', $dealerId)))
             ->leftJoin('job_card_work_categories as closed', fn ($join) => $join->on('closed.id', '=', 'j.closed_work_category_id')
                 ->where(fn ($query) => $query->whereNull('closed.dealer_id')->orWhere('closed.dealer_id', 0)->orWhere('closed.dealer_id', $dealerId)))
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->whereBetween('j.date', [$range->startUtc(), $range->endUtc()])
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->whereBetween('j.date', [$range->startUtc(), $range->endUtc()])
             ->select('j.id', 'j.contact_id', 'j.total', 'e.technician_id')
             ->selectRaw("COALESCE(l.hours, 0) hours, COALESCE(l.labour, 0) labour, COALESCE(l.reconditioning, 0) reconditioning, COALESCE(l.parts, 0) parts,
                 COALESCE(l.linked_parts, 0) linked_parts, COALESCE(l.pipeline_reconditioning, 0) pipeline_reconditioning,

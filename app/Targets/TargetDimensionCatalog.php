@@ -20,13 +20,14 @@ final class TargetDimensionCatalog
      */
     public function for(TargetMetric $metric, int $dealerId): array
     {
-        if ($metric->type() === 'sales') {
+        if (in_array($metric->type(), ['sales', 'stock'], true)) {
             return [
                 'split_label' => 'Vehicle Category',
                 'user_label' => 'Salesperson',
                 'splits' => $metric->hasScope('category') ? VehicleType::query()
                     ->where('dealer_id', $dealerId)
                     ->where('status', 'active')
+                    ->when($metric->type() === 'stock', fn ($query) => $query->where('include_current_stock_calc', true))
                     ->orderBy('name')
                     ->orderBy('type')
                     ->get()

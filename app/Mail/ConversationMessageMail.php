@@ -17,6 +17,26 @@ final class ConversationMessageMail extends Mailable
 
     public function __construct(public ConversationMessage $message, public User $recipient) {}
 
+    public function send($mailer)
+    {
+        if (! $this->shouldSend()) {
+            return;
+        }
+
+        return parent::send($mailer);
+    }
+
+    public function shouldSend(): bool
+    {
+        $message = ConversationMessage::query()->find($this->message->id);
+        $recipient = $message?->conversation?->participants()->where('users.id', $this->recipient->id)->first();
+
+        return $message && $recipient && $recipient->canAccessApp() && $recipient->chat_email_notifications
+            && (int) $recipient->dealer_id === (int) $message->conversation->dealer_id
+            && (! $recipient->pivot->last_read_at || $recipient->pivot->last_read_at->lt($message->created_at))
+            && ! $message->conversation->messages()->where('id', '>', $message->id)->exists();
+    }
+
     public function envelope(): Envelope
     {
         $dealer = $this->message->conversation->dealer;

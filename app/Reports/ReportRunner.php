@@ -469,7 +469,7 @@ final class ReportRunner
             ->leftJoin('users as submitted', 'submitted.id', '=', 'je.send_to_approval_by_id')
             ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
             ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
-            ->where('j.dealer_id', $dealerId)->where('j.status', '!=', 'archived')->where('j.total', '>', 0)
+            ->where('j.dealer_id', $dealerId)->where('j.status', '!=', 'archived')->where('j.archived', false)->where('j.total', '>', 0)
             ->when($rules->values('Technician'), function (Builder $query, array $values): void {
                 $ids = collect($values)->map(fn (mixed $value): int => (int) $value)->unique()->values();
                 $partsOnly = $ids->contains(0);
@@ -663,7 +663,7 @@ final class ReportRunner
 
     private function contactsQuery(int $dealerId): Builder
     {
-        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')
+        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')->where('archived', false)
             ->selectRaw('contact_id, MAX(date) last_service_date')->groupBy('contact_id');
         $vehicleSale = DB::table('sales')->where('dealer_id', $dealerId)->where('status', 'sold')
             ->selectRaw('customer_id, MAX(date) last_vehicle_purchase_date, MAX(id) latest_sale_id')
@@ -691,7 +691,7 @@ final class ReportRunner
 
     private function salesDatabaseQuery(int $dealerId, DateRange $range): Builder
     {
-        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')
+        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')->where('archived', false)
             ->selectRaw('contact_id, MAX(date) last_service_date')->groupBy('contact_id');
         $partSale = DB::table('parts_sales')->where('dealer_id', $dealerId)->where('status', 'posted')
             ->where('document_type', 'invoice')->selectRaw('customer_id, MAX(document_date) last_parts_purchase_date')
@@ -758,7 +758,7 @@ final class ReportRunner
             ->select('source_job.contact_id')->distinct();
         $latestJobs = (clone $matchingJobs)->selectRaw('source_job.contact_id, MAX(source_job.id) latest_job_id')
             ->groupBy('source_job.contact_id');
-        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')
+        $service = DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'closed')->where('archived', false)
             ->selectRaw('contact_id, MAX(date) last_service_date')->groupBy('contact_id');
         $vehicleSale = DB::table('sales')->where('dealer_id', $dealerId)->where('status', 'sold')
             ->selectRaw('customer_id, MAX(date) last_vehicle_purchase_date')->groupBy('customer_id');

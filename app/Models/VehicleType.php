@@ -23,6 +23,15 @@ class VehicleType extends LegacyModel
         ];
     }
 
+    public function xeroCode(string $direction, ?string $scheme, ?string $fallback = null): ?string
+    {
+        $specific = in_array($scheme, ['margin', 'qualifying'], true)
+            ? trim((string) $this->getAttribute('xero_'.$direction.'_'.$scheme.'_code')) : '';
+        $legacy = trim((string) $this->getAttribute($direction === 'sales' ? 'xero_s_code' : 'xero_p_code'));
+
+        return $specific ?: ($legacy ?: (trim((string) $fallback) ?: null));
+    }
+
     public function dealer(): BelongsTo
     {
         return $this->belongsTo(Dealer::class, 'dealer_id', 'id');

@@ -7,6 +7,7 @@ use App\FinancialDocuments\FinancialDocumentDirection;
 use App\FinancialDocuments\FinancialDocumentFamily;
 use App\FinancialDocuments\FinancialDocumentRegistrar;
 use App\FinancialDocuments\FinancialDocumentType;
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\User;
@@ -88,6 +89,8 @@ final class PostVehicleSupplierCreditNote
                 $vehicle->model_name,
                 $vehicle->trim,
             ])));
+            $fallback = app(DealerIntegrationSettings::class)->xeroAccountCode((int) $vehicle->dealer_id, $vehicle->isNewVehicle() ? 'new_vehicle_purchases' : 'used_vehicle_purchases');
+            $xeroCode = $vehicle->vehicleType?->xeroCode('purchase', $vehicle->vatType?->scheme, $fallback) ?? $fallback;
             $document = $this->documents->register($credit, 'vehicle_supplier_credit_note', [
                 'family' => FinancialDocumentFamily::SupplierCreditNote,
                 'direction' => FinancialDocumentDirection::Payable,
@@ -117,7 +120,7 @@ final class PostVehicleSupplierCreditNote
                     'net' => DecimalMoney::decimal($net),
                     'vat' => DecimalMoney::decimal($vat),
                     'gross' => DecimalMoney::decimal($gross),
-                    'xero_code' => $vehicle->vehicleType?->xero_p_code,
+                    'xero_code' => $xeroCode,
                 ]],
             ], $actor);
 

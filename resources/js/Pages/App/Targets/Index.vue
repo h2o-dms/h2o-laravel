@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 type TargetCalculation = 'sum' | 'mean' | 'median' | 'mode' | 'min' | 'max';
-type TargetType = 'sales' | 'service';
+type TargetType = 'sales' | 'service' | 'stock';
 type TargetUnit = 'units' | 'currency' | 'hours' | 'percentage' | 'days';
 
 interface SelectOption {

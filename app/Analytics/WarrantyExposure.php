@@ -64,7 +64,7 @@ final class WarrantyExposure
             ->join('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
             ->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
             ->where('j.dealer_id', $dealerId)
-            ->where('j.status', 'closed')
+            ->where('j.status', 'closed')->where('j.archived', false)
             ->where('wc.name', 'Internal Warranty')
             ->whereIn('l.item_type', ['cost', 'part'])
             ->whereDate('j.date', '>=', $expired->min(fn (object $sale): string => substr($sale->sale_date, 0, 10)))

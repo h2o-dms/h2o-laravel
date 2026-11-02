@@ -8,6 +8,7 @@ use App\FinancialDocuments\FinancialDocumentDirection;
 use App\FinancialDocuments\FinancialDocumentFamily;
 use App\FinancialDocuments\FinancialDocumentRegistrar;
 use App\FinancialDocuments\FinancialDocumentType;
+use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\User;
@@ -57,7 +58,25 @@ final class PrepareVehiclePurchaseBill
             $contact = ContactData::forShow($supplier);
             $bill = VehiclePurchaseBill::query()->create(['dealer_id' => $actor->dealer_id, 'vehicle_id' => $vehicle->id]);
             $settings = app(DealerIntegrationSettings::class);
-            $code = $vehicle->vehicleType?->xero_p_code ?: $settings->xeroAccountCode($actor->dealer_id, $vehicle->isNewVehicle() ? 'new_vehicle_purchases' : 'used_vehicle_purchases');
+            $fallback = $settings->xeroAccountCode($actor->dealer_id, $vehicle->isNewVehicle() ? 'new_vehicle_purchases' : 'used_vehicle_purchases');
+            $code = $vehicle->vehicleType?->xeroCode('purchase', $vatType->scheme, $fallback) ?? $fallback;
+            $lines = [['source_type' => 'vehicle_purchase', 'source_id' => $bill->id, 'item_type' => 'vehicle', 'item_id' => $vehicle->id,
+                'code' => $vehicle->stock_number, 'description' => trim($vehicle->make_name.' '.$vehicle->model_name.' '.$vehicle->registration.' VIN '.$vehicle->chassis),
+                'quantity' => '1.000', 'unit_net' => DecimalMoney::decimal($net), 'vat_rate' => $effectiveRate,
+                'net' => DecimalMoney::decimal($net), 'vat' => DecimalMoney::decimal($vat), 'gross' => DecimalMoney::decimal($gross), 'xero_code' => $code]];
+            $costs = $vehicle->extra?->imported === 'yes' ? collect() : AppliedCost::query()->forDealer($actor->dealer_id)
+                ->where('vehicle_id', $vehicle->id)->where('status', 'active')->where('is_supplier_invoice', true)->orderBy('id')->get();
+            foreach ($costs as $cost) {
+                $costNet = DecimalMoney::cents($cost->amount);
+                $costVat = DecimalMoney::cents($cost->vat);
+                $lines[] = ['source_type' => 'vehicle_purchase_cost', 'source_id' => $cost->id, 'item_type' => 'cost', 'item_id' => $cost->cost_id,
+                    'description' => $cost->cost_name_snapshot ?: 'Purchase cost', 'quantity' => '1.000', 'unit_net' => $cost->amount,
+                    'vat_rate' => $cost->vat_rate, 'net' => $cost->amount, 'vat' => $cost->vat,
+                    'gross' => DecimalMoney::decimal($costNet + $costVat), 'xero_code' => trim((string) $cost->xero_code_snapshot) ?: $code];
+                $net += $costNet;
+                $vat += $costVat;
+                $gross += $costNet + $costVat;
+            }
             app(FinancialDocumentRegistrar::class)->register($bill, 'vehicle_purchase', [
                 'family' => FinancialDocumentFamily::SupplierInvoice, 'direction' => FinancialDocumentDirection::Payable, 'type' => FinancialDocumentType::Invoice,
                 'number' => app(DealerDocumentNumber::class)->next($actor->dealer_id, FinancialDocumentFamily::SupplierInvoice->value),
@@ -65,10 +84,7 @@ final class PrepareVehiclePurchaseBill
                 'address' => $contact['address'], 'email' => $supplier->email, 'phone' => $supplier->phone_number ?: $supplier->mobile,
                 'reference' => trim($vehicle->stock_number.' '.$vehicle->registration), 'currency' => $currency,
                 'net' => DecimalMoney::decimal($net), 'vat' => DecimalMoney::decimal($vat), 'gross' => DecimalMoney::decimal($gross),
-                'lines' => [['source_type' => 'vehicle_purchase', 'source_id' => $bill->id, 'item_type' => 'vehicle', 'item_id' => $vehicle->id,
-                    'code' => $vehicle->stock_number, 'description' => trim($vehicle->make_name.' '.$vehicle->model_name.' '.$vehicle->registration.' VIN '.$vehicle->chassis),
-                    'quantity' => '1.000', 'unit_net' => DecimalMoney::decimal($net), 'vat_rate' => $effectiveRate,
-                    'net' => DecimalMoney::decimal($net), 'vat' => DecimalMoney::decimal($vat), 'gross' => DecimalMoney::decimal($gross), 'xero_code' => $code]],
+                'lines' => $lines,
             ], $actor);
 
             return $bill->refresh();

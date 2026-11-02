@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\VatRates\StoreVatRateRequest;
 use App\Http\Requests\VatRates\UpdateVatRateRequest;
 use App\Http\Requests\VatRates\VatRateIndexRequest;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\Cost;
 use App\Models\PartExtra;
@@ -34,6 +35,7 @@ final class VatRateController extends Controller
         $vatRates->through(fn (VatType $vatRate): array => VatRateData::forIndex($vatRate));
 
         return Inertia::render('App/VatRates/Index', [
+            'category_counts' => ListingCounts::group($query->query([...$filters, 'type' => '']), 'type'),
             'vat_rates' => $vatRates,
             'filters' => [
                 'search' => $filters['search'] ?? '',

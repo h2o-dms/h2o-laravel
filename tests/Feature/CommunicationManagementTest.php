@@ -10,6 +10,7 @@ use App\Models\Conversation;
 use App\Models\Dealer;
 use App\Models\Reminder;
 use App\Models\User;
+use Illuminate\Contracts\Mail\Factory;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
@@ -24,6 +25,26 @@ class CommunicationManagementTest extends TestCase
     {
         parent::setUp();
         $this->createTenantTestSchema();
+    }
+
+    public function test_chat_email_is_cancelled_if_read_or_replaced_before_delivery(): void
+    {
+        Event::fake();
+        Mail::fake();
+        $dealer = Dealer::factory()->create();
+        $author = User::factory()->forDealer($dealer)->create();
+        $recipient = User::factory()->forDealer($dealer)->create(['chat_email_notifications' => true]);
+        $conversation = app(ConversationManager::class)->create($author, 'direct', [$recipient->id], null);
+        $message = $conversation->messages()->create(['author_id' => $author->id, 'content' => 'First', 'type' => 'text', 'created_at' => now('UTC')]);
+        $mail = new ConversationMessageMail($message, $recipient);
+        self::assertTrue($mail->shouldSend());
+        $conversation->participants()->updateExistingPivot($recipient->id, ['last_read_at' => now('UTC')->addSecond()]);
+        self::assertFalse($mail->shouldSend());
+        $conversation->participants()->updateExistingPivot($recipient->id, ['last_read_at' => null]);
+        $conversation->messages()->create(['author_id' => $author->id, 'content' => 'Second', 'type' => 'text', 'created_at' => now('UTC')->addSecond()]);
+        self::assertFalse($mail->shouldSend());
+        $mail->send(app(Factory::class));
+        Mail::assertNothingSent();
     }
 
     public function test_reminders_are_scoped_and_assignees_receive_internal_notifications(): void

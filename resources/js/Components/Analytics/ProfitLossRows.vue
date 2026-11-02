@@ -9,8 +9,9 @@ const props = withDefaults(defineProps<{
     depth?: number;
 }>(), { depth: 0 });
 
-const visible = (row: ProfitLossRow): boolean => props.department === 'all' || props.department === 'compare'
-    || row[props.department] !== 0 || (row.children?.some(visible) ?? false);
+const visible = (row: ProfitLossRow): boolean => ((props.department === 'all' || props.department === 'compare')
+    ? row.total !== 0 || row.sales !== 0 || row.service !== 0 : row[props.department] !== 0)
+    || (row.children?.some(visible) ?? false);
 const rows = computed(() => props.rows.filter(visible));
 const money = (amount: number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: props.currency }).format(amount || 0);
 const columns = computed<Array<'total' | 'sales' | 'service'>>(() => props.department === 'compare'

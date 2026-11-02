@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Analytics\DateRange;
+use App\Analytics\DealerPerformanceMetrics;
 use App\Analytics\ProfitLossStatement;
 use App\Automations\AutomationCatalog;
 use App\Automations\AutomationRunner;
@@ -868,6 +869,51 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame('Booking 261-D-145 on 22/09/2026', $rendered['subject']);
         self::assertSame('Booked at 14:30. Sent 21/09/2026 09:00.', $rendered['content']);
         self::assertSame('workshop@example.test', $rendered['reply_to']);
+        $scheduled->update(['status' => 'sent']);
+        $entry->update(['start' => '2026-09-23 13:30:00']);
+        app(AutomationRunner::class)->scheduleSaved($entry->fresh(), $administrator, 'schedule.changed');
+        self::assertSame(1, AutomationScheduledAction::query()->count());
+        self::assertSame('sent', $scheduled->fresh()->status);
+    }
+
+    public function test_performance_counter_parts_subtract_credits_and_exclude_quotes_from_revenue_and_margin(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $part = DB::table('parts')->insertGetId(['dealer_id' => $dealer->id, 'code' => 'COUNTER', 'name' => 'Counter part', 'status' => 'active']);
+        DB::table('parts_extras')->insert(['id' => $part, 'cost_price' => 20]);
+        foreach ([['invoice', 100, 2], ['credit_note', 20, 0.4], ['quote', 900, 10]] as [$type, $amount, $quantity]) {
+            $sale = DB::table('parts_sales')->insertGetId(['dealer_id' => $dealer->id, 'document_type' => $type, 'status' => 'posted', 'document_date' => '2026-07-15', 'added_by' => 'Test', 'customer_name_snapshot' => 'Customer', 'net_total' => 999]);
+            DB::table('parts_sales_lines')->insert(['part_sale_id' => $sale, 'part_id' => $part, 'quantity' => $quantity,
+                'unit_price_net' => 50, 'unit_price_after_discount_net' => 50, 'net_amount' => $amount + 1,
+                'legacy_net_amount' => $amount, 'description_snapshot' => 'Part', 'part_code_snapshot' => 'COUNTER']);
+        }
+        $metrics = app(DealerPerformanceMetrics::class)->build($dealer->id, DateRange::make('2026-07-01', '2026-07-31'));
+        self::assertSame(80.0, $metrics['service']['counter_part_sales']);
+        self::assertSame(60.0, $metrics['service']['counter_part_margin']);
+        self::assertSame(1, $metrics['service']['counter_part_invoices']);
+    }
+
+    public function test_stock_value_includes_untyped_and_awaiting_vehicles_preparation_and_closed_job_parts(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $excluded = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Excluded', 'type' => 'other vehicle', 'include_current_stock_calc' => false]);
+        $stock = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'VALUE', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'stock', 'purchase_price' => 123, 'vat' => 23]);
+        DB::table('vehicle_extras')->insert(['id' => $stock->id, 'stocking_balance' => 20]);
+        Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'AWAITING', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'awaiting invoice', 'purchase_price' => 50]);
+        Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'EXCLUDED', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'stock', 'type_id' => $excluded, 'purchase_price' => 1000]);
+        DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $stock->id, 'status' => 'active', 'cost_category_key_snapshot' => 'reconditioning', 'amount' => 10, 'vat' => 2.3]);
+        $job = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => $stock->id, 'status' => 'closed', 'date' => '2026-07-15']);
+        DB::table('job_cards_lines')->insert(['job_card_id' => $job, 'item_type' => 'part', 'item_id' => 1, 'qty' => 1, 'total' => 5, 'vat' => 23]);
+        $archived = DB::table('job_cards')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => $stock->id, 'status' => 'closed', 'archived' => true, 'date' => '2026-07-15']);
+        DB::table('job_cards_lines')->insert(['job_card_id' => $archived, 'item_type' => 'part', 'item_id' => 1, 'qty' => 1, 'total' => 1000, 'vat' => 23]);
+        foreach ([7 => 100, 8 => 300] as $month => $value) {
+            DB::table('targets')->insert(['dealer_id' => $dealer->id, 'field_id' => 16, 'year' => 2026, 'month' => $month, 'user_id' => null, 'split_id' => 0, 'value' => $value]);
+        }
+        $metrics = app(DealerPerformanceMetrics::class)->build($dealer->id, DateRange::make('2026-07-01', '2026-08-31'));
+        self::assertSame(165.0, $metrics['stock']['total_cost_net']);
+        self::assertSame(191.45, $metrics['stock']['total_cost_gross']);
+        self::assertSame(200.0, $metrics['targets']['stock_value']['target']);
+        self::assertSame(165.0, $metrics['targets']['stock_value']['actual']);
     }
 
     public function test_profit_and_loss_applies_job_card_credits_to_the_original_line_type(): void

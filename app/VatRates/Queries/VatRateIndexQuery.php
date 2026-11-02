@@ -14,6 +14,11 @@ final class VatRateIndexQuery
      */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = VatType::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
@@ -69,9 +74,7 @@ final class VatRateIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 
     /** @return array{active:int,margin:int,parts:int,archived:int} */

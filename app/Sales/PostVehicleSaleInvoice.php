@@ -51,6 +51,7 @@ final class PostVehicleSaleInvoice
             (int) $sale->dealer_id,
             $this->isNewVehicle($sale) ? 'new_vehicle_sales' : 'used_vehicle_sales',
         );
+        $vehicleCode = $vehicle->vehicleType?->xeroCode('sales', $financial->vat_scheme, $vehicleCode) ?? $vehicleCode;
         $vehicleDescription = trim(implode(' ', array_filter([
             $vehicle->registration,
             $vehicle->make_name,

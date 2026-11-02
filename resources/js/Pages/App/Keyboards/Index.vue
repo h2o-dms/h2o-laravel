@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronRight, KeyRound, Plus } from '@lucide/vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -14,7 +15,10 @@ interface KeyboardRow {
     url: string;
 }
 
-defineProps<{ keyboards: KeyboardRow[]; can_create: boolean; create_url: string }>();
+const props = defineProps<{ keyboards: KeyboardRow[]; can_create: boolean; create_url: string }>();
+const category = ref('');
+const tabs = computed(() => [{ value: '', label: 'All', count: props.keyboards.length }, { value: 'in_use', label: 'In use', count: props.keyboards.filter(board => board.occupied_count > 0).length }, { value: 'empty', label: 'Empty', count: props.keyboards.filter(board => board.occupied_count === 0).length }]);
+const filtered = computed(() => props.keyboards.filter(board => !category.value || (category.value === 'in_use' ? board.occupied_count > 0 : board.occupied_count === 0)));
 </script>
 
 <template>
@@ -29,8 +33,9 @@ defineProps<{ keyboards: KeyboardRow[]; can_create: boolean; create_url: string 
             <Link v-if="can_create" :href="create_url" class="h2o-button-primary"><Plus :size="18" /> New key board</Link>
         </div>
 
+        <div class="mt-5 flex flex-wrap gap-2"><button v-for="tab in tabs" :key="tab.value" type="button" class="h2o-button-secondary" :aria-pressed="category === tab.value" :class="category === tab.value ? 'border-h2o-700 bg-h2o-50 text-h2o-900' : ''" @click="category = tab.value">{{ tab.label }} ({{ tab.count }})</button></div>
         <div class="mt-6 grid gap-4 xl:grid-cols-2">
-            <Link v-for="keyboard in keyboards" :key="keyboard.id" :href="keyboard.url" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-h2o-300 hover:shadow-md">
+            <Link v-for="keyboard in filtered" :key="keyboard.id" :href="keyboard.url" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm transition hover:border-h2o-300 hover:shadow-md">
                 <div class="flex items-start gap-4">
                     <div class="grid size-11 shrink-0 place-items-center rounded-md bg-h2o-50 text-h2o-900"><KeyRound :size="21" /></div>
                     <div class="min-w-0 flex-1">

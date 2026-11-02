@@ -96,7 +96,7 @@ const visibilityLabel = (view: ManagedListView): string => {
                     :class="listing.key === activeListingKey ? 'border-h2o-700 text-h2o-800' : 'border-transparent text-slate-500 hover:text-slate-800'"
                     @click="activeListingKey = listing.key"
                 >
-                    {{ listing.label }}
+                    {{ listing.label }} ({{ listing.views.length }})
                 </button>
             </div>
         </div>

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AppliedCost;
 use App\Models\Contact;
+use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\Lead;
@@ -854,6 +856,25 @@ class VehicleManagementTest extends TestCase
             'stock_number' => fake()->unique()->numberBetween(1, 400),
             'date_bought' => now(),
         ], $overrides));
+    }
+
+    public function test_vehicle_creation_saves_valid_supplier_invoice_costs_and_rejects_other_dealers_costs(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $supplier = Contact::factory()->forDealer($dealer)->create(['type' => 'supplier']);
+        $options = $this->vehicleOptions($dealer);
+        $cost = Cost::query()->create(['dealer_id' => $dealer->id, 'name' => 'Delivery', 'description' => '', 'category' => 'Administration', 'category_key' => 'administration', 'status' => 'active', 'default_amount' => 10, 'vat_rate' => 23]);
+        $payload = $this->payload($supplier, $options, ['purchase_costs' => [['cost_id' => $cost->id, 'net_amount' => '10.00']]]);
+        $this->actingAs($actor)->post(route('app.vehicles.store'), $payload)->assertSessionHasNoErrors();
+        $applied = AppliedCost::query()->sole();
+        self::assertTrue($applied->is_supplier_invoice);
+        self::assertSame('10.00', $applied->amount);
+        self::assertSame('2.30', $applied->vat);
+        $cost->update(['dealer_id' => $dealer->id + 1]);
+        $this->post(route('app.vehicles.store'), [...$payload, 'registration' => '261-D-SECOND', 'chassis' => 'SECONDVIN'])
+            ->assertSessionHasErrors('purchase_costs.0.cost_id');
+        self::assertSame(1, Vehicle::query()->count());
     }
 
     private function vehicleOptions(Dealer $dealer): array

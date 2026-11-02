@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Building2, CircleCheck, CreditCard, Image, LayoutDashboard, LogOut, Mail, Menu, ShieldCheck, TriangleAlert, X } from '@lucide/vue';
+import { Building2, CircleCheck, CreditCard, Image, LayoutDashboard, LogOut, Mail, Menu, ShieldCheck, TriangleAlert, Users, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import type { AppPageProps } from '../types/page';
@@ -18,6 +18,7 @@ const mobileOpen = ref(false);
 const navigation = computed<NavigationItem[]>(() => [
     { label: 'Dashboard', href: '/admin', icon: LayoutDashboard, visible: true },
     { label: 'Dealers', href: '/admin/dealers', icon: Building2, visible: auth.value.can.admin_view_dealers },
+    { label: 'Users', href: '/admin/users', icon: Users, visible: auth.value.can.admin_view_dealers },
     { label: 'Plans', href: '/admin/plans', icon: CreditCard, visible: auth.value.can.admin_manage_plans },
     { label: 'Catalogue', href: '/admin/catalogue', icon: Building2, visible: auth.value.can.admin_manage_catalogue },
     { label: 'Dealer imports', href: '/admin/dealer-imports', icon: Building2, visible: auth.value.can.admin_manage_dealer_imports },

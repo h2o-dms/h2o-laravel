@@ -7,7 +7,8 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface ReportRow { id: number; title: string; description: string | null; section_label: string; status: string; is_system: boolean; created_by: string; created_date: string; url: string; edit_url: string | null }
-interface Props extends AppPageProps { reports: { data: ReportRow[]; links: Array<{ url: string | null; label: string; active: boolean }>; from: number; to: number; total: number }; filters: Record<string, string>; sections: Array<{ value: string; label: string }>; create_url: string }
+interface Props extends AppPageProps {
+    category_counts: Record<string, number>; reports: { data: ReportRow[]; links: Array<{ url: string | null; label: string; active: boolean }>; from: number; to: number; total: number }; filters: Record<string, string>; sections: Array<{ value: string; label: string }>; create_url: string }
 const page = usePage<Props>();
 const filters = reactive({ sort: page.props.filters.sort || '', search: page.props.filters.search || '', section: page.props.filters.section || '', status: page.props.filters.status || '' });
 const search = (): void => router.get('/app/manage/reports', filters, { preserveState: true, replace: true });
@@ -19,7 +20,7 @@ const search = (): void => router.get('/app/manage/reports', filters, { preserve
         <div class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-bold uppercase text-h2o-700">Analysis and exports</p><h1 class="mt-1 text-2xl font-bold text-slate-950">Reports</h1><p class="mt-1 text-sm text-slate-500">Saved definitions remain live and always use the latest permitted data.</p></div><Link :href="page.props.create_url" class="h2o-button-primary"><Plus :size="17" /> New report</Link></div>
         <form class="mt-5 grid gap-3 rounded-lg border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]" @submit.prevent="search">
             <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Search<input v-model="filters.search" class="h2o-field" placeholder="Report title" /></label>
-            <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Section<select v-model="filters.section" class="h2o-field"><option value="">All sections</option><option v-for="section in page.props.sections" :key="section.value" :value="section.value">{{ section.label }}</option></select></label>
+            <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Section<select v-model="filters.section" class="h2o-field"><option value="">All sections ({{ page.props.category_counts.all ?? 0 }})</option><option v-for="section in page.props.sections" :key="section.value" :value="section.value">{{ section.label }} ({{ page.props.category_counts[section.value] ?? 0 }})</option></select></label>
             <label class="grid gap-1 text-xs font-bold uppercase text-slate-500">Status<select v-model="filters.status" class="h2o-field"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
             <button class="h2o-button-secondary self-end" type="submit"><Search :size="17" /> Search</button>
         </form>

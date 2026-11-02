@@ -6,6 +6,7 @@ use App\Models\Dealer;
 use App\Models\User;
 use App\Models\VehicleType;
 use App\Vehicles\VehicleStatus;
+use App\Vehicles\VehicleWorkshopCosts;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,8 @@ final class DealerPerformanceMetrics
     {
         ['sales' => $sales, 'service' => $service, 'actuals' => $targetActuals] = $this->period($dealerId, $range, $filters);
         $sales['warranty_exposure'] = $this->warrantyExposure->forDealer($dealerId);
-        $stock = $this->stock($dealerId);
+        $stock = $this->stock($dealerId, $filters);
+        $targetActuals['stock_value'] = $stock['total_cost_net'];
 
         return [
             'range' => $range->data(),
@@ -78,6 +80,11 @@ final class DealerPerformanceMetrics
         $counterParts = $this->counterPartSales($dealerId, $range);
         $sales = $this->sales($dealerId, $salesRows);
         $service = $this->service($dealerId, $range, $serviceRows, $counterParts, $filters, $includeCurrentSnapshot);
+        $sales['internal_warranty_income'] = round((float) DB::table('applied_costs as ac')->leftJoin('costs as c', 'c.id', '=', 'ac.cost_id')
+            ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')->whereIn('ac.vehicle_id', $salesRows->pluck('vehicle_id'))
+            ->where(fn ($query) => $query->where('ac.is_internal_warranty_snapshot', true)->orWhere('c.is_internal_warranty', true))->sum('ac.amount'), 2);
+        $sales['internal_warranty_cost'] = round((float) $serviceRows->where('billing_category', 'Internal Warranty')->sum('net_total'), 2);
+        $sales['internal_warranty_burn_rate'] = $sales['internal_warranty_income'] > 0 ? round($sales['internal_warranty_cost'] / $sales['internal_warranty_income'] * 100, 1) : 0.0;
         $targetActuals = [
             'units_sold' => $sales['total_units'],
             'avg_profit' => $sales['average_actual_profit'],
@@ -245,7 +252,7 @@ final class DealerPerformanceMetrics
             ->leftJoin('job_card_work_categories as cwc', fn ($join) => $join->on('cwc.id', '=', 'j.closed_work_category_id')->where('cwc.dealer_id', $dealerId))
             ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
             ->where('j.dealer_id', $dealerId)
-            ->where('j.status', 'closed')
+            ->where('j.status', 'closed')->where('j.archived', false)
             ->whereBetween('j.date', [$range->startUtc(), $range->endUtc()])
             ->when($filters['technician_id'] ?? null, fn ($query, $value) => $query->where('je.technician_id', $value))
             ->when($filters['work_category_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_work_category_id', $value))
@@ -285,6 +292,7 @@ final class DealerPerformanceMetrics
             'job_card_part_sales' => round($parts, 2),
             'counter_part_sales' => round($counterParts['net'], 2),
             'counter_part_invoices' => $counterParts['count'],
+            'counter_part_margin' => $counterParts['margin'],
             'closed_job_cards' => $external->count(),
             'active_job_cards' => $future['count'],
             'future_earnings' => $future['net'],
@@ -388,14 +396,19 @@ final class DealerPerformanceMetrics
 
     private function counterPartSales(int $dealerId, DateRange $range): array
     {
-        $rows = DB::table('parts_sales')->where('dealer_id', $dealerId)->where('status', 'posted')
-            ->whereBetween('document_date', [$range->from->toDateString(), $range->to->toDateString()])
-            ->get(['document_type', 'net_total']);
+        $row = DB::table('parts_sales as s')->join('parts_sales_lines as l', 'l.part_sale_id', '=', 's.id')
+            ->leftJoin('parts as p', fn ($join) => $join->on('p.id', '=', 'l.part_id')->where('p.dealer_id', $dealerId)->where('p.status', 'active'))
+            ->leftJoin('parts_extras as pe', 'pe.id', '=', 'p.id')
+            ->where('s.dealer_id', $dealerId)->where('s.status', 'posted')->whereIn('s.document_type', ['invoice', 'credit_note'])
+            ->whereBetween('s.document_date', [$range->from->toDateString(), $range->to->toDateString()])
+            ->selectRaw("SUM(CASE WHEN s.document_type = 'credit_note' THEN -ABS(COALESCE(l.legacy_net_amount, l.net_amount)) ELSE COALESCE(l.legacy_net_amount, l.net_amount) END) net,
+                SUM(COALESCE(pe.cost_price, 0) * CASE WHEN s.document_type = 'credit_note' THEN -ABS(l.quantity) ELSE l.quantity END) cost,
+                COUNT(DISTINCT CASE WHEN s.document_type = 'invoice' THEN s.id END) invoice_count")->first();
+        $net = (float) $row->net;
+        $cost = (float) $row->cost;
 
-        return [
-            'net' => round($rows->sum(fn (object $row): float => ($row->document_type === 'credit_note' ? -1 : 1) * (float) $row->net_total), 2),
-            'count' => $rows->where('document_type', 'invoice')->count(),
-        ];
+        return ['net' => round($net, 2), 'margin' => round($net > 0 ? ($net - $cost) / $net * 100 : 0, 1),
+            'count' => (int) $row->invoice_count];
     }
 
     private function futureServiceRevenue(int $dealerId): array
@@ -408,27 +421,38 @@ final class DealerPerformanceMetrics
         return ['count' => (int) ($row->count ?? 0), 'net' => round((float) ($row->net ?? 0), 2)];
     }
 
-    private function stock(int $dealerId): array
+    private function stock(int $dealerId, array $filters = []): array
     {
-        $costs = DB::table('applied_costs')
-            ->where('dealer_id', $dealerId)->where('status', 'active')
-            ->where(fn ($query) => $query->whereNull('is_internal_warranty_snapshot')->orWhere('is_internal_warranty_snapshot', false))
-            ->where(function ($query): void {
-                $query->whereNull('cost_category_key_snapshot')
-                    ->orWhere('cost_category_key_snapshot', '!=', 'taxes_and_charges');
-            })->selectRaw('vehicle_id, SUM(amount) amount')->groupBy('vehicle_id');
+        $costs = DB::table('applied_costs as ac')->leftJoin('costs as c', 'c.id', '=', 'ac.cost_id')
+            ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')
+            ->where(fn ($query) => $query->whereNull('ac.is_internal_warranty_snapshot')->orWhere('ac.is_internal_warranty_snapshot', false))
+            ->where(fn ($query) => $query->whereNull('c.is_internal_warranty')->orWhere('c.is_internal_warranty', false))
+            ->selectRaw("vehicle_id,
+                SUM(CASE WHEN ac.cost_category_key_snapshot IN ('reconditioning', 'administration', 'service_aftersales', 'warranty') THEN ac.amount ELSE 0 END) amount,
+                SUM(CASE WHEN ac.cost_category_key_snapshot IN ('reconditioning', 'administration', 'service_aftersales', 'warranty') THEN ac.amount + ac.vat ELSE 0 END) gross,
+                SUM(ac.amount + ac.vat) equity_cost")
+            ->groupBy('vehicle_id');
         $rows = DB::table('vehicles as v')->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
             ->leftJoinSub($costs, 'ac', 'ac.vehicle_id', '=', 'v.id')
+            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
             ->where('v.dealer_id', $dealerId)->whereIn('v.status', VehicleStatus::activeValues())
+            ->where('v.archive', false)
+            ->when($filters['vehicle_type_id'] ?? null, fn ($query, $id) => $query->where('v.type_id', $id))
+            ->when($filters['fuel'] ?? null, fn ($query, $fuel) => $query->where('ve.fuel', $fuel))
             ->select([
                 'v.id', 'v.status', 'v.registration', 'v.make_name', 'v.model_name', 'v.date_bought',
                 'v.purchase_price', 'v.vat', 've.advertise', 've.price_check', 've.last_check',
-                've.stocking_balance', DB::raw('COALESCE(ac.amount, 0) applied_costs'),
+                've.stocking_balance', 'vt.include_current_stock_calc', DB::raw('COALESCE(ac.amount, 0) applied_costs'),
+                DB::raw('COALESCE(ac.gross, 0) applied_gross'), DB::raw('COALESCE(ac.equity_cost, 0) equity_cost'),
             ])->get();
         $now = now(config('h2o.display_timezone'))->startOfDay();
         $cost = fn (object $row): float => max(0, (float) $row->purchase_price - (float) $row->vat) + (float) $row->applied_costs;
-        $totalCost = (float) $rows->sum($cost);
-        $stockingBalance = (float) $rows->sum(fn (object $row): float => (float) ($row->stocking_balance ?? 0));
+        $parts = app(VehicleWorkshopCosts::class)->totals($dealerId, $rows->pluck('id')->map(fn ($id) => (int) $id)->all());
+        $included = $rows->filter(fn ($row) => $row->include_current_stock_calc === null || (bool) $row->include_current_stock_calc);
+        $totalCost = (float) $included->sum(fn ($row) => $cost($row) + (float) ($parts[$row->id]->net ?? 0));
+        $totalGross = (float) $included->sum(fn ($row) => (float) $row->purchase_price + (float) $row->applied_gross + (float) ($parts[$row->id]->gross ?? 0));
+        $equityCost = (float) $rows->where('status', 'stock')->sum(fn ($row) => (float) $row->purchase_price + (float) $row->equity_cost);
+        $stockingBalance = (float) $rows->where('status', 'stock')->sum(fn (object $row): float => (float) ($row->stocking_balance ?? 0));
         $flagged = $rows->filter(fn (object $row): bool => in_array($row->price_check, ['red', 'orange'], true))
             ->map(fn (object $row): array => [
                 'id' => (int) $row->id,
@@ -439,7 +463,7 @@ final class DealerPerformanceMetrics
                 'url' => route('app.vehicles.show', $row->id),
             ])->sortByDesc('days_since_check')->values();
         $awaiting = $rows->whereIn('status', ['awaiting invoice', 'awaiting approval']);
-        $equity = $totalCost - $stockingBalance;
+        $equity = $equityCost - $stockingBalance;
 
         return [
             'units' => $rows->count(),
@@ -448,9 +472,10 @@ final class DealerPerformanceMetrics
             'awaiting_invoice_turnover' => round((float) $awaiting->sum(fn (object $row): float => max(0, (float) $row->purchase_price - (float) $row->vat)), 2),
             'advertised' => $rows->where('advertise', 'yes')->count(),
             'total_cost_net' => round($totalCost, 2),
+            'total_cost_gross' => round($totalGross, 2),
             'stocking_balance' => round($stockingBalance, 2),
             'equity' => round($equity, 2),
-            'equity_percent' => round($totalCost > 0 ? ($equity / $totalCost) * 100 : 0, 1),
+            'equity_percent' => round($equityCost > 0 ? ($equity / $equityCost) * 100 : 0, 1),
             'average_days' => round((float) $rows->average(fn (object $row): float => $row->date_bought ? Carbon::parse($row->date_bought)->diffInDays($now) : 0), 1),
             'price_check_red' => $rows->where('price_check', 'red')->count(),
             'price_check_orange' => $rows->where('price_check', 'orange')->count(),

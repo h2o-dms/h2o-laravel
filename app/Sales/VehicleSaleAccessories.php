@@ -15,7 +15,7 @@ final class VehicleSaleAccessories
         return DB::table('job_cards_lines as l')->join('job_cards as j', 'j.id', '=', 'l.job_card_id')
             ->join('parts as p', fn ($join) => $join->on('p.id', '=', 'l.item_id')->where('p.dealer_id', $vehicle->dealer_id))
             ->leftJoin('parts_extras as pe', 'pe.id', '=', 'p.id')
-            ->where('j.dealer_id', $vehicle->dealer_id)->where('j.vehicle_id', $vehicle->id)->where('j.status', 'closed')
+            ->where('j.dealer_id', $vehicle->dealer_id)->where('j.vehicle_id', $vehicle->id)->where('j.status', 'closed')->where('j.archived', false)
             ->where(fn ($query) => $query->whereNull('j.warranty_partner_id')->orWhere('j.warranty_partner_id', 0))
             ->where('l.item_type', 'part')->orderBy('l.id')
             ->get(['l.*', 'j.number as job_number', 'pe.price', 'pe.retail_vat'])

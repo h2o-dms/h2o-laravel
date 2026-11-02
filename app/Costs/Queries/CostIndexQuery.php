@@ -14,6 +14,11 @@ final class CostIndexQuery
      */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = Cost::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
@@ -47,8 +52,6 @@ final class CostIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 }

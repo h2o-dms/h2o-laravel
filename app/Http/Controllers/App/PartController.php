@@ -51,7 +51,11 @@ final class PartController extends Controller
         }
         $parts = $query->get($filters)->through($format);
 
+        $levels = $query->query([...$filters, 'stock' => ''])->toBase()->reorder()->select([])
+            ->selectRaw('COUNT(*) total, SUM(CASE WHEN stock > 0 THEN 1 ELSE 0 END) in_stock, SUM(CASE WHEN stock <= 0 THEN 1 ELSE 0 END) out_of_stock, SUM(CASE WHEN stock < 0 THEN 1 ELSE 0 END) negative')->first();
+
         return Inertia::render('App/Parts/Index', [
+            'category_counts' => ['all' => (int) $levels->total, 'in_stock' => (int) $levels->in_stock, 'out_of_stock' => (int) $levels->out_of_stock, 'negative' => (int) $levels->negative],
             'parts' => $parts,
             'filters' => [
                 'search' => $filters['search'] ?? '',

@@ -14,6 +14,11 @@ final class UserIndexQuery
      */
     public function get(array $filters): LengthAwarePaginator
     {
+        return $this->query($filters)->paginate((int) ($filters['per_page'] ?? 25))->withQueryString();
+    }
+
+    public function query(array $filters): Builder
+    {
         $query = User::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
@@ -52,9 +57,7 @@ final class UserIndexQuery
             };
         }
 
-        return $query
-            ->paginate((int) ($filters['per_page'] ?? 25))
-            ->withQueryString();
+        return $query;
     }
 
     /** @return array{active:int,technicians:int,administrators:int,archived:int} */

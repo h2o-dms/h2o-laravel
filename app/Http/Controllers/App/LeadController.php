@@ -14,6 +14,7 @@ use App\Leads\LeadSource;
 use App\Leads\LeadStatus;
 use App\Leads\Queries\LeadIndexQuery;
 use App\Leads\SalespersonOptions;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\Lead;
@@ -42,6 +43,7 @@ class LeadController extends Controller
         $leads = $query->get($filters);
 
         return Inertia::render('App/Leads/Index', [
+            'category_counts' => ListingCounts::group($query->query([...$filters, 'status' => 'all']), 'status'),
             'filters' => $filters,
             'leads' => $leads->through(fn (Lead $lead): array => LeadData::forIndex(
                 $lead,

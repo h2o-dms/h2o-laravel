@@ -84,6 +84,7 @@ interface VehicleFilters {
 }
 
 const props = defineProps<{
+    stock_list_counts: Record<string, number>;
     vehicles: PaginatedVehicles;
     filters: VehicleFilters;
     statuses: StatusOption[];
@@ -267,8 +268,8 @@ const vehicleRow = (row: object): VehicleSummary => row as VehicleSummary;
                 </select>
 
                 <select v-model="form.category_id" aria-label="Stock list" class="h2o-field w-full" @change="applyFilters">
-                    <option :value="null">All stock lists</option>
-                    <option v-for="stockList in stock_lists" :key="stockList.id" :value="stockList.id">{{ stockList.name }}</option>
+                    <option :value="null">All stock lists ({{ stock_list_counts.all ?? 0 }})</option>
+                    <option v-for="stockList in stock_lists" :key="stockList.id" :value="stockList.id">{{ stockList.name }} ({{ stock_list_counts[stockList.id] ?? 0 }})</option>
                 </select>
 
                 <select v-model="form.sort" aria-label="Sort vehicles" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />

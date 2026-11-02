@@ -7,6 +7,7 @@ use App\Http\Requests\Users\ReorderTechniciansRequest;
 use App\Http\Requests\Users\StoreUserRequest;
 use App\Http\Requests\Users\UpdateUserRequest;
 use App\Http\Requests\Users\UserIndexRequest;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\User;
 use App\Tenancy\DealerContext;
@@ -36,6 +37,7 @@ final class UserController extends Controller
         $users->through(fn (User $user): array => UserData::forIndex($user, $actor));
 
         return Inertia::render('App/Users/Index', [
+            'category_counts' => ListingCounts::group($query->query([...$filters, 'role' => '']), 'users.type'),
             'users' => $users,
             'roles' => DealerUserRole::options($actor->isSuperAdmin()),
             'filters' => [

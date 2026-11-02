@@ -45,7 +45,8 @@ const address = Object.values(props.sale.customer_address).filter(Boolean).join(
                 <div class="flex flex-wrap items-center gap-2"><h1 class="text-2xl font-bold text-slate-950">{{ sale.document }}</h1><span class="rounded-full border px-2.5 py-1 text-xs font-semibold" :class="sale.type === 'credit_note' ? 'border-amber-200 bg-amber-50 text-amber-800' : sale.type === 'quote' ? 'border-slate-200 bg-slate-100 text-slate-700' : 'border-sky-200 bg-sky-50 text-sky-800'">{{ sale.type_label }}</span></div>
                 <p class="mt-1 text-sm text-slate-500">{{ date(sale.document_date) }} · Posted by {{ sale.posted_by || 'Legacy system' }}</p>
             </div>
-            <Link v-if="actions.credit_note_url" :href="actions.credit_note_url" class="h2o-button-primary"><Undo2 :size="18" /> Create customer credit note</Link>
+            <Link v-if="sale.credit_notes.length" :href="sale.credit_notes[sale.credit_notes.length - 1].url" class="h2o-button-primary">View credit note</Link>
+            <Link v-if="actions.credit_note_url" :href="actions.credit_note_url" :class="sale.credit_notes.length ? 'h2o-button-secondary' : 'h2o-button-primary'"><Undo2 :size="18" /> {{ sale.credit_notes.length ? 'Create another credit note' : 'Create customer credit note' }}</Link>
         </div>
 
         <div v-if="sale.credited_sale" class="mt-5 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm">This credit note was generated from <Link :href="sale.credited_sale.url" class="font-semibold underline">{{ sale.credited_sale.document }}</Link>.</div>

@@ -7,10 +7,12 @@ use App\Http\Controllers\Admin\DealerUserActivityController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\MailSettingController;
 use App\Http\Controllers\Admin\PlanController;
+use App\Http\Controllers\Admin\UserController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::get('/users', UserController::class)->name('users.index');
     Route::get('/branding', [BrandingController::class, 'edit'])->name('branding.edit');
     Route::post('/branding/icon', [BrandingController::class, 'store'])->name('branding.store');
     Route::delete('/branding/icon', [BrandingController::class, 'destroy'])->name('branding.destroy');

@@ -32,7 +32,7 @@ final class GowanCsv
     {
         [$start, $end] = $this->window($export);
 
-        return JobCard::query()->where('dealer_id', $export->dealer_id)->where('status', 'closed')
+        return JobCard::query()->where('dealer_id', $export->dealer_id)->where('status', 'closed')->where('archived', false)
             ->whereBetween('date', [$start, $end])->with(['extra', 'contact',
                 'financialDocument' => fn ($q) => $q->where('dealer_id', $export->dealer_id), 'financialDocument.lines',
                 'closedWorkCategory' => fn ($q) => $q->where(fn ($scope) => $scope->whereNull('dealer_id')->orWhere('dealer_id', $export->dealer_id)),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Automations\AutomationRunner;
+use App\Costs\SaveAppliedVehicleCost;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
@@ -12,10 +13,12 @@ use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\AppliedCost;
 use App\Models\Category;
 use App\Models\Contact;
+use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\JobCard;
 use App\Models\Sale;
@@ -89,6 +92,7 @@ class VehicleController extends Controller
             : (int) round($dates->average(fn (mixed $date): int => Carbon::parse($date)->startOfDay()->diffInDays(now()->startOfDay())));
 
         return Inertia::render('App/Vehicles/Index', [
+            'stock_list_counts' => ListingCounts::group($query->query([...$filters, 'category_id' => null, 'status' => 'stock']), 'vehicles.category_id'),
             'vehicles' => $vehicles,
             'filters' => $filters,
             'statuses' => VehicleStatus::stockFilterOptions(),
@@ -120,6 +124,8 @@ class VehicleController extends Controller
 
         return Inertia::render('App/Vehicles/Form', [
             'mode' => 'create',
+            'purchase_cost_options' => Cost::query()->forDealer($dealerContext->id())->where('status', 'active')
+                ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->orderBy('name')->get(['id', 'name', 'default_amount']),
             'vehicle' => VehicleData::forForm($vehicle),
             'options' => $options->forDealer($dealerContext->id()),
             'action' => route('app.vehicles.store'),
@@ -166,6 +172,12 @@ class VehicleController extends Controller
                 'id' => $vehicle->getKey(),
             ]);
             app(RecordVehicleRetailPrice::class)->handle($vehicle, '0', $request->user(), created: true);
+            foreach (($request->validated('purchase_costs') ?? []) as $row) {
+                $cost = Cost::query()->forDealer($dealerContext->id())->where('status', 'active')
+                    ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->lockForUpdate()->findOrFail($row['cost_id']);
+                app(SaveAppliedVehicleCost::class)->handle($vehicle, $cost, $request->user(), (string) $row['net_amount'], $vehicle->date_bought->toDateString())
+                    ->update(['is_supplier_invoice' => true]);
+            }
 
             return $vehicle;
         }, 3);

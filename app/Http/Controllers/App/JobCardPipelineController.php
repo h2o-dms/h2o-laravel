@@ -7,6 +7,7 @@ use App\Http\Requests\JobCardPipelines\JobCardPipelineIndexRequest;
 use App\Http\Requests\JobCardPipelines\SaveJobCardPipelineRequest;
 use App\JobCardPipelines\JobCardPipelineData;
 use App\JobCardPipelines\Queries\JobCardPipelineIndexQuery;
+use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\JobCardPipeline;
 use App\Tenancy\DealerContext;
@@ -30,9 +31,13 @@ final class JobCardPipelineController extends Controller
             fn (JobCardPipeline $pipeline): array => JobCardPipelineData::forIndex($pipeline),
         );
 
+        $categoryCounts = ListingCounts::group($query->query([...$filters, 'job_status' => '']), 'job_status');
+
         return Inertia::render('App/JobCardPipelines/Index', [
+            'category_counts' => $categoryCounts,
             'job_card_pipelines' => $pipelines,
             'filters' => [
+                'job_status' => $filters['job_status'] ?? '',
                 'search' => $filters['search'] ?? '',
                 'status' => $filters['status'] ?? 'active',
                 'sort' => $filters['sort'] ?? 'name',

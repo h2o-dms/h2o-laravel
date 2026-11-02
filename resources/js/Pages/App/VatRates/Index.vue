@@ -59,6 +59,7 @@ interface VatRateFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     vat_rates: PaginatedVatRates;
     filters: VatRateFilters;
     types: SelectOption[];
@@ -142,8 +143,8 @@ const vatRateRow = (row: object): VatRateRow => row as VatRateRow;
                     <input id="vat-search" v-model="form.search" type="search" placeholder="Search rate name" class="h2o-field block w-full pl-10">
                 </div>
                 <select v-model="form.type" aria-label="VAT type" class="h2o-field w-full" @change="applyFilters">
-                    <option value="">All types</option>
-                    <option v-for="type in types" :key="type.value" :value="type.value">{{ type.label }}</option>
+                    <option value="">All types ({{ category_counts.all ?? 0 }})</option>
+                    <option v-for="type in types" :key="type.value" :value="type.value">{{ type.label }} ({{ category_counts[type.value] ?? 0 }})</option>
                 </select>
                 <select v-model="form.scheme" aria-label="VAT scheme" class="h2o-field w-full" @change="applyFilters">
                     <option value="">All schemes</option>

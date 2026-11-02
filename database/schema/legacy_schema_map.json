@@ -1463,7 +1463,11 @@
                 "typeXeroPMarginCode": "xero_purchase_margin_code",
                 "typeXeroSMarginCode": "xero_sales_margin_code",
                 "typeXeroPQualifyingCode": "xero_purchase_qualifying_code",
-                "typeXeroSQualifyingCode": "xero_sales_qualifying_code"
+                "typeXeroSQualifyingCode": "xero_sales_qualifying_code",
+                "typeXeroPCodeMargin": "legacy_xero_purchase_margin_code",
+                "typeXeroSCodeMargin": "legacy_xero_sales_margin_code",
+                "typeXeroPCodeQualifying": "legacy_xero_purchase_qualifying_code",
+                "typeXeroSCodeQualifying": "legacy_xero_sales_qualifying_code"
             },
             "auto_increment_column": "typeId"
         },

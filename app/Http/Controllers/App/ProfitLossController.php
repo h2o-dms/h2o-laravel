@@ -25,6 +25,7 @@ final class ProfitLossController extends Controller
         $range = DateRange::make($filters['from'] ?? null, $filters['to'] ?? null);
 
         return Inertia::render('App/ProfitLoss/Index', [
+            'department' => $filters['department'] ?? 'all',
             'statement' => $statements->build($dealerContext->id(), $range),
             'export_url' => route('app.profit-loss.export', [
                 'from' => $range->from->toDateString(),

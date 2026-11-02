@@ -172,6 +172,10 @@ abstract class VehicleWriteRequest extends FormRequest
             }
 
             $vehicleId = (int) ($this->route('vehicle') ?: 0);
+            $stored = $vehicleId > 0 ? VehicleExtra::query()->find($vehicleId) : null;
+            if ($stored && (int) $stored->key_location === $keyboardId && (int) $stored->key_position === $position) {
+                return;
+            }
             $inUse = Vehicle::query()
                 ->forCurrentDealer()
                 ->whereIn('status', VehicleStatus::inventoryCycleValues())

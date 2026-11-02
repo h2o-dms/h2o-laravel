@@ -54,6 +54,7 @@ interface ContactFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     contacts: PaginatedContacts;
     filters: ContactFilters;
     list_view: ListViewConfig;
@@ -150,10 +151,10 @@ const contactRow = (row: object): ContactSummary => row as ContactSummary;
                 </div>
 
                 <select v-model="form.type" aria-label="Contact role" class="h2o-field w-full" @change="applyFilters">
-                    <option value="">All roles</option>
-                    <option value="customer">Customers</option>
-                    <option value="supplier">Suppliers</option>
-                    <option value="both">Customer & supplier</option>
+                    <option value="">All roles ({{ category_counts.all ?? 0 }})</option>
+                    <option value="customer">Customers ({{ category_counts['customer'] ?? 0 }})</option>
+                    <option value="supplier">Suppliers ({{ category_counts['supplier'] ?? 0 }})</option>
+                    <option value="both">Customer & supplier ({{ category_counts.both ?? 0 }})</option>
                 </select>
 
                 <select v-model="form.sort" aria-label="Sort contacts" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />

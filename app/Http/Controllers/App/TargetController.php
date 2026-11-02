@@ -43,7 +43,7 @@ final class TargetController extends Controller
 
         $type = mb_strtolower(trim((string) $request->query('type', 'sales')));
 
-        if (! in_array($type, ['sales', 'service'], true)) {
+        if (! in_array($type, ['sales', 'service', 'stock'], true)) {
             $type = 'sales';
         }
 
@@ -58,7 +58,7 @@ final class TargetController extends Controller
             ->where('year', $selectedYear)
             ->where('field_id', $metric->value)
             ->orderBy('month')
-            ->orderBy('user_dimension_key')
+            ->orderBy('user_id')
             ->orderBy('split_id')
             ->get();
         $dimensions = $dimensionCatalog->for($metric, $dealerContext->id());

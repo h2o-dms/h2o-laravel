@@ -164,9 +164,19 @@ final class AutomationRunner
             if (! $template) {
                 throw new \RuntimeException('Email template #'.(int) ($action['value'] ?? 0).' is unavailable.');
             }
-            $startFingerprint = $entry->start?->utc()->format('YmdHis') ?? 'unscheduled';
+            $timing = (string) ($action['timing'] ?? '');
+            $dueAt = $this->emailDueAt($entry, $timing);
+            if ($timing !== 'immediately' && $dueAt->lt(now('UTC'))) {
+                continue;
+            }
+            $startFingerprint = $timing === 'immediately' ? 'immediate' : ($entry->start?->utc()->format('YmdHis') ?? 'unscheduled');
             $dedupe = "automation:{$automation->getKey()}:schedule:{$entry->getKey()}:{$startFingerprint}:template:{$template->getKey()}";
             $existing = AutomationScheduledAction::query()->where('dedupe_key', $dedupe)->first();
+            if ($timing === 'immediately') {
+                $existing = AutomationScheduledAction::query()->where('dealer_id', $entry->dealer_id)->where('automation_id', $automation->id)
+                    ->where('subject_type', 'schedule')->where('subject_id', $entry->id)->where('payload->email_template_id', $template->id)
+                    ->whereIn('status', ['sent', 'processing'])->first() ?? $existing;
+            }
             if ($existing && in_array($existing->status, ['sent', 'processing'], true)) {
                 $actions[] = ['action' => 'send_email', 'scheduled_action_id' => (int) $existing->getKey(), 'status' => $existing->status];
 
@@ -186,7 +196,7 @@ final class AutomationRunner
                         'email_template_id' => (int) $template->getKey(),
                         'queued_by_user_id' => (int) $actor->getKey(),
                     ],
-                    'due_at' => $this->emailDueAt($entry, (string) ($action['timing'] ?? '')),
+                    'due_at' => $dueAt,
                     'status' => 'pending',
                     'attempts' => 0,
                     'executed_at' => null,

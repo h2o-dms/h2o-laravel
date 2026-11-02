@@ -61,6 +61,7 @@ interface CostFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     costs: PaginatedCosts;
     categories: CostCategoryOption[];
     filters: CostFilters;
@@ -153,9 +154,9 @@ const restoreCost = (cost: CostRow): void => {
                 </div>
 
                 <select v-model="form.category" aria-label="Cost category" class="h2o-field w-full" @change="applyFilters">
-                    <option value="">All categories</option>
+                    <option value="">All categories ({{ category_counts.all ?? 0 }})</option>
                     <option v-for="category in categories" :key="category.value" :value="category.value">
-                        {{ category.label }}
+                        {{ category.label }} ({{ category_counts[category.value] ?? 0 }})
                     </option>
                 </select>
 

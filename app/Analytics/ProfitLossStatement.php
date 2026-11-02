@@ -39,6 +39,7 @@ final class ProfitLossStatement
 
         return [
             'range' => $range->data(),
+            'has_activity' => $salesIncome + $serviceIncome != 0 || $salesCost + $serviceCost != 0 || $overheadTotal != 0,
             'methodology' => [
                 'This report follows the legacy Profit & Loss calculation.',
                 'Vehicle sales exclude taxes and charges and use the legacy margin or qualifying VAT calculation (23%).',
@@ -111,7 +112,7 @@ final class ProfitLossStatement
     {
         $rows = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
             ->leftJoin('costs as c', fn ($join) => $join->on('c.id', '=', 'l.item_id')->where('c.dealer_id', $dealerId))
-            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')
+            ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()])
             ->get(['j.id', 'j.total as job_total', 'j.contact_id', 'j.vehicle_id', 'j.closure_net_total', 'l.item_type', 'l.total', 'l.net_amount_snapshot', 'l.code', 'c.name', 'c.category']);
         $labour = [];

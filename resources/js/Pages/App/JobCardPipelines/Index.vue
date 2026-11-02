@@ -30,6 +30,7 @@ interface PaginatedPipelines {
     total: number;
 }
 interface Filters {
+    job_status: string;
     search: string;
     status: 'active' | 'inactive';
     sort: string;
@@ -37,6 +38,7 @@ interface Filters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     job_card_pipelines: PaginatedPipelines;
     filters: Filters;
     summary: { active: number; defaults: number; in_use: number; inactive: number };
@@ -94,7 +96,8 @@ const pipelineRow = (row: object): PipelineRow => row as PipelineRow;
 
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <ListViewSelector :config="list_view" />
-            <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 lg:grid-cols-[minmax(15rem,1fr)_11rem_11rem_8rem_auto]" @submit.prevent="applyFilters">
+            <div class="mt-5 flex flex-wrap gap-2"><button v-for="tab in [{ value: '', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'closed', label: 'Closed' }]" :key="tab.value" type="button" class="h2o-button-secondary" :aria-pressed="form.job_status === tab.value" :class="form.job_status === tab.value ? 'border-h2o-700 bg-h2o-50 text-h2o-900' : ''" @click="form.job_status = tab.value; applyFilters()">{{ tab.label }} ({{ category_counts[tab.value || 'all'] ?? 0 }})</button></div>
+        <form class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 lg:grid-cols-[minmax(15rem,1fr)_11rem_11rem_8rem_auto]" @submit.prevent="applyFilters">
                 <div class="relative">
                     <label for="pipeline-search" class="sr-only">Search pipelines</label>
                     <Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="18" />

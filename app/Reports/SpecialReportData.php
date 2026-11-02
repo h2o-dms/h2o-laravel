@@ -180,7 +180,7 @@ final class SpecialReportData
     {
         $query = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')->leftJoin('vehicles as v', 'v.id', '=', 'j.vehicle_id')
             ->leftJoin('vehicle_types as vehicle_category', 'vehicle_category.id', '=', 'v.type_id')->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
-            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.contact_id', '>', 0)
+            ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->where('j.contact_id', '>', 0)
             ->where(fn (Builder $query) => $query->whereNull('wc.name')->orWhereNotIn('wc.name', ['Internal Work', 'Internal Warranty']))
             ->whereBetween(DB::raw('COALESCE(j.closure_document_date, DATE(j.date))'), [$range->from->toDateString(), $range->to->toDateString()]);
         $net = 'COALESCE(l.net_amount_snapshot, l.total, 0)';

@@ -57,6 +57,7 @@ interface UserFilters {
 }
 
 const props = defineProps<{
+    category_counts: Record<string, number>;
     users: PaginatedUsers;
     roles: RoleOption[];
     filters: UserFilters;
@@ -151,8 +152,8 @@ const userRow = (row: object): UserRow => row as UserRow;
                     <input id="user-search" v-model="form.search" type="search" placeholder="Search name or email" class="h2o-field block w-full pl-10">
                 </div>
                 <select v-model="form.role" aria-label="Company role" class="h2o-field w-full" @change="applyFilters">
-                    <option value="">All company roles</option>
-                    <option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option>
+                    <option value="">All company roles ({{ category_counts.all ?? 0 }})</option>
+                    <option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }} ({{ category_counts[role.value] ?? 0 }})</option>
                 </select>
                 <select v-model="form.access_level" aria-label="Access level" class="h2o-field w-full" @change="applyFilters">
                     <option value="">All access levels</option>

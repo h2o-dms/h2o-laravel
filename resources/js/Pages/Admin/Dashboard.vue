@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { Building2, CreditCard, TriangleAlert, Users } from '@lucide/vue';
 import BackofficeLayout from '../../Layouts/BackofficeLayout.vue';
 
-interface Metrics { active_dealers: number; operational_users: number; active_subscriptions: number; subscriptions_attention: number }
+interface Metrics { weekly_users: number; monthly_users: number; monthly_income: string | number; demo_dealers: number; active_dealers: number; operational_users: number; active_subscriptions: number; subscriptions_attention: number }
 interface Activity { id: number; action: string; actor: string | null; dealer: string | null; created_at: string | null }
-defineProps<{ metrics: Metrics; recent_activity: Activity[]; can_create_dealer: boolean }>();
+const props = defineProps<{ filters: { dealer_id: number | null }; dealers: { id: number; name: string }[]; expiring_subscriptions: { id: number; name: string; plan: string | null; expires_at: string; days: number }[]; metrics: Metrics; recent_activity: Activity[]; can_create_dealer: boolean }>();
+const money = (value: string | number): string => new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR' }).format(Number(value));
+const selectDealer = (event: Event): void => router.get('/admin', { dealer_id: (event.target as HTMLSelectElement).value || undefined }, { preserveScroll: true });
 const actionLabel = (action: string): string => action.replaceAll('.', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 </script>
 
@@ -13,12 +15,15 @@ const actionLabel = (action: string): string => action.replaceAll('.', ' ').repl
     <Head title="Backoffice Dashboard" />
     <BackofficeLayout>
         <div class="flex flex-wrap items-end justify-between gap-4"><div><p class="text-xs font-bold uppercase text-h2o-700">Global administration</p><h1 class="mt-1 text-2xl font-bold text-slate-950">Backoffice Dashboard</h1></div><Link v-if="can_create_dealer" href="/admin/dealers/create" class="h2o-button-primary">Add dealer</Link></div>
+        <div class="mt-5"><label for="dashboard-dealer" class="h2o-label">Dealer</label><select id="dashboard-dealer" :value="filters.dealer_id ?? ''" class="h2o-field ml-3 max-w-full" @change="selectDealer"><option value="">All Dealers</option><option v-for="dealer in dealers" :key="dealer.id" :value="dealer.id">{{ dealer.name }}</option></select></div>
         <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Backoffice metrics">
             <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><Building2 :size="20" class="text-h2o-700" /><div class="mt-4 text-sm text-slate-500">Active dealers</div><div class="mt-1 text-2xl font-bold text-slate-950">{{ metrics.active_dealers }}</div></div>
             <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><Users :size="20" class="text-h2o-700" /><div class="mt-4 text-sm text-slate-500">Operational users</div><div class="mt-1 text-2xl font-bold text-slate-950">{{ metrics.operational_users }}</div></div>
             <div class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><CreditCard :size="20" class="text-h2o-700" /><div class="mt-4 text-sm text-slate-500">Active subscriptions</div><div class="mt-1 text-2xl font-bold text-slate-950">{{ metrics.active_subscriptions }}</div></div>
             <div class="rounded-lg border border-amber-200 bg-white p-5 shadow-sm"><TriangleAlert :size="20" class="text-amber-700" /><div class="mt-4 text-sm text-slate-500">Subscriptions needing attention</div><div class="mt-1 text-2xl font-bold text-slate-950">{{ metrics.subscriptions_attention }}</div></div>
+            <div v-for="metric in [{ label: 'Active users this week', value: metrics.weekly_users }, { label: 'Active users this month', value: metrics.monthly_users }, { label: 'Monthly income', value: money(metrics.monthly_income) }, { label: 'Dealers on demo', value: metrics.demo_dealers }]" :key="metric.label" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="text-sm text-slate-500">{{ metric.label }}</div><div class="mt-2 text-2xl font-bold">{{ metric.value }}</div></div>
         </section>
+        <section class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><h2 class="border-b p-5 font-bold">Expiring subscriptions (next 60 days)</h2><div class="overflow-x-auto"><table v-if="expiring_subscriptions.length" class="w-full text-left text-sm"><thead class="bg-slate-50"><tr><th class="p-4">Dealer</th><th class="p-4">Plan</th><th class="p-4">Expires</th><th class="p-4">Days</th></tr></thead><tbody><tr v-for="subscription in expiring_subscriptions" :key="subscription.id" class="border-t"><td class="p-4"><Link :href="`/admin/dealers/${subscription.id}/edit`" class="font-semibold text-h2o-800">{{ subscription.name }}</Link></td><td class="p-4">{{ subscription.plan || '-' }}</td><td class="p-4">{{ subscription.expires_at }}</td><td class="p-4" :class="subscription.days < 14 ? 'font-semibold text-red-700' : ''">{{ subscription.days < 0 ? `Overdue ${Math.abs(subscription.days)} days` : `${subscription.days} days` }}</td></tr></tbody></table><p v-else class="p-8 text-center text-slate-500">Nothing expiring in the next 60 days.</p></div></section>
         <section class="mt-6 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm"><div class="border-b border-slate-200 px-5 py-4"><h2 class="font-bold text-slate-950">Recent administrative activity</h2></div><div v-if="recent_activity.length" class="divide-y divide-slate-100"><div v-for="activity in recent_activity" :key="activity.id" class="flex flex-wrap items-center justify-between gap-2 px-5 py-4 text-sm"><div><span class="font-semibold text-slate-900">{{ actionLabel(activity.action) }}</span><span v-if="activity.dealer" class="text-slate-500"> · {{ activity.dealer }}</span><div class="mt-1 text-xs text-slate-500">{{ activity.actor || 'System administrator' }}</div></div><time class="text-xs text-slate-500">{{ activity.created_at ? new Date(activity.created_at).toLocaleString('en-IE') : '-' }}</time></div></div><div v-else class="p-10 text-center text-sm text-slate-500">Administrative activity will appear here.</div></section>
     </BackofficeLayout>
 </template>

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Automations\AutomationCatalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Automations\SaveAutomationRequest;
+use App\ListViews\ListingCounts;
 use App\Models\Automation;
 use App\Models\AutomationRun;
 use App\Tenancy\DealerContext;
@@ -30,6 +31,7 @@ final class AutomationController extends Controller
             ->orderByRaw("status = 'active' desc")->orderBy('section')->orderBy('title')->get();
 
         return Inertia::render('App/Automations/Index', [
+            'category_counts' => ListingCounts::group(Automation::query()->forDealer($dealerContext->id())->where('status', '!=', 'deleted')->when($validated['status'] ?? null, fn ($query, $status) => $query->where('status', $status)), 'section'),
             'automations' => $automations->map(fn (Automation $automation): array => $this->data($automation)),
             'sections' => $catalog->sections(),
             'filters' => $validated,

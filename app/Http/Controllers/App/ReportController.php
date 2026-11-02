@@ -39,9 +39,10 @@ final class ReportController extends Controller
             ->with('creator:id,name')->latest('created_date')->get()
             ->filter(fn (Report $report): bool => Gate::allows('view', $report))
             ->when($validated['search'] ?? null, fn ($items, string $search) => $items->filter(fn (Report $report): bool => str_contains(mb_strtolower($report->title), mb_strtolower($search))))
-            ->when($validated['section'] ?? null, fn ($items, string $section) => $items->where('section', $section))
             ->when($validated['status'] ?? null, fn ($items, string $status) => $items->where('status', $status))
             ->values();
+        $categoryCounts = ['all' => $reports->count()] + $reports->countBy('section')->all();
+        $reports = $reports->when($validated['section'] ?? null, fn ($items, $section) => $items->where('section', $section))->values();
         $reports = $reports->map(fn (Report $report): array => $this->data($report));
         if ($validated['sort'] ?? null) {
             [$column, $direction] = explode(':', $validated['sort']);
@@ -54,6 +55,7 @@ final class ReportController extends Controller
 
         return Inertia::render('App/Reports/Index', [
             'reports' => $paginator,
+            'category_counts' => $categoryCounts,
             'filters' => $validated,
             'sections' => ReportSection::options(),
             'create_url' => route('app.reports.create'),
