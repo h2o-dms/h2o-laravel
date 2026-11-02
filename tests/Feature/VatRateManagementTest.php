@@ -100,13 +100,15 @@ class VatRateManagementTest extends TestCase
         $dealer = Dealer::factory()->create();
         $administrator = $this->dealerUser($dealer, 'administrator');
 
-        $this->actingAs($administrator)
-            ->post(route('app.vat-rates.store'), [
-                ...$this->validVatRateData(),
-                'type' => 'overheads',
-                'scheme' => 'margin',
-            ])
-            ->assertSessionHasErrors('scheme');
+        foreach (['overheads', 'transactions'] as $type) {
+            $this->actingAs($administrator)
+                ->post(route('app.vat-rates.store'), [
+                    ...$this->validVatRateData(),
+                    'type' => $type,
+                    'scheme' => 'margin',
+                ])
+                ->assertSessionHasErrors('scheme');
+        }
 
         $this->actingAs($administrator)
             ->post(route('app.vat-rates.store'), [

@@ -42,6 +42,7 @@ final class SaveDealerRequest extends FormRequest
             'contact_number' => ['required', 'string', 'max:255'],
             'status' => ['required', Rule::in(['active', 'inactive', 'archived'])],
             'currency' => ['required', Rule::in(['EUR', 'GBP', 'USD'])],
+            'monthly_value' => ['sometimes', 'required', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'simi' => ['sometimes', 'required', 'boolean'],
             'sales_sheet' => ['sometimes', 'required', Rule::in([0, 1])],
             'closed_pipeline_enabled' => ['sometimes', 'required', 'boolean'],

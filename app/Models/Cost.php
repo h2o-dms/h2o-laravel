@@ -65,7 +65,7 @@ class Cost extends LegacyModel
         return match ($type) {
             VatRateType::Purchases => $this->purchaseVatType,
             VatRateType::Sales => $this->salesVatType,
-            VatRateType::Overheads => $this->overheadVatType,
+            VatRateType::Overheads, VatRateType::Transactions => $this->overheadVatType,
         };
     }
 

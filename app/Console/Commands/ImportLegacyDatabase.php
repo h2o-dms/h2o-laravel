@@ -65,6 +65,15 @@ class ImportLegacyDatabase extends Command
     ];
 
     private array $legacyColumnOverrides = [
+        'sys_dealer.dealerMonthlyValue' => 'monthly_value',
+        'sys_dealer_applied_costs.appSupplierInvoice' => 'is_supplier_invoice',
+        'sys_dealer_applied_costs.appSourceType' => 'source_type',
+        'sys_dealer_applied_costs.appSourceId' => 'source_id',
+        'sys_dealer_overheads_transactions.transactType' => 'transaction_type',
+        'sys_dealer_vehicle_type.typeXeroPMarginCode' => 'xero_purchase_margin_code',
+        'sys_dealer_vehicle_type.typeXeroSMarginCode' => 'xero_sales_margin_code',
+        'sys_dealer_vehicle_type.typeXeroPQualifyingCode' => 'xero_purchase_qualifying_code',
+        'sys_dealer_vehicle_type.typeXeroSQualifyingCode' => 'xero_sales_qualifying_code',
         'sys_dealer_contacts.contactAltEmail' => 'alt_email',
         'sys_dealer.dealerClosedPipeline' => 'closed_pipeline_enabled',
         'sys_dealer.dealerDashboardSettings' => 'dashboard_settings',
@@ -1037,6 +1046,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_sale_costs_to_sales_extras_table.php');
         $paths[] = $this->requiredMigrationPath('*_add_sale_accessories_to_sales_extras_table.php');
         $paths[] = $this->requiredMigrationPath('*_add_supplier_reference_to_vehicles_table.php');
+        $paths[] = $this->requiredMigrationPath('*_prepare_legacy_transaction_fields.php');
         $paths[] = $this->requiredMigrationPath('*_add_internal_warranty_flag_to_costs_table.php');
         $paths[] = $this->requiredMigrationPath('*_normalize_legacy_job_card_statuses.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_lead_emails_and_vehicle_salesperson.php');

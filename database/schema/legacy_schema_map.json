@@ -69,7 +69,8 @@
                 "dealerTAN": "tan",
                 "dealerTechProfileData": "tech_profile_data",
                 "dealerQuote": "quote",
-                "dealerDashboardSettings": "dashboard_settings"
+                "dealerDashboardSettings": "dashboard_settings",
+                "dealerMonthlyValue": "monthly_value"
             },
             "auto_increment_column": "dealerId"
         },
@@ -123,7 +124,10 @@
                 "appDateApplied": "date_applied",
                 "appAppliedBy": "applied_by",
                 "appVATRate": "vat_rate",
-                "appDescriptionLine": "description_line"
+                "appDescriptionLine": "description_line",
+                "appSupplierInvoice": "is_supplier_invoice",
+                "appSourceType": "source_type",
+                "appSourceId": "source_id"
             },
             "auto_increment_column": "appId"
         },
@@ -823,7 +827,8 @@
                 "transactXeroId": "xero_id",
                 "transactReference": "reference",
                 "transactXeroTracking": "xero_tracking",
-                "transactUpdateDate": "update_date"
+                "transactUpdateDate": "update_date",
+                "transactType": "transaction_type"
             },
             "auto_increment_column": "transactId"
         },
@@ -1454,7 +1459,11 @@
                 "typeIncludeDaysInStockCalc": "include_days_in_stock_calc",
                 "typeIncludeVehicleStockCalc": "include_vehicle_stock_calc",
                 "typeIncludeRetailAverageCalc": "include_retail_average_calc",
-                "typeIncludeSoldDaysInStockCalc": "include_sold_days_in_stock_calc"
+                "typeIncludeSoldDaysInStockCalc": "include_sold_days_in_stock_calc",
+                "typeXeroPMarginCode": "xero_purchase_margin_code",
+                "typeXeroSMarginCode": "xero_sales_margin_code",
+                "typeXeroPQualifyingCode": "xero_purchase_qualifying_code",
+                "typeXeroSQualifyingCode": "xero_sales_qualifying_code"
             },
             "auto_increment_column": "typeId"
         },

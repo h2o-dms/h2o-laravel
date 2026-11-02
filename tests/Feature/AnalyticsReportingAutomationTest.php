@@ -1217,6 +1217,8 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(46.0, $income['total']);
         $net = collect($statement['sections'])->firstWhere('key', 'net_profit')['totals'];
         self::assertSame(['total' => 36.0, 'sales' => -10.0, 'service' => 36.0], $net);
+        $cost->update(['category' => 'Transactions', 'category_key' => 'transactions']);
+        self::assertSame($statement, app(ProfitLossStatement::class)->build($dealer->id, DateRange::make('2026-08-01', '2026-08-31')));
         $this->assertDatabaseHas('parts_sales_lines', ['legacy_net_amount' => 54, 'net_amount' => 67.50]);
     }
 

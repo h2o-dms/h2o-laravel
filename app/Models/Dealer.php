@@ -18,6 +18,7 @@ class Dealer extends LegacyModel
             'dashboard_settings' => 'array',
             'invoice' => 'array',
             'multi_address' => 'array',
+            'monthly_value' => 'decimal:2',
             'parts_depreciation' => 'array',
             'sales_sheet' => 'integer',
             'simi' => 'boolean',

@@ -178,6 +178,20 @@ class CostManagementTest extends TestCase
         self::assertSame('active', $cost->refresh()->status);
     }
 
+    public function test_transaction_cost_accepts_its_transaction_vat_default(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $vat = $this->vatType($dealer, 'transactions', ['transactions']);
+        $this->actingAs($this->dealerUser($dealer, 'accounts'))->post(route('app.costs.store'), [
+            'name' => 'Transaction cost', 'description' => '', 'category' => 'transactions',
+            'default_amount' => '100.00', 'vat_rate' => '23.00', 'overhead_vat_type_id' => $vat->id,
+            'purchase_vat_type_id' => null, 'sales_vat_type_id' => null, 'xero_code' => '200',
+        ])->assertSessionHasNoErrors();
+        $cost = Cost::query()->sole();
+        self::assertSame(CostCategory::Transactions, $cost->category_key);
+        self::assertSame($vat->id, $cost->overhead_vat_type_id);
+    }
+
     private function cost(Dealer $dealer, array $attributes = []): Cost
     {
         return Cost::query()->create([

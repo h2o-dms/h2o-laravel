@@ -70,7 +70,7 @@ abstract class CostWriteRequest extends FormRequest
 
                 $vatType = VatType::query()
                     ->where('dealer_id', (int) $this->user()?->dealer_id)
-                    ->where('type', $type->value)
+                    ->whereIn('type', $type->compatibleTypes())
                     ->find($id);
 
                 if ($vatType === null) {
@@ -141,7 +141,7 @@ abstract class CostWriteRequest extends FormRequest
         return Rule::exists('vat_types', 'id')->where(function ($query) use ($existingId, $type): void {
             $query
                 ->where('dealer_id', (int) $this->user()?->dealer_id)
-                ->where('type', $type->value)
+                ->whereIn('type', $type->compatibleTypes())
                 ->where(function ($query) use ($existingId): void {
                     $query->where('status', 'active');
 

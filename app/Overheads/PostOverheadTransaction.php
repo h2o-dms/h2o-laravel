@@ -178,8 +178,8 @@ final class PostOverheadTransaction
             $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->lockForUpdate()->findOrFail($allocation['vehicle_id']);
             Gate::forUser($actor)->authorize('create', [AppliedCost::class, $vehicle]);
             $cost = Cost::query()->forDealer($actor->dealer_id)->where('status', 'active')
-                ->whereNotIn('category_key', ['overhead', 'quote_add_on'])->lockForUpdate()->findOrFail($allocation['cost_id']);
-            $rate = VatType::query()->forDealer($actor->dealer_id)->where('type', 'overheads')->where('status', 'active')
+                ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->lockForUpdate()->findOrFail($allocation['cost_id']);
+            $rate = VatType::query()->forDealer($actor->dealer_id)->whereIn('type', ['overheads', 'transactions'])->where('status', 'active')
                 ->lockForUpdate()->findOrFail($allocation['vat_type_id']);
             $amount = DecimalMoney::cents((string) $allocation['net_amount']);
             $net += $amount;
@@ -194,7 +194,7 @@ final class PostOverheadTransaction
                 vehicle: $vehicle, cost: $cost, user: $actor, netAmount: (string) $allocation['net_amount'],
                 dateApplied: $transaction->date->toDateString(),
                 description: mb_substr('Overhead #'.$transaction->number.' - '.$transaction->reference, 0, 255), vatOverride: $rate,
-            );
+            )->update(['source_type' => 'overhead', 'source_id' => $transaction->getKey()]);
         }
         foreach (collect($resolved)->map(fn ($row) => $row[0])->unique('id') as $vehicle) {
             app(RecalculateVehicleSaleFinancials::class)->handle($vehicle);
@@ -236,7 +236,7 @@ final class PostOverheadTransaction
     ): array {
         $costs = Cost::query()
             ->forDealer($dealerId)
-            ->where('category_key', 'overhead')
+            ->whereIn('category_key', ['overhead', 'transactions'])
             ->when(
                 $type === FinancialDocumentType::Invoice,
                 fn ($query) => $query->where('status', 'active'),
@@ -248,7 +248,7 @@ final class PostOverheadTransaction
             ->keyBy('id');
         $vatTypes = VatType::query()
             ->forDealer($dealerId)
-            ->where('type', 'overheads')
+            ->whereIn('type', ['overheads', 'transactions'])
             ->where('status', 'active')
             ->whereIn('id', collect($lines)->pluck('vat_type_id')->filter())
             ->orderBy('id')

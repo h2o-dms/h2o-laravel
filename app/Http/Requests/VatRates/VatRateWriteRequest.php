@@ -58,9 +58,9 @@ abstract class VatRateWriteRequest extends FormRequest
                 return;
             }
 
-            if ($this->input('type') === VatRateType::Overheads->value
+            if (in_array($this->input('type'), VatRateType::Overheads->compatibleTypes(), true)
                 && $this->input('scheme') !== VatRateScheme::Qualifying->value) {
-                $validator->errors()->add('scheme', 'Overhead VAT rates must use the VAT Qualifying scheme.');
+                $validator->errors()->add('scheme', 'Overhead and transaction VAT rates must use the VAT Qualifying scheme.');
             }
 
             if ($this->boolean('parts')
@@ -82,7 +82,7 @@ abstract class VatRateWriteRequest extends FormRequest
         $data = $this->validated();
         $parts = (bool) $data['parts']
             && $data['scheme'] === VatRateScheme::Qualifying->value
-            && $data['type'] !== VatRateType::Overheads->value;
+            && ! in_array($data['type'], VatRateType::Overheads->compatibleTypes(), true);
 
         return [
             'name' => $data['name'],

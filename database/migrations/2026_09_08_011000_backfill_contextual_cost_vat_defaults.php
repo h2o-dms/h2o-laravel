@@ -15,6 +15,7 @@ return new class extends Migration
             'purchases' => 'purchase_vat_type_id',
             'sales' => 'sales_vat_type_id',
             'overheads' => 'overhead_vat_type_id',
+            'transactions' => 'overhead_vat_type_id',
         ] as $type => $column) {
             DB::statement(<<<SQL
 UPDATE costs cost

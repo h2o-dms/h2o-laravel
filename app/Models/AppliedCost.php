@@ -25,6 +25,8 @@ class AppliedCost extends LegacyModel
             'date_applied' => 'datetime',
             'gross_amount' => 'decimal:2',
             'is_internal_warranty_snapshot' => 'boolean',
+            'is_supplier_invoice' => 'boolean',
+            'source_id' => 'integer',
             'reversed_at' => 'datetime',
             'updated_at' => 'datetime',
             'vat' => 'decimal:2',

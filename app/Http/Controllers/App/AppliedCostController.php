@@ -151,6 +151,7 @@ final class AppliedCostController extends Controller
             ->where('status', 'active')
             ->whereNotIn('category_key', [
                 CostCategory::Overhead->value,
+                CostCategory::Transactions->value,
                 CostCategory::QuoteAddOn->value,
             ])
             ->with('purchaseVatType')

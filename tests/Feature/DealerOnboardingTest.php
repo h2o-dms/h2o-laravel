@@ -43,6 +43,7 @@ final class DealerOnboardingTest extends TestCase
         $response = $this->actingAs($this->admin(), 'admin')->post(route('admin.dealers.store'), $this->payload());
         $response->assertSessionHasNoErrors();
         $dealer = Dealer::query()->where('email', $this->payload()['email'])->firstOrFail();
+        $this->assertSame('123.45', $dealer->monthly_value);
         $response->assertRedirect(route('admin.dealers.edit', $dealer));
         $response->assertSessionHas('temporary_password_for', 'Ava Murphy');
         $password = session('temporary_password');
@@ -109,6 +110,16 @@ final class DealerOnboardingTest extends TestCase
         $this->assertDatabaseCount('contacts', 0);
     }
 
+    public function test_monthly_value_rejects_negative_values_and_excess_precision(): void
+    {
+        $this->actingAs($this->admin(), 'admin');
+        foreach (['-1.00', '100000000.00', '1.234'] as $value) {
+            $this->post(route('admin.dealers.store'), [...$this->payload(), 'monthly_value' => $value])
+                ->assertSessionHasErrors('monthly_value');
+        }
+        $this->assertDatabaseCount('dealers', 0);
+    }
+
     public function test_editing_a_dealer_does_not_recreate_or_reset_initial_data(): void
     {
         $this->actingAs($this->admin(), 'admin')->post(route('admin.dealers.store'), $this->payload())->assertSessionHasNoErrors();
@@ -117,9 +128,10 @@ final class DealerOnboardingTest extends TestCase
         $report->update(['title' => 'My customised report']);
         $password = User::query()->where('email', $dealer->email)->value('password');
         $this->put(route('admin.dealers.update', $dealer), [
-            ...$this->payload(), 'name' => 'Updated Company', 'first_name' => '', 'last_name' => '',
+            ...$this->payload(), 'name' => 'Updated Company', 'first_name' => '', 'last_name' => '', 'monthly_value' => '250.50',
         ])->assertSessionHasNoErrors();
         $this->assertSame('Updated Company', $dealer->fresh()->name);
+        $this->assertSame('250.50', $dealer->fresh()->monthly_value);
         $this->assertSame('My customised report', $report->fresh()->title);
         $this->assertDatabaseCount('reports', 6);
         $this->assertDatabaseCount('contacts', 3);
@@ -162,6 +174,7 @@ final class DealerOnboardingTest extends TestCase
         return [
             'name' => 'New H2O Motors', 'first_name' => 'Ava', 'last_name' => 'Murphy',
             'email' => 'hello@newh2o.ie', 'contact_number' => '01 555 0100', 'status' => 'active', 'currency' => 'EUR',
+            'monthly_value' => '123.45',
             'simi' => false, 'sales_sheet' => 0, 'closed_pipeline_enabled' => false, 'plan_id' => null,
         ];
     }

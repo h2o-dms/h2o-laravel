@@ -7,6 +7,7 @@ enum VatRateType: string
     case Purchases = 'purchases';
     case Sales = 'sales';
     case Overheads = 'overheads';
+    case Transactions = 'transactions';
 
     public function label(): string
     {
@@ -14,6 +15,15 @@ enum VatRateType: string
             self::Purchases => 'Purchases',
             self::Sales => 'Sales',
             self::Overheads => 'Overheads',
+            self::Transactions => 'Transactions',
+        };
+    }
+
+    public function compatibleTypes(): array
+    {
+        return match ($this) {
+            self::Overheads, self::Transactions => ['overheads', 'transactions'],
+            default => [$this->value],
         };
     }
 

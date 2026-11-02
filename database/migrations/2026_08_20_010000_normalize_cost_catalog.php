@@ -29,6 +29,7 @@ return new class extends Migration
         foreach ([
             'Administration' => ['administration', 'Administration'],
             'Overheads' => ['overhead', 'Overheads'],
+            'Transactions' => ['transactions', 'Transactions'],
             'Quote Add ons' => ['quote_add_on', 'Quote Add-ons'],
             'Reconditioning' => ['reconditioning', 'Reconditioning'],
             'Service Aftersales' => ['service_aftersales', 'Service Aftersales'],

@@ -8,9 +8,11 @@ use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\FinancialDocument;
 use App\Models\OverheadTransaction;
+use App\Models\Report;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Reports\ReportRunner;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -73,6 +75,23 @@ class OverheadManagementTest extends TestCase
         $this->assertSame('246.00', $transaction->financialDocument->gross_total);
         $this->assertSame(1, $transaction->financialDocument->lines->count());
         $this->assertDatabaseCount('document_sequences', 1);
+    }
+
+    public function test_transactions_costs_and_vat_rates_can_be_selected_and_posted(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $cost = $this->cost($dealer);
+        $cost->update(['category' => 'Transactions', 'category_key' => 'transactions']);
+        $vat = $this->vat($dealer);
+        $vat->update(['type' => 'transactions', 'cost_categories' => ['transactions']]);
+        $this->actingAs($actor)->get(route('app.overheads.create'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('overhead_options.0.id', $cost->id)->where('vat_rates.0.id', $vat->id));
+        $this->post(route('app.overheads.store'), $this->payload($this->supplier($dealer), $cost, $vat))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('overheads_transactions', ['transaction_type' => 'purchase', 'gross_total' => 123]);
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'tax', 'fields' => ['net_amount', 'vat_amount'], 'rules' => [['title' => 'Department', 'value' => 'transactions']]]);
+        $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
+        $this->assertSame(1, $result['rows']->total());
     }
 
     public function test_supplier_credit_note_copies_original_fiscal_values_and_cannot_overcredit(): void
@@ -161,6 +180,9 @@ class OverheadManagementTest extends TestCase
             $this->assertSame($vat->id, $applied->vat_type_id);
             $this->assertSame('2026-08-24', $applied->date_applied->setTimezone(config('h2o.display_timezone'))->toDateString());
             $this->assertStringContainsString('Overhead #', $applied->description_line);
+            $this->assertSame('overhead', $applied->source_type);
+            $this->assertSame(OverheadTransaction::query()->sole()->id, $applied->source_id);
+            $this->assertFalse($applied->is_supplier_invoice);
         }
         $bad = $data;
         $bad['vehicle_allocations'][1]['net_amount'] = '49.99';

@@ -84,6 +84,7 @@ final class DealerController extends Controller
                 'multi_address' => [],
                 'parts_depreciation' => [],
                 'currency' => $data['currency'],
+                'monthly_value' => $data['monthly_value'] ?? '0.00',
                 'simi' => $data['simi'] ?? false,
                 'sales_sheet' => $data['sales_sheet'] ?? 0,
                 'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? false,
@@ -96,6 +97,7 @@ final class DealerController extends Controller
 
             $audit->record($request, 'dealer.created', $dealer, $dealer, [
                 'name' => $dealer->name,
+                'monthly_value' => $dealer->monthly_value,
                 'plan_id' => $data['plan_id'] ?? null,
                 'simi' => $dealer->simi,
                 'sales_sheet' => $dealer->sales_sheet,
@@ -132,7 +134,7 @@ final class DealerController extends Controller
         AdminAuditLogger $audit,
     ): RedirectResponse {
         $data = $request->validated();
-        $auditedFields = ['name', 'email', 'status', 'currency', 'subscription_id', 'simi', 'sales_sheet', 'closed_pipeline_enabled'];
+        $auditedFields = ['name', 'email', 'status', 'currency', 'monthly_value', 'subscription_id', 'simi', 'sales_sheet', 'closed_pipeline_enabled'];
         $before = $dealer->only($auditedFields);
 
         DB::transaction(function () use ($data, $dealer, $subscriptions): void {
@@ -144,6 +146,7 @@ final class DealerController extends Controller
                 'contact_number' => $data['contact_number'],
                 'status' => $data['status'],
                 'currency' => $data['currency'],
+                'monthly_value' => $data['monthly_value'] ?? $dealer->monthly_value,
                 'simi' => $data['simi'] ?? $dealer->simi,
                 'sales_sheet' => $data['sales_sheet'] ?? $dealer->sales_sheet,
                 'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? $dealer->closed_pipeline_enabled,
@@ -219,6 +222,7 @@ final class DealerController extends Controller
             'currency' => $dealer->currency ?: 'EUR',
             'simi' => (bool) $dealer->simi,
             'sales_sheet' => (int) $dealer->sales_sheet,
+            'monthly_value' => $dealer->monthly_value,
             'closed_pipeline_enabled' => (bool) $dealer->closed_pipeline_enabled,
             'reply_to_name' => $dealer->reply_to_name,
             'reply_to_email' => $dealer->reply_to_email,

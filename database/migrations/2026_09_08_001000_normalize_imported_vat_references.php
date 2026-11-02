@@ -61,6 +61,7 @@ return new class extends Migration
             'other' => 'other',
             'overheads' => 'overhead',
             'overhead' => 'overhead',
+            'transactions' => 'transactions',
             'quote add ons' => 'quote_add_on',
             'quote add-ons' => 'quote_add_on',
             'quote_add_on' => 'quote_add_on',

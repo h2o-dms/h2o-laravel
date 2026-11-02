@@ -11,6 +11,7 @@ enum CostCategory: string
     case Reconditioning = 'reconditioning';
     case ServiceAftersales = 'service_aftersales';
     case TaxesAndCharges = 'taxes_and_charges';
+    case Transactions = 'transactions';
     case Warranty = 'warranty';
 
     public function label(): string
@@ -23,6 +24,7 @@ enum CostCategory: string
             self::Reconditioning => 'Reconditioning',
             self::ServiceAftersales => 'Service Aftersales',
             self::TaxesAndCharges => 'Taxes & Charges',
+            self::Transactions => 'Transactions',
             self::Warranty => 'Warranty',
         };
     }

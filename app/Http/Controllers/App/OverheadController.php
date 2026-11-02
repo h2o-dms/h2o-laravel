@@ -208,11 +208,11 @@ final class OverheadController extends Controller
             'supplier_matches_url' => route('app.overheads.supplier-matches'),
             'vehicle_matches_url' => route('app.overheads.vehicle-matches'),
             'vehicle_costs' => Cost::query()->forDealer($dealerId)->where('status', 'active')
-                ->whereNotIn('category_key', ['overhead', 'quote_add_on'])->orderBy('category_key')->orderBy('name')->get()
+                ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->orderBy('category_key')->orderBy('name')->get()
                 ->map(fn ($cost) => ['id' => $cost->id, 'name' => $cost->name, 'category' => $cost->category_key->label()]),
             'overhead_options' => Cost::query()
                 ->forDealer($dealerId)
-                ->where('category_key', 'overhead')
+                ->whereIn('category_key', ['overhead', 'transactions'])
                 ->where('status', 'active')
                 ->with('overheadVatType')
                 ->orderBy('name')
@@ -229,7 +229,7 @@ final class OverheadController extends Controller
                 ]),
             'vat_rates' => VatType::query()
                 ->forDealer($dealerId)
-                ->where('type', 'overheads')
+                ->whereIn('type', ['overheads', 'transactions'])
                 ->where('status', 'active')
                 ->orderBy('rate')
                 ->get()

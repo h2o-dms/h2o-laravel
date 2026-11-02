@@ -113,6 +113,7 @@ final class ReportRuleCatalog
                 'sales department' => 'Sales department',
                 'service department' => 'Service department',
                 'overheads' => 'Overheads',
+                'transactions' => 'Transactions',
             ]),
             'price_checker' => $this->list(['green' => 'Green', 'orange' => 'Orange', 'red' => 'Red']),
             'vat_scheme' => $this->list(['standard' => 'Standard', 'margin' => 'Margin', 'exempt' => 'Exempt']),

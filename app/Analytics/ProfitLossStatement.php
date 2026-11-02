@@ -170,7 +170,7 @@ final class ProfitLossStatement
     private function overheads(int $dealerId, DateRange $range): array
     {
         $rows = DB::table('overheads_transactions as t')->join('overheads_transactions_lines as l', 'l.transaction_id', '=', 't.id')
-            ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'l.overhead_id')->where('c.dealer_id', $dealerId)->where('c.category', 'Overheads'))
+            ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'l.overhead_id')->where('c.dealer_id', $dealerId)->whereIn('c.category', ['Overheads', 'Transactions']))
             ->where('t.dealer_id', $dealerId)->where('t.status', 'posted')
             ->whereBetween('t.date', [$range->from->format('Y-m-d H:i:s'), $range->to->format('Y-m-d H:i:s')])
             ->get(['t.id', 't.document_type', 'l.total', 'l.net_amount', 'c.name']);

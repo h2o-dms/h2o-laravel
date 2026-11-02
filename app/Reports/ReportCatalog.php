@@ -568,7 +568,7 @@ final class ReportCatalog
     private function jobCardCostFields(int $dealerId): array
     {
         return Cost::query()->where('dealer_id', $dealerId)
-            ->whereNotIn('category_key', ['administration', 'warranty', 'taxes_and_charges', 'overhead', 'quote_add_on'])
+            ->whereNotIn('category_key', ['administration', 'warranty', 'taxes_and_charges', 'overhead', 'transactions', 'quote_add_on'])
             ->orderBy('category')->orderBy('name')->get()
             ->groupBy(fn (Cost $cost): string => $this->normalize((string) $cost->name).'|'.$this->normalize((string) $cost->category))
             ->map(function ($costs): array {

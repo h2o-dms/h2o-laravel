@@ -12,7 +12,7 @@ interface CostCategoryOption {
 interface VatTypeOption {
     id: number;
     name: string;
-    type: 'purchases' | 'sales' | 'overheads';
+    type: 'purchases' | 'sales' | 'overheads' | 'transactions';
     rate: string;
     cost_categories: string[];
     status: 'active' | 'archived';
@@ -61,7 +61,7 @@ const title = computed(() => props.mode === 'edit' ? 'Edit cost' : 'New cost');
 const accountMappingDisabled = computed(() => ['administration', 'quote_add_on'].includes(form.category));
 const vatDisabled = computed(() => form.category === 'taxes_and_charges');
 const vatTypesFor = (type: VatTypeOption['type'], selectedId: number | null): VatTypeOption[] => props.vat_types.filter((vatType) => (
-    vatType.type === type
+    (vatType.type === type || (type === 'overheads' && vatType.type === 'transactions'))
     && (vatType.cost_categories.includes(form.category) || vatType.id === Number(selectedId))
 ));
 const purchaseVatTypes = computed(() => vatTypesFor('purchases', form.purchase_vat_type_id));

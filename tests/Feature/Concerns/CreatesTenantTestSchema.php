@@ -1427,5 +1427,6 @@ trait CreatesTenantTestSchema
         (require database_path('migrations/2026_10_06_100000_add_client_workshop_features.php'))->up();
         (require database_path('migrations/2026_10_14_130000_normalize_correspondence_email_columns.php'))->up();
         (require database_path('migrations/2026_10_14_180000_add_uploaded_attachments_to_emails.php'))->up();
+        (require database_path('migrations/2026_11_02_120000_prepare_legacy_transaction_fields.php'))->up();
     }
 }

@@ -74,7 +74,7 @@ const canSave = computed(() => props.mode === 'create' || props.actions.can_upda
 const coreLocked = computed(() => props.mode === 'edit' && Boolean(props.vat_rate?.locked));
 const isMargin = computed(() => form.scheme === 'margin');
 const isVehicleMargin = computed(() => isMargin.value && form.applies_to_vehicles);
-const isOverhead = computed(() => form.type === 'overheads');
+const isOverhead = computed(() => ['overheads', 'transactions'].includes(form.type));
 const partsAvailable = computed(() => !isMargin.value && !isOverhead.value);
 
 watch(isMargin, (margin) => {

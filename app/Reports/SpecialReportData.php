@@ -96,7 +96,7 @@ final class SpecialReportData
             $queries[] = $this->jobCardTaxRows($dealerId, $range);
             $queries[] = $this->jobCardCreditTaxRows($dealerId, $range);
         }
-        if ($departments->isEmpty() || $departments->contains('overheads')) {
+        if ($departments->isEmpty() || $departments->contains('overheads') || $departments->contains('transactions')) {
             $queries[] = $this->overheadTaxRows($dealerId, $range);
         }
         $union = array_shift($queries);
