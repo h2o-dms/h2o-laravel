@@ -47,7 +47,11 @@ final class AutomationRunner
     public function scheduleSaved(ScheduleEntry $entry, User $actor, string $trigger = 'schedule.updated'): array
     {
         $entry->loadMissing(['jobCard', 'user']);
-        $this->cancelPendingForSchedule($entry);
+        if ($entry->status !== 'active') {
+            $this->cancelPendingForSchedule($entry);
+
+            return [];
+        }
         $fingerprint = hash('sha256', implode('|', [
             $entry->start?->toIso8601String(), $entry->length, $entry->status, $entry->jobCard?->status,
         ]));
@@ -64,10 +68,11 @@ final class AutomationRunner
             ))->all();
     }
 
-    public function cancelPendingForSchedule(ScheduleEntry $entry): void
+    public function cancelPendingForSchedule(ScheduleEntry $entry, ?int $automationId = null): void
     {
         AutomationScheduledAction::query()->where('dealer_id', $entry->dealer_id)
             ->where('subject_type', 'schedule')->where('subject_id', $entry->getKey())
+            ->when($automationId, fn ($query) => $query->where('automation_id', $automationId))
             ->where('status', 'pending')->update([
                 'status' => 'cancelled',
                 'last_error' => 'The appointment changed or was archived before delivery.',
@@ -142,6 +147,7 @@ final class AutomationRunner
 
     private function runScheduleAutomation(Automation $automation, ScheduleEntry $entry, User $actor): array
     {
+        $this->cancelPendingForSchedule($entry, (int) $automation->id);
         [$matched, $warnings] = $this->matches($automation, function (array $rule) use ($entry): ?bool {
             return strtolower(trim((string) ($rule['title'] ?? ''))) === 'job status'
                 ? $this->compare(strtolower((string) $entry->jobCard?->status), strtolower((string) ($rule['value'] ?? '')), (string) ($rule['option'] ?? '='))

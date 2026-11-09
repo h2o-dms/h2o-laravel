@@ -6,6 +6,7 @@ use App\Automations\AutomationRunner;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Scheduler\SaveScheduleEntryRequest;
 use App\JobCards\JobCardActivityLogger;
+use App\Models\Automation;
 use App\Models\JobCard;
 use App\Models\ScheduleEntry;
 use App\Models\User;
@@ -13,7 +14,6 @@ use App\Scheduler\SaveScheduleEntry;
 use App\Tenancy\DealerContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,7 +55,11 @@ final class SchedulerController extends Controller
             ])->orderBy('start')->orderBy('id')->get()
             ->map(fn (ScheduleEntry $entry): array => $this->eventData($entry, $timezone));
 
+        $promptId = $request->session()->pull('booking_email_schedule_id');
+        $prompt = $promptId ? ScheduleEntry::query()->forDealer($dealerId)->where('status', 'active')->find($promptId) : null;
+
         return Inertia::render('App/Scheduler/Index', [
+            'booking_email_prompt' => $prompt && Gate::allows('update', $prompt) ? ['url' => route('app.scheduler.booking-email', $prompt)] : null,
             'date' => $date->toDateString(),
             'view' => $view,
             'range' => [
@@ -115,9 +119,22 @@ final class SchedulerController extends Controller
     ): RedirectResponse {
         Gate::authorize('create', ScheduleEntry::class);
         $entry = $save->handle($request->validated(), $request->user());
-        $automations->scheduleSaved($entry, $request->user(), 'schedule.created');
+        if ($entry->status === 'active' && filter_var($entry->jobCard?->contact_email, FILTER_VALIDATE_EMAIL)
+            && Automation::query()->forDealer($entry->dealer_id)->where('section', 'workshop scheduler')->where('status', 'active')->exists()) {
+            $request->session()->flash('booking_email_schedule_id', $entry->id);
+        }
 
         return back()->with('status', "Appointment #{$entry->getKey()} created.");
+    }
+
+    public function bookingEmail(Request $request, int $scheduleEntry, AutomationRunner $automations): RedirectResponse
+    {
+        $entry = ScheduleEntry::query()->forCurrentDealer()->where('status', 'active')->findOrFail($scheduleEntry);
+        Gate::authorize('update', $entry);
+        $results = $automations->scheduleSaved($entry, $request->user(), 'schedule.created');
+        $failed = collect($results)->contains(fn ($result) => ($result['status'] ?? null) === 'failed');
+
+        return back()->with($failed ? 'error' : 'status', $failed ? 'Booking saved, but its email could not be scheduled. Check the automation history.' : 'Booking email request processed. Check the automation history for delivery.');
     }
 
     public function update(

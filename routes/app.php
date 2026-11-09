@@ -144,6 +144,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::get('/service/scheduler/job-matches', [SchedulerController::class, 'jobMatches'])
         ->name('scheduler.job-matches');
     Route::post('/service/scheduler', [SchedulerController::class, 'store'])->name('scheduler.store');
+    Route::post('/service/scheduler/{scheduleEntry}/booking-email', [SchedulerController::class, 'bookingEmail'])->whereNumber('scheduleEntry')->name('scheduler.booking-email');
     Route::put('/service/scheduler/{scheduleEntry}', [SchedulerController::class, 'update'])
         ->whereNumber('scheduleEntry')->name('scheduler.update');
     Route::delete('/service/scheduler/{scheduleEntry}', [SchedulerController::class, 'destroy'])

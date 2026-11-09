@@ -14,6 +14,7 @@ interface ScheduleEvent {
 }
 
 const props = defineProps<{
+    booking_email_prompt: { url: string } | null;
     date: string;
     view: 'day' | 'week' | 'month';
     range: { start: string; end: string; label: string };
@@ -23,6 +24,9 @@ const props = defineProps<{
     actions: { store_url: string; job_matches_url: string };
 }>();
 
+watch(() => props.booking_email_prompt, (prompt) => {
+    if (prompt && window.confirm('Booking saved. Send the booking email to the customer?')) router.post(prompt.url, {}, { preserveScroll: true });
+}, { immediate: true, flush: 'post' });
 const modalOpen = ref(false);
 const editing = ref<ScheduleEvent | null>(null);
 const jobQuery = ref('');

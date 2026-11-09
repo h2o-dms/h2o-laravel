@@ -18,6 +18,7 @@ use App\Models\EmailTemplate;
 use App\Models\JobCard;
 use App\Models\JobCardTemplate;
 use App\Models\Report;
+use App\Models\ScheduleEntry;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Reports\ReportRules;
@@ -1448,6 +1449,26 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame('Ava', $second['rows']->items()[0]['first_name']);
         self::assertSame(2.0, $first['summary'][0]['value']);
         self::assertSame($first['summary'], $second['summary']);
+    }
+
+    public function test_booking_email_waits_for_confirmation_and_repeated_requests_do_not_duplicate_it(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['permissions' => 'administrator']);
+        $technician = User::factory()->forDealer($dealer)->create(['permissions' => 'technician', 'type' => 'technician']);
+        $job = JobCard::query()->create(['dealer_id' => $dealer->id, 'status' => 'active', 'number' => 90, 'registration' => 'BOOK', 'date' => now(), 'contact_name' => 'Customer', 'contact_email' => 'customer@example.test']);
+        $template = EmailTemplate::query()->create(['dealer_id' => $dealer->id, 'name' => 'Workshop Booking', 'subject' => 'Booking', 'content' => 'Confirmed', 'status' => 'active']);
+        Automation::query()->create(['dealer_id' => $dealer->id, 'title' => 'Confirm booking', 'section' => 'workshop scheduler', 'status' => 'active', 'rules' => [], 'actions' => [['title' => 'Send Email', 'value' => (string) $template->id, 'timing' => 'immediately']]]);
+        $this->actingAs($actor)->post(route('app.scheduler.store'), ['job_card_id' => $job->id, 'technician_id' => $technician->id, 'start' => now()->addDay()->format('Y-m-d\TH:i'), 'length' => 60, 'details' => '', 'status' => 'active'])->assertSessionHasNoErrors()->assertSessionHas('booking_email_schedule_id');
+        $entry = ScheduleEntry::query()->sole();
+        $this->assertDatabaseCount('automation_scheduled_actions', 0);
+        $this->post(route('app.scheduler.booking-email', $entry))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('automation_scheduled_actions', 1);
+        $this->post(route('app.scheduler.booking-email', $entry))->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('automation_scheduled_actions', 1);
+        self::assertSame('pending', AutomationScheduledAction::query()->sole()->status);
+        $other = User::factory()->forDealer(Dealer::factory()->create())->create(['permissions' => 'administrator']);
+        $this->actingAs($other)->post(route('app.scheduler.booking-email', $entry))->assertNotFound();
     }
 
     private function queuedReportCsv(Report $report, User $user, array $filters = []): string
