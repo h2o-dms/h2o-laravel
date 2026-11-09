@@ -36,6 +36,10 @@ const onVisibility = (): void => { if (!document.hidden) stopTitleAlert(); };
 onMounted(() => { document.addEventListener('visibilitychange', onVisibility); window.addEventListener('focus', stopTitleAlert); });
 onBeforeUnmount(() => { stopTitleAlert(); document.removeEventListener('visibilitychange', onVisibility); window.removeEventListener('focus', stopTitleAlert); });
 watch(() => page.url, stopTitleAlert);
+const desktopNavigation = window.matchMedia('(min-width: 1024px)');
+const closeOnDesktop = (): void => { if (desktopNavigation.matches) mobileNavigationOpen.value = false; };
+onMounted(() => desktopNavigation.addEventListener('change', closeOnDesktop));
+onBeforeUnmount(() => desktopNavigation.removeEventListener('change', closeOnDesktop));
 
 watch(() => page.props.communications.chat_unread_count, (count) => {
     chatUnreadCount.value = count;
