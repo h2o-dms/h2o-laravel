@@ -131,6 +131,18 @@ class PartManagementTest extends TestCase
         $this->assertDatabaseCount('parts', 3);
     }
 
+    public function test_existing_duplicate_code_can_be_saved_but_new_conflicts_are_rejected(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'administrator');
+        $part = $this->part($dealer, ['code' => 'DUPLICATE']);
+        $this->part($dealer, ['code' => 'DUPLICATE']);
+        $this->part($dealer, ['code' => 'OTHER']);
+        $this->actingAs($user)->put(route('app.parts.update', $part), [...$this->validPartData(), 'code' => 'duplicate'])->assertSessionHasNoErrors();
+        $this->put(route('app.parts.update', $part), [...$this->validPartData(), 'code' => 'OTHER'])->assertSessionHasErrors('code');
+        self::assertSame('DUPLICATE', $part->fresh()->code);
+    }
+
     public function test_part_can_be_updated_archived_and_restored_without_changing_stock(): void
     {
         $dealer = Dealer::factory()->create();

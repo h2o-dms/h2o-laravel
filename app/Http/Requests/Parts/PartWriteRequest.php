@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Parts;
 
 use App\CustomFields\DealerCustomFieldManager;
+use App\Models\Part;
 use App\Models\PartExtra;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Foundation\Http\FormRequest;
@@ -32,11 +33,11 @@ abstract class PartWriteRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('parts', 'code')
+                Rule::when(! Part::query()->forDealer($dealerId)->whereKey($this->partId())->whereRaw('UPPER(TRIM(code)) = ?', [$this->input('code')])->exists(), [Rule::unique('parts', 'code')
                     ->where(fn ($query) => $query
                         ->where('dealer_id', $dealerId)
                         ->where('status', 'active'))
-                    ->ignore($this->partId()),
+                    ->ignore($this->partId())]),
             ],
             'name' => ['required', 'string', 'max:255'],
             'replacement_code' => ['nullable', 'string', 'max:255'],

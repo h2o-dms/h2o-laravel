@@ -205,11 +205,10 @@ final class PartController extends Controller
 
         DB::transaction(function () use ($request, $part): void {
             Dealer::query()->whereKey($part->dealer_id)->lockForUpdate()->firstOrFail();
-            $this->ensureActiveCodeAvailable(
-                $request->validated('code'),
-                (int) $part->dealer_id,
-                (int) $part->getKey(),
-            );
+            $part->refresh();
+            if (mb_strtoupper(trim($part->code)) !== $request->validated('code')) {
+                $this->ensureActiveCodeAvailable($request->validated('code'), (int) $part->dealer_id, (int) $part->getKey());
+            }
 
             $part->update($request->partAttributes());
 
