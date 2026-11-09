@@ -161,7 +161,7 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_financial_documents,
     },
     {
-        label: 'Overheads',
+        label: 'Transactions',
         href: '/app/manage/overheads',
         icon: ReceiptText,
         visible: auth.value.can.view_overheads,

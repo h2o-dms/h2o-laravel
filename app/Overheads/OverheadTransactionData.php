@@ -4,6 +4,7 @@ namespace App\Overheads;
 
 use App\FinancialDocuments\FinancialDocumentFamily;
 use App\FinancialDocuments\FinancialDocumentType;
+use App\Models\AppliedCost;
 use App\Models\OverheadTransaction;
 use App\Models\OverheadTransactionDocument;
 use App\Models\OverheadTransactionLine;
@@ -19,6 +20,7 @@ final class OverheadTransactionData
             'id' => (int) $transaction->getKey(),
             'document' => self::label($transaction),
             'type' => $type->value,
+            'transaction_type' => $transaction->transaction_type,
             'type_label' => $type->label(),
             'supplier' => $transaction->contact_name,
             'supplier_reference' => $transaction->reference,
@@ -45,6 +47,9 @@ final class OverheadTransactionData
             'supplier_email' => $transaction->contact_email_snapshot,
             'supplier_phone' => $transaction->contact_phone_snapshot,
             'xero_tracking' => $transaction->xero_tracking ?? [],
+            'vehicle_allocations' => AppliedCost::query()->forDealer($transaction->dealer_id)->with('vehicle:id,registration,stock_number,make_name,model_name')
+                ->whereIn('source_type', ['transaction', 'overhead'])->where('source_id', $transaction->id)->where('status', 'active')->get()
+                ->map(fn ($cost) => ['id' => $cost->id, 'stock_number' => $cost->vehicle?->stock_number, 'vat_rate' => $cost->vat_rate, 'vehicle' => trim($cost->vehicle?->registration.' '.$cost->vehicle?->make_name.' '.$cost->vehicle?->model_name), 'url' => $cost->vehicle ? route('app.vehicles.show', $cost->vehicle) : null, 'name' => $cost->cost_name_snapshot, 'net' => $cost->amount, 'vat' => $cost->vat, 'gross' => $cost->gross_amount])->all(),
             'xero_error' => $transaction->xero_sync_error,
             'credited_transaction' => $transaction->creditedTransaction ? [
                 'id' => (int) $transaction->creditedTransaction->getKey(),
@@ -84,6 +89,10 @@ final class OverheadTransactionData
         $family = self::type($transaction) === FinancialDocumentType::CreditNote
             ? FinancialDocumentFamily::SupplierCreditNote
             : FinancialDocumentFamily::SupplierInvoice;
+
+        if ($transaction->transaction_type === 'sales') {
+            $family = self::type($transaction) === FinancialDocumentType::CreditNote ? FinancialDocumentFamily::CreditNote : FinancialDocumentFamily::Invoice;
+        }
 
         return $family->prefix().'-'.str_pad((string) $transaction->number, 6, '0', STR_PAD_LEFT);
     }

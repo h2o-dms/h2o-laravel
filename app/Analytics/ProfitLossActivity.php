@@ -97,7 +97,7 @@ final class ProfitLossActivity
     {
         $rows = DB::table('applied_costs as ac')
             ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'ac.cost_id')->where('c.dealer_id', $dealerId))
-            ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')
+            ->where('ac.dealer_id', $dealerId)->where('ac.status', 'active')->whereNotIn(DB::raw("COALESCE(ac.source_type, 'manual')"), ['transaction', 'overhead'])
             ->whereBetween('ac.date_applied', [$range->startUtc(), $range->endUtc()])
             ->get(['ac.amount', 'c.category']);
         $amounts = ['Labour (Internal)' => 0.0, 'Reconditioning (Internal)' => 0.0, 'Parts (Internal)' => 0.0];

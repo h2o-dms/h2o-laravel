@@ -5,10 +5,12 @@ namespace App\Documents;
 use App\FinancialDocuments\FinancialDocumentData;
 use App\Models\FinancialDocument;
 use App\Models\JobCard;
+use App\Models\OverheadTransaction;
 use App\Models\PartPurchase;
 use App\Models\PartSale;
 use App\Models\Sale;
 use App\Models\VehicleSaleCreditNote;
+use App\Overheads\OverheadTransactionData;
 use App\Parts\Purchases\PartPurchaseData;
 use App\Parts\Sales\PartSaleData;
 use App\Sales\SalePaymentSummary;
@@ -48,7 +50,7 @@ final class InvoiceData
             $record->loadMissing(['dealer', 'lines', 'creditedDocument', 'postedBy']);
             $sale ??= $record->source_type === 'vehicle_sale' ? Sale::query()->forDealer($record->dealer_id)->find($record->source_id) : null;
 
-            return [...FinancialDocumentData::forShow($record), ...($sale ? SalePaymentSummary::forSale($sale, $record->gross_total) : []), 'dealer' => $record->dealer, 'document_id' => $record->id, 'margin_scheme' => $this->marginScheme($record)];
+            return [...FinancialDocumentData::forShow($record), ...($sale ? SalePaymentSummary::forSale($sale, $record->gross_total) : []), 'dealer' => $record->dealer, 'document_id' => $record->id, 'vehicle_allocations' => $record->source_type === 'overhead' ? (OverheadTransactionData::forShow(OverheadTransaction::query()->forDealer($record->dealer_id)->findOrFail($record->source_id))['vehicle_allocations']) : [], 'margin_scheme' => $this->marginScheme($record)];
         }
         $record->loadMissing('dealer');
         $base = ['dealer' => $record->dealer, 'document_id' => null, 'currency' => $record->dealer->currency ?: 'EUR', 'reference' => $record->reference, 'credited_document' => null, 'margin_scheme' => $this->marginScheme($record)];

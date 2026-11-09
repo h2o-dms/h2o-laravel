@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Analytics\DateRange;
+use App\Analytics\ProfitLossActivity;
+use App\Analytics\ProfitLossStatement;
+use App\Documents\InvoiceData;
 use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -13,6 +17,8 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Reports\ReportRunner;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -92,6 +98,48 @@ class OverheadManagementTest extends TestCase
         $report = new Report(['dealer_id' => $dealer->id, 'section' => 'tax', 'fields' => ['net_amount', 'vat_amount'], 'rules' => [['title' => 'Department', 'value' => 'transactions']]]);
         $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
         $this->assertSame(1, $result['rows']->total());
+    }
+
+    public function test_sales_transactions_create_receivables_and_reduce_vehicle_costs_without_double_counting(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'accounts');
+        $contact = $this->supplier($dealer);
+        $contact->update(['type' => 'both']);
+        $cost = $this->cost($dealer);
+        $vehicleCost = $cost->replicate();
+        $vehicleCost->fill(['name' => 'Reconditioning', 'category' => 'Reconditioning', 'category_key' => 'reconditioning'])->save();
+        $vat = $this->vat($dealer);
+        $vehicle = Vehicle::query()->create(['dealer_id' => $dealer->id, 'registration' => 'SALES', 'make_name' => 'Ford', 'model_name' => 'Focus']);
+        $data = [...$this->payload($contact, $cost, $vat), 'transaction_type' => 'sales', 'vehicle_allocations' => [['vehicle_id' => $vehicle->id, 'cost_id' => $vehicleCost->id, 'vat_type_id' => $vat->id, 'net_amount' => '100.00']]];
+        $this->actingAs($actor)->post(route('app.overheads.store'), $data)->assertSessionHasNoErrors();
+        $transaction = OverheadTransaction::query()->with('financialDocument')->sole();
+        self::assertSame('receivable', $transaction->financialDocument->direction->value);
+        self::assertSame('invoice', $transaction->financialDocument->family->value);
+        $applied = AppliedCost::query()->sole();
+        self::assertSame('-100.00', $applied->amount);
+        self::assertSame('-23.00', $applied->vat);
+        $this->get(route('app.overheads.show', $transaction))->assertOk()->assertInertia(fn (Assert $page) => $page->has('transaction.vehicle_allocations', 1));
+        self::assertTrue($actor->can('reverse', $applied));
+        $pdfData = app(InvoiceData::class)->data($transaction->financialDocument);
+        self::assertCount(1, $pdfData['vehicle_allocations']);
+        $this->assertStringContainsString('Vehicle allocations', view('documents.commercial-invoice', ['invoice' => $pdfData])->render());
+        $range = DateRange::make('2026-08-01', '2026-08-31');
+        $method = new \ReflectionMethod(ProfitLossStatement::class, 'overheads');
+        $sales = $method->invoke(app(ProfitLossStatement::class), $dealer->id, $range, 'sales');
+        self::assertEquals(100, $sales['categories'][0]['amount']);
+        self::assertSame([], $method->invoke(app(ProfitLossStatement::class), $dealer->id, $range)['categories']);
+        Schema::table('job_cards_lines', function (Blueprint $table) {
+            $table->decimal('net_amount_snapshot', 14, 2)->nullable();
+            $table->decimal('total', 14, 2)->nullable();
+        });
+        Schema::table('job_cards', fn (Blueprint $table) => $table->date('closure_document_date')->nullable());
+        $inventory = app(ProfitLossActivity::class)->values($dealer->id, $range);
+        self::assertEquals(0, collect($inventory['preparation'])->firstWhere('label', 'Reconditioning (Internal)')['amount']);
+        $report = new Report(['dealer_id' => $dealer->id, 'section' => 'tax', 'fields' => ['net_amount', 'vat_amount'], 'rules' => [['title' => 'Department', 'value' => 'transactions']]]);
+        $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
+        self::assertSame(1, $result['rows']->total());
+        self::assertEquals(100, $result['rows']->items()[0]['net_amount']);
     }
 
     public function test_supplier_credit_note_copies_original_fiscal_values_and_cannot_overcredit(): void
@@ -179,8 +227,8 @@ class OverheadManagementTest extends TestCase
             $this->assertSame('13.50', $applied->vat_rate);
             $this->assertSame($vat->id, $applied->vat_type_id);
             $this->assertSame('2026-08-24', $applied->date_applied->setTimezone(config('h2o.display_timezone'))->toDateString());
-            $this->assertStringContainsString('Overhead #', $applied->description_line);
-            $this->assertSame('overhead', $applied->source_type);
+            $this->assertStringContainsString('Transaction #', $applied->description_line);
+            $this->assertSame('transaction', $applied->source_type);
             $this->assertSame(OverheadTransaction::query()->sole()->id, $applied->source_id);
             $this->assertFalse($applied->is_supplier_invoice);
         }
@@ -211,7 +259,7 @@ class OverheadManagementTest extends TestCase
         $supplier->update(['type' => 'both']);
         $overhead = $this->cost($dealer);
         $vehicleCost = $overhead->replicate();
-        $vehicleCost->fill(['name' => 'Test Internal', 'category' => 'Warranty', 'category_key' => 'warranty'])->save();
+        $vehicleCost->fill(['name' => 'Test Internal', 'category' => 'Administration', 'category_key' => 'administration'])->save();
         $vat = $this->vat($dealer);
         $vehicles = collect(['stock', 'sold'])->map(fn ($status) => Vehicle::query()->create([
             'dealer_id' => $dealer->id, 'registration' => 'OVERHEAD-'.$status,

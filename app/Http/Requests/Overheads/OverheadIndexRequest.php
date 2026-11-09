@@ -19,6 +19,7 @@ final class OverheadIndexRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:255'],
             'type' => ['nullable', Rule::in(['invoice', 'credit_note'])],
+            'transaction_type' => ['nullable', Rule::in(['purchase', 'sales'])],
             'xero' => ['nullable', Rule::in(['synced', 'not_synced', 'failed'])],
             'date_from' => ['nullable', 'date_format:Y-m-d'],
             'date_to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:date_from'],

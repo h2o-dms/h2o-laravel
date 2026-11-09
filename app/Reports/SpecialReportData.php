@@ -211,12 +211,12 @@ final class SpecialReportData
         $query = DB::table('overheads_transactions as h')->join('overheads_transactions_lines as l', 'l.transaction_id', '=', 'h.id')
             ->leftJoin('vat_types as vt', 'vt.id', '=', 'l.vat_type_id')->where('h.dealer_id', $dealerId)->where('h.status', 'posted')
             ->whereBetween('h.date', [$range->from->toDateString(), $range->to->toDateString()]);
-        $sign = "CASE WHEN h.document_type = 'credit_note' THEN 1 ELSE -1 END";
+        $sign = "(CASE WHEN h.document_type = 'credit_note' THEN -1 ELSE 1 END) * (CASE WHEN h.transaction_type = 'sales' THEN 1 ELSE -1 END)";
         $net = 'COALESCE(l.net_amount, 0)';
         $vat = 'COALESCE(l.vat_amount, 0)';
 
         return $this->taxRows($query, 'h.date', "COALESCE(NULLIF(h.xero_id, ''), NULLIF(h.reference, ''), ".$this->concat("'OVERHEAD-'", 'h.number').')', 'h.contact_name',
-            "({$sign}) * ABS({$net})", "({$sign}) * ABS({$vat})", "({$sign}) * ABS(COALESCE(l.gross_amount, ({$net}) + ({$vat})))", "'Overheads'",
+            "({$sign}) * ABS({$net})", "({$sign}) * ABS({$vat})", "({$sign}) * ABS(COALESCE(l.gross_amount, ({$net}) + ({$vat})))", "CASE WHEN h.transaction_type = 'sales' THEN 'Transaction Sales' ELSE 'Transaction Purchases' END",
             "COALESCE(NULLIF(l.description, ''), l.overhead_name)", 'l.vat_rate');
     }
 

@@ -37,14 +37,15 @@ final class PostOverheadTransaction
         return DB::transaction(function () use ($data, $actor): OverheadTransaction {
             $dealerId = (int) $actor->dealer_id;
             $type = FinancialDocumentType::from($data['type']);
-            $family = $type === FinancialDocumentType::CreditNote
-                ? FinancialDocumentFamily::SupplierCreditNote
-                : FinancialDocumentFamily::SupplierInvoice;
+            $isSale = ($data['transaction_type'] ?? 'purchase') === 'sales';
+            $family = $isSale
+                ? ($type === FinancialDocumentType::CreditNote ? FinancialDocumentFamily::CreditNote : FinancialDocumentFamily::Invoice)
+                : ($type === FinancialDocumentType::CreditNote ? FinancialDocumentFamily::SupplierCreditNote : FinancialDocumentFamily::SupplierInvoice);
             $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $supplier = Contact::query()
                 ->where('dealer_id', $dealerId)
                 ->whereIn('status', ['active', 'contact'])
-                ->whereIn('type', ['supplier', 'both'])
+                ->whereIn('type', [$isSale ? 'customer' : 'supplier', 'both'])
                 ->lockForUpdate()
                 ->findOrFail($data['supplier_id']);
             $creditedTransaction = $this->creditedTransaction($data, $dealerId, $type, $supplier);
@@ -53,6 +54,7 @@ final class PostOverheadTransaction
 
             $transaction = OverheadTransaction::query()->create([
                 'document_type' => $type,
+                'transaction_type' => $isSale ? 'sales' : 'purchase',
                 'number' => $number,
                 'credited_transaction_id' => $creditedTransaction?->getKey(),
                 'date' => $data['document_date'],
@@ -122,7 +124,7 @@ final class PostOverheadTransaction
 
             $this->documents->register($transaction, 'overhead', [
                 'family' => $family,
-                'direction' => FinancialDocumentDirection::Payable,
+                'direction' => $isSale ? FinancialDocumentDirection::Receivable : FinancialDocumentDirection::Payable,
                 'type' => $type,
                 'number' => $number,
                 'date' => $data['document_date'],
@@ -178,7 +180,7 @@ final class PostOverheadTransaction
             $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->lockForUpdate()->findOrFail($allocation['vehicle_id']);
             Gate::forUser($actor)->authorize('create', [AppliedCost::class, $vehicle]);
             $cost = Cost::query()->forDealer($actor->dealer_id)->where('status', 'active')
-                ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->lockForUpdate()->findOrFail($allocation['cost_id']);
+                ->whereIn('category_key', ['service_aftersales', 'reconditioning', 'administration'])->lockForUpdate()->findOrFail($allocation['cost_id']);
             $rate = VatType::query()->forDealer($actor->dealer_id)->whereIn('type', ['overheads', 'transactions'])->where('status', 'active')
                 ->lockForUpdate()->findOrFail($allocation['vat_type_id']);
             $amount = DecimalMoney::cents((string) $allocation['net_amount']);
@@ -191,10 +193,10 @@ final class PostOverheadTransaction
         }
         foreach ($resolved as [$vehicle, $cost, $rate, $allocation]) {
             app(SaveAppliedVehicleCost::class)->handle(
-                vehicle: $vehicle, cost: $cost, user: $actor, netAmount: (string) $allocation['net_amount'],
+                vehicle: $vehicle, cost: $cost, user: $actor, netAmount: ($transaction->transaction_type === 'sales' ? '-' : '').(string) $allocation['net_amount'],
                 dateApplied: $transaction->date->toDateString(),
-                description: mb_substr('Overhead #'.$transaction->number.' - '.$transaction->reference, 0, 255), vatOverride: $rate,
-            )->update(['source_type' => 'overhead', 'source_id' => $transaction->getKey()]);
+                description: mb_substr('Transaction #'.$transaction->number.' - '.$transaction->reference, 0, 255), vatOverride: $rate,
+            )->update(['source_type' => 'transaction', 'source_id' => $transaction->getKey()]);
         }
         foreach (collect($resolved)->map(fn ($row) => $row[0])->unique('id') as $vehicle) {
             app(RecalculateVehicleSaleFinancials::class)->handle($vehicle);
@@ -215,7 +217,7 @@ final class PostOverheadTransaction
             ->forDealer($dealerId)
             ->where('document_type', FinancialDocumentType::Invoice->value)
             ->where('status', 'posted')
-            ->where('contact_id', $supplier->getKey())
+            ->where('contact_id', $supplier->getKey())->where('transaction_type', $data['transaction_type'] ?? 'purchase')
             ->lockForUpdate()
             ->find($data['credited_transaction_id'] ?? null);
 

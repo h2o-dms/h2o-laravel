@@ -44,13 +44,14 @@ final class StoreOverheadTransactionRequest extends FormRequest
 
         return [
             'type' => ['required', Rule::in(['invoice', 'credit_note'])],
+            'transaction_type' => ['sometimes', 'required', Rule::in(['purchase', 'sales'])],
             'supplier_id' => [
                 'required',
                 'integer',
                 Rule::exists('contacts', 'id')->where(fn ($query) => $query
                     ->where('dealer_id', $dealerId)
                     ->whereIn('status', ['active', 'contact'])
-                    ->whereIn('type', ['supplier', 'both'])),
+                    ->whereIn('type', [$this->input('transaction_type') === 'sales' ? 'customer' : 'supplier', 'both'])),
             ],
             'reference' => ['required', 'string', 'max:255'],
             'document_date' => ['required', 'date_format:Y-m-d'],
@@ -60,7 +61,7 @@ final class StoreOverheadTransactionRequest extends FormRequest
                 'integer',
                 Rule::exists('overheads_transactions', 'id')->where(fn ($query) => $query
                     ->where('dealer_id', $dealerId)
-                    ->where('contact_id', (int) $this->input('supplier_id'))
+                    ->where('transaction_type', $this->input('transaction_type', 'purchase'))->where('contact_id', (int) $this->input('supplier_id'))
                     ->where('document_type', 'invoice')
                     ->where('status', 'posted')),
             ],
@@ -103,7 +104,7 @@ final class StoreOverheadTransactionRequest extends FormRequest
             'documents' => ['nullable', 'array', 'max:10'],
             'vehicle_allocations' => ['sometimes', 'array', 'max:100'],
             'vehicle_allocations.*.vehicle_id' => ['required', 'integer', Rule::exists('vehicles', 'id')->where('dealer_id', $dealerId)],
-            'vehicle_allocations.*.cost_id' => ['required', 'integer', Rule::exists('costs', 'id')->where(fn ($query) => $query->where('dealer_id', $dealerId)->where('status', 'active')->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on']))],
+            'vehicle_allocations.*.cost_id' => ['required', 'integer', Rule::exists('costs', 'id')->where(fn ($query) => $query->where('dealer_id', $dealerId)->where('status', 'active')->whereIn('category_key', ['service_aftersales', 'reconditioning', 'administration']))],
             'vehicle_allocations.*.vat_type_id' => ['required', 'integer', Rule::exists('vat_types', 'id')->where(fn ($query) => $query->where('dealer_id', $dealerId)->where('status', 'active')->whereIn('type', ['overheads', 'transactions']))],
             'vehicle_allocations.*.net_amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:99999999.99'],
             'documents.*' => ['required', File::types(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx', 'xls', 'xlsx'])->max('25mb')],
@@ -145,7 +146,7 @@ final class StoreOverheadTransactionRequest extends FormRequest
             ->forDealer((int) $this->user()?->dealer_id)
             ->where('document_type', FinancialDocumentType::Invoice->value)
             ->where('status', 'posted')
-            ->where('contact_id', $this->integer('supplier_id'))
+            ->where('transaction_type', $this->input('transaction_type', 'purchase'))->where('contact_id', $this->integer('supplier_id'))
             ->find($this->integer('credited_transaction_id'));
 
         if ($source === null) {

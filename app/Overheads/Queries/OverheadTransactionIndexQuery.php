@@ -25,6 +25,7 @@ final class OverheadTransactionIndexQuery
                             ->orWhere('description', 'like', "%{$search}%"));
                 });
             })
+            ->when($filters['transaction_type'] ?? null, fn ($query, $type) => $query->where('transaction_type', $type))
             ->when($filters['type'] ?? null, fn (Builder $query, string $type): Builder => $query->where('document_type', $type))
             ->when($filters['xero'] ?? null, fn (Builder $query, string $status): Builder => $query->where('xero_sync_status', $status))
             ->when($filters['date_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('date', '>=', $date))

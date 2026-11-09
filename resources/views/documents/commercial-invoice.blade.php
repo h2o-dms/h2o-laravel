@@ -11,3 +11,9 @@ body { font-family: sans-serif; font-size: 11px; color: #172535; } h1 { font-siz
 @if($invoice['margin_scheme'] ?? false)<p>Margin scheme — second-hand goods</p>@endif
 @if($invoice['dealer']->invoice['Footer Text'] ?? null)<p style="white-space:pre-wrap">{{ \App\JobCards\JobCardData::plainText($invoice['dealer']->invoice['Footer Text']) }}</p>@endif
 </body></html>
+
+@if(!empty($invoice['vehicle_allocations']))
+<h3>Vehicle allocations</h3><table><thead><tr><th>Vehicle</th><th>Cost</th><th class="right">Net</th><th class="right">VAT</th><th class="right">Gross</th></tr></thead><tbody>
+@foreach($invoice['vehicle_allocations'] as $allocation)<tr><td>#{{ $allocation['stock_number'] }} · {{ $allocation['vehicle'] }}</td><td>{{ $allocation['name'] }}</td><td class="right">{{ number_format((float) $allocation['net'], 2) }}</td><td class="right">{{ $allocation['vat_rate'] }}% · {{ number_format((float) $allocation['vat'], 2) }}</td><td class="right">{{ number_format((float) $allocation['gross'], 2) }}</td></tr>@endforeach
+</tbody></table>
+@endif

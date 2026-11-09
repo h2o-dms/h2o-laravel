@@ -46,6 +46,7 @@ final class OverheadController extends Controller
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'type' => $filters['type'] ?? '',
+                'transaction_type' => $filters['transaction_type'] ?? '',
                 'xero' => $filters['xero'] ?? '',
                 'date_from' => $filters['date_from'] ?? '',
                 'date_to' => $filters['date_to'] ?? '',
@@ -121,7 +122,7 @@ final class OverheadController extends Controller
         $suppliers = Contact::query()
             ->where('dealer_id', $request->user()->dealer_id)
             ->whereIn('status', ['active', 'contact'])
-            ->whereIn('type', ['supplier', 'both'])
+            ->whereIn('type', [$request->query('transaction_type') === 'sales' ? 'customer' : 'supplier', 'both'])
             ->where(function (Builder $query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
@@ -174,6 +175,7 @@ final class OverheadController extends Controller
 
             $prefill = [
                 'credited_transaction_id' => (int) $creditedTransaction->getKey(),
+                'transaction_type' => $creditedTransaction->transaction_type,
                 'document' => OverheadTransactionData::label($creditedTransaction),
                 'supplier_id' => (int) $creditedTransaction->contact_id,
                 'supplier_name' => $creditedTransaction->contact_name,
@@ -208,7 +210,7 @@ final class OverheadController extends Controller
             'supplier_matches_url' => route('app.overheads.supplier-matches'),
             'vehicle_matches_url' => route('app.overheads.vehicle-matches'),
             'vehicle_costs' => Cost::query()->forDealer($dealerId)->where('status', 'active')
-                ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->orderBy('category_key')->orderBy('name')->get()
+                ->whereIn('category_key', ['service_aftersales', 'reconditioning', 'administration'])->orderBy('category_key')->orderBy('name')->get()
                 ->map(fn ($cost) => ['id' => $cost->id, 'name' => $cost->name, 'category' => $cost->category_key->label()]),
             'overhead_options' => Cost::query()
                 ->forDealer($dealerId)

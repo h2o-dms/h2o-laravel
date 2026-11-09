@@ -92,7 +92,7 @@ final class FinancialDocumentData
         return match ($source) {
             'part_sale' => 'Parts sale',
             'part_purchase' => 'Parts purchase',
-            'overhead' => 'Overhead',
+            'overhead' => 'Transaction',
             'job_card' => 'Job card',
             'job_card_credit_note' => 'Job card',
             'vehicle_sale' => 'Vehicle sale',

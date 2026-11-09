@@ -14,12 +14,15 @@ final class ProfitLossStatement
         $parts = $this->counterParts($dealerId, $range);
         $inventory = app(ProfitLossActivity::class)->values($dealerId, $range);
         $overheads = $this->overheads($dealerId, $range);
+        $transactionSales = $this->overheads($dealerId, $range, 'sales');
+        $transactionSalesTotal = array_sum(array_column($transactionSales['categories'], 'amount'));
         $income = [
             $this->group('Vehicle sales', $vehicle['categories'], 'sales'),
             $this->row('Finance subsidy', $vehicle['subsidy'], $vehicle['subsidy'], 0),
             $this->group('Workshop labour', $workshop['labour'], 'service'),
             $this->group('Workshop parts', $workshop['parts'], 'service'),
             $this->row('Counter parts', $parts['total'], 0, $parts['total']),
+            $this->row('Transaction sales', $transactionSalesTotal, 0, 0) + ['children' => array_map(fn ($row) => $this->row($row['label'], $row['amount'], 0, 0), $transactionSales['categories'])],
         ];
         $costs = [
             $this->group('Vehicle purchases', $inventory['vehicle_purchases'], 'sales'),
@@ -33,13 +36,13 @@ final class ProfitLossStatement
         $serviceCost = $inventory['parts_purchases'];
         $salesGross = $salesIncome - $salesCost;
         $serviceGross = $serviceIncome - $serviceCost;
-        $gross = $salesGross + $serviceGross;
+        $gross = $salesGross + $serviceGross + $transactionSalesTotal;
         $overheadTotal = array_sum(array_column($overheads['categories'], 'amount'));
         $overheadRows = array_map(fn (array $category): array => $this->row($category['label'], $category['amount'], $category['amount'], $category['amount']), $overheads['categories']);
 
         return [
             'range' => $range->data(),
-            'has_activity' => $salesIncome + $serviceIncome != 0 || $salesCost + $serviceCost != 0 || $overheadTotal != 0,
+            'has_activity' => $salesIncome + $serviceIncome + $transactionSalesTotal != 0 || $salesCost + $serviceCost != 0 || $overheadTotal != 0,
             'methodology' => [
                 'This report follows the legacy Profit & Loss calculation.',
                 'Vehicle sales exclude taxes and charges and use the legacy margin or qualifying VAT calculation (23%).',
@@ -49,10 +52,10 @@ final class ProfitLossStatement
                 'Shared overheads are deducted from each department when compared separately.',
             ],
             'sections' => [
-                $this->section('income', 'Income', $income, $salesIncome + $serviceIncome, $salesIncome, $serviceIncome),
+                $this->section('income', 'Income', $income, $salesIncome + $serviceIncome + $transactionSalesTotal, $salesIncome, $serviceIncome),
                 $this->section('cost_of_sales', 'Cost of Sales', $costs, $salesCost + $serviceCost, $salesCost, $serviceCost),
                 $this->section('gross_profit', 'Gross Profit', [], $gross, $salesGross, $serviceGross),
-                $this->section('overheads', 'Overheads', $overheadRows, $overheadTotal, $overheadTotal, $overheadTotal),
+                $this->section('overheads', 'Transaction purchases', $overheadRows, $overheadTotal, $overheadTotal, $overheadTotal),
                 $this->section('net_profit', 'Net Profit', [], $gross - $overheadTotal, $salesGross - $overheadTotal, $serviceGross - $overheadTotal),
             ],
             'activity' => [[
@@ -168,11 +171,11 @@ final class ProfitLossStatement
         })];
     }
 
-    private function overheads(int $dealerId, DateRange $range): array
+    private function overheads(int $dealerId, DateRange $range, string $direction = 'purchase'): array
     {
         $rows = DB::table('overheads_transactions as t')->join('overheads_transactions_lines as l', 'l.transaction_id', '=', 't.id')
             ->join('costs as c', fn ($join) => $join->on('c.id', '=', 'l.overhead_id')->where('c.dealer_id', $dealerId)->whereIn('c.category', ['Overheads', 'Transactions']))
-            ->where('t.dealer_id', $dealerId)->where('t.status', 'posted')
+            ->where('t.dealer_id', $dealerId)->where('t.status', 'posted')->where('t.transaction_type', $direction)
             ->whereBetween('t.date', [$range->from->format('Y-m-d H:i:s'), $range->to->format('Y-m-d H:i:s')])
             ->get(['t.id', 't.document_type', 'l.total', 'l.net_amount', 'c.name']);
         $amounts = $rows->groupBy('name')->map(fn (Collection $lines): float => (float) $lines->sum(function (object $line): float {
