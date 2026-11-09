@@ -169,6 +169,9 @@ class PartSaleManagementTest extends TestCase
             ]],
         ];
 
+        $dealer->update(['active_period_start' => '2026-08-22', 'active_period_end' => '2026-08-31']);
+        $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertSessionHasErrors('document_date');
+        $dealer->update(['active_period_start' => null, 'active_period_end' => null]);
         $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertSessionHasErrors('lines.0.unit_price_net');
         $creditPayload['lines'][0]['unit_price_net'] = '20.00';
         $this->actingAs($user)->post(route('app.part-sales.store'), $creditPayload)->assertSessionHasNoErrors()->assertRedirect();
