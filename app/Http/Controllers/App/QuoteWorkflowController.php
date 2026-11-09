@@ -76,7 +76,7 @@ final class QuoteWorkflowController extends Controller
             ->whereIn('status', ['active', 'contact'])->whereIn('type', ['customer', 'both'])
             ->where(function ($query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")->orWhere('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%");
+                    ->orWhere('last_name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")->orWhere('mobile', 'like', "%{$search}%")->orWhere('phone_number', 'like', "%{$search}%");
             })->orderBy('first_name')->limit(12)->get()->map(fn (Contact $contact): array => [
                 'id' => (int) $contact->getKey(), 'name' => trim($contact->name ?: "{$contact->first_name} {$contact->last_name}"),
             ])->all();
