@@ -25,10 +25,10 @@ final class VatRateDefaults
                 CostCategory::TaxesAndCharges,
                 CostCategory::Warranty,
                 CostCategory::ServiceAftersales,
-                CostCategory::Overhead,
+                CostCategory::Transactions,
                 CostCategory::QuoteAddOn,
             ]),
-            self::rate('VAT Overheads 13.5%', 13.5, 'qualifying', 'overheads', costCategories: [CostCategory::Overhead]),
+            self::rate('VAT Transactions 13.5%', 13.5, 'qualifying', 'transactions', costCategories: [CostCategory::Transactions]),
             self::rate('New Labour VAT', 13.5, 'margin', 'sales', costCategories: [
                 CostCategory::Reconditioning,
                 CostCategory::ServiceAftersales,

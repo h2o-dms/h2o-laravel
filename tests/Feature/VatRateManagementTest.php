@@ -261,11 +261,11 @@ class VatRateManagementTest extends TestCase
         self::assertFalse($ukRate->include_in_tax_report);
 
         $serviceRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'VAT Rate Service 23%')->sole();
-        self::assertSame(['reconditioning', 'administration', 'taxes_and_charges', 'warranty', 'service_aftersales', 'overhead', 'quote_add_on'], $serviceRate->cost_categories);
+        self::assertSame(['reconditioning', 'administration', 'taxes_and_charges', 'warranty', 'service_aftersales', 'transactions', 'quote_add_on'], $serviceRate->cost_categories);
 
-        $overheadRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'VAT Overheads 13.5%')->sole();
-        self::assertSame('overheads', $overheadRate->type);
-        self::assertSame(['overhead'], $overheadRate->cost_categories);
+        $overheadRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'VAT Transactions 13.5%')->sole();
+        self::assertSame('transactions', $overheadRate->type);
+        self::assertSame(['transactions'], $overheadRate->cost_categories);
 
         $labourRate = VatType::query()->where('dealer_id', $dealer->id)->where('name', 'New Labour VAT')->sole();
         self::assertSame('13.50', $labourRate->rate);

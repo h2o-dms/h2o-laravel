@@ -113,7 +113,7 @@ final class DealerDefaults
         foreach ([
             [CostCategory::Reconditioning, 'Re-Con', [0, 13.5, 23]],
             [CostCategory::Administration, 'Admin', [0, 13.5, 23]],
-            [CostCategory::Overhead, 'Overheads', [0, 13.5, 23]],
+            [CostCategory::Transactions, 'Transactions', [0, 13.5, 23]],
             [CostCategory::TaxesAndCharges, 'Local Taxes', [0]],
             [CostCategory::Warranty, 'Insurance Product', [0]],
             [CostCategory::ServiceAftersales, 'Retail Labour', [13.5]],
