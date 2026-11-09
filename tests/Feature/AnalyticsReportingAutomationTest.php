@@ -1471,6 +1471,23 @@ class AnalyticsReportingAutomationTest extends TestCase
         $this->actingAs($other)->post(route('app.scheduler.booking-email', $entry))->assertNotFound();
     }
 
+    public function test_performance_technician_hours_use_only_the_filtered_closed_job_cards(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $technician = User::factory()->forDealer($dealer)->create(['permissions' => 'technician', 'type' => 'technician']);
+        $selected = JobCard::query()->create(['dealer_id' => $dealer->id, 'status' => 'closed', 'registration' => 'SELECTED', 'date' => '2026-08-20']);
+        $excluded = JobCard::query()->create(['dealer_id' => $dealer->id, 'status' => 'closed', 'registration' => 'EXCLUDED', 'date' => '2026-08-20']);
+        DB::table('schedule_time_logs')->insert([
+            ['user_id' => $technician->id, 'job_card_id' => $selected->id, 'start' => '2026-07-31 10:00:00', 'end' => '2026-07-31 11:00:00'],
+            ['user_id' => $technician->id, 'job_card_id' => $excluded->id, 'start' => '2026-08-01 10:00:00', 'end' => '2026-08-01 18:00:00'],
+        ]);
+        $rows = collect([(object) ['id' => $selected->id, 'technician_id' => $technician->id, 'hours_sold' => 2, 'parts_net' => 20, 'labour_net' => 80]]);
+        $method = new \ReflectionMethod(DealerPerformanceMetrics::class, 'attendance');
+        $result = $method->invoke(app(DealerPerformanceMetrics::class), $dealer->id, DateRange::make('2026-08-01', '2026-08-31'), $rows, $technician->id)->sole();
+        self::assertEquals(1, $result['hours_clocked']);
+        self::assertEquals(200, $result['productivity']);
+    }
+
     private function queuedReportCsv(Report $report, User $user, array $filters = []): string
     {
         Queue::fake();

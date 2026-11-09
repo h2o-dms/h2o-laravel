@@ -21,7 +21,7 @@ final class DealerPerformanceMetrics
                 return null;
             }
             $rows = $this->serviceRows($user->dealer_id, $range, ['technician_id' => $user->id]);
-            $metrics = $this->attendance($user->dealer_id, $range, $rows, $user->id)->first();
+            $metrics = $this->attendance($user->dealer_id, $range, $rows, $user->id, onlySelectedJobs: false)->first();
 
             return ['role' => 'technician', 'range' => $range->data(), 'metrics' => collect($metrics ?? [])->except(['id', 'name'])->all()];
         }
@@ -179,8 +179,8 @@ final class DealerPerformanceMetrics
                 + ($includeSubsidy ? (float) ($row->finance_subsidy ?? 0) : 0)
                 + (float) ($excludedCostsByVehicle[$row->vehicle_id] ?? 0);
         };
-        $salespeople = $rows->groupBy(fn (object $row): string => (string) ($row->salesperson_id ?: 0))
-            ->map(function (Collection $group) use ($profit, $revenue): array {
+        $salespeople = $retailRows->groupBy(fn (object $row): string => (string) ($row->salesperson_id ?: 0))
+            ->map(function (Collection $group) use ($retailProfit, $revenue): array {
                 $first = $group->first();
 
                 return [
@@ -188,7 +188,7 @@ final class DealerPerformanceMetrics
                     'name' => $first->salesperson ?: $first->salesperson_name ?: 'Unassigned',
                     'units' => $group->count(),
                     'revenue' => round($group->sum($revenue), 2),
-                    'average_profit' => round((float) $group->average($profit), 2),
+                    'average_profit' => round((float) $group->average($retailProfit), 2),
                 ];
             })->sortByDesc('units')->values()->take(10);
         $saleData = fn (object $row): array => [
@@ -341,7 +341,7 @@ final class DealerPerformanceMetrics
         return ['rows' => $breakdown, 'totals' => $totals];
     }
 
-    private function attendance(int $dealerId, DateRange $range, Collection $jobRows, ?int $technicianId): Collection
+    private function attendance(int $dealerId, DateRange $range, Collection $jobRows, ?int $technicianId, bool $onlySelectedJobs = true): Collection
     {
         $users = DB::table('users')->where('dealer_id', $dealerId)->where('status', 'active')
             ->where(function ($query): void {
@@ -351,8 +351,9 @@ final class DealerPerformanceMetrics
             ->when($technicianId, fn ($query) => $query->where('id', $technicianId))
             ->orderBy('name')->get(['id', 'name']);
         $clocked = DB::table('schedule_time_logs')->whereIn('user_id', $users->pluck('id'))
-            ->whereIn('job_card_id', DB::table('job_cards')->where('dealer_id', $dealerId)->select('id'))
-            ->whereNotNull('end')->whereBetween('start', [$range->startUtc(), $range->endUtc()])
+            ->whereIn('job_card_id', $onlySelectedJobs ? $jobRows->pluck('id') : DB::table('job_cards')->where('dealer_id', $dealerId)->select('id'))
+            ->when(! $onlySelectedJobs, fn ($query) => $query->whereBetween('start', [$range->startUtc(), $range->endUtc()]))
+            ->whereNotNull('end')
             ->get()->groupBy('user_id')->map(fn (Collection $logs): float => round($logs->sum(fn (object $log): float => max(0, Carbon::parse($log->start)->diffInMinutes(Carbon::parse($log->end), false)) / 60), 2));
         $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)
             ->whereIn('user_id', $users->pluck('id'))
