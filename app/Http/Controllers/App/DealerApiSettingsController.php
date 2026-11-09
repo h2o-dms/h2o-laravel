@@ -32,13 +32,29 @@ final class DealerApiSettingsController extends Controller
     {
         Gate::authorize('updateAny', Integration::class);
         $data = $request->validate([
-            'enabled' => ['required', 'boolean'], 'allowed_ips' => ['required', 'array', 'min:1', 'max:30'],
+            'enabled' => ['required', 'boolean'], 'allowed_ips' => ['present', 'array', 'min:'.($request->boolean('enabled') ? 1 : 0), 'max:30'],
             'allowed_ips.*' => ['required', 'ip', 'distinct'], 'scopes' => ['required', 'array', 'min:1'],
             'scopes.*' => ['required', Rule::in(DealerApiCredential::SCOPES), 'distinct'],
         ]);
         DealerApiCredential::query()->updateOrCreate(['dealer_id' => $context->id()], $data);
 
         return back()->with('status', 'API settings saved. Generate a key before connecting your client.');
+    }
+
+    public function lovable(Request $request, DealerContext $context)
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $data = $request->validate(['action' => ['required', Rule::in(['generate', 'revoke'])]]);
+        $token = $data['action'] === 'generate' ? 'lv_'.bin2hex(random_bytes(32)) : null;
+        DB::transaction(function () use ($context, $token): void {
+            $credential = DealerApiCredential::query()->firstOrCreate(['dealer_id' => $context->id()], [
+                'enabled' => false, 'allowed_ips' => [], 'scopes' => ['vehicles', 'models', 'vat', 'stocklists'], 'token_version' => (string) Str::uuid(),
+            ]);
+            $credential->update(['lovable_token_hash' => $token ? hash('sha256', $token) : null,
+                'lovable_token_suffix' => $token ? substr($token, -8) : null, 'lovable_token_version' => (string) Str::uuid()]);
+        });
+
+        return response()->json(['token' => $token])->header('Cache-Control', 'no-store');
     }
 
     public function rotate(DealerContext $context)

@@ -45,7 +45,7 @@ final class DealerExternalApiController extends Controller
 
     public function photo(int $credential, string $version, int $vehicle, string $filename)
     {
-        $key = DealerApiCredential::query()->whereKey($credential)->where('enabled', true)->where('token_version', $version)->firstOrFail();
+        $key = DealerApiCredential::query()->whereKey($credential)->where(fn ($query) => $query->where(fn ($standard) => $standard->where('enabled', true)->where('token_version', $version))->orWhere(fn ($lovable) => $lovable->whereNotNull('lovable_token_hash')->where('lovable_token_version', $version)))->firstOrFail();
         abort_unless(in_array('vehicles', $key->scopes ?? [], true) && Dealer::query()->whereKey($key->dealer_id)->where('status', 'active')->exists(), 404);
         $model = Vehicle::query()->where('dealer_id', $key->dealer_id)->where('archive', false)->with('extra')
             ->whereHas('extra', fn ($q) => $q->where('advertise', 'yes'))->findOrFail($vehicle);

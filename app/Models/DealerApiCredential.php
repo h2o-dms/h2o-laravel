@@ -10,7 +10,7 @@ final class DealerApiCredential extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['token_hash'];
+    protected $hidden = ['token_hash', 'lovable_token_hash'];
 
     protected function casts(): array
     {

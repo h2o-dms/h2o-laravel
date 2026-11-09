@@ -13,3 +13,5 @@ Route::put('/manage/integrations/gowan', [GowanController::class, 'update'])->na
 Route::post('/manage/integrations/gowan/exports', [GowanController::class, 'store'])->name('integrations.gowan.store');
 Route::get('/manage/integrations/gowan/exports/{export}', [GowanController::class, 'download'])->whereNumber('export')->name('integrations.gowan.download');
 Route::post('/manage/integrations/gowan/exports/{export}/send', [GowanController::class, 'send'])->whereNumber('export')->name('integrations.gowan.send');
+
+Route::post('/manage/integrations/api/lovable', [DealerApiSettingsController::class, 'lovable'])->middleware('throttle:10,1')->name('integrations.api.lovable');

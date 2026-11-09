@@ -24,9 +24,13 @@ final class AuthenticateDealerApi
             $token ??= $request->input('credentials.secret');
         }
         abort_unless(is_string($token) && strlen($token) >= 40 && strlen($token) <= 200, 401, 'Invalid API credentials.');
-        $credential = DealerApiCredential::query()->where('token_hash', hash('sha256', $token))->first();
-        abort_unless($credential && $credential->enabled, 401, 'Invalid API credentials.');
-        abort_unless(in_array($request->ip(), $credential->allowed_ips ?? [], true), 403, 'Client IP is not allowed.');
+        $lovable = preg_match('/^lv_[a-f0-9]{64}$/D', $token) === 1;
+        $credential = DealerApiCredential::query()->where($lovable ? 'lovable_token_hash' : 'token_hash', hash('sha256', $token))->first();
+        abort_unless($credential && ($lovable || $credential->enabled), 401, 'Invalid API credentials.');
+        abort_unless($lovable || in_array($request->ip(), $credential->allowed_ips ?? [], true), 403, 'Client IP is not allowed.');
+        if ($lovable) {
+            $credential->token_version = $credential->lovable_token_version;
+        }
         abort_unless(Dealer::query()->whereKey($credential->dealer_id)->where('status', 'active')->exists(), 403);
         $request->attributes->set('dealer_api', $credential);
         $response = $next($request);

@@ -26,6 +26,7 @@ final class DealerExternalApiTest extends TestCase
         parent::setUp();
         $this->createTenantTestSchema();
         (require database_path('migrations/2026_10_06_400000_add_dealer_api_and_gowan_exports.php'))->up();
+        (require database_path('migrations/2026_11_09_100000_add_lovable_api_credential.php'))->up();
         RateLimiter::clear('dealer-api-ip:'.hash('sha256', '127.0.0.1'));
     }
 
@@ -100,6 +101,25 @@ final class DealerExternalApiTest extends TestCase
         VatType::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'name' => 'Foreign VAT']);
         $this->withToken($token)->getJson('/api/v1/vat')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.title', 'Standard VAT');
         $this->withToken($token)->getJson('/api/v1/stocklists')->assertOk()->assertJsonPath('data.0.title', 'Passenger vehicles');
+    }
+
+    public function test_lovable_key_rotates_independently_without_fixed_ip_and_remains_dealer_scoped(): void
+    {
+        [$dealer, $credential, $token] = $this->credential();
+        $vehicle = $this->vehicle($dealer);
+        $this->vehicle(Dealer::factory()->create());
+        $user = User::factory()->forDealer($dealer)->create(['permissions' => 'administrator']);
+        $secret = $this->actingAs($user)->postJson(route('app.integrations.api.lovable'), ['action' => 'generate'])->assertOk()->json('token');
+        self::assertStringStartsWith('lv_', $secret);
+        self::assertSame(hash('sha256', $token), $credential->fresh()->token_hash);
+        $this->putJson(route('app.integrations.api.update'), ['enabled' => false, 'allowed_ips' => [], 'scopes' => ['vehicles']])->assertRedirect()->assertSessionHasNoErrors();
+        self::assertArrayNotHasKey('lovable_token_hash', $credential->fresh()->toArray());
+        $credential->update(['allowed_ips' => ['192.0.2.1']]);
+        $this->withToken($secret)->getJson('/api/v1/vehicles')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $vehicle->id);
+        $this->withToken($secret)->getJson('/api/v1/contacts')->assertForbidden();
+        $this->postJson(route('app.integrations.api.lovable'), ['action' => 'revoke'])->assertOk();
+        $this->withToken($secret)->getJson('/api/v1/vehicles')->assertUnauthorized();
+        self::assertSame(hash('sha256', $token), $credential->fresh()->token_hash);
     }
 
     private function credential(): array
