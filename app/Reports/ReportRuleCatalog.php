@@ -95,7 +95,7 @@ final class ReportRuleCatalog
                 'awaiting approval' => 'Awaiting Approval', 'sold' => 'Sold Stock',
                 'tradein' => 'Trade In', 'archived' => 'Archived',
             ]),
-            'sale_status' => $this->list(['sold' => 'Sold', 'credited' => 'Credited']),
+            'sale_status' => $this->list(['sold' => 'Sold', 'credited' => 'Credited', 'demo' => 'Demo']),
             'job_status' => $this->list(['active' => 'Active', 'awaiting approval' => 'Awaiting Approval', 'closed' => 'Closed']),
             'job_status_filter' => $this->list(['active' => 'Active', 'awaiting approval' => 'Awaiting Approval', 'closed' => 'Closed']),
             'parts_mode' => $this->list([

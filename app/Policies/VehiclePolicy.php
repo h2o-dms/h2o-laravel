@@ -82,6 +82,12 @@ class VehiclePolicy
             && $user->hasOperationalPermission(self::FINANCIAL_ACCESS_LEVELS);
     }
 
+    public function prepareSupplierInvoice(User $user, Vehicle $vehicle): bool
+    {
+        return $this->sendSupplierInvoiceToXero($user, $vehicle)
+            || ($this->demo($user, $vehicle) && (int) $vehicle->extra?->demo_source_id > 0);
+    }
+
     public function sendSupplierInvoiceToXero(User $user, Vehicle $vehicle): bool
     {
         return $this->viewPurchaseAccounting($user, $vehicle)
@@ -99,6 +105,12 @@ class VehiclePolicy
         return $this->create($user)
             && $this->view($user, $vehicle)
             && in_array($vehicle->status, VehicleStatus::activeValues(), true);
+    }
+
+    public function demo(User $user, Vehicle $vehicle): bool
+    {
+        return $this->create($user) && $this->view($user, $vehicle) && ! $vehicle->archive && $vehicle->status === 'stock'
+            && strtolower((string) $vehicle->dealer?->subscription?->plan?->nickname) !== 'tap';
     }
 
     public function updatePriceCheck(User $user, Vehicle $vehicle): bool

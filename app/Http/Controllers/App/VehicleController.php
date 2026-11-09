@@ -259,6 +259,7 @@ class VehicleController extends Controller
 
         return Inertia::render('App/Vehicles/Show', [
             'vehicle' => $vehicleData,
+            'demo_url' => Gate::allows('demo', $vehicle) ? route('app.vehicles.demo.create', $vehicle) : null,
             'actions' => [
                 'edit_url' => $canUpdate
                     ? route('app.vehicles.edit', $vehicle)

@@ -24,6 +24,9 @@ final class CancelVehicleSale
                 ->lockForUpdate()
                 ->findOrFail($sale->getKey());
 
+            if ($sale->demo && Vehicle::query()->forDealer($actor->dealer_id)->where('archive', false)->where('status', '!=', 'deleted')->whereHas('extra', fn ($query) => $query->where('demo_source_id', $sale->vehicle_id))->exists()) {
+                throw ValidationException::withMessages(['sale' => 'Reconcile the linked demo stock and its purchase bill before cancelling the original sale.']);
+            }
             $isDraft = in_array($sale->status, [
                 VehicleSaleStatus::AwaitingInvoice->value,
                 VehicleSaleStatus::AwaitingApproval->value,

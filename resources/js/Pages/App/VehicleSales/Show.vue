@@ -15,6 +15,7 @@ interface InvoiceLine { id: number; description: string; code: string | null; ne
 interface CreditNote { id: number; document: string | null; document_date: string | null; reason: string; gross_total: number; is_full_credit: boolean; url: string | null }
 interface Cancellation { cancelled_at: string; cancelled_by: string | null; reason: string }
 interface Sale {
+    demo: boolean; demo_vehicles: { id: number; stock_number: string | number; url: string }[];
     id: number; vehicle: string; registration: string | null; stock_number: number | null; status: string;
     date_sold: string; expected_date: string | null; first_registration: string | null; customer: string; customer_url: string | null;
     salesperson: string | null; vehicle_url: string; retail_price: number; discount: number; invoice_price: number;
@@ -129,7 +130,7 @@ const submitCancellation = (): void => {
         <div class="mt-4 flex flex-wrap items-end justify-between gap-4">
             <div>
                 <div class="text-xs font-bold uppercase text-h2o-700">Vehicle Sale #{{ sale.id }}</div>
-                <h1 class="mt-1 text-2xl font-bold text-slate-950">{{ sale.vehicle }}</h1>
+                <h1 class="mt-1 text-2xl font-bold text-slate-950">{{ sale.vehicle }}<span v-if="sale.demo" class="ml-2 text-sm text-h2o-700">Demo sale</span></h1><Link v-for="demo in sale.demo_vehicles" :key="demo.id" :href="demo.url" class="mt-2 block text-sm font-semibold text-h2o-800">View demo stock #{{ demo.stock_number }}</Link>
                 <p class="mt-1 text-sm text-slate-500">{{ sale.registration }} · Stock {{ sale.stock_number || '-' }} · {{ sale.customer }}</p>
             </div>
             <div class="flex flex-wrap gap-2">

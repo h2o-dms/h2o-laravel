@@ -26,7 +26,7 @@ final class PrepareVehiclePurchaseBill
         return DB::transaction(function () use ($vehicleId, $actor): VehiclePurchaseBill {
             $dealer = Dealer::query()->whereKey($actor->dealer_id)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->with(['extra', 'vatType', 'vehicleType'])->lockForUpdate()->findOrFail($vehicleId);
-            Gate::forUser($actor)->authorize('sendSupplierInvoiceToXero', $vehicle);
+            Gate::forUser($actor)->authorize('prepareSupplierInvoice', $vehicle);
             if ($existing = VehiclePurchaseBill::query()->forDealer($actor->dealer_id)->where('vehicle_id', $vehicle->id)->first()) {
                 return $existing;
             }
@@ -44,7 +44,7 @@ final class PrepareVehiclePurchaseBill
             $net = $gross - $vat;
             $effectiveRate = $vat === 0 ? '0.00' : (string) $vatType->rate;
             $import = $vehicle->extra?->import_data ?? [];
-            if ($vehicle->extra?->imported === 'yes' && (float) ($import['price'] ?? 0) > 0) {
+            if (! $vehicle->extra?->demo_source_id && $vehicle->extra?->imported === 'yes' && (float) ($import['price'] ?? 0) > 0) {
                 $currency = match (strtolower((string) ($import['currency'] ?? 'euro'))) {
                     'gbp', 'sterling', 'pound' => 'GBP', 'usd', 'dollar' => 'USD', default => 'EUR'
                 };

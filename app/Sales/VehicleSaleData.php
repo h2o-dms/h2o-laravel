@@ -3,6 +3,7 @@
 namespace App\Sales;
 
 use App\Models\Sale;
+use App\Models\Vehicle;
 
 final class VehicleSaleData
 {
@@ -41,6 +42,8 @@ final class VehicleSaleData
             ...self::forIndex($sale),
             'vehicle_id' => (int) $sale->vehicle_id,
             'vehicle_url' => route('app.vehicles.show', $sale->vehicle_id),
+            'demo' => (bool) $sale->demo,
+            'demo_vehicles' => Vehicle::query()->forDealer($sale->dealer_id)->whereHas('extra', fn ($query) => $query->where('demo_source_id', $sale->vehicle_id))->get(['id', 'stock_number'])->map(fn ($vehicle) => ['id' => $vehicle->id, 'stock_number' => $vehicle->stock_number, 'url' => route('app.vehicles.show', $vehicle)])->all(),
             'customer_id' => $sale->customer_id ? (int) $sale->customer_id : null,
             'customer_url' => $sale->customer_id ? route('app.contacts.show', $sale->customer_id) : null,
             'expected_date' => $sale->expected_date?->setTimezone(config('h2o.display_timezone'))->toDateString(),

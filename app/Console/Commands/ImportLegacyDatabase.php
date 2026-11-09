@@ -65,6 +65,8 @@ class ImportLegacyDatabase extends Command
     ];
 
     private array $legacyColumnOverrides = [
+        'sys_dealer_sales.saleDemo' => 'demo',
+        'sys_dealer_vehicle_extras.extraDemoSource' => 'demo_source_id',
         'sys_dealer_vehicle_type.typeXeroPCodeMargin' => 'legacy_xero_purchase_margin_code',
         'sys_dealer_vehicle_type.typeXeroSCodeMargin' => 'legacy_xero_sales_margin_code',
         'sys_dealer_vehicle_type.typeXeroPCodeQualifying' => 'legacy_xero_purchase_qualifying_code',

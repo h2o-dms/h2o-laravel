@@ -13,6 +13,7 @@ class VehicleExtra extends LegacyModel
     {
         return [
             'custom' => 'array',
+            'demo_source_id' => 'integer',
             'exciting_features' => 'array',
             'features' => 'array',
             'finance_option_api' => 'array',

@@ -77,6 +77,8 @@ interface VehicleDetail {
         can_view_purchase_accounting: boolean;
         can_view_invoice: boolean;
     };
+    demo_source_url: string | null;
+    demo_vehicles: { id: number; stock_number: string | number; url: string }[];
     applied_costs: AppliedCost[];
     job_cards: JobCardSummary[];
     documents: VehicleDocument[];
@@ -257,6 +259,7 @@ interface RelatedDelete {
 
 const props = defineProps<{
     vehicle: VehicleDetail;
+    demo_url: string | null;
     actions: {
         edit_url: string | null;
         sell_url: string | null;
@@ -640,6 +643,9 @@ const confirmPriceCheck = (): void => {
                     <FileMinus2 :size="17" />
                     Return to supplier
                 </button>
+                <Link v-if="vehicle.demo_source_url" :href="vehicle.demo_source_url" class="h2o-button-secondary">Original demo sale</Link>
+                <Link v-for="demo in vehicle.demo_vehicles" :key="demo.id" :href="demo.url" class="h2o-button-secondary">Demo stock #{{ demo.stock_number }}</Link>
+                <Link v-if="demo_url" :href="demo_url" class="h2o-button-secondary">Make demo</Link>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
                     <Pencil :size="17" />
                     Edit vehicle

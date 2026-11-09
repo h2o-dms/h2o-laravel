@@ -149,6 +149,8 @@ class VehicleData
             'last_price_check' => $extra?->last_check?->toDateString(),
             'vehicle_description' => $extra?->vehicle_description,
             'website' => VehicleWebsiteData::forShow($vehicle),
+            'demo_source_url' => $extra?->demo_source_id && Vehicle::query()->forDealer($vehicle->dealer_id)->whereKey($extra->demo_source_id)->exists() ? route('app.vehicles.show', $extra->demo_source_id) : null,
+            'demo_vehicles' => Vehicle::query()->forDealer($vehicle->dealer_id)->whereHas('extra', fn ($query) => $query->where('demo_source_id', $vehicle->id))->get(['id', 'stock_number'])->map(fn ($demo) => ['id' => $demo->id, 'stock_number' => $demo->stock_number, 'url' => route('app.vehicles.show', $demo)])->all(),
             'archive' => [
                 'reason' => $vehicle->archive_reason,
                 'by' => $vehicle->archive_by,

@@ -64,6 +64,7 @@ use App\Http\Controllers\App\UserNotificationController;
 use App\Http\Controllers\App\VatRateController;
 use App\Http\Controllers\App\VehicleCategoryController;
 use App\Http\Controllers\App\VehicleController;
+use App\Http\Controllers\App\VehicleDemoController;
 use App\Http\Controllers\App\VehicleDocumentController;
 use App\Http\Controllers\App\VehicleMotorcheckLookupController;
 use App\Http\Controllers\App\VehicleNoteController;
@@ -387,6 +388,8 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
     Route::delete('/vehicles/{vehicle}/documents/{document}', [VehicleDocumentController::class, 'destroy'])
         ->whereNumber(['vehicle', 'document'])
         ->name('vehicles.documents.destroy');
+    Route::get('/vehicles/{vehicle}/demo', [VehicleDemoController::class, 'create'])->whereNumber('vehicle')->name('vehicles.demo.create');
+    Route::post('/vehicles/{vehicle}/demo', [VehicleDemoController::class, 'store'])->whereNumber('vehicle')->name('vehicles.demo.store');
     Route::get('/vehicles/{vehicle}/edit', [VehicleController::class, 'edit'])
         ->whereNumber('vehicle')
         ->name('vehicles.edit');

@@ -4,14 +4,20 @@ namespace Tests\Feature;
 
 use App\Costs\CostCategory;
 use App\Models\Cost;
+use App\Models\Report;
 use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehiclePurchaseBill;
+use App\Reports\ReportRunner;
+use App\Reports\ReportSection;
 use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
+use App\Vehicles\VehiclePhotos;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -663,6 +669,97 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertDatabaseCount('sales', 0);
         $data['accessories'][] = $data['accessories'][0];
         $this->post(route('app.vehicle-sales.store', 100), $data)->assertSessionHasErrors('accessories.0.lineId');
+    }
+
+    public function test_demo_conversion_preserves_the_original_and_creates_linked_stock_and_documents_once(): void
+    {
+        $this->records();
+        (require database_path('migrations/2026_10_06_200000_create_vehicle_purchase_bills.php'))->up();
+        $actor = User::query()->findOrFail(11);
+        DB::table('vat_types')->where('id', 30)->update(['applies_to_vehicles' => true]);
+        Storage::fake('local');
+        Storage::fake('legacy_uploads');
+        Storage::disk('legacy_uploads')->put('sys_dealers/1/cars/100/car.jpg', 'photo');
+        DB::table('vehicle_extras')->where('id', 100)->update(['image' => 'car.jpg', 'last_check' => '2026-08-01']);
+        $data = ['sale_date' => '2026-08-25', 'sale_price' => '15000.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => false];
+        $this->actingAs($actor)->get(route('app.vehicles.demo.create', 100))->assertOk();
+        $response = $this->post(route('app.vehicles.demo.store', 100), $data)->assertSessionHasNoErrors();
+        $demo = Vehicle::query()->where('id', '!=', 100)->with('extra')->sole();
+        $response->assertRedirectToRoute('app.vehicles.show', $demo);
+        self::assertSame('stock', $demo->status);
+        self::assertSame('sold', Vehicle::query()->findOrFail(100)->status);
+        self::assertSame(100, $demo->extra->demo_source_id);
+        self::assertSame('15000.00', $demo->purchase_price);
+        self::assertSame('0.00', $demo->vat);
+        self::assertSame('no', $demo->extra->advertise);
+        self::assertSame('2026-08-01', $demo->extra->last_check->toDateString());
+        $sale = Sale::query()->with('financialDocument', 'financial')->sole();
+        self::assertTrue($sale->demo);
+        self::assertNotNull($sale->financial->invoice_locked_at);
+        self::assertSame('15000.00', $sale->financialDocument->gross_total);
+        self::assertSame('15000.00', VehiclePurchaseBill::query()->where('vehicle_id', $demo->id)->sole()->financialDocument->gross_total);
+        self::assertSame(1, DB::table('applied_costs')->count());
+        self::assertSame($sale->customer_id, $demo->supplier_id);
+        self::assertSame('both', $sale->customer->type);
+        $this->assertDatabaseHas('links', ['vehicle_id' => $demo->id, 'contact_id' => $sale->customer_id, 'status' => 'active']);
+        Storage::disk('local')->assertExists(VehiclePhotos::path($demo, $demo->extra->image));
+        $this->get(route('app.vehicles.show', 100))->assertOk()->assertInertia(fn (Assert $page) => $page->where('vehicle.demo_vehicles.0.id', $demo->id));
+        $this->post(route('app.vehicles.demo.store', 100), $data)->assertForbidden();
+        $this->assertDatabaseCount('sales', 1);
+        $this->assertDatabaseCount('vehicles', 2);
+        $this->assertDatabaseCount('financial_documents', 2);
+        $report = new Report(['dealer_id' => 1, 'section' => 'sold vehicles', 'fields' => ['registration'], 'rules' => [['field' => 'sale_status', 'operator' => '=', 'value' => ['demo']]]]);
+        $report->section = ReportSection::SoldVehicles->value;
+        $result = app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31');
+        self::assertSame(1, $result['rows']->total());
+        $sale->update(['demo' => false]);
+        self::assertSame(0, app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31')['rows']->total());
+    }
+
+    public function test_demo_qualifying_purchase_and_bill_use_the_selected_vat_without_copying_original_purchase_costs(): void
+    {
+        $actor = $this->records();
+        (require database_path('migrations/2026_10_06_200000_create_vehicle_purchase_bills.php'))->up();
+        DB::table('vat_types')->whereIn('id', [30, 31])->update(['scheme' => 'qualifying', 'rate' => 23, 'applies_to_vehicles' => true]);
+        $this->actingAs($actor)->post(route('app.vehicles.demo.store', 100), ['sale_date' => '2026-08-25', 'sale_price' => '12300.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => true])->assertSessionHasNoErrors();
+        $demo = Vehicle::query()->where('id', '!=', 100)->sole();
+        self::assertSame('2300.00', $demo->vat);
+        self::assertSame('10000.00', $demo->total_cost);
+        $bill = VehiclePurchaseBill::query()->sole()->financialDocument;
+        self::assertSame('10000.00', $bill->net_total);
+        self::assertSame('2300.00', $bill->vat_total);
+        self::assertSame(0, $demo->appliedCosts()->count());
+    }
+
+    public function test_demo_failure_after_copying_photos_rolls_back_stock_documents_and_files(): void
+    {
+        $actor = $this->records();
+        DB::table('vat_types')->where('id', 30)->update(['applies_to_vehicles' => true]);
+        Storage::fake('local');
+        Storage::fake('legacy_uploads');
+        Storage::disk('legacy_uploads')->put('sys_dealers/1/cars/100/car.jpg', 'photo');
+        DB::table('vehicle_extras')->where('id', 100)->update(['image' => 'car.jpg']);
+        $this->actingAs($actor)->post(route('app.vehicles.demo.store', 100), ['sale_date' => '2026-08-25', 'sale_price' => '15000.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => false])->assertStatus(500);
+        $this->assertDatabaseCount('vehicles', 1);
+        $this->assertDatabaseCount('sales', 0);
+        $this->assertDatabaseCount('financial_documents', 0);
+        self::assertSame([], Storage::disk('local')->allFiles());
+        self::assertSame('stock', Vehicle::query()->findOrFail(100)->status);
+    }
+
+    public function test_demo_rejects_other_dealer_categories_and_rolls_back_when_matching_sales_vat_is_missing(): void
+    {
+        $actor = $this->records();
+        $data = ['sale_date' => '2026-08-25', 'sale_price' => '15000.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => true];
+        DB::table('vehicle_types')->where('id', 40)->update(['dealer_id' => 2]);
+        $this->actingAs($actor)->post(route('app.vehicles.demo.store', 100), $data)->assertSessionHasErrors('vehicle_type_id');
+        DB::table('vehicle_types')->where('id', 40)->update(['dealer_id' => 1]);
+        DB::table('vat_types')->where('id', 30)->update(['status' => 'inactive']);
+        $this->post(route('app.vehicles.demo.store', 100), $data)->assertSessionHasErrors('vat_type_id');
+        $this->assertDatabaseCount('vehicles', 1);
+        $this->assertDatabaseCount('sales', 0);
+        self::assertSame('stock', Vehicle::query()->findOrFail(100)->status);
+        $this->post(route('app.vehicles.demo.store', 100), [...$data, 'sale_date' => '2099-01-01'])->assertSessionHasErrors('sale_date');
     }
 
     private function records(): User
