@@ -19,8 +19,8 @@ class DashboardController extends Controller
     {
         abort_unless($request->user('admin')?->hasAdminPermission(), 403);
         $filters = $request->validate(['dealer_id' => ['nullable', 'integer', 'exists:dealers,id']]);
-        $dealerId = $filters['dealer_id'] ?? null;
-        $users = User::query()->where('status', 'active')->whereNotNull('dealer_id')
+        $dealerId = isset($filters['dealer_id']) && Dealer::query()->whereKey($filters['dealer_id'])->where('status', 'active')->exists() ? (int) $filters['dealer_id'] : null;
+        $users = User::query()->where('status', 'active')->whereHas('dealer', fn ($query) => $query->where('status', 'active'))
             ->when($dealerId, fn ($query) => $query->where('dealer_id', $dealerId));
         $expiry = "CASE WHEN s.status = 'trialing' THEN s.trial_end ELSE s.period_end END";
         $latest = DB::table('subscriptions')->selectRaw('dealer_id, MAX(id) id')->groupBy('dealer_id');
@@ -34,17 +34,24 @@ class DashboardController extends Controller
                 'expires_at' => Carbon::parse($row->expires_at)->toDateString(),
                 'days' => (int) now()->startOfDay()->diffInDays(Carbon::parse($row->expires_at)->startOfDay(), false)]);
 
+        $demoDealers = DB::table('dealers as d')->joinSub($latest, 'latest', 'latest.dealer_id', '=', 'd.id')
+            ->join('subscriptions as s', 's.id', '=', 'latest.id')->join('plans as p', 'p.id', '=', 's.plan_id')
+            ->where('d.status', 'active')->where('p.nickname', 'Drip - Trial')
+            ->when($dealerId, fn ($query) => $query->where('d.id', $dealerId))->orderByRaw($expiry)
+            ->get(['d.id', 'd.name', 's.period_start as started_at', DB::raw("{$expiry} expires_at")]);
+
         return Inertia::render('Admin/Dashboard', [
             'filters' => ['dealer_id' => $dealerId],
-            'dealers' => Dealer::query()->orderBy('name')->get(['id', 'name']),
+            'dealers' => Dealer::query()->where('status', 'active')->orderBy('name')->get(['id', 'name']),
             'expiring_subscriptions' => $expiring,
+            'demo_dealers' => $demoDealers,
             'metrics' => [
                 'active_dealers' => Dealer::query()->where('status', 'active')->count(),
                 'operational_users' => (clone $users)->count(),
                 'weekly_users' => (clone $users)->where('date', '>=', now()->startOfWeek())->count(),
                 'monthly_users' => (clone $users)->where('date', '>=', now()->startOfMonth())->count(),
-                'monthly_income' => Dealer::query()->when($dealerId, fn ($query) => $query->whereKey($dealerId), fn ($query) => $query->where('status', 'active'))->sum('monthly_value'),
-                'demo_dealers' => Dealer::query()->where('status', 'active')->whereHas('subscription.plan', fn ($query) => $query->where('nickname', 'Drip - Trial'))->count(),
+                'monthly_income' => Dealer::query()->where('status', 'active')->when($dealerId, fn ($query) => $query->whereKey($dealerId))->sum('monthly_value'),
+                'demo_dealers' => $demoDealers->count(),
                 'active_subscriptions' => Subscription::query()->when($dealerId, fn ($query) => $query->where('dealer_id', $dealerId))->whereIn('status', ['trialing', 'active'])->count(),
                 'subscriptions_attention' => Subscription::query()->when($dealerId, fn ($query) => $query->where('dealer_id', $dealerId))->whereIn('status', ['past_due', 'paused'])->count(),
             ],

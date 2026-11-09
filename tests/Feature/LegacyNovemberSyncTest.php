@@ -48,6 +48,24 @@ class LegacyNovemberSyncTest extends TestCase
             ->has('users.data', 2)->where('users.data.0.dealer_id', $dealer->id));
     }
 
+    public function test_admin_activity_and_demo_list_exclude_inactive_dealers(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $inactive = Dealer::factory()->create(['status' => 'inactive']);
+        $admin = User::factory()->create(['can_access_admin' => true, 'admin_status' => 'active', 'admin_permissions' => ['*']]);
+        $user = User::factory()->forDealer($dealer)->create(['name' => 'Creator', 'date' => now()]);
+        User::factory()->forDealer($inactive)->create(['date' => now()]);
+        DB::table('vehicles')->insert(['dealer_id' => $dealer->id, 'registration' => 'TEST', 'make_name' => 'Kia', 'model_name' => 'Rio', 'added_by' => 'Creator', 'created_date' => '2026-11-01 10:00:00']);
+        DB::table('vehicles')->insert(['dealer_id' => $inactive->id, 'registration' => 'TEST', 'make_name' => 'Kia', 'model_name' => 'Rio', 'added_by' => 'Creator', 'created_date' => '2026-11-02 10:00:00']);
+        DB::table('job_cards')->insert(['dealer_id' => $dealer->id, 'created_by' => 'Creator', 'created_date' => '2026-11-01 11:00:00', 'registration' => 'TEST']);
+        $plan = DB::table('plans')->insertGetId(['product' => 'Trial', 'nickname' => 'Drip - Trial']);
+        DB::table('subscriptions')->insert(['dealer_id' => $dealer->id, 'plan_id' => $plan, 'period_start' => now(), 'period_end' => now()->addDays(90), 'status' => 'active']);
+        $this->actingAs($admin, 'admin')->get(route('admin.dashboard'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('metrics.weekly_users', 1)->has('dealers', 1)->has('demo_dealers', 1));
+        $this->get(route('admin.users.index', ['dealer_id' => $dealer->id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('users.data.0.id', $user->id)->where('users.data.0.last_vehicle_created', '2026-11-01 10:00:00')->where('users.data.0.last_job_card_created', '2026-11-01 11:00:00'));
+    }
+
     public function test_vehicle_account_codes_choose_the_scheme_then_legacy_then_dealer_default(): void
     {
         $type = new VehicleType(['xero_p_code' => ' 300 ', 'xero_s_code' => '200', 'xero_purchase_margin_code' => '310',
