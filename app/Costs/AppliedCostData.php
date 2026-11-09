@@ -3,11 +3,18 @@
 namespace App\Costs;
 
 use App\Models\AppliedCost;
+use Illuminate\Support\Facades\Gate;
 
 final class AppliedCostData
 {
     public static function forVehicle(AppliedCost $appliedCost): array
     {
+        $sourceUrl = $appliedCost->source_id > 0 ? match ($appliedCost->source_type) {
+            'jobcard', 'job_card' => route('app.job-cards.show', $appliedCost->source_id),
+            'transaction', 'overhead' => route('app.overheads.show', $appliedCost->source_id),
+            default => null,
+        } : null;
+
         return [
             'id' => (int) $appliedCost->getKey(),
             'cost_id' => $appliedCost->cost_id ? (int) $appliedCost->cost_id : null,
@@ -32,6 +39,9 @@ final class AppliedCostData
             'vat_type_id' => $appliedCost->vat_type_id ? (int) $appliedCost->vat_type_id : null,
             'applied_by' => $appliedCost->createdBy?->name ?: $appliedCost->applied_by,
             'status' => $appliedCost->status,
+            'source_url' => $sourceUrl,
+            'can_edit' => Gate::allows('update', $appliedCost),
+            'can_reverse' => Gate::allows('reverse', $appliedCost),
         ];
     }
 

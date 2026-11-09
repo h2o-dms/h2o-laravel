@@ -25,7 +25,7 @@ abstract class AppliedCostWriteRequest extends FormRequest
                 'integer',
                 Rule::exists('costs', 'id')->where(fn ($query) => $query
                     ->where('dealer_id', $dealerId)
-                    ->where('status', 'active')),
+                    ->where('status', 'active')->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])),
             ],
             'net_amount' => ['required', 'decimal:0,2', 'min:0.01', 'max:999999999999.99'],
             'date_applied' => ['required', 'date_format:Y-m-d'],
@@ -37,7 +37,7 @@ abstract class AppliedCostWriteRequest extends FormRequest
     {
         return Cost::query()
             ->forCurrentDealer()
-            ->where('status', 'active')
+            ->where('status', 'active')->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])
             ->findOrFail($this->integer('cost_id'));
     }
 }

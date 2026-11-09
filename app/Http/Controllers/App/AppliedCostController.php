@@ -148,7 +148,7 @@ final class AppliedCostController extends Controller
     {
         return Cost::query()
             ->forCurrentDealer()
-            ->where('status', 'active')
+            ->where('status', 'active')->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])
             ->whereNotIn('category_key', [
                 CostCategory::Overhead->value,
                 CostCategory::Transactions->value,

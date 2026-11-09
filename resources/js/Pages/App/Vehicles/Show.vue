@@ -196,6 +196,7 @@ interface InvoiceDetails {
 }
 
 interface AppliedCost {
+    source_url: string | null; can_edit: boolean; can_reverse: boolean;
     id: number;
     is_internal_warranty: boolean;
     name: string;
@@ -975,7 +976,7 @@ const confirmPriceCheck = (): void => {
                                 <tr v-for="cost in vehicle.applied_costs" :key="cost.id">
                                     <td class="px-5 py-4">
                                         <div class="font-semibold text-slate-900">{{ cost.name }}</div>
-                                        <div class="mt-0.5 text-xs text-h2o-800">{{ cost.category_label }}</div>
+                                        <div class="mt-0.5 text-xs text-h2o-800">{{ cost.category_label }}</div><Link v-if="cost.source_url" :href="cost.source_url" class="mt-1 block text-xs font-semibold text-h2o-800 underline">View source</Link>
                                         <div v-if="cost.is_internal_warranty" class="mt-1 text-[11px] font-bold text-amber-700">Internal warranty</div>
                                         <div v-if="cost.description" class="mt-1 max-w-sm text-xs text-slate-500">{{ cost.description }}</div>
                                     </td>
@@ -992,7 +993,7 @@ const confirmPriceCheck = (): void => {
                                     <td v-if="actions.cost_create_url" class="px-5 py-4">
                                         <div class="flex justify-end gap-2">
                                             <Link
-                                                :href="`/app/vehicles/${vehicle.id}/costs/${cost.id}/edit`"
+                                                v-if="cost.can_edit" :href="`/app/vehicles/${vehicle.id}/costs/${cost.id}/edit`"
                                                 class="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 hover:border-h2o-300 hover:text-h2o-800"
                                                 title="Edit applied cost"
                                             >
@@ -1001,7 +1002,7 @@ const confirmPriceCheck = (): void => {
                                             <button
                                                 type="button"
                                                 class="grid size-9 place-items-center rounded-md border border-slate-200 text-slate-600 hover:border-red-300 hover:text-red-700"
-                                                title="Reverse applied cost"
+                                                v-if="cost.can_reverse" title="Reverse applied cost"
                                                 @click="openReverseCostDialog(cost)"
                                             >
                                                 <Archive :size="16" />

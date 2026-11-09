@@ -15,7 +15,6 @@ use App\Models\JobCard;
 use App\Models\JobCardLine;
 use App\Models\JobCardWorkCategory;
 use App\Models\Part;
-use App\Models\PaymentPartner;
 use App\Models\User;
 use App\Parts\DecimalQuantity;
 use App\Parts\PartInventoryLedger;
@@ -158,6 +157,7 @@ final class CloseJobCard
                         $line->additional_description ?: $line->description,
                         internalWarranty: $category === 'Internal Warranty',
                     );
+                    $appliedCost->update(['source_type' => 'jobcard', 'source_id' => $jobCard->id]);
                     $appliedCostId = $appliedCost->getKey();
                 }
 
