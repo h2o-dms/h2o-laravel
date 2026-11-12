@@ -80,6 +80,8 @@ trait CreatesTenantTestSchema
             $table->foreignId('password_reset_by_user_id')->nullable();
         });
 
+        (require database_path('migrations/2026_11_11_120000_create_dealer_lift_history_table.php'))->up();
+
         Schema::create('opening_times', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('dealer_id');

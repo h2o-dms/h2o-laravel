@@ -3,6 +3,7 @@
 namespace App\Reports;
 
 use App\Analytics\DateRange;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -299,10 +300,31 @@ final class ReportSummary
 
     private function workshopOpen(int $dealerId, DateRange $range): float
     {
-        $hours = DB::table('opening_times')->where('dealer_id', $dealerId)->where('type', 'open')->where('status', 'active')
-            ->whereBetween('start', [$range->startUtc(), $range->endUtc()])->sum(DB::raw(ReportSql::hours('start', 'end', $range)));
+        $openingTimes = DB::table('opening_times')->where('dealer_id', $dealerId)->where('type', 'open')->where('status', 'active');
+        $changes = DB::table('dealer_lift_history')->where('dealer_id', $dealerId)
+            ->where('effective_from', '<=', $range->to->toDateString())
+            ->orderBy('effective_from')->get(['effective_from', 'lift_count']);
+        $liftCount = (int) DB::table('dealers')->where('id', $dealerId)->value('lifts');
+        $start = $range->from;
+        $capacity = 0.0;
 
-        return (float) $hours * (int) DB::table('dealers')->where('id', $dealerId)->value('lifts');
+        foreach ($changes as $change) {
+            $effectiveFrom = CarbonImmutable::parse($change->effective_from, $range->timezone)->startOfDay();
+            if ($effectiveFrom->greaterThan($start)) {
+                $capacity += $liftCount * $this->openingHours($openingTimes, new DateRange($start, $effectiveFrom, $range->timezone));
+                $start = $effectiveFrom;
+            }
+            $liftCount = (int) $change->lift_count;
+        }
+
+        return $capacity + $liftCount * $this->openingHours($openingTimes, new DateRange($start, $range->to, $range->timezone));
+    }
+
+    private function openingHours(Builder $openingTimes, DateRange $range): float
+    {
+        return (float) (clone $openingTimes)
+            ->where('start', '<=', $range->endUtc())->where('end', '>', $range->startUtc())
+            ->sum(DB::raw(ReportSql::hours('start', 'end', $range)));
     }
 
     private function query(Builder $rows): Builder

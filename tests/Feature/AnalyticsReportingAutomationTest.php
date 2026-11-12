@@ -336,6 +336,45 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(100.0, $cards['opportunity_lost']['value']);
     }
 
+    public function test_workshop_capacity_uses_the_lift_count_in_force_for_each_part_of_a_report_period(): void
+    {
+        config(['h2o.display_timezone' => 'Europe/Dublin']);
+        $dealer = Dealer::factory()->create(['lifts' => 2]);
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        foreach ([
+            ['2026-08-10 08:00:00', '2026-08-10 16:00:00'],
+            ['2026-08-10 22:30:00', '2026-08-10 23:30:00'],
+            ['2026-08-11 08:00:00', '2026-08-11 16:00:00'],
+        ] as [$start, $end]) {
+            DB::table('opening_times')->insert(['dealer_id' => $dealer->id, 'start' => $start, 'end' => $end, 'type' => 'open']);
+        }
+
+        $runner = app(ReportRunner::class);
+        $jobCards = new Report(['dealer_id' => $dealer->id, 'section' => 'job cards', 'fields' => ['job_number']]);
+        $before = $runner->run($jobCards, from: '2026-08-10', to: '2026-08-10')['summary'];
+        self::assertSame(17.0, collect($before)->firstWhere('key', 'workshop_hours_open')['value']);
+
+        $this->actingAs($accounts)->put(route('app.dealer-info.workshop.lifts.update'), [
+            'effective_from' => '2026-08-11', 'lift_count' => 3, 'correct' => false,
+        ])->assertSessionHasNoErrors();
+        self::assertSame($before, $runner->run($jobCards, from: '2026-08-10', to: '2026-08-10')['summary']);
+
+        foreach (['job cards', 'attendance'] as $section) {
+            $report = new Report(['dealer_id' => $dealer->id, 'section' => $section]);
+            $after = $runner->run($report, from: '2026-08-11', to: '2026-08-11')['summary'];
+            self::assertSame(25.5, collect($after)->firstWhere('key', 'workshop_hours_open')['value']);
+            $mixed = $runner->run($report, from: '2026-08-10', to: '2026-08-11')['summary'];
+            self::assertSame(42.5, collect($mixed)->firstWhere('key', 'workshop_hours_open')['value']);
+            self::assertSame($mixed, $runner->export($report, '2026-08-10', '2026-08-11')['summary']);
+        }
+
+        $this->put(route('app.dealer-info.workshop.lifts.update'), [
+            'effective_from' => '2026-08-10', 'lift_count' => 4, 'correct' => false,
+        ])->assertSessionHasNoErrors();
+        $corrected = $runner->run($jobCards, from: '2026-08-10', to: '2026-08-11')['summary'];
+        self::assertSame(59.5, collect($corrected)->firstWhere('key', 'workshop_hours_open')['value']);
+    }
+
     public function test_parts_and_tax_report_cards_keep_modes_margins_and_signed_credits(): void
     {
         $dealer = Dealer::factory()->create();

@@ -45,7 +45,6 @@ interface DealerInfo {
     logo: AssetInfo | null;
     invoice_details: AssetInfo | null;
     price_check: number;
-    lifts: number;
     ready_for_sale: boolean;
     stock_balance: boolean;
     currency: string;
@@ -72,11 +71,18 @@ interface DayHours {
     closed: number;
 }
 
+interface LiftChange {
+    effective_from: string;
+    lift_count: number;
+    recorded_by: string | null;
+}
+
 type WorkshopDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 interface WorkshopData {
     opening_weeks: Record<string, Record<WorkshopDay, DayHours>>;
     breaks: { id: number; day: number; start_time: string; end_time: string }[];
+    lifts: { today: string; initial_count: number; current_count: number; changes: LiftChange[] };
 }
 
 const props = defineProps<{
@@ -85,7 +91,7 @@ const props = defineProps<{
     action: string;
     asset_actions: AssetActions;
     workshop: WorkshopData;
-    workshop_actions: { hours_update_url: string; breaks_update_url: string };
+    workshop_actions: { hours_update_url: string; breaks_update_url: string; lifts_update_url: string };
     can_manage_system_fields: boolean;
 }>();
 
@@ -104,7 +110,6 @@ const form = useForm({
     invoice_footer: props.dealer_info.invoice_footer,
     quote_footer: props.dealer_info.quote_footer,
     price_check: props.dealer_info.price_check,
-    lifts: props.dealer_info.lifts,
     ready_for_sale: props.dealer_info.ready_for_sale,
     stock_balance: props.dealer_info.stock_balance,
     currency: props.dealer_info.currency,
@@ -114,6 +119,25 @@ const form = useForm({
     active_period_end: props.dealer_info.active_period_end,
     part_sale_tolerance: props.dealer_info.part_sale_tolerance,
     tech_profile_data: props.dealer_info.tech_profile_data,
+});
+const editingLifts = ref(false);
+const liftForm = useForm({
+    effective_from: props.workshop.lifts.today,
+    lift_count: props.workshop.lifts.current_count,
+    correct: false,
+});
+
+const editLifts = (change?: LiftChange): void => {
+    liftForm.clearErrors();
+    liftForm.effective_from = change?.effective_from ?? props.workshop.lifts.today;
+    liftForm.lift_count = change?.lift_count ?? props.workshop.lifts.current_count;
+    liftForm.correct = change !== undefined;
+    editingLifts.value = true;
+};
+
+const saveLifts = (): void => liftForm.put(props.workshop_actions.lifts_update_url, {
+    preserveScroll: true,
+    onSuccess: () => { editingLifts.value = false; },
 });
 const logoForm = useForm<{ file: File | null }>({ file: null });
 const senderPreview = computed(() => {
@@ -303,11 +327,52 @@ const deleteAsset = (): void => {
                     <h3 class="text-sm font-bold uppercase text-slate-500">Operational settings</h3>
                     <div class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                         <div><label class="h2o-label">Price check interval (days)</label><input v-model.number="form.price_check" type="number" min="0" class="h2o-field mt-1 w-full"></div>
-                        <div><label class="h2o-label">Workshop lifts</label><input v-model.number="form.lifts" type="number" min="0" class="h2o-field mt-1 w-full"></div>
                         <div><label class="h2o-label">Currency</label><select v-model="form.currency" class="h2o-field mt-1 w-full"><option value="EUR">EUR</option><option value="GBP">GBP</option><option value="USD">USD</option></select></div>
                         <label class="flex items-center gap-3 pt-6"><input v-model="form.ready_for_sale" type="checkbox" class="rounded border-slate-300 text-h2o-800"><span class="text-sm font-semibold text-slate-700">Ready for sale checks</span></label>
                         <label class="flex items-center gap-3"><input v-model="form.stock_balance" type="checkbox" class="rounded border-slate-300 text-h2o-800"><span class="text-sm font-semibold text-slate-700">Track stocking balance</span></label>
                     </div>
+
+                    <section class="mt-6 border-t border-slate-200 pt-5" aria-labelledby="workshop-lifts-heading">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 id="workshop-lifts-heading" class="font-bold text-slate-900">Workshop lifts</h3>
+                                <p class="mt-1 text-sm text-slate-600">{{ workshop.lifts.current_count }} lifts currently available</p>
+                            </div>
+                            <button type="button" class="h2o-button-secondary" :disabled="liftForm.processing" @click="editLifts()"><Plus :size="16" /> Add lift change</button>
+                        </div>
+                        <div v-if="editingLifts" class="mt-4 flex flex-wrap items-start gap-4">
+                            <div>
+                                <label for="lift-effective-from" class="h2o-label">Effective from</label>
+                                <input id="lift-effective-from" v-model="liftForm.effective_from" form="workshop-lifts-form" type="date" required :readonly="liftForm.correct" class="h2o-field mt-1 block">
+                                <p v-if="liftForm.errors.effective_from" class="h2o-error mt-1" role="alert">{{ liftForm.errors.effective_from }}</p>
+                            </div>
+                            <div>
+                                <label for="lift-count" class="h2o-label">Total lifts available</label>
+                                <input id="lift-count" v-model.number="liftForm.lift_count" form="workshop-lifts-form" type="number" min="0" max="1000" required class="h2o-field mt-1 block w-32">
+                                <p v-if="liftForm.errors.lift_count" class="h2o-error mt-1" role="alert">{{ liftForm.errors.lift_count }}</p>
+                            </div>
+                            <div class="flex gap-2 pt-6">
+                                <button form="workshop-lifts-form" type="submit" class="h2o-button-primary" :disabled="liftForm.processing">{{ liftForm.processing ? 'Saving...' : 'Save lift change' }}</button>
+                                <button type="button" class="h2o-button-secondary" :disabled="liftForm.processing" @click="editingLifts = false">Cancel</button>
+                            </div>
+                        </div>
+                        <div v-if="workshop.lifts.changes.length" class="mt-4 overflow-x-auto">
+                            <table class="w-full text-left text-sm">
+                                <thead class="border-b border-slate-200 text-slate-600">
+                                    <tr><th scope="col" class="py-2 pr-4">Effective from</th><th scope="col" class="py-2 pr-4">Total lifts</th><th scope="col" class="py-2 pr-4">Recorded by</th><th scope="col" class="py-2"><span class="sr-only">Actions</span></th></tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    <tr v-for="change in workshop.lifts.changes" :key="change.effective_from">
+                                        <td class="py-2 pr-4">{{ new Date(`${change.effective_from}T00:00:00Z`).toLocaleDateString('en-IE', { timeZone: 'UTC' }) }}</td>
+                                        <td class="py-2 pr-4">{{ change.lift_count }}</td>
+                                        <td class="py-2 pr-4">{{ change.recorded_by ?? '—' }}</td>
+                                        <td class="py-2 text-right"><button type="button" class="h2o-button-secondary" :disabled="liftForm.processing" @click="editLifts(change)">Edit</button></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="mt-3 text-sm text-slate-600">Initial count before the first dated change: {{ workshop.lifts.initial_count }}</p>
+                    </section>
 
                     <div v-if="can_manage_system_fields" class="mt-6 border-t border-amber-200 pt-5">
                         <h3 class="text-sm font-bold uppercase text-amber-800">Protected system fields</h3>
@@ -347,6 +412,8 @@ const deleteAsset = (): void => {
                 <button class="h2o-button-primary" :disabled="form.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : 'Save dealer info' }}</button>
             </div>
         </form>
+
+        <form id="workshop-lifts-form" @submit.prevent="saveLifts"></form>
 
         <ConfirmDialog
             :open="deleteTarget !== null"

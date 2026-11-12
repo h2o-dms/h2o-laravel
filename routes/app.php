@@ -655,6 +655,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::delete('/manage/dealer-info/invoice-details', [DealerInfoAssetController::class, 'destroyInvoiceDetails'])->name('dealer-info.invoice-details.destroy');
     Route::put('/manage/dealer-info/workshop/hours', [DealerWorkshopController::class, 'updateHours'])->name('dealer-info.workshop.hours.update');
     Route::put('/manage/dealer-info/workshop/breaks', [DealerWorkshopController::class, 'updateBreaks'])->name('dealer-info.workshop.breaks.update');
+    Route::put('/manage/dealer-info/workshop/lifts', [DealerWorkshopController::class, 'updateLifts'])->name('dealer-info.workshop.lifts.update');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

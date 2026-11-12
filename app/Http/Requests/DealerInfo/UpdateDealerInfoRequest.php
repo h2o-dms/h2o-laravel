@@ -58,7 +58,6 @@ final class UpdateDealerInfoRequest extends FormRequest
             'invoice_footer' => ['nullable', 'string', 'max:1800'],
             'quote_footer' => ['nullable', 'string', 'max:1800'],
             'price_check' => ['required', 'integer', 'min:0', 'max:3650'],
-            'lifts' => ['required', 'integer', 'min:0', 'max:1000'],
             'ready_for_sale' => ['required', 'boolean'],
             'stock_balance' => ['required', 'boolean'],
             'currency' => ['required', Rule::in(['EUR', 'GBP', 'USD'])],

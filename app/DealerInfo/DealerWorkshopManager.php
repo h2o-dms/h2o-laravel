@@ -7,10 +7,49 @@ use App\Models\Dealer;
 use App\Models\OpeningTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 final class DealerWorkshopManager
 {
     private const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+    public function liftHistory(Dealer $dealer): array
+    {
+        $today = now(config('h2o.display_timezone', 'Europe/Dublin'))->toDateString();
+        $changes = DB::table('dealer_lift_history as history')
+            ->leftJoin('users', 'users.id', '=', 'history.recorded_by')
+            ->where('history.dealer_id', $dealer->getKey())
+            ->orderByDesc('history.effective_from')
+            ->get(['history.effective_from', 'history.lift_count', 'users.name as recorded_by']);
+
+        return [
+            'today' => $today,
+            'initial_count' => (int) $dealer->lifts,
+            'current_count' => (int) ($changes->first(fn (object $change): bool => $change->effective_from <= $today)->lift_count ?? $dealer->lifts),
+            'changes' => $changes,
+        ];
+    }
+
+    public function saveLiftChange(Dealer $dealer, string $date, int $count, bool $correct, int $userId): void
+    {
+        DB::transaction(function () use ($dealer, $date, $count, $correct, $userId): void {
+            Dealer::query()->whereKey($dealer->getKey())->lockForUpdate()->firstOrFail();
+            $key = ['dealer_id' => $dealer->getKey(), 'effective_from' => $date];
+            $history = DB::table('dealer_lift_history');
+            $exists = (clone $history)->where($key)->exists();
+            if ($exists !== $correct) {
+                throw ValidationException::withMessages([
+                    'effective_from' => $exists ? 'Edit the existing change for this date.' : 'No lift change exists for this date.',
+                ]);
+            }
+
+            $history->upsert([$key + [
+                'lift_count' => $count,
+                'recorded_by' => $userId,
+                'recorded_at' => now(),
+            ]], ['dealer_id', 'effective_from'], ['lift_count', 'recorded_by', 'recorded_at']);
+        });
+    }
 
     /** @return array<string, array<string, array{open: float, closed: float}>> */
     public function openingWeeks(Dealer $dealer): array

@@ -92,6 +92,36 @@ class DealerAndProfileSettingsTest extends TestCase
         $this->assertSame('2026-01-01', $dealer->active_period_start->format('Y-m-d'));
     }
 
+    public function test_workshop_lift_changes_preserve_the_initial_count_and_require_explicit_corrections(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 11)->setTime(12, 0));
+        $dealer = Dealer::factory()->create(['lifts' => 3]);
+        $other = Dealer::factory()->create(['lifts' => 8]);
+        $accounts = $this->dealerUser($dealer, 'accounts');
+        $this->actingAs($accounts);
+        $url = route('app.dealer-info.workshop.lifts.update');
+        $change = ['effective_from' => '2026-10-01', 'lift_count' => 4, 'correct' => false];
+
+        $this->put($url, $change + ['dealer_id' => $other->id])->assertSessionHasNoErrors();
+        $this->put($url, ['effective_from' => '2026-12-01', 'lift_count' => 5, 'correct' => false])->assertSessionHasNoErrors();
+        $this->put($url, array_replace($change, ['lift_count' => 6]))->assertSessionHasErrors('effective_from');
+        $this->put($url, array_replace($change, ['lift_count' => -1]))->assertSessionHasErrors('lift_count');
+
+        $this->get(route('app.dealer-info.edit'))->assertInertia(fn (Assert $page): Assert => $page
+            ->component('App/DealerInfo/Edit')
+            ->where('workshop.lifts.current_count', 4)
+            ->where('workshop.lifts.initial_count', 3)
+            ->has('workshop.lifts.changes', 2)
+            ->where('workshop.lifts.changes.1.recorded_by', $accounts->name));
+
+        $this->put($url, array_replace($change, ['lift_count' => 0, 'correct' => true]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('dealer_lift_history', ['dealer_id' => $dealer->id, 'effective_from' => '2026-10-01', 'lift_count' => 0, 'recorded_by' => $accounts->id]);
+        $this->assertDatabaseMissing('dealer_lift_history', ['dealer_id' => $other->id]);
+        $this->put(route('app.dealer-info.update'), $this->dealerPayload(['lifts' => 99]))->assertSessionHasNoErrors();
+        $this->assertSame(3, $dealer->fresh()->lifts);
+        $this->actingAs($this->dealerUser($dealer, 'sales manager'))->put($url, $change)->assertForbidden();
+    }
+
     public function test_accounts_can_manage_dealer_logo_and_vehicle_invoice_details(): void
     {
         Storage::fake('local');
@@ -332,7 +362,7 @@ class DealerAndProfileSettingsTest extends TestCase
             'name' => 'H2O Motors', 'email' => 'dealer@example.ie', 'contact_number' => '012345678',
             'address' => ['line_1' => '1 Main Street', 'line_2' => '', 'town' => 'Dublin', 'county' => 'Dublin', 'postcode' => 'D01', 'country' => 'Ireland'],
             'multi_address' => [], 'invoice_footer' => 'Bank details', 'quote_footer' => 'Terms',
-            'price_check' => 15, 'lifts' => 4, 'ready_for_sale' => true, 'stock_balance' => true, 'currency' => 'EUR',
+            'price_check' => 15, 'ready_for_sale' => true, 'stock_balance' => true, 'currency' => 'EUR',
             'parts_depreciation' => [
                 ['days' => 0, 'percentage' => 0], ['days' => 90, 'percentage' => 10],
                 ['days' => 180, 'percentage' => 25], ['days' => 365, 'percentage' => 50],

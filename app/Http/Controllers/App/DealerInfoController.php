@@ -43,10 +43,12 @@ final class DealerInfoController extends Controller
             'workshop' => [
                 'opening_weeks' => $workshop->openingWeeks($dealer),
                 'breaks' => $workshop->breaks($dealer),
+                'lifts' => $workshop->liftHistory($dealer),
             ],
             'workshop_actions' => [
                 'hours_update_url' => route('app.dealer-info.workshop.hours.update'),
                 'breaks_update_url' => route('app.dealer-info.workshop.breaks.update'),
+                'lifts_update_url' => route('app.dealer-info.workshop.lifts.update'),
             ],
             'can_manage_system_fields' => request()->user()->isSuperAdmin(),
         ]);
@@ -78,7 +80,6 @@ final class DealerInfoController extends Controller
             'invoice' => [...$invoice, 'Footer Text' => $data['invoice_footer'] ?? ''],
             'quote' => [...$quote, 'Footer Text' => $data['quote_footer'] ?? ''],
             'price_check' => $data['price_check'],
-            'lifts' => $data['lifts'],
             'ready_for_sale' => $request->boolean('ready_for_sale') ? 'yes' : 'no',
             'stock_balance' => $request->boolean('stock_balance') ? 'yes' : 'no',
             'currency' => $data['currency'],
@@ -136,7 +137,6 @@ final class DealerInfoController extends Controller
                 'url' => route('app.dealer-info.invoice-details'),
             ] : null,
             'price_check' => (int) $dealer->price_check,
-            'lifts' => (int) $dealer->lifts,
             'ready_for_sale' => $dealer->ready_for_sale === 'yes',
             'stock_balance' => $dealer->stock_balance === 'yes',
             'currency' => $dealer->currency ?: 'EUR',
