@@ -35,7 +35,7 @@ const emailOpen = ref(false);
 const closeOpen = ref(false);
 const creditOpen = ref(false);
 const emailForm = useForm({ recipient: props.job_card.contact_email || '', subject: `Repair estimate #${props.job_card.number}`, message: '', attachments: [] as File[] });
-const closeForm = useForm({ document_date: new Date().toISOString().slice(0, 10), closed_work_category_id: null as number | null, job_card_work_category_id: props.job_card.job_card_work_category_id });
+const closeForm = useForm({ document_date: props.job_card.date?.slice(0, 10) || new Date().toISOString().slice(0, 10), closed_work_category_id: null as number | null, job_card_work_category_id: props.job_card.job_card_work_category_id });
 const closeError = (key: string): string | undefined => (closeForm.errors as Record<string, string | undefined>)[key];
 const creditForm = useForm({ document_date: new Date().toISOString().slice(0, 10), reason: '', lines: props.job_card.lines.map((line) => ({ job_card_line_id: line.id, quantity: '0.000', return_to_stock: false })) });
 const assignmentError = ref('');

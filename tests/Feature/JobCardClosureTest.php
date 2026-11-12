@@ -92,7 +92,7 @@ class JobCardClosureTest extends TestCase
 
     public function test_retail_closure_consumes_parts_once_and_creates_an_immutable_invoice(): void
     {
-        $dealer = Dealer::factory()->create(['currency' => 'EUR']);
+        $dealer = Dealer::factory()->create(['currency' => 'EUR', 'active_period_start' => '2026-08-26', 'active_period_end' => '2026-08-31']);
         $manager = $this->user($dealer, 'service manager');
         $contact = $this->contact($dealer);
         $part = $this->part($dealer, '5.000', '7.25');
@@ -113,9 +113,19 @@ class JobCardClosureTest extends TestCase
         ]);
         $jobCard->update(['status' => 'awaiting approval', 'total' => '36.00']);
 
+        $this->actingAs($manager);
+        foreach (['2026-08-25', '2026-09-01'] as $outsidePeriod) {
+            $this->post(route('app.job-cards.close', $jobCard), ['document_date' => $outsidePeriod])
+                ->assertSessionHasErrors('document_date');
+        }
+        self::assertSame('awaiting approval', $jobCard->refresh()->status);
+        self::assertSame('5.000', $part->refresh()->stock);
+        $this->assertDatabaseCount('financial_documents', 0);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+
         $this->actingAs($manager)
-            ->post(route('app.job-cards.close', $jobCard), ['document_date' => '2026-08-25'])
-            ->assertRedirect(route('app.job-cards.show', $jobCard));
+            ->post(route('app.job-cards.close', $jobCard), ['document_date' => '2026-08-26'])
+            ->assertSessionHasNoErrors()->assertRedirect(route('app.job-cards.show', $jobCard));
 
         $jobCard->refresh();
         self::assertSame('closed', $jobCard->status);
