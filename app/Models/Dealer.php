@@ -28,6 +28,14 @@ class Dealer extends LegacyModel
         ];
     }
 
+    public function activePeriodContains(string $date): bool
+    {
+        $start = $this->active_period_start?->toDateString();
+        $end = $this->active_period_end?->toDateString();
+
+        return ($start === null || $date >= $start) && ($end === null || $date <= $end);
+    }
+
     public function absences(): HasMany
     {
         return $this->hasMany(Absence::class, 'dealer_id', 'id');

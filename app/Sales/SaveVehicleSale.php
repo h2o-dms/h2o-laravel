@@ -33,13 +33,22 @@ final class SaveVehicleSale
     {
         return DB::transaction(function () use ($vehicle, $data, $actor, $sale): Sale {
             $dealerId = (int) $actor->dealer_id;
-            Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($dealerId)->lockForUpdate()->findOrFail($vehicle->getKey());
             $sale = $sale === null
                 ? null
                 : Sale::query()->forDealer($dealerId)->with('financial')->lockForUpdate()->findOrFail($sale->getKey());
 
             $this->assertStatusTransition($vehicle, $data, $actor, $sale);
+
+            if ($data['status'] === VehicleSaleStatus::Sold->value && ! $dealer->activePeriodContains($data['sale_date'])) {
+                $start = $dealer->active_period_start?->format('d/m/Y') ?? 'open';
+                $end = $dealer->active_period_end?->format('d/m/Y') ?? 'open';
+
+                throw ValidationException::withMessages([
+                    'sale_date' => "The sale date is outside the active period ({$start} to {$end}). Choose a date within the period.",
+                ]);
+            }
 
             $customer = Contact::query()->forDealer($dealerId)
                 ->whereIn('status', ['active', 'contact'])->whereIn('type', ['customer', 'both'])

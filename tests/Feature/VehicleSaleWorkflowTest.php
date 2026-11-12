@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Costs\CostCategory;
 use App\Models\Cost;
+use App\Models\Dealer;
 use App\Models\Report;
 use App\Models\Sale;
 use App\Models\User;
@@ -489,6 +490,39 @@ final class VehicleSaleWorkflowTest extends TestCase
         $this->assertSame('awaiting invoice', $sale->vehicle->fresh()->status);
     }
 
+    public function test_vehicle_sale_can_only_be_finalized_on_a_date_in_the_active_period(): void
+    {
+        config(['h2o.display_timezone' => 'Europe/Dublin']);
+        $this->records();
+        $manager = User::query()->findOrFail(12);
+        Dealer::query()->findOrFail($manager->dealer_id)->update([
+            'active_period_start' => '2026-08-26',
+            'active_period_end' => '2026-08-26',
+        ]);
+
+        $payload = $this->payload();
+        $this->actingAs($manager)->post(route('app.vehicle-sales.store', 100), $payload)->assertSessionHasNoErrors();
+        $sale = Sale::query()->sole();
+        $url = route('app.vehicle-sales.update', $sale);
+        $this->put($url, [...$payload, 'status' => 'awaiting approval'])->assertSessionHasNoErrors();
+
+        foreach (['2026-08-25', '2026-08-27'] as $outsidePeriod) {
+            $this->put($url, [...$payload, 'status' => 'sold', 'sale_date' => $outsidePeriod])
+                ->assertSessionHasErrors('sale_date');
+
+            $sale->refresh();
+            $this->assertSame('awaiting approval', $sale->status);
+            $this->assertSame('awaiting approval', $sale->vehicle->status);
+            $this->assertNull($sale->financial->invoice_locked_at);
+            $this->assertDatabaseCount('financial_documents', 0);
+        }
+
+        $this->put($url, [...$payload, 'status' => 'sold', 'sale_date' => '2026-08-26'])->assertSessionHasNoErrors();
+        $sale->refresh();
+        $this->assertSame('sold', $sale->status);
+        $this->assertSame('2026-08-26', $sale->financialDocument?->document_date->toDateString());
+    }
+
     public function test_only_sales_managers_and_administrators_can_advance_a_sale(): void
     {
         $this->records();
@@ -673,9 +707,14 @@ final class VehicleSaleWorkflowTest extends TestCase
 
     public function test_demo_conversion_preserves_the_original_and_creates_linked_stock_and_documents_once(): void
     {
+        config(['h2o.display_timezone' => 'Europe/Dublin']);
         $this->records();
         (require database_path('migrations/2026_10_06_200000_create_vehicle_purchase_bills.php'))->up();
         $actor = User::query()->findOrFail(11);
+        Dealer::query()->findOrFail($actor->dealer_id)->update([
+            'active_period_start' => '2026-08-25',
+            'active_period_end' => '2026-08-25',
+        ]);
         DB::table('vat_types')->where('id', 30)->update(['applies_to_vehicles' => true]);
         Storage::fake('local');
         Storage::fake('legacy_uploads');

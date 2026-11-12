@@ -39,7 +39,7 @@ final class ConvertVehicleToDemo
                     throw ValidationException::withMessages(['vehicle' => 'This vehicle already has an active sale.']);
                 }
                 $date = Carbon::createFromFormat('!Y-m-d', $data['sale_date'], config('h2o.display_timezone'));
-                if ($date->isFuture() || ($dealer->active_period_start && $date->lt($dealer->active_period_start)) || ($dealer->active_period_end && $date->gt($dealer->active_period_end))) {
+                if ($date->isFuture() || ! $dealer->activePeriodContains($data['sale_date'])) {
                     throw ValidationException::withMessages(['sale_date' => 'Select a date within the active accounting period and no later than today.']);
                 }
                 $date->setTime(12, 0);
