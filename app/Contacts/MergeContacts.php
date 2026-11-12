@@ -33,6 +33,11 @@ final class MergeContacts
             foreach (['address', 'custom'] as $field) {
                 $target->$field = array_replace($source->$field ?? [], array_filter($target->$field ?? [], fn ($value) => $value !== null && $value !== ''));
             }
+            foreach (['last_customer_email_at', 'last_mailshot_on'] as $field) {
+                if ($source->$field && (! $target->$field || $source->$field->gt($target->$field))) {
+                    $target->$field = $source->$field;
+                }
+            }
             $target->save();
             foreach (['sales', 'jobCards', 'links', 'partPurchases', 'partSales', 'leads', 'suppliedVehicles', 'contactDeposits', 'financialDocuments', 'overheadTransactions', 'vehicleSupplierCreditNotes'] as $relation) {
                 $relationQuery = $source->$relation();

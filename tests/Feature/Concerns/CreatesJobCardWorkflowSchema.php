@@ -86,18 +86,7 @@ trait CreatesJobCardWorkflowSchema
                 $table->string($column)->nullable();
             }
         });
-        Schema::create('schedules', function (Blueprint $table): void {
-            $table->id();
-            $table->foreignId('dealer_id');
-            $table->foreignId('job_id');
-            $table->foreignId('user_id');
-            $table->timestamp('created_date');
-            $table->timestamp('start');
-            $table->integer('length');
-            $table->string('status')->default('active');
-            $table->string('details')->nullable();
-            $table->foreignId('completed_by_id')->nullable();
-        });
+        $this->createTestSchedules();
         Schema::create('schedule_time_logs', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('job_card_id');

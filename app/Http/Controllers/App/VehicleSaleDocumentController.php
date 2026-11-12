@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Contacts\ContactActivity;
 use App\Documents\VehicleSalePdf;
 use App\Http\Controllers\Controller;
 use App\Mail\DealerMailSender;
@@ -32,7 +33,7 @@ final class VehicleSaleDocumentController extends Controller
         return $this->pdfResponse($pdf->simi($sale), "simi-{$sale->vehicle_id}.pdf");
     }
 
-    public function emailSimi(Request $request, int $sale, VehicleSalePdf $pdf, DealerMailSender $senders): RedirectResponse
+    public function emailSimi(Request $request, int $sale, VehicleSalePdf $pdf, DealerMailSender $senders, ContactActivity $activity): RedirectResponse
     {
         $sale = $this->sale($sale);
         Gate::authorize('printSimi', $sale);
@@ -52,6 +53,7 @@ final class VehicleSaleDocumentController extends Controller
             $senders->address($sale->dealer, $request->user()),
             $request->file('attachments', []),
         ));
+        $activity->recordEmail($sale->dealer_id, $data['recipient']);
 
         return back()->with('status', 'SIMI form emailed successfully.');
     }

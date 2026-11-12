@@ -49,6 +49,7 @@ interface PaginatedContacts {
 interface ContactFilters {
     search: string;
     type: string;
+    inactivity: string;
     sort: string;
     per_page: number;
 }
@@ -74,6 +75,7 @@ const applyFilters = (): void => {
 const clearFilters = (): void => {
     form.search = '';
     form.type = '';
+    form.inactivity = '';
     form.sort = 'newest';
     form.per_page = 25;
     applyFilters();
@@ -135,7 +137,7 @@ const contactRow = (row: object): ContactSummary => row as ContactSummary;
             <ListViewSelector :config="list_view" />
 
             <form
-                class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 xl:grid-cols-[minmax(18rem,1fr)_13rem_11rem_8rem_auto]"
+                class="grid gap-3 border-b border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 xl:grid-cols-[minmax(12rem,1fr)_minmax(0,13rem)_minmax(0,13rem)_minmax(0,10rem)_7rem_auto]"
                 @submit.prevent="applyFilters"
             >
                 <div class="relative">
@@ -155,6 +157,11 @@ const contactRow = (row: object): ContactSummary => row as ContactSummary;
                     <option value="customer">Customers ({{ category_counts['customer'] ?? 0 }})</option>
                     <option value="supplier">Suppliers ({{ category_counts['supplier'] ?? 0 }})</option>
                     <option value="both">Customer & supplier ({{ category_counts.both ?? 0 }})</option>
+                </select>
+
+                <select v-model="form.inactivity" aria-label="Contact activity" class="h2o-field min-w-0 w-full" @change="applyFilters">
+                    <option value="">All activity</option>
+                    <option value="review">Contact review required</option>
                 </select>
 
                 <select v-model="form.sort" aria-label="Sort contacts" class="h2o-field w-full" @change="applyFilters"><ColumnSortOption :sort="form.sort" />

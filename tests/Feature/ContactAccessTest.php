@@ -18,6 +18,7 @@ class ContactAccessTest extends TestCase
         parent::setUp();
 
         $this->createTenantTestSchema();
+        $this->createTestSchedules();
     }
 
     public function test_contact_index_only_contains_the_current_dealers_records(): void

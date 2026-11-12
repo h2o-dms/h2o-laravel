@@ -20,6 +20,7 @@ class ContactDepositManagementTest extends TestCase
     {
         parent::setUp();
         $this->createTenantTestSchema();
+        $this->createTestSchedules();
     }
 
     public function test_recording_a_receipt_uses_the_current_dealer_and_actor_and_shows_history(): void

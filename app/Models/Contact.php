@@ -21,6 +21,8 @@ class Contact extends LegacyModel
             'created_date' => 'datetime',
             'custom' => 'array',
             'gdpr' => 'array',
+            'last_customer_email_at' => 'datetime',
+            'last_mailshot_on' => 'date',
         ];
     }
 

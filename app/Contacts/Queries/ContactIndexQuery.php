@@ -2,15 +2,17 @@
 
 namespace App\Contacts\Queries;
 
+use App\Contacts\ContactActivity;
 use App\ListViews\ListSorting;
 use App\Models\Contact;
+use App\Tenancy\DealerContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 
 class ContactIndexQuery
 {
     /**
-     * @param  array{search?: string|null, type?: string|null, sort?: string|null, per_page?: int|null}  $filters
+     * @param  array{search?: string|null, type?: string|null, sort?: string|null, per_page?: int|null, inactivity?: string|null}  $filters
      */
     public function get(array $filters): LengthAwarePaginator
     {
@@ -19,9 +21,14 @@ class ContactIndexQuery
 
     public function query(array $filters): Builder
     {
-        $query = Contact::query()
-            ->forCurrentDealer()
-            ->where('status', '!=', 'deleted')
+        $query = Contact::query()->forCurrentDealer()->where('status', '!=', 'deleted');
+        if (($filters['inactivity'] ?? null) === 'review') {
+            $dealerId = app(DealerContext::class)->id();
+            $activity = app(ContactActivity::class);
+            $query = $activity->requiringReview($activity->customers($dealerId), $dealerId);
+        }
+
+        $query
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
                 $term = '%'.trim($search).'%';
 

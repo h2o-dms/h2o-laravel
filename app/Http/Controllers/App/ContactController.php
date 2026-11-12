@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Contacts\ActiveContactEmail;
+use App\Contacts\ContactActivity;
 use App\Contacts\ContactData;
 use App\Contacts\ContactWorkspaceData;
 use App\Contacts\Queries\ContactIndexQuery;
@@ -23,6 +24,7 @@ use App\Models\XeroSync;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -59,6 +61,7 @@ class ContactController extends Controller
             'filters' => [
                 'search' => $filters['search'] ?? '',
                 'type' => $filters['type'] ?? '',
+                'inactivity' => $filters['inactivity'] ?? '',
                 'sort' => $filters['sort'] ?? 'newest',
                 'per_page' => (int) ($filters['per_page'] ?? 25),
             ],
@@ -104,7 +107,7 @@ class ContactController extends Controller
             ->with('error', $warning);
     }
 
-    public function show(int $contact): Response
+    public function show(int $contact, ContactActivity $activity): Response
     {
         $contact = $this->findContact($contact, withCounts: true);
 
@@ -126,6 +129,10 @@ class ContactController extends Controller
 
         return Inertia::render('App/Contacts/Show', [
             'contact' => ContactData::forShow($contact),
+            'contact_review_required' => $activity->requiringReview($activity->customers($contact->dealer_id)->whereKey($contact->id), $contact->dealer_id)->exists(),
+            'last_mailshot_on' => $contact->last_mailshot_on?->toDateString(),
+            'mailshot_url' => in_array($contact->type, ['customer', 'both'], true) && Gate::allows('update', $contact)
+                ? route('app.contacts.mailshot.store', $contact) : null,
             'contact_xero_sync' => Gate::allows('updateAny', Integration::class) && ($contactSync = XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->with('attempts')->first())
                 ? XeroSyncData::forShow($contactSync) : null,
             'workspace' => ContactWorkspaceData::forShow($contact),
@@ -147,6 +154,21 @@ class ContactController extends Controller
                     : null,
             ],
         ]);
+    }
+
+    public function recordMailshot(Request $request, int $contact, ContactActivity $activity): RedirectResponse
+    {
+        $contact = $this->findContact($contact);
+        Gate::authorize('update', $contact);
+        abort_unless(in_array($contact->type, ['customer', 'both'], true), 404);
+
+        $today = today(config('h2o.display_timezone'))->toDateString();
+        $date = $request->validate(['sent_on' => ['required', 'date_format:Y-m-d', "before_or_equal:{$today}"]])['sent_on'];
+        $activity->customers($contact->dealer_id)->whereKey($contact->id)
+            ->where(fn ($query) => $query->whereNull('last_mailshot_on')->orWhere('last_mailshot_on', '<', $date))
+            ->update(['last_mailshot_on' => $date]);
+
+        return back()->with('status', 'Mailshot activity recorded.');
     }
 
     public function edit(int $contact): Response

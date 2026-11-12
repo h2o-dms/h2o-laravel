@@ -7,6 +7,22 @@ use Illuminate\Support\Facades\Schema;
 
 trait CreatesTenantTestSchema
 {
+    protected function createTestSchedules(): void
+    {
+        Schema::create('schedules', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('dealer_id');
+            $table->foreignId('job_id');
+            $table->foreignId('user_id');
+            $table->timestamp('created_date');
+            $table->timestamp('start');
+            $table->integer('length');
+            $table->string('status')->default('active');
+            $table->string('details')->nullable();
+            $table->foreignId('completed_by_id')->nullable();
+        });
+    }
+
     protected function createTenantTestSchema(): void
     {
         Schema::dropAllTables();
@@ -1436,5 +1452,6 @@ trait CreatesTenantTestSchema
         (require database_path('migrations/2026_10_14_180000_add_uploaded_attachments_to_emails.php'))->up();
         (require database_path('migrations/2026_11_02_120000_prepare_legacy_transaction_fields.php'))->up();
         (require database_path('migrations/2026_11_09_110000_add_vehicle_demo_links.php'))->up();
+        (require database_path('migrations/2026_11_12_100000_track_customer_contact_activity.php'))->up();
     }
 }

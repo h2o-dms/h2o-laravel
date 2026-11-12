@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\App;
 
+use App\Contacts\ContactActivity;
 use App\Contacts\ContactData;
 use App\Documents\CommercialInvoicePdf;
 use App\Documents\InvoiceData;
@@ -25,18 +26,22 @@ use Inertia\Inertia;
 
 final class CorrespondenceController extends Controller
 {
-    public function show(string $type, int $id, InvoiceData $invoices, DealerMailSender $senders)
+    public function show(string $type, int $id, InvoiceData $invoices, DealerMailSender $senders, ContactActivity $activity)
     {
         [$record, $invoice, $name, $email, $canSend] = $this->resolve($type, $id, $invoices);
         $dealer = Dealer::query()->findOrFail($record->dealer_id);
         $sender = $senders->address($dealer, request()->user());
         $tokens = ['[DEALER]' => $dealer->name, '[NAME]' => $name, '[FIRST NAME]' => $record->first_name ?: $name, '[EMAIL]' => $email, '[INVOICE NUMBER]' => $invoice['document'] ?? '', '[DATE]' => now()->format('d/m/Y'), '[REGISTRATION]' => $record->registration ?? '', '[CONTACT NUMBER]' => $dealer->contact_number ?? '', '[USERNAME]' => request()->user()->name];
+        $recipients = $record instanceof Contact
+            ? $activity->customers($dealer->id)->whereKey($record->id)
+            : $activity->emailRecipients($dealer->id, (string) $email);
 
         return Inertia::render('App/Correspondence/Show', [
             'title' => $invoice['document'] ?? $name, 'action' => route('app.correspondence.send', [$type, $id]),
             'defaults' => ['to' => $email ?: '', 'reply_to' => $dealer->reply_address ?: $dealer->email ?: config('mail.from.address'), 'subject' => $invoice['document'] ?? '', 'content' => '', 'cc' => '', 'request_uuid' => (string) Str::uuid()],
             'can_send' => $canSend, 'attachment_url' => $invoice ? route('app.invoice-pdf.show', [$type, $id]) : null,
             'sender' => ['name' => $sender->name, 'address' => $sender->address],
+            'contact_review_required' => $type !== 'user' && $activity->requiringReview($recipients, $dealer->id)->exists(),
             'templates' => EmailTemplate::query()->forDealer($record->dealer_id)->where('status', 'active')->orderBy('name')->get()->map(fn ($template) => [
                 'id' => $template->id, 'name' => $template->name, 'subject' => strtr($template->subject ?: '', $tokens),
                 'content' => EmailMessage::html(strtr($template->content ?: '', $tokens)), 'reply_to' => $template->reply_address,

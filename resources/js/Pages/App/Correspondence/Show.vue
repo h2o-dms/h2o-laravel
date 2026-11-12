@@ -5,7 +5,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import EmailMessageEditor from '../../../Components/EmailMessageEditor.vue';
 interface Template { id: number; name: string; subject: string; content: string; reply_to: string | null }
-const props = defineProps<{ title: string; action: string; can_send: boolean; sender: { name: string; address: string }; attachment_url: string | null; defaults: { to: string; reply_to: string; cc: string; subject: string; content: string; request_uuid: string }; templates: Template[]; history: { data: { id: number; to: string; cc: string; subject: string; content: string; status: string; date: string | null; attachment: string | null; attachments: string[] }[]; prev_page_url: string | null; next_page_url: string | null } }>();
+const props = defineProps<{ title: string; action: string; can_send: boolean; contact_review_required: boolean; sender: { name: string; address: string }; attachment_url: string | null; defaults: { to: string; reply_to: string; cc: string; subject: string; content: string; request_uuid: string }; templates: Template[]; history: { data: { id: number; to: string; cc: string; subject: string; content: string; status: string; date: string | null; attachment: string | null; attachments: string[] }[]; prev_page_url: string | null; next_page_url: string | null } }>();
 const form = useForm({ ...props.defaults, attachments: [] as File[] }); const selected = ref(''); const confirm = ref(false);
 const otherErrors = computed(() => Object.entries(form.errors).filter(([key]) => key !== 'content' && !key.startsWith('attachments')).map(([, error]) => error));
 const applyTemplate = () => { const template = props.templates.find(t => String(t.id) === selected.value); if (template) { form.subject = template.subject; form.content = template.content; if (template.reply_to) form.reply_to = template.reply_to; } };
@@ -13,6 +13,9 @@ const send = () => form.post(props.action, { preserveScroll: true, onSuccess: ()
 </script>
 <template><Head :title="`Email · ${title}`" /><DealerLayout>
     <h1 class="text-2xl font-bold">Email · {{ title }}</h1><p class="mt-2 text-sm text-slate-500">Compose correspondence and review delivery history.</p>
+    <p v-if="contact_review_required" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+        <strong>Contact review required.</strong> No activity has been recorded in the past three months. Review the customer's details and permissions before contacting them.
+    </p>
     <form v-if="can_send" class="mt-6 rounded-lg border bg-white p-5 space-y-4" @submit.prevent="confirm = true">
         <p class="break-words rounded-md bg-slate-50 p-3 text-sm text-slate-700"><strong>From:</strong> {{ sender.name }} &lt;{{ sender.address }}&gt;</p>
         <div class="flex flex-wrap items-end gap-3"><label class="flex-1 text-sm font-semibold">Template<select v-model="selected" class="h2o-field mt-1 w-full"><option value="">Choose a template</option><option v-for="template in templates" :key="template.id" :value="String(template.id)">{{ template.name }}</option></select></label><button type="button" class="h2o-button-secondary" :disabled="!selected" @click="applyTemplate">Apply template</button></div>

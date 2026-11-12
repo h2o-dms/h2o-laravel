@@ -238,6 +238,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::get('/contacts/{contact}/vehicles', [ContactWorkspaceController::class, 'vehicles'])->whereNumber('contact')->name('contacts.vehicles');
     Route::post('/contacts/{contact}/merge', [ContactWorkspaceController::class, 'merge'])->whereNumber('contact')->name('contacts.merge');
     Route::post('/contacts/{contact}/notes', [ContactWorkspaceController::class, 'note'])->whereNumber('contact')->name('contacts.notes.store');
+    Route::post('/contacts/{contact}/mailshot', [ContactController::class, 'recordMailshot'])->whereNumber('contact')->name('contacts.mailshot.store');
     Route::delete('/contacts/{contact}/notes/{note}', [ContactWorkspaceController::class, 'deleteNote'])->whereNumber(['contact', 'note'])->name('contacts.notes.destroy');
     Route::post('/contacts/{contact}/links', [ContactWorkspaceController::class, 'link'])->whereNumber('contact')->name('contacts.links.store');
     Route::delete('/contacts/{contact}/links/{link}', [ContactWorkspaceController::class, 'unlink'])->whereNumber(['contact', 'link'])->name('contacts.links.destroy');

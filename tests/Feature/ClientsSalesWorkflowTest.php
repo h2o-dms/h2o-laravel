@@ -33,6 +33,7 @@ class ClientsSalesWorkflowTest extends TestCase
     {
         parent::setUp();
         $this->createTenantTestSchema();
+        $this->createTestSchedules();
     }
 
     private function user(Dealer $dealer, string $role = 'accounts'): User

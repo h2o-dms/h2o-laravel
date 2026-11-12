@@ -43,6 +43,9 @@ interface ContactActions {
 
 const props = defineProps<{
     contact: ContactDetails;
+    contact_review_required: boolean;
+    last_mailshot_on: string | null;
+    mailshot_url: string | null;
     workspace: ContactWorkspaceData;
     contact_xero_sync: XeroRecord | null;
     actions: ContactActions;
@@ -52,6 +55,7 @@ const props = defineProps<{
 }>();
 const page = usePage<AppPageProps>();
 const statusForm = useForm({});
+const mailshot = useForm({ sent_on: '' });
 const statusAction = ref<'archive' | 'restore' | null>(null);
 
 const statusError = computed(() => {
@@ -178,6 +182,14 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
             </div>
         </div>
 
+        <div v-if="contact_review_required" class="mt-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <TriangleAlert :size="19" class="mt-0.5 shrink-0" />
+            <div>
+                <div class="font-bold">Contact review required</div>
+                <p class="mt-1">No activity has been recorded in the past three months. Review this customer's details and permissions before contacting them.</p>
+            </div>
+        </div>
+
         <div v-if="statusError" class="mt-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <TriangleAlert :size="19" class="mt-0.5 shrink-0" />
             <div>
@@ -188,6 +200,19 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
 
         <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
             <div class="space-y-6">
+                <details v-if="mailshot_url" class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
+                    <summary class="cursor-pointer font-semibold text-slate-900">Record a mailshot already sent</summary>
+                    <p v-if="last_mailshot_on" class="mt-2 text-sm text-slate-600">Last recorded mailshot {{ last_mailshot_on }}</p>
+                    <form class="mt-3 flex flex-wrap items-end gap-3" @submit.prevent="mailshot.post(mailshot_url, { preserveScroll: true, onSuccess: () => mailshot.reset() })">
+                        <label class="text-sm font-semibold">
+                            Date sent
+                            <input v-model="mailshot.sent_on" type="date" required class="h2o-field mt-1 block">
+                        </label>
+                        <button class="h2o-button-secondary" :disabled="mailshot.processing">Record mailshot</button>
+                        <p v-if="mailshot.errors.sent_on" role="alert" class="h2o-error w-full">{{ mailshot.errors.sent_on }}</p>
+                    </form>
+                </details>
+
                 <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                     <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4">
                         <div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800">
