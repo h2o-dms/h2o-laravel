@@ -18,6 +18,7 @@ use App\Models\PaymentPartner;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\VehicleType;
+use App\Parts\PartStockValuation;
 use App\VatRates\VatRateDefaults;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Hash;
@@ -62,6 +63,7 @@ final class DealerDefaults
             'retail_vat_type_id' => $vatRates->get('VAT Rate Parts - Retail 23%')->id,
             'service_vat_type_id' => $serviceVat->id,
         ]);
+        app(PartStockValuation::class)->record($part);
         $cost = $costs->firstWhere('name', 'Retail Labour');
         JobCardTemplate::query()->create([
             'dealer_id' => $dealer->id, 'title' => 'Jobcard Template Sample', 'status' => 'active', 'faults' => '[]',

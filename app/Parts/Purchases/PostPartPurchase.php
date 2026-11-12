@@ -141,6 +141,10 @@ final class PostPartPurchase
                     ? DecimalQuantity::decimal(-$quantity)
                     : DecimalQuantity::decimal($quantity);
 
+                if ($type === PartPurchaseType::Invoice) {
+                    $this->updateLastCost($part, $unitNet);
+                }
+
                 try {
                     $this->inventory->post(
                         part: $part,
@@ -172,7 +176,6 @@ final class PostPartPurchase
 
                 if ($type === PartPurchaseType::Invoice) {
                     $part->update(['last_supplier_id' => $supplier->getKey()]);
-                    $this->updateLastCost($part, $unitNet);
                 }
 
                 $netTotal += $lineNet;

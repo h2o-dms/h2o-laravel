@@ -2,6 +2,7 @@
 import ColumnSortOption from '../../../Components/ColumnSortOption.vue';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ChevronRight, PackageSearch, Plus, RotateCcw, Search, TriangleAlert } from '@lucide/vue';
+import { ref } from 'vue';
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
 import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
@@ -53,6 +54,7 @@ interface PartFilters {
     stock: '' | 'in_stock' | 'out_of_stock' | 'negative';
     sort: string;
     per_page: number;
+    valuation_date: string | null;
 }
 
 const props = defineProps<{
@@ -66,10 +68,12 @@ const props = defineProps<{
         negative_stock: number;
         stock_value: string;
     };
+    stock_valuation: { date: string | null; today: string; available_from: string | null; value: string | null };
 }>();
 
 const page = usePage<AppPageProps>();
 const form = useForm<PartFilters>({ ...props.filters });
+const valuationDate = ref(props.stock_valuation.date ?? props.stock_valuation.today);
 
 const applyFilters = (): void => {
     form.get('/app/parts', {
@@ -77,6 +81,11 @@ const applyFilters = (): void => {
         preserveScroll: true,
         replace: true,
     });
+};
+
+const showValuation = (): void => {
+    form.valuation_date = valuationDate.value;
+    applyFilters();
 };
 
 const clearFilters = (): void => {
@@ -144,6 +153,31 @@ const partRow = (row: object): PartSummary => row as PartSummary;
                 <div class="mt-1 text-xl font-bold" :class="summary.negative_stock ? 'text-red-900' : 'text-slate-950'">{{ summary.negative_stock }}</div>
             </div>
         </div>
+
+        <section class="mt-5 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" aria-labelledby="stock-valuation-title">
+            <div class="flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h2 id="stock-valuation-title" class="font-bold text-slate-900">Stock value on a date</h2>
+                    <p class="mt-1 text-sm text-slate-500">Active parts at cost, excluding VAT. Closing time is 23:59:59 in {{ page.props.locale.timezone }}.</p>
+                    <p v-if="stock_valuation.available_from" class="mt-1 text-sm text-slate-500">History available from {{ formatDate(`${stock_valuation.available_from}T12:00:00Z`) }}.</p>
+                </div>
+                <form class="flex flex-wrap items-end gap-2" @submit.prevent="showValuation">
+                    <div>
+                        <label for="stock-valuation-date" class="h2o-label">Valuation date</label>
+                        <input id="stock-valuation-date" v-model="valuationDate" type="date" required :max="stock_valuation.today" class="h2o-field mt-1 block">
+                    </div>
+                    <button type="submit" class="h2o-button-secondary" :disabled="form.processing">Show value</button>
+                </form>
+            </div>
+            <p v-if="form.errors.valuation_date" class="h2o-error mt-2" role="alert">{{ form.errors.valuation_date }}</p>
+            <div v-if="stock_valuation.date" class="mt-3 border-t border-slate-200 pt-3" aria-live="polite">
+                <template v-if="stock_valuation.value !== null">
+                    <p class="text-sm text-slate-600">{{ formatDate(`${stock_valuation.date}T12:00:00Z`) }}{{ stock_valuation.date === stock_valuation.today ? ' · Today so far' : '' }}</p>
+                    <p class="mt-1 text-xl font-bold text-slate-950">{{ formatMoney(stock_valuation.value) }}</p>
+                </template>
+                <p v-else class="text-sm text-slate-600">Stock value history is unavailable for {{ formatDate(`${stock_valuation.date}T12:00:00Z`) }}.</p>
+            </div>
+        </section>
 
         <section class="mt-5 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
             <ListViewSelector :config="list_view" />

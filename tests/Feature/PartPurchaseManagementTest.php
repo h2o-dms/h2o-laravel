@@ -110,6 +110,9 @@ class PartPurchaseManagementTest extends TestCase
         self::assertSame($supplier->id, $part->last_supplier_id);
         self::assertSame('10.00', $part->extra->refresh()->cost_price);
 
+        $this->get(route('app.parts.index', ['valuation_date' => now(config('h2o.display_timezone'))->toDateString()]))
+            ->assertInertia(fn (Assert $page): Assert => $page->where('stock_valuation.value', '45.00'));
+
         $this->assertDatabaseHas('part_inventory_movements', [
             'part_id' => $part->id,
             'movement_type' => PartMovementType::SupplierReceipt->value,

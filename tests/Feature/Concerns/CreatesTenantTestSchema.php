@@ -81,6 +81,7 @@ trait CreatesTenantTestSchema
         });
 
         (require database_path('migrations/2026_11_11_120000_create_dealer_lift_history_table.php'))->up();
+        (require database_path('migrations/2026_11_11_130000_create_part_stock_values_table.php'))->up();
 
         Schema::create('opening_times', function (Blueprint $table): void {
             $table->id();

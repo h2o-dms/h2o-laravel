@@ -21,6 +21,7 @@ use App\Parts\PartData;
 use App\Parts\PartInventoryLedger;
 use App\Parts\PartInventoryMovementData;
 use App\Parts\PartMovementType;
+use App\Parts\PartStockValuation;
 use App\Parts\Queries\PartIndexQuery;
 use App\Tenancy\DealerContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,8 @@ final class PartController extends Controller
         PartIndexRequest $request,
         PartIndexQuery $query,
         ListViewManager $views,
+        DealerContext $dealerContext,
+        PartStockValuation $valuation,
     ): Response|StreamedResponse {
         $filters = $request->validated();
 
@@ -63,9 +66,11 @@ final class PartController extends Controller
                 'stock' => $filters['stock'] ?? '',
                 'sort' => $filters['sort'] ?? 'code',
                 'per_page' => (int) ($filters['per_page'] ?? 25),
+                'valuation_date' => $filters['valuation_date'] ?? null,
             ],
             'list_view' => $views->forListing($request->user(), 'parts'),
             'summary' => $this->summary(),
+            'stock_valuation' => $valuation->summary($dealerContext->id(), $filters['valuation_date'] ?? null),
         ]);
     }
 
@@ -100,6 +105,7 @@ final class PartController extends Controller
                 'id' => $part->getKey(),
                 'stock' => 0,
             ]);
+            app(PartStockValuation::class)->record($part);
 
             return $part;
         }, 3);
@@ -205,7 +211,7 @@ final class PartController extends Controller
 
         DB::transaction(function () use ($request, $part): void {
             Dealer::query()->whereKey($part->dealer_id)->lockForUpdate()->firstOrFail();
-            $part->refresh();
+            $part = Part::query()->lockForUpdate()->findOrFail($part->getKey());
             if (mb_strtoupper(trim($part->code)) !== $request->validated('code')) {
                 $this->ensureActiveCodeAvailable($request->validated('code'), (int) $part->dealer_id, (int) $part->getKey());
             }
@@ -218,6 +224,9 @@ final class PartController extends Controller
                 'custom' => [],
             ]);
             $extra->fill($request->extraAttributes())->save();
+            if ($extra->wasRecentlyCreated || $extra->wasChanged('cost_price')) {
+                app(PartStockValuation::class)->record($part);
+            }
         }, 3);
 
         return redirect()
@@ -231,7 +240,10 @@ final class PartController extends Controller
 
         Gate::authorize('archive', $part);
 
-        $part->update(['status' => 'archived']);
+        DB::transaction(function () use ($part): void {
+            $part->update(['status' => 'archived']);
+            app(PartStockValuation::class)->record($part);
+        }, 3);
 
         return redirect()
             ->route('app.parts.show', $part)
@@ -252,6 +264,7 @@ final class PartController extends Controller
                 (int) $part->getKey(),
             );
             $part->update(['status' => 'active']);
+            app(PartStockValuation::class)->record($part);
         }, 3);
 
         return redirect()

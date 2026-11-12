@@ -99,6 +99,7 @@ final class PartInventoryLedger
             }
 
             $part->update($partAttributes);
+            app(PartStockValuation::class)->record($part, $now);
 
             return $movement;
         }, 3);
