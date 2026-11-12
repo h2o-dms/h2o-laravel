@@ -26,7 +26,7 @@ final class CatalogueController extends Controller
 
         return Inertia::render('Admin/Catalogue/Index', [
             'aprs' => Apr::query()->withCount('quotes')->orderBy('name')->get(),
-            'models' => VehicleModel::query()->withCount('vehicles')
+            'models' => VehicleModel::query()->availableToDealer(null)->withCount('vehicles')
                 ->when($search, fn ($query) => $query->where(fn ($query) => $query->where('make', 'like', '%'.$search.'%')->orWhere('name', 'like', '%'.$search.'%')))
                 ->orderBy('make')->orderBy('name')
                 ->tap(fn ($query) => app(ListSorting::class)->apply($query, 'admin_models', $sort))
@@ -57,9 +57,10 @@ final class CatalogueController extends Controller
     public function saveModel(Request $request, AdminAuditLogger $audit, ?VehicleModel $model = null): RedirectResponse
     {
         $this->authorize($request);
+        abort_if($model?->dealer_id !== null, 404);
         $data = $request->validate([
             'make' => ['required', 'string', 'max:255'],
-            'name' => ['required', 'string', 'max:255', Rule::unique('models', 'name')->where('make', $request->input('make'))->ignore($model?->id)],
+            'name' => ['required', 'string', 'max:255', Rule::unique('models', 'name')->whereNull('dealer_id')->where('make', $request->input('make'))->ignore($model?->id)],
             'motorcheck_make' => ['nullable', 'string', 'max:255'],
             'motorcheck_model' => ['nullable', 'string', 'max:255'],
             'status' => ['required', Rule::in(['active', 'archived'])],

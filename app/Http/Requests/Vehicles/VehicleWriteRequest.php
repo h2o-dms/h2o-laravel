@@ -6,6 +6,7 @@ use App\CustomFields\DealerCustomFieldManager;
 use App\Models\Keyboard;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
+use App\Models\VehicleModel;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -52,7 +53,8 @@ abstract class VehicleWriteRequest extends FormRequest
                 'max:255',
                 Rule::unique('vehicles', 'chassis')->ignore($vehicleId)->where($activeVehicleRule),
             ],
-            'model_id' => ['nullable', 'integer', Rule::exists('models', 'id')],
+            'model_id' => ['nullable', 'integer', Rule::exists('models', 'id')->where(fn ($query) => $query
+                ->whereIn('id', VehicleModel::query()->availableToDealer($dealerId)->select('id')))],
             'make_name' => ['required', 'string', 'max:255'],
             'model_name' => ['required', 'string', 'max:255'],
             'trim' => ['required', 'string', 'max:255'],

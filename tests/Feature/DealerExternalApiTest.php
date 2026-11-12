@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
+use App\Models\VehicleModel;
 use App\Vehicles\VehiclePhotos;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
@@ -45,6 +46,17 @@ final class DealerExternalApiTest extends TestCase
         $this->withToken($token)->getJson('/api/v1/vehicles')->assertForbidden();
         $credential->update(['enabled' => false]);
         $this->withToken($token)->getJson('/api/v1/vehicles')->assertUnauthorized();
+    }
+
+    public function test_models_include_global_and_own_dealer_catalogue_only(): void
+    {
+        [$dealer, , $token] = $this->credential();
+        $global = VehicleModel::create(['make' => 'Ford', 'name' => 'Focus']);
+        $local = VehicleModel::create(['dealer_id' => $dealer->id, 'make' => 'AgriCo', 'name' => 'Field 80']);
+        VehicleModel::create(['dealer_id' => Dealer::factory()->create()->id, 'make' => 'AgriCo', 'name' => 'Field 90']);
+
+        $response = $this->withToken($token)->getJson('/api/v1/models')->assertOk()->assertJsonCount(2, 'data');
+        $this->assertEqualsCanonicalizing([$global->id, $local->id], collect($response->json('data'))->pluck('id')->all());
     }
 
     public function test_legacy_envelope_filters_and_explicit_contact_scope(): void

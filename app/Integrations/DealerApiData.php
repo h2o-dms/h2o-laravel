@@ -40,7 +40,7 @@ final class DealerApiData
             'contacts', 'customers', 'suppliers' => Contact::query()->where('dealer_id', $credential->dealer_id)->whereNotIn('status', ['deleted', 'archived', 'merged']),
             'vat' => VatType::query()->where('dealer_id', $credential->dealer_id)->where('status', 'active'),
             'stocklists' => Category::query()->where('dealer_id', $credential->dealer_id),
-            'models' => VehicleModel::query()->selectable(),
+            'models' => VehicleModel::query()->availableToDealer((int) $credential->dealer_id)->selectable(),
             default => abort(404),
         };
         if ($resource === 'customers' || $resource === 'suppliers') {

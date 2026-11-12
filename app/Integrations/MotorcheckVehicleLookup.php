@@ -2,9 +2,10 @@
 
 namespace App\Integrations;
 
-use App\Models\Option;
+use App\Models\Dealer;
 use App\Models\Vehicle;
 use App\Models\VehicleModel;
+use App\Vehicles\VehicleCatalogueTypes;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Support\Carbon;
 
@@ -35,14 +36,16 @@ class MotorcheckVehicleLookup
 
         return [
             'registration' => $normalizedRegistration,
-            'vehicle' => $this->mapVehicle($vehicle, $normalizedRegistration),
+            'vehicle' => $this->mapVehicle($vehicle, $normalizedRegistration, $dealerId),
             'existing_vehicle' => $this->existingVehicle($dealerId, $normalizedRegistration, $excludeVehicleId),
         ];
     }
 
-    private function mapVehicle(array $vehicle, string $registration): array
+    private function mapVehicle(array $vehicle, string $registration, int $dealerId): array
     {
-        $match = VehicleModel::matchNames($this->text($vehicle, 'make'), $this->text($vehicle, 'model'));
+        $dealerTypes = Dealer::query()->find($dealerId, ['id', 'vehicle_catalogue_types'])?->vehicle_catalogue_types ?? [];
+        $catalogue = app(VehicleCatalogueTypes::class);
+        $match = VehicleModel::matchNames($this->text($vehicle, 'make'), $this->text($vehicle, 'model'), $dealerId);
         $make = $match?->make ?? $this->text($vehicle, 'make');
         $model = $match?->name ?? $this->text($vehicle, 'model');
         $modelId = $match?->id;
@@ -63,12 +66,12 @@ class MotorcheckVehicleLookup
             'colour' => $this->text($vehicle, 'colour'),
             'engine' => $this->text($vehicle, 'engine_cc'),
             'emissions' => $this->emissions($vehicle),
-            'body' => $this->mappedOption('body types', $this->text($vehicle, 'body')),
+            'body' => $catalogue->match('bodies', $this->text($vehicle, 'body'), $dealerTypes),
             'year' => $this->yearCode($vehicle, $registration, $firstRegistration),
             'first_reg' => $firstRegistration,
             'nct_expiry' => $this->date($vehicle, 'NCT_expiry_date')
                 ?? $this->date($vehicle, 'nct_expiry_date'),
-            'fuel' => $this->mappedOption('fuel types', $this->text($vehicle, 'fuel')),
+            'fuel' => $catalogue->match('fuels', $this->text($vehicle, 'fuel'), $dealerTypes),
             'imported' => $imported,
             'original_registration' => $previousRegistration !== ''
                 ? $previousRegistration
@@ -82,37 +85,6 @@ class MotorcheckVehicleLookup
                 default => $this->text($vehicle, 'transmission'),
             },
         ];
-    }
-
-    private function mappedOption(string $title, string $value): string
-    {
-        if ($value === '') {
-            return '';
-        }
-
-        $options = json_decode((string) Option::query()->where('title', $title)->value('value'), true);
-
-        if (! is_array($options)) {
-            return $value;
-        }
-
-        foreach ($options as $option) {
-            if (! is_array($option) || ! is_string($option['name'] ?? null) || ($option['status'] ?? 'active') !== 'active') {
-                continue;
-            }
-
-            $aliases = array_filter(array_map(
-                'trim',
-                explode(',', strtolower((string) ($option['motorcheck'] ?? ''))),
-            ));
-            $aliases[] = strtolower(trim($option['name']));
-
-            if (in_array(strtolower(trim($value)), $aliases, true)) {
-                return trim($option['name']);
-            }
-        }
-
-        return $value;
     }
 
     private function yearCode(array $vehicle, string $registration, ?string $registrationDate): ?int

@@ -261,6 +261,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_dealer_info,
     },
     {
+        label: 'Vehicle Catalogue',
+        href: '/app/manage/vehicle-catalogue',
+        icon: CarFront,
+        visible: auth.value.can.manage_dealer_info,
+    },
+    {
         label: 'Views',
         href: '/app/manage/views',
         icon: Eye,

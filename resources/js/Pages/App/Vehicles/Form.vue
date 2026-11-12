@@ -237,9 +237,15 @@ const title = computed(() => props.mode === 'create' ? 'Add Vehicle' : `Edit ${p
 const cancelUrl = computed(() => props.vehicle.id ? `/app/vehicles/${props.vehicle.id}` : '/app/vehicles');
 
 const syncModelId = (): void => {
+    const make = form.make_name.trim().toLowerCase();
+    const name = form.model_name.trim().toLowerCase();
+    if (props.vehicle.model_id !== null && make === props.vehicle.make_name.trim().toLowerCase()
+        && name === props.vehicle.model_name.trim().toLowerCase()) {
+        form.model_id = props.vehicle.model_id;
+        return;
+    }
     const match = props.options.models.find((model) => (
-        model.make.toLowerCase() === form.make_name.trim().toLowerCase()
-        && model.name.toLowerCase() === form.model_name.trim().toLowerCase()
+        model.make.toLowerCase() === make && model.name.toLowerCase() === name
     ));
     form.model_id = match?.id ?? null;
 };

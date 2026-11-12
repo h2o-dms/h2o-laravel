@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Models\VehicleModel;
 use App\Sales\VehicleSaleAccessories;
 use App\Sales\VehicleSaleStatus;
 use App\Vehicles\VehicleStatus;
@@ -95,7 +96,8 @@ final class SaveVehicleSaleRequest extends FormRequest
             'trade_in_vehicle' => [Rule::excludeIf(fn (): bool => ! $this->boolean('has_trade_in')), 'required', 'array'],
             'trade_in_vehicle.registration' => [Rule::requiredIf(fn (): bool => $this->boolean('has_trade_in')), 'string', 'max:255', Rule::unique('vehicles', 'registration')->ignore($tradeVehicleId)->where($activeVehicleRule)],
             'trade_in_vehicle.chassis' => [Rule::requiredIf(fn (): bool => $this->boolean('has_trade_in')), 'string', 'max:255', Rule::unique('vehicles', 'chassis')->ignore($tradeVehicleId)->where($activeVehicleRule)],
-            'trade_in_vehicle.model_id' => ['nullable', 'integer', Rule::exists('models', 'id')],
+            'trade_in_vehicle.model_id' => ['nullable', 'integer', Rule::exists('models', 'id')->where(fn ($query) => $query
+                ->whereIn('id', VehicleModel::query()->availableToDealer($dealerId)->select('id')))],
             'trade_in_vehicle.make_name' => [Rule::requiredIf(fn (): bool => $this->boolean('has_trade_in')), 'string', 'max:255'],
             'trade_in_vehicle.model_name' => [Rule::requiredIf(fn (): bool => $this->boolean('has_trade_in')), 'string', 'max:255'],
             'trade_in_vehicle.trim' => [Rule::requiredIf(fn (): bool => $this->boolean('has_trade_in')), 'string', 'max:255'],

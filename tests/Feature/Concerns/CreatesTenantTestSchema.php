@@ -436,6 +436,7 @@ trait CreatesTenantTestSchema
             $table->string('name');
             $table->string('make');
         });
+        (require database_path('migrations/2026_11_11_140000_add_dealer_vehicle_catalogue.php'))->up();
 
         Schema::create('vehicle_types', function (Blueprint $table): void {
             $table->id();

@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDocument;
 use App\Models\VehicleExtra;
+use App\Models\VehicleModel;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -203,10 +204,12 @@ class VehicleManagementTest extends TestCase
         $supplier = Contact::factory()->forDealer($otherDealer)->create(['type' => 'supplier', 'status' => 'active']);
         $salesperson = $this->dealerUser($otherDealer, 'sales executive');
         $options = $this->vehicleOptions($otherDealer);
+        $model = VehicleModel::create(['dealer_id' => $otherDealer->id, 'make' => 'AgriCo', 'name' => 'Field 80']);
 
         $this->actingAs($user)
             ->post(route('app.vehicles.store'), $this->payload($supplier, $options, [
                 'salesperson_id' => $salesperson->id,
+                'model_id' => $model->id,
             ]))
             ->assertSessionHasErrors([
                 'supplier_id',
@@ -214,6 +217,7 @@ class VehicleManagementTest extends TestCase
                 'vehicle_type_id',
                 'category_id',
                 'salesperson_id',
+                'model_id',
                 'key_location',
             ]);
 

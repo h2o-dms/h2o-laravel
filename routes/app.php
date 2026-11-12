@@ -16,6 +16,7 @@ use App\Http\Controllers\App\CustomFieldGroupController;
 use App\Http\Controllers\App\DashboardController;
 use App\Http\Controllers\App\DealerInfoAssetController;
 use App\Http\Controllers\App\DealerInfoController;
+use App\Http\Controllers\App\DealerVehicleCatalogueController;
 use App\Http\Controllers\App\DealerWorkshopController;
 use App\Http\Controllers\App\EmailTemplateController;
 use App\Http\Controllers\App\FinancialDocumentController;
@@ -656,6 +657,10 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::put('/manage/dealer-info/workshop/hours', [DealerWorkshopController::class, 'updateHours'])->name('dealer-info.workshop.hours.update');
     Route::put('/manage/dealer-info/workshop/breaks', [DealerWorkshopController::class, 'updateBreaks'])->name('dealer-info.workshop.breaks.update');
     Route::put('/manage/dealer-info/workshop/lifts', [DealerWorkshopController::class, 'updateLifts'])->name('dealer-info.workshop.lifts.update');
+    Route::get('/manage/vehicle-catalogue', [DealerVehicleCatalogueController::class, 'index'])->name('vehicle-catalogue.index');
+    Route::post('/manage/vehicle-catalogue/models', [DealerVehicleCatalogueController::class, 'saveModel'])->name('vehicle-catalogue.models.store');
+    Route::put('/manage/vehicle-catalogue/models/{model}', [DealerVehicleCatalogueController::class, 'saveModel'])->whereNumber('model')->name('vehicle-catalogue.models.update');
+    Route::put('/manage/vehicle-catalogue/types', [DealerVehicleCatalogueController::class, 'saveTypes'])->name('vehicle-catalogue.types.update');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');

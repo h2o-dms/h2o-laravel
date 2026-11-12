@@ -133,7 +133,7 @@ final class ConvertQuote
         }
         $trade = $quote->trade_in;
         $tradeVehicle = $trade ? [
-            'model_id' => VehicleModel::matchNames($trade['make'] ?? '', $trade['model'] ?? '')?->id,
+            'model_id' => VehicleModel::matchNames($trade['make'] ?? '', $trade['model'] ?? '', (int) $actor->dealer_id)?->id,
             'registration' => $trade['reg'] ?? '', 'chassis' => $trade['chassis'] ?? '',
             'make_name' => $trade['make'] ?? '', 'model_name' => $trade['model'] ?? '',
             'trim' => $trade['derivative'] ?? '', 'colour' => $trade['colour'] ?? '',

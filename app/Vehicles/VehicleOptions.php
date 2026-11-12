@@ -3,8 +3,8 @@
 namespace App\Vehicles;
 
 use App\Models\Category;
+use App\Models\Dealer;
 use App\Models\Keyboard;
-use App\Models\Option;
 use App\Models\User;
 use App\Models\VatType;
 use App\Models\VehicleModel;
@@ -16,9 +16,14 @@ class VehicleOptions
     /** @return array<string, mixed> */
     public function forDealer(int $dealerId): array
     {
+        $dealerTypes = Dealer::query()->find($dealerId, ['id', 'vehicle_catalogue_types'])?->vehicle_catalogue_types ?? [];
+        $catalogue = app(VehicleCatalogueTypes::class);
+
         return [
             'models' => VehicleModel::query()
+                ->availableToDealer($dealerId)
                 ->selectable()
+                ->orderByRaw('CASE WHEN dealer_id IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('make')
                 ->orderBy('name')
                 ->get(['id', 'make', 'name'])
@@ -86,27 +91,8 @@ class VehicleOptions
                     'id' => (int) $user->getKey(),
                     'name' => $user->name,
                 ]),
-            'fuel_types' => $this->namedOptionValues('fuel types'),
-            'body_types' => $this->namedOptionValues('body types'),
+            'fuel_types' => $catalogue->names('fuels', $dealerTypes),
+            'body_types' => $catalogue->names('bodies', $dealerTypes),
         ];
-    }
-
-    private function namedOptionValues(string $title): array
-    {
-        $value = Option::query()->where('title', $title)->value('value');
-        $decoded = json_decode((string) $value, true);
-
-        if (! is_array($decoded)) {
-            return [];
-        }
-
-        return collect($decoded)
-            ->filter(fn (mixed $row): bool => is_array($row) && ($row['status'] ?? 'active') === 'active')
-            ->pluck('name')
-            ->filter(fn (mixed $name): bool => is_string($name) && trim($name) !== '')
-            ->map(fn (string $name): string => trim($name))
-            ->sort(SORT_NATURAL | SORT_FLAG_CASE)
-            ->values()
-            ->all();
     }
 }

@@ -21,6 +21,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleExtra;
 use App\Models\VehicleModel;
 use App\Vehicles\VehicleAdvertFinance;
+use App\Vehicles\VehicleOptions;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
@@ -28,6 +29,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesJobCardWorkflowSchema;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -141,6 +143,63 @@ final class AdminCatalogueImportTest extends TestCase
         $this->assertSame($model->id, $result['vehicle']['model_id']);
         $this->assertSame('Volkswagen', $result['vehicle']['make_name']);
         $this->assertSame('Hybrid Petrol', $result['vehicle']['fuel']);
+    }
+
+    public function test_dealer_catalogue_extends_vehicle_options_and_motorcheck_only_for_its_owner(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['permissions' => 'administrator']);
+        $otherActor = User::factory()->forDealer($other)->create(['permissions' => 'administrator']);
+        $global = VehicleModel::create(['make' => 'Ford', 'name' => 'Focus', 'status' => 'active']);
+        Option::create(['title' => 'fuel types', 'value' => json_encode([['name' => 'Diesel']])]);
+        $modelData = ['make' => 'AgriCo', 'name' => 'Field 80', 'motorcheck_make' => 'AGRI CO', 'motorcheck_model' => 'F80', 'status' => 'active'];
+        $types = [
+            'fuels' => [['name' => 'Hydrogen', 'motorcheck' => 'FCELL', 'status' => 'active']],
+            'bodies' => [['name' => 'Tractor', 'motorcheck' => 'AGRI', 'status' => 'active']],
+        ];
+
+        $this->actingAs($actor)->post(route('app.vehicle-catalogue.models.store'), $modelData + ['dealer_id' => $other->id])
+            ->assertSessionHasNoErrors();
+        $model = VehicleModel::query()->where('dealer_id', $dealer->id)->sole();
+        $this->post(route('app.vehicle-catalogue.models.store'), $modelData)->assertSessionHasErrors('name');
+        $this->put(route('app.vehicle-catalogue.types.update'), $types)->assertSessionHasNoErrors();
+
+        $options = app(VehicleOptions::class)->forDealer($dealer->id);
+        $this->assertSame([$model->id, $global->id], $options['models']->pluck('id')->all());
+        $this->assertSame(['Diesel', 'Hydrogen'], $options['fuel_types']);
+        $this->assertSame(['Tractor'], $options['body_types']);
+        $otherOptions = app(VehicleOptions::class)->forDealer($other->id);
+        $this->assertSame([$global->id], $otherOptions['models']->pluck('id')->all());
+        $this->assertSame(['Diesel'], $otherOptions['fuel_types']);
+        $this->assertSame([], $otherOptions['body_types']);
+
+        $settings = \Mockery::mock(DealerIntegrationSettings::class);
+        $settings->shouldReceive('motorcheckCredentials')->once()->with($dealer->id)->andReturn(['username' => 'test', 'password' => 'test']);
+        $settings->shouldReceive('motorcheckCredentials')->once()->with($other->id)->andReturn(['username' => 'test', 'password' => 'test']);
+        $client = \Mockery::mock(MotorcheckClient::class);
+        $client->shouldReceive('lookup')->twice()->andReturn(['make' => 'AGRI CO', 'model' => 'F80', 'fuel' => 'FCELL', 'body' => 'AGRI']);
+        $lookup = new MotorcheckVehicleLookup($settings, $client);
+        $ownVehicle = $lookup->lookup($dealer->id, '161D1')['vehicle'];
+        $this->assertSame($model->id, $ownVehicle['model_id']);
+        $this->assertSame('Field 80', $ownVehicle['model_name']);
+        $this->assertSame('Hydrogen', $ownVehicle['fuel']);
+        $this->assertSame('Tractor', $ownVehicle['body']);
+        $otherVehicle = $lookup->lookup($other->id, '161D1')['vehicle'];
+        $this->assertNull($otherVehicle['model_id']);
+        $this->assertSame('FCELL', $otherVehicle['fuel']);
+        $this->assertSame('AGRI', $otherVehicle['body']);
+
+        $this->actingAs($otherActor)->get(route('app.vehicle-catalogue.index'))->assertInertia(
+            fn (Assert $page) => $page->component('App/VehicleCatalogue/Index')->has('models', 0)->has('fuels', 0)->has('bodies', 0),
+        );
+        $this->put(route('app.vehicle-catalogue.models.update', $model), $modelData)->assertNotFound();
+        $this->actingAs($this->admin(), 'admin')->put(route('admin.catalogue.models.update', $model), $modelData)->assertNotFound();
+
+        $this->actingAs($actor)->put(route('app.vehicle-catalogue.models.update', $model), [...$modelData, 'status' => 'archived'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([$global->id], app(VehicleOptions::class)->forDealer($dealer->id)['models']->pluck('id')->all());
+        $this->assertDatabaseHas('models', ['id' => $model->id, 'status' => 'archived']);
     }
 
     public function test_preview_rejects_invalid_numeric_values_and_existing_destination_records(): void

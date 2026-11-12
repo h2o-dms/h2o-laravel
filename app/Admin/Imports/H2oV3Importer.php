@@ -153,7 +153,9 @@ final class H2oV3Importer
 
     private function vehicle(array $row): void
     {
-        $model = VehicleModel::query()->firstOrCreate(['make' => ucwords($row['carMake']), 'name' => ucwords($row['carModel'])], ['status' => 'active']);
+        $names = ['make' => ucwords($row['carMake']), 'name' => ucwords($row['carModel'])];
+        $model = VehicleModel::query()->availableToDealer($this->dealerId)->where($names)->orderBy('id')->first()
+            ?? VehicleModel::query()->create($names + ['dealer_id' => $this->dealerId, 'status' => 'active']);
         $vehicle = Vehicle::query()->create([
             'dealer_id' => $this->dealerId, 'model_id' => $model->id, 'make_name' => $model->make, 'model_name' => $model->name,
             'registration' => $row['carRegistration'], 'chassis' => data_get($row, 'carDetails.chassis', ''), 'trim' => data_get($row, 'carDetails.derivative', ''), 'reg_book' => data_get($row, 'carDetails.reg book', ''),

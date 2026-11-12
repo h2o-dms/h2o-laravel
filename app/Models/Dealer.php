@@ -25,6 +25,7 @@ class Dealer extends LegacyModel
             'quote' => 'array',
             'active_period_start' => 'date',
             'active_period_end' => 'date',
+            'vehicle_catalogue_types' => 'array',
         ];
     }
 
