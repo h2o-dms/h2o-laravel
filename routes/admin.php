@@ -37,6 +37,8 @@ Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.
 
     Route::get('/email-settings', [MailSettingController::class, 'edit'])->name('mail-settings.edit');
     Route::put('/email-settings', [MailSettingController::class, 'update'])->name('mail-settings.update');
+    Route::put('/email-settings/dealer-welcome', [MailSettingController::class, 'updateDealerWelcome'])->name('mail-settings.dealer-welcome.update');
+    Route::get('/email-settings/dealer-welcome/preview', [MailSettingController::class, 'previewDealerWelcome'])->name('mail-settings.dealer-welcome.preview');
     require __DIR__.'/admin-rebuild.php';
     require __DIR__.'/xero-admin.php';
 });

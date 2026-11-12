@@ -14,7 +14,15 @@ final class CentralMailSettings
             return null;
         }
 
-        return MailSetting::query()->first();
+        return MailSetting::query()->orderBy('id')->first();
+    }
+
+    public function editable(): MailSetting
+    {
+        return $this->current() ?? MailSetting::query()->firstOrCreate(['id' => 1], [
+            'from_name' => (string) config('mail.from.name'),
+            'from_address' => (string) config('mail.from.address'),
+        ]);
     }
 
     public function apply(): void

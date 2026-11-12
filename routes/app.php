@@ -79,7 +79,7 @@ use App\Http\Controllers\App\WorkCategoryController;
 use App\Http\Controllers\App\XeroSyncController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
+Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'technician.scope'])->prefix('app')->name('app.')->group(function (): void {
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::get('/search', GlobalSearchController::class)->name('global-search');
     Route::get('/correspondence/{type}/{id}', [CorrespondenceController::class, 'show'])->whereNumber('id')->name('correspondence.show');
@@ -658,6 +658,7 @@ Route::middleware(['auth', 'app.access', 'dealer.context', 'technician.scope'])-
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profile/change-password', [ProfileController::class, 'changePassword'])->name('profile.password.change');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 
     Route::get('/manage/views', [SavedViewController::class, 'index'])->name('views.index');

@@ -4,21 +4,26 @@ namespace Tests\Feature;
 
 use App\JobCards\JobCardTemplateData;
 use App\ListViews\ListViewRegistry;
+use App\Mail\DealerWelcomeMail;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\JobCardTemplate;
+use App\Models\MailSetting;
 use App\Models\Report;
 use App\Models\SavedView;
 use App\Models\User;
 use App\Reports\ReportCatalog;
 use App\Reports\ReportSection;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -32,6 +37,7 @@ final class DealerOnboardingTest extends TestCase
         $this->createTenantTestSchema();
         $this->withoutMiddleware(PreventRequestForgery::class);
         $this->travelTo(now()->setDate(2026, 10, 20)->setTime(12, 0));
+        config(['mail.default' => 'smtp', 'app.url' => 'https://dealer.example.test']);
         Mail::fake();
         Queue::fake();
         Http::preventStrayRequests();
@@ -45,9 +51,14 @@ final class DealerOnboardingTest extends TestCase
         $dealer = Dealer::query()->where('email', $this->payload()['email'])->firstOrFail();
         $this->assertSame('123.45', $dealer->monthly_value);
         $response->assertRedirect(route('admin.dealers.edit', $dealer));
-        $response->assertSessionHas('temporary_password_for', 'Ava Murphy');
-        $password = session('temporary_password');
-        $this->assertIsString($password);
+        $response->assertSessionMissing('temporary_password');
+        $mail = Mail::sent(DealerWelcomeMail::class)->sole();
+        $this->assertTrue($mail->hasTo($dealer->email));
+        $password = $mail->content()->with['temporaryPassword'];
+        $mail->assertSeeInHtml($password)
+            ->assertSeeInHtml('Ava Murphy')
+            ->assertSeeInHtml($dealer->email)
+            ->assertSeeInHtml('https://dealer.example.test/login');
         $this->assertSame(20, strlen($password));
         $administrator = User::query()->where('dealer_id', $dealer->id)->where('type', 'administrator')->firstOrFail();
         $this->assertSame($dealer->email, $administrator->email);
@@ -93,7 +104,6 @@ final class DealerOnboardingTest extends TestCase
                 $this->assertNotNull(app(ReportCatalog::class)->resolve(ReportSection::from($report->section), $dealer->id, $field), $report->title.': '.$field);
             }
         }
-        Mail::assertNothingSent();
         Queue::assertNothingPushed();
         $this->assertDatabaseCount('integrations', 0);
     }
@@ -108,6 +118,97 @@ final class DealerOnboardingTest extends TestCase
         $this->post(route('admin.dealers.store'), $this->payload())->assertSessionHasErrors('email');
         $this->assertDatabaseCount('dealers', 0);
         $this->assertDatabaseCount('contacts', 0);
+        Mail::assertNothingSent();
+    }
+
+    public function test_backoffice_can_edit_and_preview_the_welcome_email_used_for_new_dealers(): void
+    {
+        $settings = MailSetting::create([
+            'host' => 'smtp.example.test', 'password' => 'saved-smtp-secret', 'from_address' => 'h2o@example.test', 'from_name' => 'H2O',
+        ]);
+        $edit = route('admin.mail-settings.dealer-welcome.update');
+        $preview = route('admin.mail-settings.dealer-welcome.preview');
+        $template = ['subject' => 'Getting started with [DEALER]', 'body' => '<p>Welcome, <strong>[ADMIN NAME]</strong>!</p><script>unsafePayload()</script>'];
+        $restricted = $this->admin();
+        $restricted->update(['admin_permissions' => ['dealers.manage']]);
+        $this->actingAs($restricted, 'admin')->put($edit, $template)->assertForbidden();
+        $this->get($preview)->assertForbidden();
+        $this->actingAs($this->admin(), 'admin')->get(route('admin.mail-settings.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('dealer_welcome_template.subject', 'Your H2O dealer account is ready')
+            ->where('dealer_welcome_preview', $preview));
+        $this->put($edit, [...$template, 'subject' => "Welcome\nBcc: someone@example.test"])->assertSessionHasErrors('subject');
+        $this->put($edit, $template)->assertSessionHasNoErrors();
+        $this->assertSame('smtp.example.test', $settings->fresh()->host);
+        $this->assertSame('saved-smtp-secret', $settings->fresh()->password);
+        $this->assertDatabaseHas('admin_audit_logs', ['action' => 'mail_settings.dealer_welcome_updated']);
+        $this->get($preview)->assertOk()->assertSee('Jordan Murphy')->assertSee('administrator@example.test')
+            ->assertSee('ExamplePassword123')->assertDontSee('unsafePayload');
+        Mail::assertNothingSent();
+
+        $this->post(route('admin.dealers.store'), $this->payload())->assertSessionHasNoErrors();
+        $mail = Mail::sent(DealerWelcomeMail::class)->sole();
+        $this->assertSame('Getting started with New H2O Motors', $mail->envelope()->subject);
+        $mail->assertSeeInHtml('Ava Murphy')->assertSeeInHtml($this->payload()['email'])
+            ->assertSeeInHtml($mail->content()->with['temporaryPassword'])
+            ->assertSeeInText('Welcome, Ava Murphy!')
+            ->assertSeeInText('https://dealer.example.test/login');
+    }
+
+    public function test_administrator_must_replace_the_emailed_password_before_using_the_app(): void
+    {
+        $this->actingAs($this->admin(), 'admin')->post(route('admin.dealers.store'), $this->payload())->assertSessionHasNoErrors();
+        $administrator = User::query()->where('email', $this->payload()['email'])->sole();
+        $temporaryPassword = Mail::sent(DealerWelcomeMail::class)->sole()->content()->with['temporaryPassword'];
+        $newPassword = 'MyNewPassword419';
+        $changePage = route('app.profile.password.change');
+        $login = ['email' => $administrator->email, 'password' => $temporaryPassword];
+        Auth::shouldUse('web');
+
+        $this->post(route('login.store'), $login)->assertRedirect($changePage);
+        $temporarySessionHash = session('password_hash_web');
+        $this->assertNotEmpty($temporarySessionHash);
+        $this->get($changePage)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Auth/ChangeTemporaryPassword')->where('auth.user', null)->has('communications.notifications.latest', 0));
+        $this->get(route('app.contacts.index'))->assertRedirect($changePage);
+        $this->postJson('/broadcasting/auth', ['channel_name' => 'private-user.'.$administrator->id])->assertForbidden();
+        $this->put(route('app.profile.update'))->assertRedirect($changePage);
+        $this->from($changePage)->put(route('app.profile.password'), [
+            'current_password' => $temporaryPassword, 'password' => $temporaryPassword, 'password_confirmation' => $temporaryPassword,
+        ])->assertSessionHasErrors('password');
+        $this->assertTrue($administrator->fresh()->password_reset_required);
+
+        $this->put(route('app.profile.password'), [
+            'current_password' => $temporaryPassword, 'password' => $newPassword, 'password_confirmation' => $newPassword,
+        ])->assertRedirectToRoute('app.dashboard');
+        $this->assertFalse($administrator->fresh()->password_reset_required);
+        $this->get(route('app.contacts.index'))->assertOk();
+
+        $this->withSession(['password_hash_web' => $temporarySessionHash])
+            ->get(route('app.contacts.index'))->assertRedirectToRoute('login');
+        $this->post(route('login.store'), $login)->assertSessionHasErrors('email');
+        $this->post(route('login.store'), [...$login, 'password' => $newPassword])->assertRedirectToRoute('app.contacts.index');
+    }
+
+    public function test_a_log_mailer_does_not_receive_temporary_credentials(): void
+    {
+        config(['mail.default' => 'log']);
+        $this->actingAs($this->admin(), 'admin')->post(route('admin.dealers.store'), $this->payload())
+            ->assertSessionHas('error')->assertSessionHas('temporary_password');
+        Mail::assertNothingSent();
+        $this->assertDatabaseCount('dealers', 1);
+    }
+
+    public function test_smtp_failure_keeps_the_created_dealer_and_exposes_the_fallback_once(): void
+    {
+        Mail::shouldReceive('to')->with($this->payload()['email'])->once()->andThrow(new TransportException('SMTP unavailable'));
+        $response = $this->actingAs($this->admin(), 'admin')->post(route('admin.dealers.store'), $this->payload());
+        $dealer = Dealer::query()->sole();
+        $administrator = User::query()->where('email', $dealer->email)->sole();
+        $response->assertRedirectToRoute('admin.dealers.edit', $dealer)->assertSessionHas('error')
+            ->assertSessionHas('temporary_password_for', 'Ava Murphy');
+        $this->assertTrue(Hash::check(session('temporary_password'), $administrator->password));
+        $this->get(route('admin.dealers.edit', $dealer))->assertOk();
+        $this->get(route('admin.dealers.edit', $dealer))->assertSessionMissing('temporary_password');
     }
 
     public function test_monthly_value_rejects_negative_values_and_excess_precision(): void
@@ -137,6 +238,7 @@ final class DealerOnboardingTest extends TestCase
         $this->assertDatabaseCount('contacts', 3);
         $this->assertSame($password, User::query()->where('email', $dealer->email)->value('password'));
         $this->assertDatabaseCount('users', 4);
+        Mail::assertSentCount(1);
     }
 
     public function test_a_failure_in_standard_data_rolls_back_the_entire_dealer_creation(): void
@@ -159,6 +261,7 @@ final class DealerOnboardingTest extends TestCase
             $this->assertDatabaseCount($table, 0);
         }
         $this->assertDatabaseCount('users', 1);
+        Mail::assertNothingSent();
     }
 
     private function admin(): User

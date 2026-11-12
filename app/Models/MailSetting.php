@@ -14,6 +14,7 @@ final class MailSetting extends Model
     protected function casts(): array
     {
         return [
+            'dealer_welcome_template' => 'array',
             'enabled' => 'boolean',
             'password' => 'encrypted',
             'port' => 'integer',

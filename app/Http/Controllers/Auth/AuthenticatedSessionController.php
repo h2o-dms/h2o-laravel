@@ -84,6 +84,16 @@ class AuthenticatedSessionController extends Controller
 
         $this->syncLegacyLoginState($user, $scope, $request);
 
+        if ($scope === 'app') {
+            $request->session()->forget(['impersonator_admin_id', 'impersonated_user_id']);
+            if ($user->getAuthPassword()) {
+                $request->session()->put('password_hash_web', Auth::guard('web')->hashPasswordForCookie($user->getAuthPassword()));
+            }
+            if ($user->password_reset_required) {
+                return redirect()->route('app.profile.password.change');
+            }
+        }
+
         return redirect()->intended($redirectTo ?? AppLandingPage::url($user));
     }
 

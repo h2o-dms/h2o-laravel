@@ -11,14 +11,17 @@ final class UpdateProfilePasswordRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->canAccessApp() ?? false;
+        $user = $this->user();
+
+        return $user?->canAccessApp()
+            && (! $user->password_reset_required || ! $this->session()->has('impersonator_admin_id'));
     }
 
     public function rules(): array
     {
         return [
             'current_password' => ['required', 'string'],
-            'password' => ['required', 'confirmed', Password::min(10)->letters()->numbers()],
+            'password' => ['required', 'confirmed', 'different:current_password', Password::min(10)->letters()->numbers()],
         ];
     }
 

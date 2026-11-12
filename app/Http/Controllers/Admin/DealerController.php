@@ -8,14 +8,18 @@ use App\Admin\DealerSubscriptionManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SaveDealerRequest;
 use App\ListViews\ListSorting;
+use App\Mail\DealerWelcomeMail;
 use App\Models\Dealer;
 use App\Models\Plan;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 final class DealerController extends Controller
 {
@@ -107,10 +111,24 @@ final class DealerController extends Controller
             return $dealer;
         });
 
-        return redirect()->route('admin.dealers.edit', $dealer)
-            ->with('status', 'Dealer created with standard views, reports and sample data.')
+        $redirect = redirect()->route('admin.dealers.edit', $dealer);
+        $administratorName = trim($data['first_name'].' '.$data['last_name']);
+        $mailer = config('mail.default');
+
+        if (config("mail.mailers.{$mailer}.transport") === 'smtp') {
+            try {
+                Mail::to($dealer->email)->send(new DealerWelcomeMail($dealer->name, $administratorName, $dealer->email, $temporaryPassword));
+
+                return $redirect->with('status', 'Dealer created. The administrator login details were sent by email.');
+            } catch (Throwable $exception) {
+                Log::warning('Dealer welcome email could not be sent.', ['dealer_id' => $dealer->id, 'exception' => $exception::class]);
+            }
+        }
+
+        return $redirect->with('status', 'Dealer created with standard views, reports and sample data.')
+            ->with('error', 'The welcome email could not be sent. Share the temporary credentials securely.')
             ->with('temporary_password', $temporaryPassword)
-            ->with('temporary_password_for', trim($data['first_name'].' '.$data['last_name']));
+            ->with('temporary_password_for', $administratorName);
     }
 
     public function edit(Request $request, Dealer $dealer): Response

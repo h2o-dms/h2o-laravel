@@ -29,12 +29,12 @@ const page = usePage<import("../../../types/page").AppPageProps>();
             <h2 class="font-bold">Administrator access for {{ page.props.flash.temporary_password_for }}</h2>
             <p class="mt-2">Login email: {{ dealer?.email }}</p>
             <p class="mt-2">Temporary password: <code class="select-all font-mono font-bold">{{ page.props.flash.temporary_password }}</code></p>
-            <p class="mt-2">Save and share this password securely. It is shown once. Change it in My Profile after signing in.</p>
+            <p class="mt-2">Share this password securely. It is shown once. The administrator must change it at first sign-in.</p>
         </section>
         <form class="mt-6 space-y-5" @submit.prevent="submit">
             <section v-if="mode === 'create'" class="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="font-bold text-slate-900">First administrator</h2>
-                <p class="mt-1 text-sm text-slate-500">The company email will be used for this administrator's login. Standard views, reports, email templates and sample data will be created automatically.</p>
+                <p class="mt-1 text-sm text-slate-500">The administrator will receive their login details at the company email and must choose a new password at first sign-in. Standard views, reports, email templates and sample data will be created automatically.</p>
                 <div class="mt-4 grid gap-5 sm:grid-cols-2">
                     <div><label for="dealer-first-name" class="h2o-label">First name *</label><input id="dealer-first-name" v-model="form.first_name" required maxlength="100" autocomplete="given-name" class="h2o-field mt-1 w-full"><span v-if="form.errors.first_name" class="h2o-error">{{ form.errors.first_name }}</span></div>
                     <div><label for="dealer-last-name" class="h2o-label">Last name *</label><input id="dealer-last-name" v-model="form.last_name" required maxlength="100" autocomplete="family-name" class="h2o-field mt-1 w-full"><span v-if="form.errors.last_name" class="h2o-error">{{ form.errors.last_name }}</span></div>

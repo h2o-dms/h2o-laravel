@@ -6,12 +6,14 @@ use App\Admin\AdminAuditLogger;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateMailSettingRequest;
 use App\Mail\CentralMailSettings;
-use App\Models\MailSetting;
+use App\Mail\DealerWelcomeMail;
+use App\Mail\EmailMessage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 final class MailSettingController extends Controller
 {
@@ -34,6 +36,9 @@ final class MailSettingController extends Controller
                 'updated_at' => $settings?->updated_at?->toIso8601String(),
             ],
             'action' => route('admin.mail-settings.update'),
+            'dealer_welcome_template' => DealerWelcomeMail::template($settings),
+            'dealer_welcome_action' => route('admin.mail-settings.dealer-welcome.update'),
+            'dealer_welcome_preview' => route('admin.mail-settings.dealer-welcome.preview'),
         ]);
     }
 
@@ -43,7 +48,7 @@ final class MailSettingController extends Controller
         AdminAuditLogger $audit,
     ): RedirectResponse {
         $data = $request->validated();
-        $settings = $centralMail->current() ?? new MailSetting;
+        $settings = $centralMail->editable();
         $attributes = [
             'enabled' => $request->boolean('enabled'),
             'mailer' => $data['mailer'],
@@ -70,6 +75,32 @@ final class MailSettingController extends Controller
         Artisan::call('queue:restart');
 
         return back()->with('status', 'Central email settings updated successfully.');
+    }
+
+    public function updateDealerWelcome(Request $request, CentralMailSettings $centralMail, AdminAuditLogger $audit): RedirectResponse
+    {
+        $this->authorizeAdmin($request);
+        $template = $request->validate([
+            'subject' => ['required', 'string', 'max:255', 'not_regex:/[\r\n]/'],
+            'body' => ['required', 'string', 'max:10000'],
+        ]);
+        $template['body'] = EmailMessage::content($template['body'], 'body');
+        $settings = $centralMail->editable();
+        $settings->update(['dealer_welcome_template' => $template]);
+        $audit->record($request, 'mail_settings.dealer_welcome_updated', $settings);
+
+        return back()->with('status', 'Dealer welcome email updated.');
+    }
+
+    public function previewDealerWelcome(Request $request): HttpResponse
+    {
+        $this->authorizeAdmin($request);
+        $mail = new DealerWelcomeMail('Example Motors', 'Jordan Murphy', 'administrator@example.test', 'ExamplePassword123');
+
+        return response($mail->render())->withHeaders([
+            'Cache-Control' => 'no-store',
+            'Content-Security-Policy' => "sandbox; default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+        ]);
     }
 
     private function authorizeAdmin(Request $request): void

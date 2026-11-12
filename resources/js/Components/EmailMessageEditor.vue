@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 
 const message = defineModel<string>({ required: true });
 const attachments = defineModel<File[]>('attachments', { default: () => [] });
-const props = withDefaults(defineProps<{ disabled?: boolean; errors?: Record<string, string | undefined>; field?: string }>(), { disabled: false, field: 'message' });
+const props = withDefaults(defineProps<{ disabled?: boolean; errors?: Record<string, string | undefined>; field?: string; allowAttachments?: boolean }>(), { disabled: false, field: 'message', allowAttachments: true });
 const id = useId();
 const container = ref<HTMLElement | null>(null);
 const fileError = ref('');
@@ -66,11 +66,11 @@ function addFiles(event: Event): void {
     <div class="email-message-editor min-w-0">
         <div :id="`${id}-label`" class="h2o-label mb-1">Message</div>
         <div class="overflow-hidden rounded-md border border-slate-300 bg-white" :class="{ 'opacity-70': disabled }"><div ref="container" /></div>
-        <div class="mt-3 flex flex-wrap items-center gap-3">
+        <div v-if="allowAttachments" class="mt-3 flex flex-wrap items-center gap-3">
             <label class="h2o-button-secondary cursor-pointer focus-within:outline-2 focus-within:outline-h2o-700" :class="{ 'pointer-events-none opacity-60': disabled }"><Paperclip :size="16" /> Add attachments<input type="file" multiple :accept="accept" :disabled="disabled" class="sr-only" @change="addFiles"></label>
             <span class="text-xs text-slate-500">Up to 10 files, 10 MB total. PDF, images, Word, Excel, CSV, text and ZIP.</span>
         </div>
-        <ul v-if="attachments.length" class="mt-3 space-y-2" aria-label="Selected attachments">
+        <ul v-if="allowAttachments && attachments.length" class="mt-3 space-y-2" aria-label="Selected attachments">
             <li v-for="(file, index) in attachments" :key="index" class="flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm"><Paperclip :size="15" class="shrink-0 text-slate-500" /><span class="min-w-0 flex-1 break-all">{{ file.name }} <small class="text-slate-500">({{ Math.max(1, Math.ceil(file.size / 1024)) }} KB)</small></span><button type="button" :disabled="disabled" :aria-label="`Remove ${file.name}`" class="grid size-8 shrink-0 place-items-center rounded hover:bg-slate-200" @click="attachments = attachments.filter((_, position) => position !== index); fileError = ''"><X :size="16" /></button></li>
         </ul>
         <p v-if="fileError" role="alert" class="h2o-error mt-2">{{ fileError }}</p>

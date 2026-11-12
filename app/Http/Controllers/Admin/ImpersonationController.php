@@ -27,6 +27,7 @@ final class ImpersonationController extends Controller
 
         $request->session()->put('impersonator_admin_id', $admin->getKey());
         $request->session()->put('impersonated_user_id', $target->getKey());
+        $request->session()->forget('password_hash_web');
         Auth::guard('web')->login($target);
 
         $audit->record($request, 'impersonation.started', $target, $dealer, [
@@ -55,7 +56,7 @@ final class ImpersonationController extends Controller
         ]);
 
         Auth::guard('web')->logout();
-        $request->session()->forget(['impersonator_admin_id', 'impersonated_user_id']);
+        $request->session()->forget(['impersonator_admin_id', 'impersonated_user_id', 'password_hash_web']);
 
         return redirect()->route('admin.dealers.edit', $target->dealer_id)
             ->with('status', 'Impersonation ended.');

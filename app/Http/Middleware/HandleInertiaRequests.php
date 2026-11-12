@@ -65,7 +65,7 @@ class HandleInertiaRequests extends Middleware
     {
         $area = $request->routeIs('admin.*') ? 'admin' : 'app';
         $guard = $area === 'admin' ? 'admin' : 'web';
-        $user = Auth::guard($guard)->user();
+        $user = $request->routeIs('app.profile.password.change') ? null : Auth::guard($guard)->user();
         $dealer = $area === 'app' && $user
             ? $user->dealer
             : null;

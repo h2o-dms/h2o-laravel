@@ -70,6 +70,7 @@ trait CreatesTenantTestSchema
             $table->json('legacy_details')->nullable();
             $table->boolean('can_access_admin')->default(false);
             $table->json('admin_permissions')->nullable();
+            $table->string('ip_address', 40)->nullable();
             $table->timestamp('date')->nullable();
             $table->timestamp('created_at')->nullable();
             $table->timestamp('updated_at')->nullable();
@@ -117,6 +118,8 @@ trait CreatesTenantTestSchema
             $table->foreignId('updated_by_user_id')->nullable();
             $table->timestamps();
         });
+
+        (require database_path('migrations/2026_11_12_110000_add_dealer_welcome_template_to_mail_settings.php'))->up();
 
         Schema::create('admin_audit_logs', function (Blueprint $table): void {
             $table->id();
