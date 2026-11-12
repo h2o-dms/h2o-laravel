@@ -68,10 +68,18 @@ class PartPurchaseManagementTest extends TestCase
 
     public function test_posting_an_invoice_calculates_totals_snapshots_cost_and_receives_stock(): void
     {
-        $dealer = Dealer::factory()->create();
+        $dealer = Dealer::factory()->create(['active_period_start' => '2026-08-20', 'active_period_end' => '2026-08-20']);
         $user = $this->dealerUser($dealer, 'parts advisor');
         $supplier = $this->supplier($dealer);
         $part = $this->part($dealer, stock: '2.000', cost: '8.00');
+
+        foreach (['2026-08-19', '2026-08-21'] as $outsidePeriod) {
+            $this->actingAs($user)->post(route('app.part-purchases.store'), [
+                ...$this->validDocument($supplier, $part), 'document_date' => $outsidePeriod,
+            ])->assertSessionHasErrors('document_date');
+        }
+        $this->assertPostingStateUnchanged($part, '2.000', '8.00', 0, 0, 0);
+        $this->assertDatabaseCount('financial_documents', 0);
 
         $response = $this->actingAs($user)->post(route('app.part-purchases.store'), [
             ...$this->validDocument($supplier, $part),
@@ -162,6 +170,14 @@ class PartPurchaseManagementTest extends TestCase
 
         $invoice = PartPurchase::query()->sole();
         $invoiceLines = $invoice->lines()->get()->keyBy('part_id');
+
+        $dealer->update(['active_period_start' => '2026-08-20', 'active_period_end' => '2026-08-20']);
+        $this->post(route('app.part-purchases.store'), [
+            ...$this->creditDocument($supplier, $firstPart, $invoice->id, $invoiceLines[$firstPart->id]->id),
+            'document_date' => '2026-08-21',
+        ])->assertSessionHasErrors('document_date');
+        $this->assertPostingStateUnchanged($firstPart, '8.000', '10.00', 1, 2, 2);
+        $this->assertDatabaseCount('financial_documents', 1);
 
         $this->actingAs($user)->post(route('app.part-purchases.store'), [
             ...$this->validDocument($supplier, $firstPart),

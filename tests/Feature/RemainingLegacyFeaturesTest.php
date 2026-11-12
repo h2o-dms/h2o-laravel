@@ -48,10 +48,17 @@ final class RemainingLegacyFeaturesTest extends TestCase
 
     public function test_parts_quote_approval_preserves_the_record_prices_date_and_lines_and_deducts_stock_once(): void
     {
-        $dealer = Dealer::factory()->create();
+        $dealer = Dealer::factory()->create(['active_period_start' => '2026-07-02']);
         [$quote, $part, $line] = $this->quote($dealer);
         $this->actingAs($this->actor($dealer));
         $this->get(route('app.part-sales.show', $quote))->assertOk()->assertInertia(fn (Assert $page) => $page->where('actions.approve_url', route('app.part-sales.approve', $quote)));
+        $this->post(route('app.part-sales.approve', $quote), ['confirmed' => true])->assertSessionHasErrors('quote');
+        $this->assertSame(PartSaleDocumentType::Quote, $quote->refresh()->document_type);
+        $this->assertSame('5.000', $part->refresh()->stock);
+        $this->assertDatabaseCount('financial_documents', 0);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+
+        $dealer->update(['active_period_start' => '2026-07-01']);
         foreach (range(1, 2) as $attempt) {
             $this->post(route('app.part-sales.approve', $quote), ['confirmed' => true])->assertSessionHasNoErrors()->assertRedirect(route('app.part-sales.show', $quote));
         }

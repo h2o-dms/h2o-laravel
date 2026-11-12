@@ -68,6 +68,10 @@ final class PostPartSale
             }
 
             $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            if (! $dealer->activePeriodContains($data['document_date'])) {
+                throw ValidationException::withMessages(['document_date' => 'The document date must be within the dealer active accounting period.']);
+            }
+
             $customerQuery = Contact::query()
                 ->where('dealer_id', $dealerId)
                 ->whereIn('type', ['customer', 'both']);
@@ -78,11 +82,8 @@ final class PostPartSale
 
             $customer = $customerQuery->lockForUpdate()->findOrFail($data['customer_id']);
             $creditedSale = $this->creditedSale($data, $dealerId, $type, $customer);
-            if ($type === PartSaleDocumentType::CreditNote) {
-                $date = CarbonImmutable::parse($data['document_date'])->startOfDay();
-                if (($dealer->active_period_start && $date->lt($dealer->active_period_start)) || ($dealer->active_period_end && $date->gt($dealer->active_period_end)) || $date->lt($creditedSale->document_date)) {
-                    throw ValidationException::withMessages(['document_date' => 'The credit date must be within the active accounting period and on or after the invoice date.']);
-                }
+            if ($creditedSale?->document_date && $data['document_date'] < $creditedSale->document_date->toDateString()) {
+                throw ValidationException::withMessages(['document_date' => 'The credit date must be on or after the invoice date.']);
             }
             $number = $this->numbers->next($dealerId, $type->sequenceFamily());
 

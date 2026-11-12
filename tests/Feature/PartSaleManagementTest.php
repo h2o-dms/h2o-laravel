@@ -84,10 +84,20 @@ class PartSaleManagementTest extends TestCase
 
     public function test_invoice_uses_server_calculations_numbering_snapshots_and_inventory_ledger(): void
     {
-        $dealer = Dealer::factory()->create();
+        $dealer = Dealer::factory()->create(['active_period_start' => '2026-08-21', 'active_period_end' => '2026-08-21']);
         $user = $this->dealerUser($dealer, 'parts advisor');
         $customer = $this->customer($dealer);
         $part = $this->part($dealer, '5.000', '7.25');
+
+        foreach (['2026-08-20', '2026-08-22'] as $outsidePeriod) {
+            $this->actingAs($user)->post(route('app.part-sales.store'), [
+                ...$this->validInvoice($customer, $part), 'document_date' => $outsidePeriod,
+            ])->assertSessionHasErrors('document_date');
+        }
+        $this->assertDatabaseCount('parts_sales', 0);
+        $this->assertDatabaseCount('financial_documents', 0);
+        $this->assertDatabaseCount('part_inventory_movements', 0);
+        self::assertSame('5.000', $part->refresh()->stock);
 
         $response = $this->actingAs($user)->post(route('app.part-sales.store'), [
             ...$this->validInvoice($customer, $part),

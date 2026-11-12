@@ -59,6 +59,10 @@ final class PostPartPurchase
             $dealerId = (int) $actor->dealer_id;
             $type = PartPurchaseType::from($data['type']);
             $dealer = Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
+            if (! $dealer->activePeriodContains($data['document_date'])) {
+                throw ValidationException::withMessages(['document_date' => 'The document date must be within the dealer active accounting period.']);
+            }
+
             $data['lines'] = $this->importedParts->handle($data['lines'], $type, $actor);
             $family = $type === PartPurchaseType::CreditNote
                 ? FinancialDocumentFamily::SupplierCreditNote

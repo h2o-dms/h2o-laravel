@@ -36,6 +36,11 @@ final class ApprovePartQuote
             if ($sale->customer && (int) $sale->customer->dealer_id !== (int) $dealer->id) {
                 throw ValidationException::withMessages(['quote' => 'The quote customer must belong to this dealer.']);
             }
+            $documentDate = $sale->document_date?->toDateString() ?? now(config('h2o.display_timezone'))->toDateString();
+            if (! $dealer->activePeriodContains($documentDate)) {
+                throw ValidationException::withMessages(['quote' => 'The invoice cannot be issued because its document date is outside the active accounting period.']);
+            }
+
             foreach ($sale->lines as $line) {
                 if (! $line->part_id) {
                     continue;
@@ -63,7 +68,7 @@ final class ApprovePartQuote
             $sale->update(['document_type' => PartSaleDocumentType::Invoice, 'status' => 'posted',
                 ...(array_key_exists('is_quote', $sale->getAttributes()) ? ['is_quote' => 0] : []),
                 'number' => $sale->number ?? app(DealerDocumentNumber::class)->next($dealer->id, PartSaleDocumentType::Invoice->sequenceFamily()),
-                'document_date' => $sale->document_date ?? now('UTC')->toDateString(), 'posted_at' => now('UTC'), 'posted_by_user_id' => $actor->id]);
+                'document_date' => $documentDate, 'posted_at' => now('UTC'), 'posted_by_user_id' => $actor->id]);
             app(FinancialDocumentRegistrar::class)->register($sale, 'part_sale', [
                 'family' => FinancialDocumentFamily::Invoice, 'direction' => FinancialDocumentDirection::Receivable, 'type' => FinancialDocumentType::Invoice,
                 'number' => $sale->number, 'date' => $sale->document_date->toDateString(), 'contact' => $sale->customer,
