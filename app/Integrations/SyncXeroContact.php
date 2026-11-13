@@ -26,7 +26,7 @@ final class SyncXeroContact
             }
             $sync = XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->first();
             if ($sync && $sync->tenant_id !== $tenant) {
-                throw ValidationException::withMessages(['xero' => 'Reconnect the original Xero organisation before synchronising this contact.']);
+                throw ValidationException::withMessages(['xero' => 'This contact was linked in another Xero organisation. Use Search Xero contacts to select its match in the current organisation.']);
             }
             if ($sync?->status === 'unknown' && $sync->first_sent_at?->lte(now()->subMinutes(5))) {
                 throw ValidationException::withMessages(['xero' => 'Verify and link the uncertain contact in Xero before sending again.']);
@@ -82,6 +82,48 @@ final class SyncXeroContact
             }
 
             return $sync->refresh();
+        });
+    }
+
+    public function link(Contact $contact, string $xeroId, string $tenant, int $actorId): array
+    {
+        return Cache::lock('xero-contact:'.$contact->dealer_id.':'.$contact->id, 180)->block(5, function () use ($contact, $xeroId, $tenant, $actorId): array {
+            $response = $this->client->send($contact->dealer_id, $tenant, 'GET', 'Contacts/'.$xeroId);
+            $remote = $response->successful() ? $response->json('Contacts.0') : null;
+            if (! is_array($remote) || ($remote['ContactID'] ?? '') !== $xeroId || ($remote['ContactStatus'] ?? '') !== 'ACTIVE' || ! is_string($remote['Name'] ?? null)) {
+                throw ValidationException::withMessages(['xero_id' => 'Select an active contact from this Xero organisation.']);
+            }
+
+            DB::transaction(function () use ($contact, $xeroId, $tenant, $actorId, $remote): void {
+                Dealer::query()->whereKey($contact->dealer_id)->lockForUpdate()->firstOrFail();
+                if ($this->client->connection($contact->dealer_id)['tenant_id'] !== $tenant) {
+                    throw ValidationException::withMessages(['xero_id' => 'The Xero organisation changed. Search and select the contact again.']);
+                }
+                $contact = Contact::query()->forDealer($contact->dealer_id)->where('status', '!=', 'deleted')->lockForUpdate()->findOrFail($contact->id);
+                $sync = XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->first();
+                $previousId = $contact->xero_id;
+                if ($previousId === $xeroId && $sync?->tenant_id === $tenant && $sync->status === 'synced' && $sync->remote_id === $xeroId) {
+                    return;
+                }
+                if ($previousId !== $xeroId && Contact::query()->forDealer($contact->dealer_id)->whereKeyNot($contact->id)
+                    ->where('status', '!=', 'deleted')->where('xero_id', $xeroId)->exists()) {
+                    throw ValidationException::withMessages(['xero_id' => 'This Xero contact is already linked to another contact for this dealer.']);
+                }
+                $contact->update(['xero_id' => $xeroId]);
+
+                $previousTenant = $sync?->tenant_id;
+                $previousRemoteId = $sync?->remote_id ?: $previousId;
+                $sync = XeroSync::query()->updateOrCreate(['dealer_id' => $contact->dealer_id, 'entity_type' => 'contact', 'entity_id' => $contact->id], [
+                    'tenant_id' => $tenant, 'endpoint' => 'Contacts', 'payload' => ['Contacts' => [['ContactID' => $xeroId]]],
+                    'request_key' => (string) Str::uuid(), 'status' => 'synced', 'remote_id' => $xeroId, 'remote_number' => $remote['Name'],
+                    'error' => null, 'remote_state' => null, 'first_sent_at' => null, 'checked_at' => now('UTC'),
+                ]);
+                $sync->attempts()->create(['user_id' => $actorId, 'status' => 'verified', 'http_status' => 200, 'message' => $previousTenant && $previousTenant !== $tenant
+                    ? "Contact relinked from Xero organisation {$previousTenant} (contact {$previousRemoteId}) to {$tenant} (contact {$xeroId})."
+                    : 'Contact linked to the selected Xero record.']);
+            });
+
+            return ['id' => $xeroId, 'name' => $remote['Name']];
         });
     }
 

@@ -5,21 +5,19 @@ namespace App\Http\Controllers\App;
 use App\FinancialDocuments\FinancialDocumentDirection;
 use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
-use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\SyncXeroContact;
 use App\Integrations\SyncXeroRecord;
 use App\Integrations\WorkflowXeroExport;
 use App\Integrations\XeroAccountingClient;
 use App\Integrations\XeroDocumentPayload;
 use App\Integrations\XeroSyncData;
 use App\Models\Contact;
-use App\Models\Dealer;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
 use App\Models\XeroSync;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -141,27 +139,13 @@ final class XeroSyncController extends Controller
             ->map(fn ($row) => ['id' => $row['ContactID'], 'name' => $row['Name'], 'email' => $row['EmailAddress'] ?? ''])->values()]);
     }
 
-    public function linkContact(Request $request, int $contact, XeroAccountingClient $client)
+    public function linkContact(Request $request, int $contact, XeroAccountingClient $client, SyncXeroContact $sync)
     {
         Gate::authorize('updateAny', Integration::class);
         $data = $request->validate(['xero_id' => ['required', 'uuid']]);
         $contact = Contact::query()->forCurrentDealer()->where('status', '!=', 'deleted')->findOrFail($contact);
         $tenant = $client->connection($request->user()->dealer_id)['tenant_id'];
-        $response = $client->send($request->user()->dealer_id, $tenant, 'GET', 'Contacts/'.$data['xero_id']);
-        $remote = $response->successful() ? $response->json('Contacts.0') : null;
-        if (! is_array($remote) || ($remote['ContactID'] ?? '') !== $data['xero_id'] || ($remote['ContactStatus'] ?? '') !== 'ACTIVE') {
-            throw ValidationException::withMessages(['xero_id' => 'Select an active contact from this Xero organisation.']);
-        }
-        DB::transaction(function () use ($contact, $data, $tenant): void {
-            Dealer::query()->whereKey($contact->dealer_id)->lockForUpdate()->firstOrFail();
-            if ((app(DealerIntegrationSettings::class)->xeroConnection($contact->dealer_id)['tenant_id'] ?? null) !== $tenant) {
-                throw ValidationException::withMessages(['xero_id' => 'The Xero organisation changed. Search and select the contact again.']);
-            }
-            $contact->update(['xero_id' => $data['xero_id']]);
-            XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->where('tenant_id', $tenant)
-                ->update(['status' => 'synced', 'remote_id' => $data['xero_id'], 'error' => null, 'checked_at' => now('UTC')]);
-        });
 
-        return response()->json(['id' => $data['xero_id'], 'name' => $remote['Name']]);
+        return response()->json($sync->link($contact, $data['xero_id'], $tenant, $request->user()->id));
     }
 }

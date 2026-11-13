@@ -17,6 +17,7 @@ use App\Models\PaymentPartner;
 use App\Models\Sale;
 use App\Models\Vehicle;
 use App\Models\VehiclePurchaseBill;
+use App\Models\XeroSync;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -31,7 +32,7 @@ final class XeroDocumentPayload
             $this->invalid('Only active positive deposit receipts can be sent.');
         }
         $contact = Contact::query()->forDealer($deposit->dealer_id)->findOrFail($deposit->contact_id);
-        $contactId = $this->requireContactId($contact?->xero_id);
+        $contactId = $this->linkedContactId($contact, $deposit->dealer_id);
         $bank = trim((string) $deposit->bank_code) ?: (string) Integration::query()->forDealer($deposit->dealer_id)->where('name', 'intXeroContactDepositsBankCode')->value('value');
         if (! $bank || ! filled($deposit->cost_code)) {
             $this->invalid('A deposit account code and bank account are required.');
@@ -127,7 +128,19 @@ final class XeroDocumentPayload
         }
         $contact = Contact::query()->forDealer($document->dealer_id)->find($document->counterparty_id);
 
-        return $this->requireContactId($contact?->xero_id);
+        return $this->linkedContactId($contact, $document->dealer_id);
+    }
+
+    private function linkedContactId(?Contact $contact, int $dealerId): string
+    {
+        $id = $this->requireContactId($contact?->xero_id);
+        $tenant = $this->client->connection($dealerId)['tenant_id'];
+        if (XeroSync::query()->forDealer($dealerId)->where('entity_type', 'contact')->where('entity_id', $contact->id)
+            ->where('tenant_id', '!=', $tenant)->exists()) {
+            $this->invalid('Link this contact to its match in the current Xero organisation before sending the document.');
+        }
+
+        return $id;
     }
 
     private function documentTracking(FinancialDocument $document): array

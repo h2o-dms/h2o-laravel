@@ -54,8 +54,11 @@ final class SyncXeroRecord
             if ($expectedTenant !== null && $expectedTenant !== $connection['tenant_id']) {
                 $this->invalid('The Xero organisation changed since this request was created. Open the record and try again.');
             }
-            if ($sync && $sync->tenant_id !== $connection['tenant_id']) {
-                $this->invalid('The Xero organisation changed. Reconnect the original organisation to resolve this export.');
+            $changedOrganisation = $sync && $sync->tenant_id !== $connection['tenant_id'];
+            if ($changedOrganisation && ! ($source instanceof FinancialDocument && $this->canRetryInAnotherOrganisation($sync))) {
+                $this->invalid($sync->status === 'synced'
+                    ? 'This export was already sent to another Xero organisation. Review it there before making any corrections.'
+                    : 'This export may already exist in another Xero organisation. Verify it there before sending again.');
             }
             if ($sync?->status === 'synced') {
                 return $sync;
@@ -66,13 +69,21 @@ final class SyncXeroRecord
             if ($sync?->status === 'unknown' && $sync->first_sent_at?->lte(now()->subMinutes(5))) {
                 $this->invalid('The retry window expired. Verify and link the transaction in Xero before continuing; do not create another copy.');
             }
-            if (! $sync || $sync->status === 'failed') {
+            if (! $sync || $sync->status === 'failed' || $changedOrganisation) {
                 $built = $type === 'deposit' ? $this->builder->deposit($source) : $this->builder->document($source->load('lines'), $selections);
                 if ($this->client->connection($actor->dealer_id)['tenant_id'] !== $connection['tenant_id']) {
                     $this->invalid('The Xero organisation changed while preparing this export. Open the record and try again.');
                 }
-                $sync = XeroSync::query()->updateOrCreate(['dealer_id' => $actor->dealer_id, 'entity_type' => $type, 'entity_id' => $id],
-                    ['tenant_id' => $connection['tenant_id'], ...$built, 'request_key' => (string) Str::uuid(), 'status' => 'prepared', 'first_sent_at' => null, 'error' => null]);
+                $sync = DB::transaction(function () use ($actor, $type, $id, $sync, $changedOrganisation, $connection, $built): XeroSync {
+                    if ($changedOrganisation) {
+                        $sync->attempts()->create(['user_id' => $actor->id, 'status' => 'organisation_changed',
+                            'message' => "Unsent or rejected export moved from Xero organisation {$sync->tenant_id} to {$connection['tenant_id']}."]);
+                    }
+
+                    return XeroSync::query()->updateOrCreate(['dealer_id' => $actor->dealer_id, 'entity_type' => $type, 'entity_id' => $id],
+                        ['tenant_id' => $connection['tenant_id'], ...$built, 'request_key' => (string) Str::uuid(), 'status' => 'prepared', 'first_sent_at' => null,
+                            'error' => null, 'remote_id' => null, 'remote_number' => null, 'remote_state' => null, 'checked_at' => null]);
+                });
             }
             $token = $this->client->authenticate($actor->dealer_id, $sync->tenant_id);
             $attempt = $sync->attempts()->create(['user_id' => $actor->id, 'status' => 'unknown']);
@@ -82,7 +93,9 @@ final class SyncXeroRecord
                 $response = $this->client->send($actor->dealer_id, $sync->tenant_id, 'POST', $sync->endpoint, $sync->payload, $sync->request_key, $token);
                 $record = $response->json($sync->endpoint.'.0');
                 $errors = $record['ValidationErrors'] ?? $response->json('Elements.0.ValidationErrors') ?? [];
-                if ($response->status() === 400 || ($response->successful() && (($record['HasErrors'] ?? false) || $errors))) {
+                $remoteIdField = $this->remoteIdField($sync);
+                if (blank($record[$remoteIdField] ?? null) && blank($response->json('Elements.0.'.$remoteIdField))
+                    && ($response->status() === 400 || ($response->successful() && (($record['HasErrors'] ?? false) || $errors)))) {
                     $message = collect($errors)->pluck('Message')->filter()->implode(' ');
                     $message = mb_substr($message ?: 'Xero rejected this record. Review the account, tax and contact settings.', 0, 1500);
                     $sync->update(['status' => 'failed', 'error' => $message]);
@@ -105,6 +118,19 @@ final class SyncXeroRecord
 
             return $sync->refresh();
         });
+    }
+
+    private function canRetryInAnotherOrganisation(XeroSync $sync): bool
+    {
+        if (! in_array($sync->status, ['failed', 'prepared'], true) || filled($sync->remote_id)) {
+            return false;
+        }
+
+        $attempts = $sync->attempts()->where('status', '!=', 'organisation_changed')->get(['status', 'http_status']);
+
+        return ($attempts->isNotEmpty() || ($sync->status === 'prepared' && $sync->first_sent_at === null))
+            && $attempts->every(fn ($attempt): bool => $attempt->status === 'failed'
+            && ($attempt->http_status === 400 || ($attempt->http_status >= 200 && $attempt->http_status < 300)));
     }
 
     public function inspect(XeroSync $sync, User $actor, ?string $remoteId = null): XeroSync
@@ -156,9 +182,7 @@ final class SyncXeroRecord
     private function confirm(XeroSync $sync, ContactDeposit|FinancialDocument $source, array $record): void
     {
         $expected = $sync->payload[$sync->endpoint][0];
-        $idField = match ($sync->endpoint) {
-            'BankTransactions' => 'BankTransactionID', 'CreditNotes' => 'CreditNoteID', default => 'InvoiceID'
-        };
+        $idField = $this->remoteIdField($sync);
         $net = $vat = 0;
         foreach ($expected['LineItems'] as $line) {
             $net += DecimalMoney::cents((string) $line['UnitAmount']);
@@ -229,6 +253,15 @@ final class SyncXeroRecord
     private function localState(ContactDeposit|FinancialDocument $source, string $state, ?string $error): void
     {
         $source->update($source instanceof ContactDeposit ? ['xero_status' => $state] : ['xero_sync_status' => $state, 'xero_sync_error' => $error]);
+    }
+
+    private function remoteIdField(XeroSync $sync): string
+    {
+        return match ($sync->endpoint) {
+            'BankTransactions' => 'BankTransactionID',
+            'CreditNotes' => 'CreditNoteID',
+            default => 'InvoiceID',
+        };
     }
 
     private function invalid(string $message): never

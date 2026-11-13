@@ -232,6 +232,69 @@ class XeroTransactionalSyncTest extends TestCase
         self::assertNull($deposit->refresh()->xero_id);
     }
 
+    public function test_rejected_invoice_can_be_retried_in_the_current_organisation_after_relinking_the_contact(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $oldTenant = app(DealerIntegrationSettings::class)->xeroConnection($dealer->id)['tenant_id'];
+        $this->fake();
+        $this->actingAs($user)->postJson(route('app.contacts.xero-link', $contact), ['xero_id' => self::CONTACT])->assertOk();
+        $document = $this->document($dealer, $contact);
+        $line = $document->lines()->sole();
+        $line->update(['xero_code_snapshot' => '200']);
+        $url = $this->sendUrl('document', $document->id);
+        $this->fake(fn () => Http::response(['Elements' => [['ValidationErrors' => [['Message' => 'Rejected.']]]]], 400));
+        $this->postJson($url)->assertOk()->assertJsonPath('status', 'failed');
+        $sync = XeroSync::query()->where('entity_type', 'document')->sole();
+        $originalKey = $sync->request_key;
+
+        $newTenant = (string) Str::uuid();
+        $newContactId = (string) Str::uuid();
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, $newTenant, 'new-token');
+        $this->fake(xeroContactId: $newContactId);
+        $this->postJson($url)->assertUnprocessable()->assertJsonValidationErrors('xero');
+        Http::assertNothingSent();
+        self::assertSame($oldTenant, $sync->refresh()->tenant_id);
+
+        $this->postJson(route('app.contacts.xero-link', $contact), ['xero_id' => $newContactId])->assertOk();
+        $contactSync = XeroSync::query()->where('entity_type', 'contact')->sole();
+        self::assertSame($newTenant, $contactSync->tenant_id);
+        self::assertSame($newContactId, $contact->refresh()->xero_id);
+        self::assertSame(2, $contactSync->attempts()->count());
+        $this->postJson(route('app.xero.contacts.sync', $contact))->assertOk()->assertJsonPath('status', 'synced');
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/Contacts')
+            && $request->hasHeader('xero-tenant-id', $newTenant) && $request['Contacts'][0]['ContactID'] === $newContactId);
+
+        $this->postJson($url)->assertOk()->assertJsonPath('status', 'synced');
+        self::assertSame($newTenant, $sync->refresh()->tenant_id);
+        self::assertNotSame($originalKey, $sync->request_key);
+        self::assertSame(['failed', 'organisation_changed', 'synced'], $sync->attempts()->orderBy('id')->pluck('status')->all());
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/Invoices')
+            && $request->hasHeader('xero-tenant-id', $newTenant) && $request['Invoices'][0]['Contact']['ContactID'] === $newContactId);
+
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, $oldTenant, 'other-token');
+        $this->fake();
+        $this->postJson($url)->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
+    public function test_an_old_uncertain_attempt_blocks_moving_an_invoice_even_after_a_later_rejection(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $document = $this->document($dealer, $contact);
+        $document->lines()->update(['xero_code_snapshot' => '200']);
+        $url = $this->sendUrl('document', $document->id);
+        $this->fake(fn () => throw new ConnectionException('Timeout'));
+        $this->actingAs($user)->postJson($url)->assertOk()->assertJsonPath('status', 'unknown');
+        $this->fake(fn () => Http::response(['Elements' => [['ValidationErrors' => [['Message' => 'Rejected.']]]]], 400));
+        $this->postJson($url)->assertOk()->assertJsonPath('status', 'failed');
+
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, (string) Str::uuid(), 'new-token');
+        $this->fake();
+        $this->postJson($url)->assertUnprocessable();
+        Http::assertNothingSent();
+        self::assertSame(['unknown', 'failed'], XeroSync::query()->sole()->attempts()->orderBy('id')->pluck('status')->all());
+    }
+
     public function test_contact_links_are_verified_in_the_dealers_xero_organisation(): void
     {
         [$dealer, $user, $contact] = $this->context();
@@ -293,11 +356,11 @@ class XeroTransactionalSyncTest extends TestCase
         return route('app.xero.send', ['type' => $type, 'id' => $id]);
     }
 
-    private function fake(?callable $post = null, ?array $remote = null): void
+    private function fake(?callable $post = null, ?array $remote = null, string $xeroContactId = self::CONTACT): void
     {
         Http::swap(new Factory);
         Http::preventStrayRequests();
-        Http::fake(function (Request $request) use ($post, $remote) {
+        Http::fake(function (Request $request) use ($post, $remote, $xeroContactId) {
             if (str_contains($request->url(), '/connect/token')) {
                 return Http::response(['access_token' => 'access-token', 'refresh_token' => 'rotated-token', 'expires_in' => 1800]);
             }
@@ -307,8 +370,11 @@ class XeroTransactionalSyncTest extends TestCase
             if (str_contains($request->url(), '/TaxRates')) {
                 return Http::response(['TaxRates' => [['TaxType' => 'OUTPUT23', 'Name' => 'VAT 23%', 'Status' => 'ACTIVE', 'EffectiveRate' => 23], ['TaxType' => 'NONE', 'Name' => 'Exempt', 'Status' => 'ACTIVE', 'EffectiveRate' => 0]]]);
             }
-            if (str_contains($request->url(), '/Contacts')) {
-                return Http::response(['Contacts' => [['ContactID' => self::CONTACT, 'Name' => 'Customer', 'ContactStatus' => 'ACTIVE']]]);
+            if ($request->method() === 'GET' && str_contains($request->url(), '/Contacts')) {
+                return Http::response(['Contacts' => [['ContactID' => $xeroContactId, 'Name' => 'Customer', 'ContactStatus' => 'ACTIVE']]]);
+            }
+            if ($request->method() === 'POST' && str_ends_with($request->url(), '/Contacts')) {
+                return Http::response(['Contacts' => [[...$request['Contacts'][0], 'ContactID' => $xeroContactId]]]);
             }
             if ($request->method() === 'GET' && $remote) {
                 $endpoint = str_contains($request->url(), '/BankTransactions') ? 'BankTransactions' : (str_contains($request->url(), '/CreditNotes') ? 'CreditNotes' : 'Invoices');
