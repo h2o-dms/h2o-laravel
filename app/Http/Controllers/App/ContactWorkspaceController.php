@@ -74,6 +74,7 @@ final class ContactWorkspaceController extends Controller
             ->with(['vehicle' => fn ($query) => $query->forDealer($contact->dealer_id)->where('status', '!=', 'deleted')->with('extra')])
             ->orderByDesc('saved')->limit(100)->get()->map(fn (Link $link) => [
                 'id' => $link->vehicle?->id, 'link_id' => $link->id, 'registration' => $link->registration,
+                'is_stock_vehicle' => $link->vehicle?->isCurrentStock() ?? false,
                 'make' => $link->make ?: $link->vehicle?->make_name, 'model' => $link->model ?: $link->vehicle?->model_name,
                 'trim' => $link->trim ?: $link->vehicle?->trim, 'vin' => $link->vin ?: $link->vehicle?->chassis,
                 'engine' => $link->vehicle?->extra?->engine, 'fuel' => $link->vehicle?->extra?->fuel,

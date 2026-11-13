@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToDealer;
+use App\Vehicles\VehicleStatus;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -26,6 +27,11 @@ class Vehicle extends LegacyModel
             'total_cost_inc_vat' => 'decimal:2',
             'vat' => 'decimal:2',
         ];
+    }
+
+    public function isCurrentStock(): bool
+    {
+        return ! $this->archive && in_array($this->status, VehicleStatus::activeValues(), true);
     }
 
     public function appliedCosts(): HasMany

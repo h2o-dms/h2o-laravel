@@ -266,8 +266,7 @@ class VehicleController extends Controller
                     : null,
                 'sell_url' => $saleActionUrl,
                 'sell_label' => $saleActionLabel,
-                'job_card_create_url' => ! $vehicle->archive
-                    && in_array($vehicle->status, VehicleStatus::activeValues(), true)
+                'job_card_create_url' => $vehicle->isCurrentStock()
                     && Gate::allows('create', JobCard::class)
                     ? route('app.job-cards.create', ['vehicle_id' => $vehicle->getKey()])
                     : null,

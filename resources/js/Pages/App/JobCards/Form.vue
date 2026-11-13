@@ -11,7 +11,7 @@ import type { AppPageProps } from '../../../types/page';
 
 interface Option { id: number; name: string; is_default?: boolean }
 interface ContactMatch { id: number; name: string; email: string | null; alt_email: string | null; phone: string | null }
-interface VehicleMatch { id: number | null; registration: string; make: string; model: string; trim: string; vin: string; engine: string; fuel: string; date_first_reg: string | null; status?: string; previous_registration?: string | null; link_id?: number }
+interface VehicleMatch { id: number | null; registration: string; make: string; model: string; trim: string; vin: string; engine: string; fuel: string; date_first_reg: string | null; is_stock_vehicle: boolean; customer?: ContactMatch | null; status?: string; previous_registration?: string | null; link_id?: number }
 interface ItemMatch { id: number; code: string; description: string; unit_price_net: string; vat_type_id: number | null; vat_rate: string; meta: string }
 interface MotorcheckVehicle { chassis: string; make_name: string; model_name: string; trim: string; engine: string; fuel: string; first_reg: string | null; original_registration: string | null }
 interface Line { key: string; item_search: string; item_type: 'part' | 'cost'; item_id: number | null; item_code: string; description: string; additional_description: string; quantity: string; unit_price_net: string; discount_rate: string; vat_type_id: number | null; vat_rate: string }
@@ -29,7 +29,7 @@ interface StoredJobCard {
 
 const props = defineProps<{
     templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
-    vehicle_defaults: Pick<StoredJobCard, 'vehicle_id' | 'registration' | 'vehicle_make' | 'vehicle_model' | 'vehicle_trim' | 'vehicle_vin' | 'vehicle_engine' | 'vehicle_fuel' | 'date_first_reg' | 'previous_registration' | 'odometer' | 'odometer_type'> | null;
+    vehicle_defaults: (Pick<StoredJobCard, 'vehicle_id' | 'registration' | 'vehicle_make' | 'vehicle_model' | 'vehicle_trim' | 'vehicle_vin' | 'vehicle_engine' | 'vehicle_fuel' | 'date_first_reg' | 'previous_registration' | 'odometer' | 'odometer_type'> & { is_stock_vehicle: boolean }) | null;
     item_matches_url: string; job_date: string; pipelines: Option[]; work_categories: Option[]; closed_pipeline_enabled: boolean; warranty_partners: Option[]; technicians: Option[];
     motorcheck: { enabled: boolean; lookup_url: string };
     contact_store_url: string | null; contact_custom_fields: CustomFieldDefinition[];
@@ -88,6 +88,9 @@ const form = useForm({
     vehicle_detail: { ...emptyVehicleDetail, ...(props.job_card?.vehicle_detail || {}) },
 });
 const contactQuery = ref(props.job_card?.contact_name || '');
+const isStockVehicle = ref(props.vehicle_defaults?.is_stock_vehicle ?? false);
+const stockVehicleUrl = computed(() => props.mode === 'create' && form.vehicle_id && isStockVehicle.value
+    ? `/app/vehicles/${form.vehicle_id}` : null);
 const customerDialogOpen = ref(false);
 const customerWarning = ref('');
 const linkedVehicles = ref<VehicleMatch[]>([]); const linkedVehicleId = ref(''); const linkedVehicleError = ref('');
@@ -96,9 +99,12 @@ const vehicleMatches = ref<VehicleMatch[]>([]); const vehicleOpen = ref(false);
 const itemMatches = reactive<Record<string, ItemMatch[]>>({});
 const motorcheckLoading = ref(false); const motorcheckMessage = ref(''); const motorcheckError = ref('');
 const itemTimers = new Map<string, number>(); let contactTimer: number | undefined; let vehicleTimer: number | undefined; let selectingVehicle = false; let vehicleSearchVersion = 0; let selectingContact = false;
+let usingSaleCustomer = false;
 
 watch(contactQuery, (value) => {
     if (selectingContact) return;
+    if (usingSaleCustomer) form.link_vehicle_to_contact = true;
+    usingSaleCustomer = false;
     window.clearTimeout(contactTimer); form.contact_id = null; contactOpen.value = false;
     if (value.trim().length < 2) return;
     contactTimer = window.setTimeout(async () => {
@@ -112,6 +118,7 @@ watch(contactQuery, (value) => {
 });
 watch(() => form.registration, (value) => {
     if (selectingVehicle) return;
+    if (usingSaleCustomer) chooseContact(null);
     const version = ++vehicleSearchVersion;
     window.clearTimeout(vehicleTimer); form.vehicle_id = null; vehicleOpen.value = false;
     motorcheckMessage.value = ''; motorcheckError.value = ''; form.reassign_vehicle_contact = false;
@@ -125,7 +132,16 @@ watch(() => form.registration, (value) => {
         } catch { vehicleOpen.value = false; }
     }, 220);
 });
-const chooseContact = (contact: ContactMatch): void => { selectingContact = true; window.clearTimeout(contactTimer); form.contact_id = contact.id; contactQuery.value = contact.name; contactOpen.value = false; window.setTimeout(() => { selectingContact = false; }, 0); };
+const chooseContact = (contact: ContactMatch | null, fromSale = false): void => {
+    if (fromSale || usingSaleCustomer) form.link_vehicle_to_contact = !fromSale;
+    usingSaleCustomer = fromSale;
+    selectingContact = true;
+    window.clearTimeout(contactTimer);
+    form.contact_id = contact?.id ?? null;
+    contactQuery.value = contact?.name ?? '';
+    contactOpen.value = false;
+    window.setTimeout(() => { selectingContact = false; }, 0);
+};
 watch(() => form.contact_id, async (id) => {
     form.reassign_vehicle_contact = false;
     linkedVehicles.value = []; linkedVehicleId.value = ''; linkedVehicleError.value = '';
@@ -137,8 +153,23 @@ watch(() => form.contact_id, async (id) => {
         if (form.contact_id === id) linkedVehicles.value = vehicles;
     } catch { if (form.contact_id === id) linkedVehicleError.value = 'Unable to load the contact’s vehicle associations.'; }
 }, { immediate: true });
-const applyLinkedVehicle = () => { const vehicle = linkedVehicles.value.find(v => String(v.link_id) === String(linkedVehicleId.value)); if (vehicle) { chooseVehicle(vehicle); form.previous_registration = vehicle.previous_registration ?? ''; } };
-const chooseVehicle = (vehicle: VehicleMatch): void => { ++vehicleSearchVersion; window.clearTimeout(vehicleTimer); selectingVehicle = true; Object.assign(form, { vehicle_id: vehicle.id, registration: vehicle.registration, vehicle_make: vehicle.make || '', vehicle_model: vehicle.model || '', vehicle_trim: vehicle.trim || '', vehicle_vin: vehicle.vin || '', vehicle_engine: vehicle.engine || '', vehicle_fuel: vehicle.fuel || '', date_first_reg: vehicle.date_first_reg || '' }); vehicleOpen.value = false; window.setTimeout(() => { selectingVehicle = false; }, 0); };
+const applyLinkedVehicle = () => { const vehicle = linkedVehicles.value.find(v => String(v.link_id) === String(linkedVehicleId.value)); if (vehicle) chooseVehicle(vehicle, false); };
+const chooseVehicle = (vehicle: VehicleMatch, useSaleCustomer = true): void => {
+    ++vehicleSearchVersion;
+    window.clearTimeout(vehicleTimer);
+    selectingVehicle = true;
+    isStockVehicle.value = vehicle.is_stock_vehicle;
+    Object.assign(form, {
+        vehicle_id: vehicle.id, registration: vehicle.registration, vehicle_make: vehicle.make || '', vehicle_model: vehicle.model || '',
+        vehicle_trim: vehicle.trim || '', vehicle_vin: vehicle.vin || '', vehicle_engine: vehicle.engine || '', vehicle_fuel: vehicle.fuel || '',
+        date_first_reg: vehicle.date_first_reg || '', previous_registration: vehicle.previous_registration ?? '',
+    });
+    if (props.mode === 'create' && useSaleCustomer && (!form.contact_id || usingSaleCustomer) && (vehicle.customer || usingSaleCustomer)) {
+        chooseContact(vehicle.customer ?? null, Boolean(vehicle.customer));
+    }
+    vehicleOpen.value = false;
+    window.setTimeout(() => { selectingVehicle = false; }, 0);
+};
 const customerCreated = (contact: ContactMatch, warning: string | null): void => {
     chooseContact(contact); customerDialogOpen.value = false; customerWarning.value = warning || '';
     form.link_vehicle_to_contact = true;
@@ -146,20 +177,38 @@ const customerCreated = (contact: ContactMatch, warning: string | null): void =>
 const lookupRegistration = async (): Promise<void> => {
     motorcheckMessage.value = ''; motorcheckError.value = '';
     if (!form.registration.trim()) { motorcheckError.value = 'Enter a registration number first.'; return; }
-    if (!props.motorcheck.enabled) { motorcheckError.value = 'Motorcheck is not enabled for this dealer.'; return; }
     if (motorcheckLoading.value) return;
     const registration = form.registration.trim();
-    ++vehicleSearchVersion;
+    const version = ++vehicleSearchVersion;
     window.clearTimeout(vehicleTimer); vehicleOpen.value = false;
     motorcheckLoading.value = true;
     try {
+        if (props.mode === 'create') {
+            const local = await fetch(`${props.vehicle_matches_url}?exact=1&search=${encodeURIComponent(registration)}`, { headers: { Accept: 'application/json' } });
+            if (!local.ok) throw new Error('Unable to search dealer vehicles.');
+            const { vehicles } = await local.json() as { vehicles: VehicleMatch[] };
+            if (version !== vehicleSearchVersion || form.registration.trim() !== registration) return;
+            if (vehicles[0]) {
+                chooseVehicle(vehicles[0]);
+                motorcheckMessage.value = 'Vehicle details loaded from dealer records.';
+                return;
+            }
+        }
+        if (!props.motorcheck.enabled) throw new Error('Motorcheck is not enabled for this dealer.');
         const response = await fetch(`${props.motorcheck.lookup_url}?registration=${encodeURIComponent(registration)}`, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
-        const payload = await response.json() as { registration?: string; vehicle?: MotorcheckVehicle; message?: string };
+        const payload = await response.json() as {
+            registration?: string;
+            vehicle?: MotorcheckVehicle;
+            existing_vehicle?: { id: number; registration: string; is_stock_vehicle: boolean } | null;
+            message?: string;
+        };
         if (!response.ok || !payload.vehicle) throw new Error(payload.message || 'Unable to look up this registration.');
-        if (form.registration.trim() !== registration) return;
+        if (version !== vehicleSearchVersion || form.registration.trim() !== registration) return;
+        const stockVehicle = props.mode === 'create' && payload.existing_vehicle?.is_stock_vehicle ? payload.existing_vehicle : null;
         selectingVehicle = true;
-        form.vehicle_id = null;
-        form.registration = payload.registration || form.registration.toUpperCase();
+        isStockVehicle.value = stockVehicle !== null;
+        form.vehicle_id = stockVehicle?.id ?? null;
+        form.registration = stockVehicle?.registration || payload.registration || form.registration.toUpperCase();
         form.vehicle_make = payload.vehicle.make_name || '';
         form.vehicle_model = payload.vehicle.model_name || '';
         form.vehicle_trim = payload.vehicle.trim || '';
@@ -172,7 +221,7 @@ const lookupRegistration = async (): Promise<void> => {
         motorcheckMessage.value = 'Vehicle details loaded from Motorcheck. Review them before saving.';
         window.setTimeout(() => { selectingVehicle = false; }, 0);
     } catch (caught) {
-        if (form.registration.trim() === registration) motorcheckError.value = caught instanceof Error ? caught.message : 'Unable to look up this registration.';
+        if (version === vehicleSearchVersion && form.registration.trim() === registration) motorcheckError.value = caught instanceof Error ? caught.message : 'Unable to look up this registration.';
     } finally { motorcheckLoading.value = false; }
 };
 const queueItemSearch = (line: Line): void => { line.item_id = null; line.description = ''; line.additional_description = ''; window.clearTimeout(itemTimers.get(line.key)); if (line.item_search.trim().length < 2) { itemMatches[line.key] = []; return; } itemTimers.set(line.key, window.setTimeout(async () => { const response = await fetch(`${props.item_matches_url}?type=${line.item_type}&search=${encodeURIComponent(line.item_search.trim())}`); itemMatches[line.key] = (await response.json()).items; }, 220)); };
@@ -209,8 +258,14 @@ useUnsavedChanges(form);
             </section>
 
             <section class="grid gap-5 lg:grid-cols-2">
-                <div class="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-2 font-bold text-slate-900"><UserRound :size="19" class="text-h2o-800" /> Customer</div><button v-if="contact_store_url" type="button" class="h2o-button-secondary" @click="contactOpen = false; customerDialogOpen = true"><CirclePlus :size="16" /> Create customer</button></div><p v-if="customerWarning" role="alert" class="mt-3 text-sm text-amber-700">{{ customerWarning }}</p><label class="h2o-label mt-4 block">Search active contacts</label><div class="relative mt-1"><Search class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input v-model="contactQuery" autocomplete="off" class="h2o-field w-full pl-9" placeholder="Name, email or phone"></div><div v-if="contactOpen" class="absolute z-30 mt-1 max-h-56 w-[calc(100%-2.5rem)] overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="contact in contactMatches" :key="contact.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseContact(contact)"><span class="block text-sm font-bold">{{ contact.name }}</span><span class="text-xs text-slate-500">{{ contact.email || contact.phone }}</span></button><div v-if="!contactMatches.length" class="p-3 text-sm text-slate-500">No active contacts found.</div></div><div v-if="form.contact_id" class="mt-3 space-y-2"><Link :href="`/app/contacts/${form.contact_id}`" class="text-sm text-h2o-800 underline">Manage customer’s vehicle associations</Link><template v-if="linkedVehicles.length"><label class="h2o-label block">Linked vehicle<select v-model="linkedVehicleId" class="h2o-field mt-1 w-full"><option value="">Choose vehicle</option><option v-for="vehicle in linkedVehicles" :key="vehicle.link_id" :value="vehicle.link_id">{{ vehicle.registration }} · {{ vehicle.make }} {{ vehicle.model }}</option></select></label><button type="button" class="h2o-button-secondary" :disabled="!linkedVehicleId" @click="applyLinkedVehicle">Use linked vehicle</button></template><p v-if="linkedVehicleError" class="h2o-error">{{ linkedVehicleError }}</p></div><div v-if="form.contact_id" class="mt-4 space-y-3"><label class="flex items-start gap-2 text-sm"><input v-model="form.link_vehicle_to_contact" type="checkbox" class="mt-1"><span>Link this vehicle to the customer when saving the job card.</span></label><template v-if="form.errors.reassign_vehicle_contact"><p role="alert" class="h2o-error">{{ form.errors.reassign_vehicle_contact }}</p><label class="flex items-start gap-2 text-sm"><input v-model="form.reassign_vehicle_contact" type="checkbox" class="mt-1"><span>Reassign this vehicle from the previous customer to the selected customer.</span></label></template></div><a v-if="form.contact_id" :href="`/app/contacts/${form.contact_id}/edit`" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-semibold text-h2o-800 underline">Edit customer</a><span v-if="form.errors.contact_id" class="h2o-error">{{ form.errors.contact_id }}</span></div>
-                <div class="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex items-center gap-2 font-bold text-slate-900"><Car :size="19" class="text-h2o-800" /> Vehicle</div><label class="h2o-label mt-4 block">Registration</label><div class="mt-1 flex gap-2"><div class="relative min-w-0 flex-1"><Search class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input v-model="form.registration" required autocomplete="off" class="h2o-field w-full pl-9 uppercase" placeholder="Search or enter registration" @keydown.enter.prevent="lookupRegistration"></div><button type="button" class="h2o-button-primary shrink-0" :disabled="motorcheckLoading || !form.registration.trim()" :title="motorcheck.enabled ? 'Look up registration with Motorcheck' : 'Motorcheck is not enabled for this dealer'" @click="lookupRegistration"><LoaderCircle v-if="motorcheckLoading" :size="17" class="animate-spin" /><Search v-else :size="17" /><span class="hidden sm:inline">Motorcheck</span></button></div><p v-if="!motorcheck.enabled" class="mt-2 text-sm text-amber-700">Motorcheck is inactive or its credentials are incomplete. Enable it in Integrations to load vehicle details.</p><p v-if="motorcheckMessage" class="mt-2 text-sm font-semibold text-emerald-700">{{ motorcheckMessage }}</p><p v-if="motorcheckError" class="mt-2 text-sm font-semibold text-red-700">{{ motorcheckError }}</p><div v-if="vehicleOpen" class="absolute z-30 mt-1 max-h-56 w-[calc(100%-2.5rem)] overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="vehicle in vehicleMatches" :key="vehicle.id ?? vehicle.registration" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseVehicle(vehicle)"><span class="block text-sm font-bold">{{ vehicle.registration }} · {{ vehicle.make }} {{ vehicle.model }}</span><span class="text-xs text-slate-500">{{ vehicle.trim }} · {{ vehicle.status }}</span></button><div v-if="!vehicleMatches.length" class="p-3 text-sm text-slate-500">No vehicle found. Use Motorcheck to load its details, or complete the fields below.</div></div><div class="mt-4 grid grid-cols-2 gap-3"><input v-model="form.vehicle_make" class="h2o-field" placeholder="Make"><input v-model="form.vehicle_model" class="h2o-field" placeholder="Model"><input v-model="form.vehicle_trim" class="h2o-field" placeholder="Trim"><input v-model="form.vehicle_vin" class="h2o-field" placeholder="VIN / chassis"><div><label class="h2o-label">Engine</label><input v-model="form.vehicle_engine" class="h2o-field mt-1 w-full" maxlength="10"></div><div><label class="h2o-label">Fuel type</label><input v-model="form.vehicle_fuel" class="h2o-field mt-1 w-full" maxlength="50"></div><div><label class="h2o-label">First registration</label><input v-model="form.date_first_reg" type="date" class="h2o-field mt-1 w-full" :class="{ 'border-red-500': form.errors.date_first_reg }"><span v-if="form.errors.date_first_reg" class="h2o-error">{{ form.errors.date_first_reg }}</span></div></div><span v-if="form.errors.registration" class="h2o-error">{{ form.errors.registration }}</span></div>
+                <div class="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex flex-wrap items-center justify-between gap-3"><div class="flex items-center gap-2 font-bold text-slate-900"><UserRound :size="19" class="text-h2o-800" /> Customer</div><button v-if="contact_store_url" type="button" class="h2o-button-secondary" @click="contactOpen = false; customerDialogOpen = true"><CirclePlus :size="16" /> Create customer</button></div>
+                    <div aria-live="polite">
+                        <Link v-if="stockVehicleUrl" :href="stockVehicleUrl" class="mt-3 inline-block rounded-md bg-h2o-50 px-3 py-2 text-sm font-bold text-h2o-900 hover:underline">
+                            STOCK VEHICLE
+                        </Link>
+                    </div>
+                    <p v-if="customerWarning" role="alert" class="mt-3 text-sm text-amber-700">{{ customerWarning }}</p><label class="h2o-label mt-4 block">Search active contacts</label><div class="relative mt-1"><Search class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input v-model="contactQuery" autocomplete="off" class="h2o-field w-full pl-9" placeholder="Name, email or phone"></div><div v-if="contactOpen" class="absolute z-30 mt-1 max-h-56 w-[calc(100%-2.5rem)] overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="contact in contactMatches" :key="contact.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseContact(contact)"><span class="block text-sm font-bold">{{ contact.name }}</span><span class="text-xs text-slate-500">{{ contact.email || contact.phone }}</span></button><div v-if="!contactMatches.length" class="p-3 text-sm text-slate-500">No active contacts found.</div></div><div v-if="form.contact_id" class="mt-3 space-y-2"><Link :href="`/app/contacts/${form.contact_id}`" class="text-sm text-h2o-800 underline">Manage customer’s vehicle associations</Link><template v-if="linkedVehicles.length"><label class="h2o-label block">Linked vehicle<select v-model="linkedVehicleId" class="h2o-field mt-1 w-full"><option value="">Choose vehicle</option><option v-for="vehicle in linkedVehicles" :key="vehicle.link_id" :value="vehicle.link_id">{{ vehicle.registration }} · {{ vehicle.make }} {{ vehicle.model }}</option></select></label><button type="button" class="h2o-button-secondary" :disabled="!linkedVehicleId" @click="applyLinkedVehicle">Use linked vehicle</button></template><p v-if="linkedVehicleError" class="h2o-error">{{ linkedVehicleError }}</p></div><div v-if="form.contact_id" class="mt-4 space-y-3"><label class="flex items-start gap-2 text-sm"><input v-model="form.link_vehicle_to_contact" type="checkbox" class="mt-1"><span>Link this vehicle to the customer when saving the job card.</span></label><template v-if="form.errors.reassign_vehicle_contact"><p role="alert" class="h2o-error">{{ form.errors.reassign_vehicle_contact }}</p><label class="flex items-start gap-2 text-sm"><input v-model="form.reassign_vehicle_contact" type="checkbox" class="mt-1"><span>Reassign this vehicle from the previous customer to the selected customer.</span></label></template></div><a v-if="form.contact_id" :href="`/app/contacts/${form.contact_id}/edit`" target="_blank" rel="noopener noreferrer" class="mt-2 inline-block text-sm font-semibold text-h2o-800 underline">Edit customer</a><span v-if="form.errors.contact_id" class="h2o-error">{{ form.errors.contact_id }}</span></div>
+                <div class="relative rounded-lg border border-slate-200 bg-white p-5 shadow-sm"><div class="flex items-center gap-2 font-bold text-slate-900"><Car :size="19" class="text-h2o-800" /> Vehicle</div><label class="h2o-label mt-4 block">Registration</label><div class="mt-1 flex gap-2"><div class="relative min-w-0 flex-1"><Search class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input v-model="form.registration" required autocomplete="off" class="h2o-field w-full pl-9 uppercase" placeholder="Search or enter registration" @keydown.enter.prevent="lookupRegistration"></div><button type="button" class="h2o-button-primary shrink-0" :disabled="motorcheckLoading || !form.registration.trim()" :title="mode === 'create' ? 'Look up registration' : 'Look up registration with Motorcheck'" @click="lookupRegistration"><LoaderCircle v-if="motorcheckLoading" :size="17" class="animate-spin" /><Search v-else :size="17" /><span class="hidden sm:inline">{{ mode === 'create' ? 'Look up' : 'Motorcheck' }}</span></button></div><p v-if="!motorcheck.enabled" class="mt-2 text-sm text-amber-700">Motorcheck is inactive or its credentials are incomplete. Enable it in Integrations to look up vehicles outside the dealer records.</p><p v-if="motorcheckMessage" class="mt-2 text-sm font-semibold text-emerald-700">{{ motorcheckMessage }}</p><p v-if="motorcheckError" class="mt-2 text-sm font-semibold text-red-700">{{ motorcheckError }}</p><div v-if="vehicleOpen" class="absolute z-30 mt-1 max-h-56 w-[calc(100%-2.5rem)] overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="vehicle in vehicleMatches" :key="vehicle.id ?? vehicle.registration" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseVehicle(vehicle)"><span class="block text-sm font-bold">{{ vehicle.registration }} · {{ vehicle.make }} {{ vehicle.model }}</span><span class="text-xs text-slate-500">{{ vehicle.trim }} · {{ vehicle.status }}</span></button><div v-if="!vehicleMatches.length" class="p-3 text-sm text-slate-500">No vehicle found. Look up the registration or complete the fields below.</div></div><div class="mt-4 grid grid-cols-2 gap-3"><input v-model="form.vehicle_make" class="h2o-field" placeholder="Make"><input v-model="form.vehicle_model" class="h2o-field" placeholder="Model"><input v-model="form.vehicle_trim" class="h2o-field" placeholder="Trim"><input v-model="form.vehicle_vin" class="h2o-field" placeholder="VIN / chassis"><div><label class="h2o-label">Engine</label><input v-model="form.vehicle_engine" class="h2o-field mt-1 w-full" maxlength="10"></div><div><label class="h2o-label">Fuel type</label><input v-model="form.vehicle_fuel" class="h2o-field mt-1 w-full" maxlength="50"></div><div><label class="h2o-label">First registration</label><input v-model="form.date_first_reg" type="date" class="h2o-field mt-1 w-full" :class="{ 'border-red-500': form.errors.date_first_reg }"><span v-if="form.errors.date_first_reg" class="h2o-error">{{ form.errors.date_first_reg }}</span></div></div><span v-if="form.errors.registration" class="h2o-error">{{ form.errors.registration }}</span></div>
             </section>
 
             <section class="overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">

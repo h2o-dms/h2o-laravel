@@ -163,7 +163,7 @@ class MotorcheckVehicleLookup
             ->where('dealer_id', $dealerId)
             ->whereIn('status', VehicleStatus::inventoryCycleValues())
             ->when($excludeVehicleId, fn ($query) => $query->whereKeyNot($excludeVehicleId))
-            ->get(['id', 'registration'])
+            ->get(['id', 'registration', 'status', 'archive'])
             ->first(fn (Vehicle $vehicle): bool => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $vehicle->registration) ?? '') === $registration
             );
 
@@ -174,6 +174,7 @@ class MotorcheckVehicleLookup
         return [
             'id' => (int) $vehicle->getKey(),
             'registration' => $vehicle->registration,
+            'is_stock_vehicle' => $vehicle->isCurrentStock(),
             'url' => route('app.vehicles.show', $vehicle),
         ];
     }

@@ -119,6 +119,7 @@ class MotorcheckVehicleLookupTest extends TestCase
             ->getJson(route('app.vehicles.motorcheck-lookup', ['registration' => '261-D-9876']))
             ->assertOk()
             ->assertJsonPath('existing_vehicle.id', $existing->id)
+            ->assertJsonPath('existing_vehicle.is_stock_vehicle', true)
             ->assertJsonPath('existing_vehicle.registration', '261 D 9876');
 
         $this->actingAs($user)

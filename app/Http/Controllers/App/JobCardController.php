@@ -37,8 +37,10 @@ use App\Models\PaymentPartner;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Notifications\UserNotificationPublisher;
+use App\Sales\VehicleSaleStatus;
 use App\Tenancy\DealerContext;
 use App\VatRates\VatRateType;
+use App\Vehicles\VehicleStatus;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -350,13 +352,7 @@ final class JobCardController extends Controller
                     ->orWhere('phone_number', 'like', "%{$search}%");
             })
             ->orderBy('name')->limit(12)->get()
-            ->map(fn (Contact $contact): array => [
-                'id' => (int) $contact->getKey(),
-                'name' => $this->contactName($contact),
-                'email' => $contact->email,
-                'alt_email' => $contact->alt_email,
-                'phone' => $contact->mobile ?: $contact->phone_number,
-            ]);
+            ->map(fn (Contact $contact): array => $this->contactMatch($contact));
 
         return response()->json(['contacts' => $contacts]);
     }
@@ -365,21 +361,45 @@ final class JobCardController extends Controller
     {
         Gate::authorize('create', JobCard::class);
         $search = trim((string) $request->query('search'));
+        $registration = str_replace([' ', '-'], '', strtoupper($search));
+        $exact = $request->boolean('exact');
 
-        if (mb_strlen($search) < 2) {
+        if (mb_strlen($search) < 2 || ($exact && $registration === '')) {
             return response()->json(['vehicles' => []]);
         }
 
-        $vehicles = Vehicle::query()->forCurrentDealer()->with('extra')
-            ->where('status', '!=', 'deleted')
-            ->where(function (Builder $query) use ($search): void {
+        $registrationColumn = "REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '')";
+        $query = Vehicle::query()->forCurrentDealer()->with('extra')->where('status', '!=', 'deleted');
+
+        if ($exact) {
+            $query->whereRaw("{$registrationColumn} = ?", [$registration])
+                ->where(fn (Builder $matches) => $matches->where('status', VehicleStatus::Sold->value)
+                    ->orWhere(fn (Builder $stock) => $stock->whereIn('status', VehicleStatus::activeValues())
+                        ->where(fn (Builder $archive) => $archive->where('archive', false)->orWhereNull('archive'))))
+                ->orderByRaw('CASE WHEN status = ? THEN 1 ELSE 0 END', [VehicleStatus::Sold->value]);
+        } else {
+            $query->where(function (Builder $query) use ($search, $registration, $registrationColumn): void {
                 $query->where('registration', 'like', "%{$search}%")
                     ->orWhere('chassis', 'like', "%{$search}%")
                     ->orWhere('make_name', 'like', "%{$search}%")
                     ->orWhere('model_name', 'like', "%{$search}%");
-            })
-            ->orderByDesc('id')->limit(12)->get()
-            ->map(fn (Vehicle $vehicle): array => [
+
+                if ($registration !== '') {
+                    $query->orWhereRaw("{$registrationColumn} LIKE ?", ["%{$registration}%"]);
+                }
+            });
+        }
+
+        $vehicles = $query->orderByDesc('id')->limit($exact ? 1 : 12)->get();
+        $vehicles->where('status', VehicleStatus::Sold->value)->load([
+            'sales' => fn ($sales) => $sales->forCurrentDealer()->where('status', VehicleSaleStatus::Sold->value)->latest('id')->limit(1),
+            'sales.customer' => fn ($customers) => $customers->forCurrentDealer()->where('status', 'active'),
+        ]);
+
+        return response()->json(['vehicles' => $vehicles->map(function (Vehicle $vehicle): array {
+            $customer = $vehicle->relationLoaded('sales') ? $vehicle->sales->first()?->customer : null;
+
+            return [
                 'id' => (int) $vehicle->getKey(),
                 'registration' => $vehicle->registration,
                 'make' => $vehicle->make_name,
@@ -389,10 +409,13 @@ final class JobCardController extends Controller
                 'engine' => $vehicle->extra?->engine,
                 'fuel' => $vehicle->extra?->fuel,
                 'date_first_reg' => $vehicle->extra?->first_reg?->toDateString(),
+                'previous_registration' => $vehicle->extra?->import_data['original registration']
+                    ?? $vehicle->extra?->import_data['original_registration'] ?? null,
                 'status' => $vehicle->status,
-            ]);
-
-        return response()->json(['vehicles' => $vehicles]);
+                'is_stock_vehicle' => $vehicle->isCurrentStock(),
+                'customer' => $customer ? $this->contactMatch($customer) : null,
+            ];
+        })]);
     }
 
     public function itemMatches(Request $request): JsonResponse
@@ -740,6 +763,7 @@ final class JobCardController extends Controller
             'job_card' => $jobCard ? JobCardData::forForm($jobCard) : null,
             'vehicle_defaults' => $vehicle ? [
                 'vehicle_id' => (int) $vehicle->getKey(),
+                'is_stock_vehicle' => $vehicle->isCurrentStock(),
                 'registration' => $vehicle->registration,
                 'vehicle_make' => $vehicle->make_name,
                 'vehicle_model' => $vehicle->model_name,
@@ -842,10 +866,18 @@ final class JobCardController extends Controller
             ])->all();
     }
 
-    private function contactName(Contact $contact): string
+    private function contactMatch(Contact $contact): array
     {
-        return trim((string) $contact->name)
+        $name = trim((string) $contact->name)
             ?: trim(implode(' ', array_filter([$contact->first_name, $contact->last_name])))
             ?: "Contact #{$contact->getKey()}";
+
+        return [
+            'id' => (int) $contact->getKey(),
+            'name' => $name,
+            'email' => $contact->email,
+            'alt_email' => $contact->alt_email,
+            'phone' => $contact->mobile ?: $contact->phone_number,
+        ];
     }
 }

@@ -13,6 +13,7 @@ use App\Models\Integration;
 use App\Models\JobCard;
 use App\Models\JobCardWorkCategory;
 use App\Models\Link;
+use App\Models\Sale;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleExtra;
@@ -173,6 +174,7 @@ class JobCardWorkflowTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->component('App/JobCards/Form')
                 ->where('mode', 'create')->where('job_card', null)
                 ->where('vehicle_defaults.vehicle_id', $vehicle->id)
+                ->where('vehicle_defaults.is_stock_vehicle', true)
                 ->where('vehicle_defaults.registration', '26-D-321')
                 ->where('vehicle_defaults.vehicle_make', 'Toyota')->where('vehicle_defaults.vehicle_model', 'Corolla')
                 ->where('vehicle_defaults.vehicle_trim', 'Hybrid')->where('vehicle_defaults.vehicle_vin', 'VIN321')
@@ -187,6 +189,7 @@ class JobCardWorkflowTest extends TestCase
         $this->assertSame($vehicle->id, $job->vehicle_id);
         $this->assertSame('26-D-321', $job->registration);
         $this->assertNull($job->contact_id);
+        $this->assertNull($job->contact_name);
         $this->assertDatabaseHas('job_cards_extras', ['id' => $job->id, 'odometer' => 12345, 'odometer_type' => 'miles']);
     }
 
@@ -201,15 +204,69 @@ class JobCardWorkflowTest extends TestCase
             $expected = in_array($status, ['stock', 'awaiting invoice', 'awaiting approval'], true) ? $url : null;
             $this->actingAs($actor)->get(route('app.vehicles.show', $vehicle))->assertOk()
                 ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', $expected));
+            $this->getJson(route('app.job-cards.vehicle-matches', ['search' => 'STOCK1']))->assertOk()
+                ->assertJsonPath('vehicles.0.id', $vehicle->id)
+                ->assertJsonPath('vehicles.0.is_stock_vehicle', $expected !== null);
         }
         $vehicle->update(['status' => 'stock', 'archive' => true]);
         $this->actingAs($actor)->get(route('app.vehicles.show', $vehicle))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', null));
+        $this->getJson(route('app.job-cards.vehicle-matches', ['search' => 'STOCK1']))->assertOk()
+            ->assertJsonPath('vehicles.0.is_stock_vehicle', false);
         $vehicle->update(['archive' => false]);
         $salesperson = User::factory()->forDealer($dealer)->create(['type' => 'sales executive', 'permissions' => 'sales executive']);
         $this->actingAs($salesperson)->get(route('app.vehicles.show', $vehicle))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('actions.job_card_create_url', null));
         $this->actingAs($salesperson)->get($url)->assertForbidden();
+    }
+
+    public function test_sold_vehicle_lookup_returns_the_completed_sale_customer_and_prioritizes_current_stock(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['type' => 'service manager', 'permissions' => 'service manager']);
+        $buyer = Contact::factory()->forDealer($dealer)->create(['name' => 'Sale Customer', 'status' => 'active']);
+        $otherDealer = Dealer::factory()->create();
+        $foreign = Contact::factory()->forDealer($otherDealer)->create(['status' => 'active']);
+        $stock = Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'registration' => '231SO56', 'make_name' => 'Ford',
+            'model_name' => 'Focus', 'status' => 'stock', 'archive' => true,
+        ]);
+        $vehicle = Vehicle::query()->create([
+            'dealer_id' => $dealer->id, 'registration' => '231 SO 56', 'make_name' => 'Ford', 'model_name' => 'Focus', 'status' => 'sold',
+        ]);
+        $sale = Sale::query()->create([
+            'dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'customer_id' => $buyer->id, 'status' => 'sold',
+        ]);
+        Sale::query()->create([
+            'dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id, 'customer_id' => $foreign->id, 'status' => 'awaiting invoice',
+        ]);
+
+        $this->actingAs($actor)->getJson(route('app.job-cards.vehicle-matches', ['search' => '231so56']))
+            ->assertOk()->assertJsonPath('vehicles.0.customer.id', $buyer->id);
+        $exactUrl = route('app.job-cards.vehicle-matches', ['search' => '231-SO-56', 'exact' => 1]);
+        $this->getJson($exactUrl)->assertOk()
+            ->assertJsonPath('vehicles.0.id', $vehicle->id)
+            ->assertJsonPath('vehicles.0.customer.name', 'Sale Customer');
+
+        $previous = Contact::factory()->forDealer($dealer)->create(['status' => 'active']);
+        $link = Link::query()->create([
+            'dealer_id' => $dealer->id, 'contact_id' => $previous->id, 'registration' => '231SO56', 'status' => 'active',
+        ]);
+        $this->post(route('app.job-cards.store'), $this->payload([
+            'vehicle_id' => $vehicle->id, 'contact_id' => $buyer->id, 'registration' => $vehicle->registration, 'link_vehicle_to_contact' => false,
+        ]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('job_cards', ['vehicle_id' => $vehicle->id, 'contact_id' => $buyer->id]);
+        $this->assertDatabaseHas('links', ['id' => $link->id, 'contact_id' => $previous->id, 'status' => 'active']);
+
+        $sale->update(['customer_id' => $foreign->id]);
+        $this->getJson($exactUrl)->assertOk()->assertJsonPath('vehicles.0.customer', null);
+        $sale->update(['customer_id' => $buyer->id]);
+
+        $stock->update(['archive' => false]);
+        $this->getJson($exactUrl)->assertOk()->assertJsonCount(1, 'vehicles')
+            ->assertJsonPath('vehicles.0.id', $stock->id)
+            ->assertJsonPath('vehicles.0.is_stock_vehicle', true)
+            ->assertJsonPath('vehicles.0.customer', null);
     }
 
     public function test_vehicle_prefill_is_dealer_scoped_and_generic_creation_remains_blank(): void
