@@ -280,7 +280,8 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const archiveDialogOpen = ref(false);
-const supplierInvoiceXeroOpen = ref(new URLSearchParams(window.location.search).has('supplier_invoice'));
+const reviewSupplierInvoice = new URLSearchParams(window.location.search).has('supplier_invoice');
+const supplierInvoiceXeroOpen = ref(reviewSupplierInvoice);
 const archiveForm = useForm({ reason: '' });
 const supplierCreditDialogOpen = ref(false);
 const supplierCreditForm = useForm({
@@ -653,7 +654,7 @@ const confirmPriceCheck = (): void => {
             </div>
         </div>
 
-        <VehiclePurchaseXero v-if="supplierInvoiceXeroOpen && actions.supplier_invoice_xero_url" id="supplier-invoice-xero" :url="actions.supplier_invoice_xero_url" :allow-management="page.props.auth.can.manage_integrations" class="mt-5" />
+        <VehiclePurchaseXero v-if="supplierInvoiceXeroOpen && actions.supplier_invoice_xero_url" id="supplier-invoice-xero" :url="actions.supplier_invoice_xero_url" :allow-management="page.props.auth.can.manage_integrations" :review="reviewSupplierInvoice" class="mt-5" />
 
         <div v-if="vehicle.status === 'archived'" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
             <div class="font-bold">This vehicle is archived.</div>

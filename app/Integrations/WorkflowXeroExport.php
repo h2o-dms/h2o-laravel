@@ -23,7 +23,7 @@ final class WorkflowXeroExport
 
         $reviewUrl = match ($type) {
             'vehicle' => $actor->hasOperationalPermission(['accounts', 'sales manager'])
-                ? route('app.vehicles.show', [$id, 'supplier_invoice' => 1])
+                ? route('app.vehicles.show', [$id, 'supplier_invoice' => 1]).'#supplier-invoice-xero'
                 : null,
             'document' => $actor->can('updateAny', Integration::class) ? route('app.financial-documents.show', $id) : null,
             default => null,

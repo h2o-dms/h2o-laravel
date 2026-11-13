@@ -68,7 +68,11 @@ final class XeroDocumentPayload
             $selection = $selections[$line->id] ?? [];
             $account = trim((string) ($selection['account'] ?? $line->xero_code_snapshot)) ?: $fallbackCode;
             if ($account === '' || ! $accounts->has($account)) {
-                $this->invalid('Select an active Xero account for every document line.');
+                $message = $account === ''
+                    ? "No Xero account is mapped to \"{$line->description_snapshot}\". Select an active account."
+                    : "Xero account {$account} for \"{$line->description_snapshot}\" is unavailable in the connected organisation. Select an active account.";
+
+                throw ValidationException::withMessages(["lines.{$line->id}.account" => $message]);
             }
             $rate = (float) $line->vat_rate;
             $matchingTaxes = $taxes->filter(fn ($tax) => abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001);

@@ -7,7 +7,7 @@ import BrandMark from '../Components/BrandMark.vue';
 import ConfirmDialog from '../Components/ConfirmDialog.vue';
 import GlobalSearch from '../Components/GlobalSearch.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
-import { http } from '../http';
+import { http, HttpError } from '../http';
 import type { AppPageProps } from '../types/page';
 
 interface NavigationItem {
@@ -23,12 +23,14 @@ const xeroSending = ref(false);
 const xeroError = ref('');
 const xeroSent = ref(false);
 const xeroReviewUrl = ref<string | null>(null);
+const xeroNeedsLineReview = ref(false);
 watch(() => page.props.flash.xero_export, (value) => {
     xeroExport.value = value;
     if (value) {
         xeroSent.value = false;
         xeroError.value = '';
         xeroReviewUrl.value = null;
+        xeroNeedsLineReview.value = false;
     }
 });
 const sendToXero = async (): Promise<void> => {
@@ -46,9 +48,18 @@ const sendToXero = async (): Promise<void> => {
     } catch (caught) {
         xeroError.value = caught instanceof Error ? caught.message : 'The record was saved. Check the export before sending it to Xero again.';
         xeroReviewUrl.value = pending.review_url;
+        xeroNeedsLineReview.value = caught instanceof HttpError && Object.keys(caught.data.errors ?? {}).some((key) => key.startsWith('lines.'));
     } finally {
         xeroSending.value = false;
     }
+};
+const reviewOrSendToXero = (): void => {
+    if (xeroNeedsLineReview.value && xeroReviewUrl.value) {
+        window.location.assign(xeroReviewUrl.value);
+        return;
+    }
+
+    void sendToXero();
 };
 const auth = computed(() => page.props.auth);
 const dealer = computed(() => page.props.dealer);
@@ -532,14 +543,15 @@ const copyTemporaryPassword = async (): Promise<void> => {
                         :open="Boolean(xeroExport)"
                         title="Send to Xero"
                         description="The record has been saved. Send it to this dealer’s Xero organisation?"
-                        confirm-label="Send to Xero"
+                        :confirm-label="xeroNeedsLineReview && xeroReviewUrl ? 'Review Xero accounts' : 'Send to Xero'"
                         :processing="xeroSending"
                         @close="!xeroSending && (xeroExport = null)"
-                        @confirm="sendToXero"
+                        @confirm="reviewOrSendToXero"
                     >
                         <div v-if="xeroError" role="alert" class="text-sm text-red-800">
                             {{ xeroError }}
-                            <Link v-if="xeroReviewUrl" :href="xeroReviewUrl" class="mt-2 block underline">Review Xero export</Link>
+                            <Link v-if="xeroReviewUrl && !xeroNeedsLineReview" :href="xeroReviewUrl" class="mt-2 block underline">Review Xero export</Link>
+                            <p v-if="xeroNeedsLineReview && !xeroReviewUrl" class="mt-2">Ask a user with Xero export access to review the account on this record.</p>
                         </div>
                     </ConfirmDialog>
                     <div

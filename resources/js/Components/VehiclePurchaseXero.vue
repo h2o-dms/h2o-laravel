@@ -10,7 +10,7 @@ interface PurchaseState {
     sync: XeroRecord | null;
 }
 interface ExistingInvoice { remote_id: string; remote_number: string | null; status: string; currency: string; total: number; amount_due: number | null; message: string }
-const props = defineProps<{ url: string; allowManagement: boolean }>();
+const props = defineProps<{ url: string; allowManagement: boolean; review?: boolean }>();
 const state = ref<PurchaseState | null>(null);
 const existing = ref<ExistingInvoice | null>(null);
 const busy = ref(false);
@@ -27,10 +27,14 @@ const verify = async (): Promise<void> => {
     try { existing.value = await http<ExistingInvoice>(`${props.url}/verify-existing`, { method: 'POST' }); }
     catch (caught) { fail(caught); } finally { busy.value = false; }
 };
-onMounted(() => load());
+const panel = ref<HTMLElement | null>(null);
+onMounted(() => {
+    if (props.review) panel.value?.scrollIntoView();
+    void load();
+});
 </script>
 <template>
-    <section class="rounded-lg border border-slate-200 bg-white p-5">
+    <section ref="panel" class="rounded-lg border border-slate-200 bg-white p-5">
         <h2 class="font-bold text-slate-950">Supplier invoice · Xero</h2>
         <p v-if="busy" role="status" class="mt-2 text-sm text-slate-500">Processing supplier invoice...</p>
         <p v-if="error" role="alert" class="mt-2 text-sm text-red-700">{{ error }}</p>
@@ -39,7 +43,7 @@ onMounted(() => load());
                 <span>{{ state.document.label }} · {{ state.document.currency }} {{ state.document.gross_total }}</span>
                 <a v-if="state.document_url" :href="state.document_url" class="text-h2o-800 underline">Open purchase bill</a>
             </div>
-            <XeroSyncPanel :key="state.document.id" type="document" :entity-id="state.document.id" :initial="state.sync" :status="state.document.status || 'not_sent'" :lines="state.document.lines" :endpoints="endpoints" :hide-management-links="!allowManagement" />
+            <XeroSyncPanel :key="state.document.id" type="document" :entity-id="state.document.id" :initial="state.sync" :status="state.document.status || 'not_sent'" :lines="state.document.lines" :endpoints="endpoints" :hide-management-links="!allowManagement" :load-catalogue="review" />
         </template>
         <template v-else-if="state?.legacy_xero_id">
             <p class="mt-2 break-all text-sm">Existing Xero supplier invoice: {{ state.legacy_xero_id }}</p>

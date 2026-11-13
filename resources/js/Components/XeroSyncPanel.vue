@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { router } from '@inertiajs/vue3';
 import { http, HttpError } from '../http';
 export interface XeroRecord { id: number; pdf_url?: string | null; source_url: string | null; status: string; stale?: boolean; remote_id: string | null; remote_number: string | null; error: string | null; retry_allowed: boolean; remote_state: { Status?: string; CurrencyCode?: string; AmountPaid?: number; AmountDue?: number; AmountCredited?: number; Payments?: Array<{ PaymentID: string; Date?: string; Amount: number; Reference?: string }> } | null; checked_at: string | null; attempts: Array<{ user_id: number; status: string; message: string | null; created: string }> }
 interface Line { id: number; description: string; vat_rate: string; xero_code: string | null }
-const props = defineProps<{ type: 'document' | 'deposit' | 'contact'; entityId: number; initial?: XeroRecord | null; status: string; lines?: Line[]; reload?: boolean; endpoints?: { send: string; inspect: string; catalogue: string; tracking: string }; hideManagementLinks?: boolean }>();
+const props = defineProps<{ type: 'document' | 'deposit' | 'contact'; entityId: number; initial?: XeroRecord | null; status: string; lines?: Line[]; reload?: boolean; endpoints?: { send: string; inspect: string; catalogue: string; tracking: string }; hideManagementLinks?: boolean; loadCatalogue?: boolean }>();
 const state = ref<XeroRecord | null>(props.initial ?? null);
 const busy = ref(false);
 const error = ref('');
 const remoteId = ref('');
 const accounts = ref<Array<{ code: string; name: string }>>([]);
+const catalogueLoaded = ref(false);
 const tracking = ref<Array<{ id: string; name: string; options: Array<{ id: string; name: string }> }>>([]);
 const taxes = ref<Array<{ code: string; name: string; rate: string }>>([]);
 const selections = ref<Record<number, { account: string; tax_type: string; tracking: Record<string, string> }>>(Object.fromEntries((props.lines ?? []).map((line) => [line.id, { account: line.xero_code ?? '', tax_type: Number(line.vat_rate) === 0 ? 'NONE' : '', tracking: {} }])));
 const synced = computed(() => state.value ? state.value.status === 'synced' && !state.value.stale : ['synced', 'sent'].includes(props.status));
+const canEditLines = computed(() => !synced.value && (!state.value || state.value.status === 'failed') && Boolean(props.lines?.length));
 const requiresLineReview = computed(() => props.type === 'document' && state.value?.status === 'failed' && !props.lines?.length);
 const paymentDate = (value?: string): string => {
     const timestamp = value?.match(/\/Date\((\d+)/)?.[1];
@@ -25,9 +27,18 @@ const failed = (caught: unknown): void => {
 };
 const catalogue = async (): Promise<void> => {
     busy.value = true; error.value = '';
-    try { const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value }>(props.endpoints?.catalogue ?? '/app/manage/xero/catalogue'); accounts.value = result.accounts; taxes.value = result.rates; const categories = await http<{ categories: typeof tracking.value }>(props.endpoints?.tracking ?? '/app/manage/xero/tracking'); tracking.value = categories.categories; }
-    catch (caught) { failed(caught); } finally { busy.value = false; }
+    try {
+        const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value }>(props.endpoints?.catalogue ?? '/app/manage/xero/catalogue');
+        accounts.value = result.accounts;
+        taxes.value = result.rates;
+        catalogueLoaded.value = true;
+        const categories = await http<{ categories: typeof tracking.value }>(props.endpoints?.tracking ?? '/app/manage/xero/tracking');
+        tracking.value = categories.categories;
+    } catch (caught) { failed(caught); } finally { busy.value = false; }
 };
+onMounted(() => {
+    if (props.loadCatalogue && canEditLines.value) void catalogue();
+});
 const send = async (): Promise<void> => {
     busy.value = true; error.value = '';
     try {
@@ -50,10 +61,24 @@ const inspect = async (): Promise<void> => {
         <p v-if="error || state?.error" role="alert" class="mt-2 text-red-700">{{ error || state?.error }}</p>
         <p v-if="state?.stale" class="mt-2 text-amber-800">The saved request was confirmed. Send the latest contact details to update changes made after that request.</p>
         <p v-if="state?.remote_id" class="mt-2 break-all font-mono text-xs">{{ state.remote_number }} · {{ state.remote_id }}</p>
-        <div v-if="!synced && (!state || state.status === 'failed') && lines?.length" class="mt-3">
+        <div v-if="canEditLines" class="mt-3">
             <button type="button" :disabled="busy" class="h2o-button-secondary" @click="catalogue">Load Xero accounts and VAT rates</button>
-            <div v-for="line in lines" :key="line.id" class="mt-3 grid gap-2 sm:grid-cols-3"><div>{{ line.description }} · VAT {{ line.vat_rate }}%</div><label>Account code<input v-model="selections[line.id]!.account" list="xero-account-list" class="h2o-field w-full" maxlength="50"></label><label>Xero tax code<select v-model="selections[line.id]!.tax_type" class="h2o-field w-full"><option value="">Select tax rate</option><option v-if="Number(line.vat_rate) === 0" value="NONE">Tax exempt</option><option v-for="rate in taxes.filter((rate) => Number(rate.rate) === Number(line.vat_rate))" :key="rate.code" :value="rate.code">{{ rate.name }} · {{ rate.rate }}%</option></select></label><label v-for="category in tracking" :key="category.id">{{ category.name }}<select v-model="selections[line.id]!.tracking[category.id]" class="h2o-field w-full"><option value="">No tracking</option><option v-for="option in category.options" :key="option.id" :value="option.id">{{ option.name }}</option></select></label></div>
-            <datalist id="xero-account-list"><option v-for="account in accounts" :key="account.code" :value="account.code">{{ account.name }}</option></datalist>
+            <div v-for="line in lines" :key="line.id" class="mt-3 grid gap-2 sm:grid-cols-3">
+                <div>{{ line.description }} · VAT {{ line.vat_rate }}%</div>
+                <label>
+                    Account code
+                    <select v-if="catalogueLoaded" v-model="selections[line.id]!.account" class="h2o-field w-full">
+                        <option value="">Select an active account</option>
+                        <option v-if="selections[line.id]!.account && !accounts.some((account) => account.code === selections[line.id]!.account)" :value="selections[line.id]!.account" disabled>
+                            {{ selections[line.id]!.account }} (unavailable)
+                        </option>
+                        <option v-for="account in accounts" :key="account.code" :value="account.code">{{ account.code }} · {{ account.name }}</option>
+                    </select>
+                    <input v-else v-model="selections[line.id]!.account" class="h2o-field w-full" maxlength="50">
+                </label>
+                <label>Xero tax code<select v-model="selections[line.id]!.tax_type" class="h2o-field w-full"><option value="">Select tax rate</option><option v-if="Number(line.vat_rate) === 0" value="NONE">Tax exempt</option><option v-for="rate in taxes.filter((rate) => Number(rate.rate) === Number(line.vat_rate))" :key="rate.code" :value="rate.code">{{ rate.name }} · {{ rate.rate }}%</option></select></label>
+                <label v-for="category in tracking" :key="category.id">{{ category.name }}<select v-model="selections[line.id]!.tracking[category.id]" class="h2o-field w-full"><option value="">No tracking</option><option v-for="option in category.options" :key="option.id" :value="option.id">{{ option.name }}</option></select></label>
+            </div>
         </div>
         <div v-if="!synced" class="mt-3"><p v-if="state?.status === 'unknown'" class="mb-2 text-amber-800">The result is uncertain. Retry uses the saved request. After five minutes, verify the record ID in Xero before continuing.</p><p v-if="requiresLineReview" class="mb-2 text-amber-800">Open the source document to review accounts and tax rates before retrying.</p><button v-if="(!state || state.retry_allowed) && !requiresLineReview" type="button" class="h2o-button-primary" :disabled="busy" @click="send">{{ busy ? 'Processing...' : state?.stale ? 'Send updated contact' : state ? 'Retry export' : 'Send to Xero' }}</button></div>
         <form v-if="state && !synced && type !== 'contact'" class="mt-3 flex flex-wrap gap-2" @submit.prevent="inspect"><label>Xero record ID<input v-model="remoteId" required class="h2o-field ml-2" placeholder="Record UUID"></label><button class="h2o-button-secondary" :disabled="busy">Verify and link</button></form>

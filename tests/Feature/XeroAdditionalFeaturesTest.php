@@ -358,11 +358,17 @@ class XeroAdditionalFeaturesTest extends TestCase
             $this->postJson(route('app.vehicles.purchase-bill.store', $vehicle))->assertOk()->assertJsonCount(1, 'document.lines');
             $bill = VehiclePurchaseBill::query()->where('vehicle_id', $vehicle->id)->sole();
             $line = $bill->financialDocument->lines()->sole();
+            $line->update(['xero_code_snapshot' => '435']);
             $this->fake();
             $this->getJson(route('app.vehicles.purchase-bill.catalogue', $vehicle))->assertOk()->assertJsonPath('accounts.0.code', '200');
             $this->getJson(route('app.vehicles.purchase-bill.tracking', $vehicle))->assertOk()->assertJsonPath('categories.0.name', 'Branch');
             $url = route('app.vehicles.purchase-bill.send', $vehicle);
+            $this->postJson($url)->assertUnprocessable()
+                ->assertJsonValidationErrors("lines.{$line->id}.account");
+            Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/Invoices'));
             $this->postJson($url, ['lines' => [$line->id => ['account' => '200', 'tax_type' => 'OUTPUT23']]])->assertOk()->assertJsonPath('status', 'synced');
+            Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/Invoices')
+                && $request['Invoices'][0]['LineItems'][0]['AccountCode'] === '200');
             self::assertSame(self::REMOTE, $vehicle->refresh()->xero_id);
             self::assertSame(self::REMOTE, $bill->refresh()->xero_id);
             $count = count(Http::recorded());
