@@ -40,26 +40,37 @@ final class SyncXeroRecord
         return $this->sendRecord('document', $bill->financial_document_id, $actor, $selections);
     }
 
-    private function sendRecord(string $type, int $id, User $actor, array $selections): XeroSync
+    public function sendFromWorkflow(string $type, int $id, User $actor, string $expectedTenant): XeroSync
     {
-        return Cache::lock('xero-export:'.$actor->dealer_id.':'.$type.':'.$id, 180)->block(5, function () use ($type, $id, $actor, $selections): XeroSync {
-            $source = $this->source($type, $id, $actor);
+        return $this->sendRecord($type, $id, $actor, [], $expectedTenant);
+    }
+
+    private function sendRecord(string $type, int $id, User $actor, array $selections, ?string $expectedTenant = null): XeroSync
+    {
+        return Cache::lock('xero-export:'.$actor->dealer_id.':'.$type.':'.$id, 180)->block(5, function () use ($type, $id, $actor, $selections, $expectedTenant): XeroSync {
+            $source = $this->source($type, $id, $actor, $expectedTenant !== null);
+            $connection = $this->client->connection($actor->dealer_id);
             $sync = XeroSync::query()->forDealer($actor->dealer_id)->where('entity_type', $type)->where('entity_id', $id)->first();
+            if ($expectedTenant !== null && $expectedTenant !== $connection['tenant_id']) {
+                $this->invalid('The Xero organisation changed since this request was created. Open the record and try again.');
+            }
+            if ($sync && $sync->tenant_id !== $connection['tenant_id']) {
+                $this->invalid('The Xero organisation changed. Reconnect the original organisation to resolve this export.');
+            }
             if ($sync?->status === 'synced') {
                 return $sync;
             }
             if (filled($source->xero_id)) {
                 $this->invalid('This record already has a Xero reference. Verify it in Xero; it cannot be sent again.');
             }
-            $connection = $this->client->connection($actor->dealer_id);
-            if ($sync && $sync->tenant_id !== $connection['tenant_id']) {
-                $this->invalid('The Xero organisation changed. Reconnect the original organisation to resolve this export.');
-            }
             if ($sync?->status === 'unknown' && $sync->first_sent_at?->lte(now()->subMinutes(5))) {
                 $this->invalid('The retry window expired. Verify and link the transaction in Xero before continuing; do not create another copy.');
             }
             if (! $sync || $sync->status === 'failed') {
                 $built = $type === 'deposit' ? $this->builder->deposit($source) : $this->builder->document($source->load('lines'), $selections);
+                if ($this->client->connection($actor->dealer_id)['tenant_id'] !== $connection['tenant_id']) {
+                    $this->invalid('The Xero organisation changed while preparing this export. Open the record and try again.');
+                }
                 $sync = XeroSync::query()->updateOrCreate(['dealer_id' => $actor->dealer_id, 'entity_type' => $type, 'entity_id' => $id],
                     ['tenant_id' => $connection['tenant_id'], ...$built, 'request_key' => (string) Str::uuid(), 'status' => 'prepared', 'first_sent_at' => null, 'error' => null]);
             }
@@ -160,9 +171,10 @@ final class SyncXeroRecord
         $numberField = $sync->endpoint === 'CreditNotes' ? 'CreditNoteNumber' : 'InvoiceNumber';
         if (! Str::isUuid($record[$idField] ?? '') || ($record['Type'] ?? '') !== $expected['Type']
             || ($record['Contact']['ContactID'] ?? '') !== $expected['Contact']['ContactID']
-            || substr($date, 0, 10) !== $expected['Date'] || ($record['Reference'] ?? '') !== $expected['Reference']
+            || substr($date, 0, 10) !== $expected['Date']
+            || (isset($expected['Reference']) && ($record['Reference'] ?? '') !== $expected['Reference'])
             || DecimalMoney::cents((string) ($record['Total'] ?? -1)) !== $net + $vat
-            || ! in_array($record['Status'] ?? '', ['AUTHORISED', 'PAID'], true)
+            || ! in_array($record['Status'] ?? '', [$expected['Status'] ?? 'AUTHORISED', 'AUTHORISED', 'PAID'], true)
             || ($sync->endpoint === 'BankTransactions' && (($record['BankAccount'][array_key_first($expected['BankAccount'])] ?? '') !== current($expected['BankAccount'])
                 || DecimalMoney::cents((string) ($record['TotalTax'] ?? -1)) !== 0))
             || ($sync->endpoint !== 'BankTransactions' && (($record[$numberField] ?? '') !== $expected[$numberField]
@@ -195,13 +207,18 @@ final class SyncXeroRecord
         });
     }
 
-    private function source(string $type, int $id, User $actor): ContactDeposit|FinancialDocument
+    private function source(string $type, int $id, User $actor, bool $fromWorkflow = false): ContactDeposit|FinancialDocument
     {
         $model = match ($type) {
             'deposit' => ContactDeposit::class, 'document' => FinancialDocument::class, default => abort(404)
         };
         $source = $model::query()->forDealer($actor->dealer_id)->findOrFail($id);
-        Gate::forUser($actor)->authorize('view', $source);
+        if ($fromWorkflow) {
+            $owner = $source instanceof ContactDeposit ? $source->user_id : $source->posted_by_user_id;
+            abort_unless((int) $owner === (int) $actor->id, 403);
+        } else {
+            Gate::forUser($actor)->authorize('view', $source);
+        }
         if ($source->status === 'deleted' || ($source instanceof FinancialDocument && $source->status !== 'posted')) {
             $this->invalid('This record is no longer available for Xero export.');
         }

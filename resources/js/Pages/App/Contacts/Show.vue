@@ -337,8 +337,8 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
 
         <CustomFieldsDisplay :values="contact.custom_fields" />
         <ContactWorkspace :key="contact.id" :contact-id="contact.id" :contact-name="contact.display_name" :xero-id="contact.xero_id" :workspace="workspace" />
-        <XeroSyncPanel v-if="page.props.auth.can.manage_integrations && contact.status === 'active'" :key="`xero-contact-${contact.id}`" type="contact" :entity-id="contact.id" :initial="contact_xero_sync" :status="contact_xero_sync?.status ?? 'not_synced'" reload />
-        <XeroContactLink v-if="page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
+        <XeroSyncPanel v-if="page.props.xero_connected && page.props.auth.can.manage_integrations && contact.status === 'active'" :key="`xero-contact-${contact.id}`" type="contact" :entity-id="contact.id" :initial="contact_xero_sync" :status="contact_xero_sync?.status ?? 'not_synced'" reload />
+        <XeroContactLink v-if="page.props.xero_connected && page.props.auth.can.manage_integrations" :contact-id="contact.id" :current-id="contact.xero_id" />
         <ContactDeposits :deposits="deposits" :total="deposit_total" :action="actions.deposit_url" :default-code="deposit_defaults.cost_code" :request-uuid="deposit_defaults.request_uuid" />
 
         <ConfirmDialog

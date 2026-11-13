@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { Link, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
+import ConfirmDialog from '../Components/ConfirmDialog.vue';
 import GlobalSearch from '../Components/GlobalSearch.vue';
 import NotificationCenter from '../Components/NotificationCenter.vue';
+import { http } from '../http';
 import type { AppPageProps } from '../types/page';
 
 interface NavigationItem {
@@ -16,6 +18,38 @@ interface NavigationItem {
 }
 
 const page = usePage<AppPageProps>();
+const xeroExport = ref(page.props.flash.xero_export);
+const xeroSending = ref(false);
+const xeroError = ref('');
+const xeroSent = ref(false);
+const xeroReviewUrl = ref<string | null>(null);
+watch(() => page.props.flash.xero_export, (value) => {
+    xeroExport.value = value;
+    if (value) {
+        xeroSent.value = false;
+        xeroError.value = '';
+        xeroReviewUrl.value = null;
+    }
+});
+const sendToXero = async (): Promise<void> => {
+    const pending = xeroExport.value;
+    if (!pending || xeroSending.value) return;
+    xeroSending.value = true;
+    xeroError.value = '';
+    xeroSent.value = false;
+    xeroReviewUrl.value = null;
+    try {
+        await http(pending.url, { method: 'POST' });
+        xeroSent.value = true;
+        xeroExport.value = null;
+        router.reload();
+    } catch (caught) {
+        xeroError.value = caught instanceof Error ? caught.message : 'The record was saved. Check the export before sending it to Xero again.';
+        xeroReviewUrl.value = pending.review_url;
+    } finally {
+        xeroSending.value = false;
+    }
+};
 const auth = computed(() => page.props.auth);
 const dealer = computed(() => page.props.dealer);
 const failedDealerIcon = ref<string | null>(null);
@@ -480,14 +514,34 @@ const copyTemporaryPassword = async (): Promise<void> => {
                         <CircleCheck :size="18" />
                         {{ page.props.flash.status }}
                     </div>
+                    <div v-if="xeroSent" class="mb-5 flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">
+                        <CircleCheck :size="18" /> Sent to Xero.
+                    </div>
                     <div
-                        v-if="page.props.flash.error"
+                        v-if="page.props.flash.error || (xeroError && !xeroExport)"
                         class="mb-5 flex items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800"
                         role="alert"
                     >
                         <TriangleAlert :size="18" />
-                        {{ page.props.flash.error }}
+                        <div>
+                            {{ xeroError || page.props.flash.error }}
+                            <Link v-if="xeroReviewUrl || page.props.flash.xero_review_url" :href="(xeroReviewUrl || page.props.flash.xero_review_url)!" class="ml-2 underline">Review Xero export</Link>
+                        </div>
                     </div>
+                    <ConfirmDialog
+                        :open="Boolean(xeroExport)"
+                        title="Send to Xero"
+                        description="The record has been saved. Send it to this dealer’s Xero organisation?"
+                        confirm-label="Send to Xero"
+                        :processing="xeroSending"
+                        @close="!xeroSending && (xeroExport = null)"
+                        @confirm="sendToXero"
+                    >
+                        <div v-if="xeroError" role="alert" class="text-sm text-red-800">
+                            {{ xeroError }}
+                            <Link v-if="xeroReviewUrl" :href="xeroReviewUrl" class="mt-2 block underline">Review Xero export</Link>
+                        </div>
+                    </ConfirmDialog>
                     <div
                         v-if="page.props.flash.temporary_password"
                         class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"

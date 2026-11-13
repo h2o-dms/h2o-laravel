@@ -8,6 +8,7 @@ use App\FinancialDocuments\Queries\FinancialDocumentIndexQuery;
 use App\FinancialDocuments\Queries\InvoiceSourceIndexQuery;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FinancialDocuments\FinancialDocumentIndexRequest;
+use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\XeroSyncData;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
@@ -97,12 +98,14 @@ final class FinancialDocumentController extends Controller
             ->findOrFail($financialDocument);
 
         Gate::authorize('view', $document);
+        $canSyncXero = Gate::allows('updateAny', Integration::class)
+            && app(DealerIntegrationSettings::class)->xeroConnection($document->dealer_id) !== null;
 
         return Inertia::render('App/FinancialDocuments/Show', [
             'document' => FinancialDocumentData::forShow($document),
-            'xero' => Gate::allows('updateAny', Integration::class) ? (($sync = XeroSync::query()->forDealer($document->dealer_id)->where('entity_type', 'document')->where('entity_id', $document->id)->with('attempts')->first())
+            'xero' => $canSyncXero ? (($sync = XeroSync::query()->forDealer($document->dealer_id)->where('entity_type', 'document')->where('entity_id', $document->id)->with('attempts')->first())
                 ? XeroSyncData::forShow($sync) : null) : null,
-            'can_sync_xero' => Gate::allows('updateAny', Integration::class),
+            'can_sync_xero' => $canSyncXero,
         ]);
     }
 }

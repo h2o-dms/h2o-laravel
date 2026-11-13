@@ -8,6 +8,7 @@ use App\FinancialDocuments\FinancialDocumentDirection;
 use App\FinancialDocuments\FinancialDocumentFamily;
 use App\FinancialDocuments\FinancialDocumentRegistrar;
 use App\FinancialDocuments\FinancialDocumentType;
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
@@ -187,7 +188,7 @@ final class CloseJobCard
                     'net' => DecimalMoney::decimal($amounts['net']),
                     'vat' => DecimalMoney::decimal($amounts['vat']),
                     'gross' => DecimalMoney::decimal($amounts['net'] + $amounts['vat']),
-                    'xero_code' => $this->xeroCode($line),
+                    'xero_code' => $this->xeroCode($line, (int) $dealer->id),
                 ];
             }
 
@@ -337,12 +338,13 @@ final class CloseJobCard
             ?: trim(implode(' ', array_filter([$contact->first_name, $contact->last_name])));
     }
 
-    private function xeroCode(JobCardLine $line): ?string
+    private function xeroCode(JobCardLine $line, int $dealerId): ?string
     {
         if ($line->item_type === 'part') {
-            return Part::query()->with('extra')->find($line->item_id)?->extra?->xero_s_code;
+            return Part::query()->forDealer($dealerId)->with('extra')->find($line->item_id)?->extra?->xero_s_code
+                ?: app(DealerIntegrationSettings::class)->xeroAccountCode($dealerId, 'job_card_parts_sales');
         }
 
-        return Cost::query()->find($line->item_id)?->xero_code;
+        return Cost::query()->forDealer($dealerId)->find($line->item_id)?->xero_code;
     }
 }

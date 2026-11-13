@@ -11,6 +11,7 @@ use App\Http\Requests\VehicleSales\CreateVehicleSaleCreditNoteRequest;
 use App\Http\Requests\VehicleSales\PreviewVehicleSaleFinancialsRequest;
 use App\Http\Requests\VehicleSales\SaveVehicleSaleRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\WorkflowXeroExport;
 use App\Models\Contact;
 use App\Models\PaymentPartner;
 use App\Models\Sale;
@@ -137,8 +138,10 @@ final class VehicleSaleController extends Controller
         Gate::authorize('createCreditNote', $sale);
         $credit = $post->handle($sale, $request->validated(), $request->user());
 
-        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+        $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id)
             ->with('status', "Vehicle credit note CN-{$credit->number} posted.");
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $credit->financial_document_id);
     }
 
     public function edit(int $sale): Response
@@ -159,12 +162,16 @@ final class VehicleSaleController extends Controller
         $previousStatus = $sale->status;
         $sale = $save->handle($sale->vehicle, $request->validated(), $request->user(), $sale);
 
-        return redirect()->route('app.vehicle-sales.show', $sale)
+        $response = redirect()->route('app.vehicle-sales.show', $sale)
             ->with('status', match (true) {
                 $previousStatus !== $sale->status && $sale->status === VehicleSaleStatus::AwaitingApproval->value => 'Vehicle sale sent for approval.',
                 $previousStatus !== $sale->status && $sale->status === VehicleSaleStatus::Sold->value => 'Vehicle sale completed and invoice posted.',
                 default => 'Vehicle sale updated and financial values recalculated.',
             });
+
+        return $previousStatus !== $sale->status && $sale->status === VehicleSaleStatus::Sold->value
+            ? app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $sale->financial_document_id)
+            : $response;
     }
 
     public function customerMatches(Request $request): JsonResponse

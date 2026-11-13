@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Costs\CostCategory;
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Cost;
 use App\Models\Dealer;
 use App\Models\Report;
@@ -16,7 +17,9 @@ use App\Sales\PostVehicleSaleCreditNote;
 use App\Sales\SaveVehicleSale;
 use App\Vehicles\VehiclePhotos;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -760,7 +763,32 @@ final class VehicleSaleWorkflowTest extends TestCase
         $actor = $this->records();
         (require database_path('migrations/2026_10_06_200000_create_vehicle_purchase_bills.php'))->up();
         DB::table('vat_types')->whereIn('id', [30, 31])->update(['scheme' => 'qualifying', 'rate' => 23, 'applies_to_vehicles' => true]);
-        $this->actingAs($actor)->post(route('app.vehicles.demo.store', 100), ['sale_date' => '2026-08-25', 'sale_price' => '12300.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => true])->assertSessionHasNoErrors();
+        $settings = app(DealerIntegrationSettings::class);
+        $settings->connectXero(1, 'tenant', 'refresh');
+        $settings->updateXeroAccountCodes(1, ['used_vehicle_purchases' => '310', 'used_vehicle_sales' => '210']);
+        config(['services.xero.client_id' => 'test-client', 'services.xero.client_secret' => 'test-secret']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identity.xero.com/connect/token' => Http::response(['access_token' => 'access', 'refresh_token' => 'rotated']),
+            'https://api.xero.com/api.xro/2.0/Contacts' => fn (Request $request) => Http::response(['Contacts' => [[
+                ...$request['Contacts'][0], 'ContactID' => '11111111-1111-4111-8111-111111111111',
+            ]]]),
+            'https://api.xero.com/api.xro/2.0/Accounts' => Http::response(['Accounts' => [
+                ['Code' => '210', 'Status' => 'ACTIVE', 'TaxType' => 'OUTPUT23'],
+                ['Code' => '310', 'Status' => 'ACTIVE', 'TaxType' => 'INPUT23'],
+            ]]),
+            'https://api.xero.com/api.xro/2.0/TaxRates' => Http::response(['TaxRates' => [
+                ['TaxType' => 'OUTPUT23', 'Status' => 'ACTIVE', 'EffectiveRate' => 23],
+                ['TaxType' => 'INPUT23', 'Status' => 'ACTIVE', 'EffectiveRate' => 23],
+            ]]),
+            'https://api.xero.com/api.xro/2.0/Invoices' => fn (Request $request) => Http::response(['Invoices' => [[
+                ...$request['Invoices'][0], 'InvoiceID' => $request['Invoices'][0]['Type'] === 'ACCREC'
+                    ? '22222222-2222-4222-8222-222222222222' : '33333333-3333-4333-8333-333333333333',
+                'Total' => 12300, 'TotalTax' => 2300,
+            ]]]),
+        ]);
+        $this->actingAs($actor)->post(route('app.vehicles.demo.store', 100), ['sale_date' => '2026-08-25', 'sale_price' => '12300.00', 'vehicle_type_id' => 40, 'vat_type_id' => 31, 'advertise' => true])
+            ->assertSessionHasNoErrors()->assertSessionMissing('error');
         $demo = Vehicle::query()->where('id', '!=', 100)->sole();
         self::assertSame('2300.00', $demo->vat);
         self::assertSame('10000.00', $demo->total_cost);
@@ -768,6 +796,10 @@ final class VehicleSaleWorkflowTest extends TestCase
         self::assertSame('10000.00', $bill->net_total);
         self::assertSame('2300.00', $bill->vat_total);
         self::assertSame(0, $demo->appliedCosts()->count());
+        self::assertSame('22222222-2222-4222-8222-222222222222', Sale::query()->sole()->xero_id);
+        self::assertSame('33333333-3333-4333-8333-333333333333', $demo->xero_id);
+        self::assertSame(['ACCREC', 'ACCPAY'], Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/Invoices'))
+            ->map(fn (array $exchange) => $exchange[0]['Invoices'][0]['Type'])->values()->all());
     }
 
     public function test_demo_failure_after_copying_photos_rolls_back_stock_documents_and_files(): void

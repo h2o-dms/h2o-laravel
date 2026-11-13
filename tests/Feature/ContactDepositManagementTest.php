@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Contact;
 use App\Models\ContactDeposit;
 use App\Models\Dealer;
 use App\Models\Integration;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -56,6 +58,21 @@ class ContactDepositManagementTest extends TestCase
         $second = Contact::factory()->forDealer($user->dealer_id)->create();
         $this->postJson(route('app.contacts.deposits.store', $second), $data)->assertUnprocessable()->assertJsonValidationErrors('request_uuid');
         $this->assertDatabaseCount('contact_deposits', 1);
+    }
+
+    public function test_record_and_send_deposit_requires_an_active_connection_and_explicit_choice(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $user->update(['permissions' => 'administrator']);
+        Http::fake();
+        $url = route('app.contacts.deposits.store', $contact);
+
+        $this->actingAs($user)->post($url, [...$this->payload(), 'send_to_xero' => true])->assertSessionMissing('xero_export');
+        app(DealerIntegrationSettings::class)->connectXero($dealer->id, 'tenant', 'token');
+        $this->post($url, $this->payload())->assertSessionMissing('xero_export');
+        $this->post($url, [...$this->payload(), 'send_to_xero' => true])->assertSessionHas('xero_export');
+        $this->assertDatabaseCount('contact_deposits', 3);
+        Http::assertNothingSent();
     }
 
     public function test_invalid_amount_precision_codes_and_request_ids_are_rejected(): void

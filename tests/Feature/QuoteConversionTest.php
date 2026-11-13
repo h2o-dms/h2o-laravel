@@ -19,6 +19,7 @@ use App\Models\VehicleType;
 use App\Quotes\SaveQuote;
 use App\Sales\CancelVehicleSale;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesJobCardWorkflowSchema;
@@ -98,9 +99,13 @@ class QuoteConversionTest extends TestCase
     public function test_service_quote_creates_parts_invoice_with_codes_and_ignores_other_lines(): void
     {
         Storage::fake('local');
+        Http::fake();
+        app(DealerIntegrationSettings::class)->connectXero($this->dealer->id, 'tenant', 'token');
         $part = $this->part();
         $quote = $this->quote('service', [$this->line('part', $part->id), $this->line('freetype', null)]);
-        $this->post(route('app.quotes.convert', $quote), ['type' => 'parts'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->post(route('app.quotes.convert', $quote), ['type' => 'parts'])->assertSessionHasNoErrors()->assertRedirect()
+            ->assertSessionHas('xero_export');
+        Http::assertNothingSent();
         $sale = PartSale::query()->with('lines')->sole();
         self::assertSame('PAD-001', $sale->lines->sole()->part_code_snapshot);
         self::assertSame('3.000', $part->refresh()->stock);

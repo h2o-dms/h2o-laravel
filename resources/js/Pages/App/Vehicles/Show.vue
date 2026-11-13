@@ -280,7 +280,7 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const archiveDialogOpen = ref(false);
-const supplierInvoiceXeroOpen = ref(false);
+const supplierInvoiceXeroOpen = ref(new URLSearchParams(window.location.search).has('supplier_invoice'));
 const archiveForm = useForm({ reason: '' });
 const supplierCreditDialogOpen = ref(false);
 const supplierCreditForm = useForm({

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -18,8 +19,11 @@ use App\Models\Vehicle;
 use App\Models\VehicleDocument;
 use App\Models\VehicleExtra;
 use App\Models\VehicleModel;
+use App\Models\VehiclePurchaseBill;
+use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -99,6 +103,7 @@ class VehicleManagementTest extends TestCase
         $vehicle = Vehicle::query()->where('registration', '261 D 1234')->sole();
 
         $response->assertRedirectToRoute('app.vehicles.show', $vehicle);
+        $response->assertSessionMissing('xero_export');
         $this->assertSame($dealer->id, $vehicle->dealer_id);
         $this->assertSame(411, $vehicle->stock_number);
         $this->assertSame('VIN123456', $vehicle->chassis);
@@ -111,6 +116,60 @@ class VehicleManagementTest extends TestCase
             'colour' => 'Blue',
             'advertise' => 'yes',
         ]);
+    }
+
+    public function test_adding_stock_offers_xero_only_for_an_active_connection_and_sends_once_after_confirmation(): void
+    {
+        (require database_path('migrations/2026_10_06_200000_create_vehicle_purchase_bills.php'))->up();
+        config(['services.xero.client_id' => 'test-client', 'services.xero.client_secret' => 'test-secret']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identity.xero.com/connect/token' => Http::response(['access_token' => 'access', 'refresh_token' => 'rotated']),
+            'https://api.xero.com/api.xro/2.0/Accounts' => Http::response(['Accounts' => [['Code' => '310', 'Status' => 'ACTIVE', 'TaxType' => 'INPUT23']]]),
+            'https://api.xero.com/api.xro/2.0/TaxRates' => Http::response(['TaxRates' => [
+                ['TaxType' => 'INPUT23', 'Status' => 'ACTIVE', 'EffectiveRate' => 23],
+                ['TaxType' => 'OUTPUT23', 'Status' => 'ACTIVE', 'EffectiveRate' => 23],
+            ]]),
+            'https://api.xero.com/api.xro/2.0/Invoices' => function (Request $request) {
+                return Http::response(['Invoices' => [[...$request['Invoices'][0],
+                    'InvoiceID' => '22222222-2222-4222-8222-222222222222', 'Total' => 1230, 'TotalTax' => 230,
+                ]]]);
+            },
+        ]);
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'sales executive');
+        $supplier = Contact::factory()->forDealer($dealer)->create([
+            'type' => 'supplier', 'status' => 'active', 'xero_id' => '11111111-1111-4111-8111-111111111111',
+        ]);
+        $settings = app(DealerIntegrationSettings::class);
+        $settings->connectXero($dealer->id, 'tenant-a', 'refresh-token');
+        $settings->updateXeroAccountCodes($dealer->id, ['used_vehicle_purchases' => '310']);
+        $payload = $this->payload($supplier, $this->vehicleOptions($dealer), ['purchase_price' => 1230, 'supplier_reference' => 'SUP-123']);
+
+        $this->actingAs($user)->post(route('app.vehicles.store'), $payload)->assertSessionHas('xero_export');
+        $vehicle = Vehicle::query()->sole();
+        $url = session('xero_export.url');
+        $this->assertDatabaseCount('vehicle_purchase_bills', 0);
+        Http::assertNothingSent();
+
+        $this->actingAs($this->dealerUser($dealer, 'sales executive'))->postJson($url)->assertForbidden();
+        $this->actingAs($user)->postJson($url.'&changed=1')->assertForbidden();
+        $settings->connectXero($dealer->id, 'tenant-b', 'refresh-token');
+        $this->postJson($url)->assertUnprocessable();
+        $settings->disconnectXero($dealer->id);
+        $this->postJson($url)->assertUnprocessable();
+        Http::assertNothingSent();
+
+        $settings->connectXero($dealer->id, 'tenant-a', 'refresh-token');
+        $this->postJson($url)->assertNoContent();
+        $this->postJson($url)->assertNoContent();
+        self::assertSame('22222222-2222-4222-8222-222222222222', $vehicle->refresh()->xero_id);
+        self::assertSame('synced', VehiclePurchaseBill::query()->sole()->financialDocument->xero_sync_status);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/Invoices')
+            && $request['Invoices'][0]['Status'] === 'SUBMITTED'
+            && $request['Invoices'][0]['InvoiceNumber'] === 'SUP-123'
+            && $request['Invoices'][0]['LineItems'][0]['TaxType'] === 'INPUT23');
+        Http::assertSentCount(4);
     }
 
     public function test_supplier_reference_can_be_created_edited_cleared_and_validated(): void

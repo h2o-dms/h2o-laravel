@@ -6,6 +6,7 @@ use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Overheads\OverheadIndexRequest;
 use App\Http\Requests\Overheads\StoreOverheadTransactionRequest;
+use App\Integrations\WorkflowXeroExport;
 use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
@@ -82,11 +83,13 @@ final class OverheadController extends Controller
             $this->storeDocument($transaction, $file, $request);
         }
 
-        return redirect()
+        $response = redirect()
             ->route('app.overheads.show', $transaction)
             ->with('status', $transaction->document_type === FinancialDocumentType::CreditNote
                 ? 'Overhead supplier credit note posted successfully.'
                 : 'Overhead invoice posted successfully.');
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $transaction->financial_document_id);
     }
 
     public function show(int $overhead): Response

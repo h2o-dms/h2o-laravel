@@ -161,7 +161,7 @@ final class SaveVehicleSale
                 'custom_fields' => [],
                 'invoiced_method' => $sale->finance_details ?? $sale->extra?->invoiced_method ?? [],
                 'deposit_payments' => $sale->extra?->deposit_payments ?? [],
-                'xero_tracking' => null,
+                'xero_tracking' => $sale->extra?->xero_tracking,
                 'company' => $data['company'] ?? $sale->extra?->company ?? '',
                 'sale_costs' => [],
                 'sale_accessories' => $accessories,

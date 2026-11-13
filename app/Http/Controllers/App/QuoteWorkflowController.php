@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Integrations\WorkflowXeroExport;
 use App\Leads\ConvertLeadToContact;
 use App\Models\Contact;
 use App\Models\Lead;
+use App\Models\PartSale;
 use App\Models\Quote;
 use App\Quotes\ConvertQuote;
 use App\Quotes\CopyQuote;
@@ -43,7 +45,11 @@ final class QuoteWorkflowController extends Controller
             'sale' => 'app.vehicle-sales.show', 'job' => 'app.job-cards.show', 'parts' => 'app.part-sales.show',
         };
 
-        return redirect()->route($route, $target)->with('status', 'Quote converted successfully.');
+        $response = redirect()->route($route, $target)->with('status', 'Quote converted successfully.');
+
+        return $target instanceof PartSale
+            ? app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $target->financial_document_id)
+            : $response;
     }
 
     public function linkContact(Request $request, int $quote, ConvertLeadToContact $converter): RedirectResponse

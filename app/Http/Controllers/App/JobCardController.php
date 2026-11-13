@@ -9,6 +9,7 @@ use App\Http\Requests\JobCards\CloseJobCardRequest;
 use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\WorkflowXeroExport;
 use App\JobCards\CloseJobCard;
 use App\JobCards\JobCardActivityData;
 use App\JobCards\JobCardActivityLogger;
@@ -194,10 +195,12 @@ final class JobCardController extends Controller
         Gate::authorize('approve', $jobCard);
         $jobCard = $close->handle($jobCard, $request->user(), $request->validated('document_date'), $request->validated('closed_work_category_id'), $request->validated('job_card_work_category_id'));
 
-        return redirect()->route('app.job-cards.show', $jobCard)
+        $response = redirect()->route('app.job-cards.show', $jobCard)
             ->with('status', $jobCard->financial_document_id
                 ? "Job card #{$jobCard->number} closed and invoiced."
                 : "Job card #{$jobCard->number} closed.");
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $jobCard->financial_document_id);
     }
 
     public function creditNote(
@@ -209,8 +212,10 @@ final class JobCardController extends Controller
         Gate::authorize('createCreditNote', $jobCard);
         $credit = $post->handle($jobCard, $request->validated(), $request->user());
 
-        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+        $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id)
             ->with('status', "Credit note CN-{$credit->number} posted.");
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $credit->financial_document_id);
     }
 
     public function sendToTechnician(

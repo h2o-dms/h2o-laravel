@@ -8,12 +8,16 @@ use App\Models\ContactDeposit;
 use App\Models\Dealer;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
+use App\Models\JobCard;
+use App\Models\PaymentPartner;
 use App\Models\User;
 use App\Models\XeroSync;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -182,6 +186,37 @@ class XeroTransactionalSyncTest extends TestCase
         $this->postJson($this->sendUrl('deposit', $deposit->id))->assertUnprocessable();
         $this->assertDatabaseCount('xero_syncs', 0);
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), 'api.xero.com'));
+    }
+
+    public function test_workshop_invoice_is_sent_to_the_warranty_partner(): void
+    {
+        Schema::create('job_cards_extras', function (Blueprint $table): void {
+            $table->unsignedBigInteger('id')->primary();
+            $table->json('xero_tracking')->nullable();
+        });
+        Schema::table('job_cards', function (Blueprint $table): void {
+            $table->unsignedBigInteger('financial_document_id')->nullable();
+            $table->string('xero_id')->nullable();
+        });
+        [$dealer, $user, $customer] = $this->context();
+        $partner = PaymentPartner::query()->create([
+            'dealer_id' => $dealer->id, 'name' => 'Warranty', 'supports_warranty_claims' => true,
+            'xero_contact_id' => self::REMOTE,
+        ]);
+        $job = JobCard::query()->create([
+            'dealer_id' => $dealer->id, 'number' => 100, 'registration' => '261D999', 'status' => 'closed',
+            'contact_id' => $customer->id, 'warranty_partner_id' => $partner->id,
+        ]);
+        $document = $this->document($dealer, $customer);
+        $document->update(['source_type' => 'job_card', 'source_id' => $job->id, 'counterparty_id' => null]);
+        $line = $document->lines()->sole();
+        $line->update(['xero_code_snapshot' => '200']);
+        $this->fake();
+
+        $this->actingAs($user)->postJson($this->sendUrl('document', $document->id))
+            ->assertOk()->assertJsonPath('status', 'synced');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/Invoices')
+            && $request['Invoices'][0]['Contact']['ContactID'] === self::REMOTE);
     }
 
     public function test_inactive_connection_and_changed_tenant_cannot_send_the_saved_export(): void

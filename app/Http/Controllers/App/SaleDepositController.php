@@ -5,8 +5,11 @@ namespace App\Http\Controllers\App;
 use App\Contacts\RecordContactDeposit;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Contacts\StoreContactDepositRequest;
+use App\Integrations\WorkflowXeroExport;
 use App\Models\Contact;
+use App\Models\ContactDeposit;
 use App\Models\Dealer;
+use App\Models\Integration;
 use App\Models\Sale;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +19,7 @@ final class SaleDepositController extends Controller
 {
     public function store(StoreContactDepositRequest $request, int $sale, RecordContactDeposit $receipts)
     {
-        DB::transaction(function () use ($request, $sale, $receipts): void {
+        $receipt = DB::transaction(function () use ($request, $sale, $receipts): ContactDeposit {
             Dealer::query()->whereKey($request->user()->dealer_id)->lockForUpdate()->firstOrFail();
             $sale = Sale::query()->forCurrentDealer()->lockForUpdate()->findOrFail($sale);
             Gate::authorize('view', $sale);
@@ -31,8 +34,14 @@ final class SaleDepositController extends Controller
                 $payments[] = ['deposit_id' => $receipt->id, 'payment' => $receipt->amount, 'date' => $receipt->created?->toIso8601String(), 'note' => $receipt->note, 'bank_code' => $receipt->bank_code, 'bank_name' => $receipt->bank_name];
                 $sale->extra()->updateOrCreate(['id' => $sale->id], ['deposit_payments' => $payments]);
             }
+
+            return $receipt;
         }, 3);
 
-        return back()->with('status', 'Sale deposit receipt recorded.');
+        $response = back()->with('status', 'Sale deposit receipt recorded.');
+
+        return $request->boolean('send_to_xero') && $request->user()->can('updateAny', Integration::class)
+            ? app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'deposit', $receipt->id)
+            : $response;
     }
 }

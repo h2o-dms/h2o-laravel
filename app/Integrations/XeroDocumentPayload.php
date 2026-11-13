@@ -8,6 +8,15 @@ use App\Models\Contact;
 use App\Models\ContactDeposit;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
+use App\Models\JobCard;
+use App\Models\JobCardCreditNote;
+use App\Models\OverheadTransaction;
+use App\Models\PartPurchase;
+use App\Models\PartSale;
+use App\Models\PaymentPartner;
+use App\Models\Sale;
+use App\Models\Vehicle;
+use App\Models\VehiclePurchaseBill;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -22,14 +31,14 @@ final class XeroDocumentPayload
             $this->invalid('Only active positive deposit receipts can be sent.');
         }
         $contact = Contact::query()->forDealer($deposit->dealer_id)->findOrFail($deposit->contact_id);
-        $this->contactId($contact);
+        $contactId = $this->requireContactId($contact?->xero_id);
         $bank = trim((string) $deposit->bank_code) ?: (string) Integration::query()->forDealer($deposit->dealer_id)->where('name', 'intXeroContactDepositsBankCode')->value('value');
         if (! $bank || ! filled($deposit->cost_code)) {
             $this->invalid('A deposit account code and bank account are required.');
         }
 
         return ['endpoint' => 'BankTransactions', 'payload' => ['BankTransactions' => [[
-            'Type' => 'RECEIVE-OVERPAYMENT', 'Contact' => ['ContactID' => $contact->xero_id], 'Date' => $deposit->created->toDateString(),
+            'Type' => 'RECEIVE-OVERPAYMENT', 'Contact' => ['ContactID' => $contactId], 'Date' => $deposit->created->toDateString(),
             'LineAmountTypes' => 'NoTax', 'BankAccount' => [Str::isUuid($bank) ? 'AccountID' : 'Code' => $bank],
             'Reference' => 'DEP-'.$deposit->id.($deposit->note ? ' '.$deposit->note : ''),
             'LineItems' => [['Description' => 'Deposit taken by '.$deposit->user_name, 'Quantity' => 1, 'UnitAmount' => (float) $deposit->amount,
@@ -42,30 +51,42 @@ final class XeroDocumentPayload
         if ($document->status !== 'posted' || $document->document_type === FinancialDocumentType::Quote || ! $document->document_date) {
             $this->invalid('Only posted invoices and credit notes can be sent.');
         }
-        $contact = Contact::query()->forDealer($document->dealer_id)->find($document->counterparty_id);
-        if (! $contact) {
-            $this->invalid('Select a dealer contact for this document before sending to Xero.');
-        }
-        $this->contactId($contact);
+        $contactId = $this->documentContactId($document);
         $catalogue = $this->client->catalogue($document->dealer_id);
         $accounts = collect($catalogue['accounts'])->keyBy('Code');
         $taxes = collect($catalogue['rates'])->keyBy('TaxType');
         $items = [];
-        $trackingCatalogue = collect($selections)->contains(fn ($selection) => ! empty($selection['tracking']))
+        $savedTracking = $document->lines->contains(fn ($line) => ! isset($selections[$line->id]['tracking']))
+            ? $this->documentTracking($document) : [];
+        $trackingCatalogue = $savedTracking || collect($selections)->contains(fn ($selection) => ! empty($selection['tracking']))
             ? $this->client->tracking($document->dealer_id) : [];
+        $trackingDefaults = $this->trackingDefaults($savedTracking, $trackingCatalogue);
+        $fallbackCode = $this->fallbackCode($document);
         $net = $vat = 0;
         foreach ($document->lines as $line) {
-            $account = trim((string) ($selections[$line->id]['account'] ?? $line->xero_code_snapshot));
-            $taxType = trim((string) ($selections[$line->id]['tax_type'] ?? (DecimalMoney::cents($line->vat_amount) === 0 ? 'NONE' : '')));
+            $selection = $selections[$line->id] ?? [];
+            $account = trim((string) ($selection['account'] ?? $line->xero_code_snapshot)) ?: $fallbackCode;
             if ($account === '' || ! $accounts->has($account)) {
                 $this->invalid('Select an active Xero account for every document line.');
             }
-            if (! $taxes->has($taxType) || abs((float) ($taxes[$taxType]['EffectiveRate'] ?? $taxes[$taxType]['DisplayTaxRate'] ?? -1) - (float) $line->vat_rate) > 0.001) {
+            $rate = (float) $line->vat_rate;
+            $matchingTaxes = $taxes->filter(fn ($tax) => abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001);
+            $defaultTax = $accounts[$account]['TaxType'] ?? '';
+            $taxType = trim((string) ($selection['tax_type'] ?? ''));
+            if ($taxType === '') {
+                $taxType = match (true) {
+                    $matchingTaxes->has($defaultTax) => $defaultTax,
+                    $rate === 0.0 && $matchingTaxes->has('NONE') => 'NONE',
+                    $matchingTaxes->count() === 1 => (string) $matchingTaxes->keys()->first(),
+                    default => '',
+                };
+            }
+            if (! $matchingTaxes->has($taxType)) {
                 $this->invalid('Select a Xero tax rate matching the VAT percentage on every line.');
             }
             $net += DecimalMoney::cents($line->net_amount);
             $vat += DecimalMoney::cents($line->vat_amount);
-            $tracking = $this->tracking($selections[$line->id]['tracking'] ?? [], $trackingCatalogue);
+            $tracking = $this->tracking($selection['tracking'] ?? $trackingDefaults, $trackingCatalogue);
             $items[] = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
                 'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount,
                 ...($tracking ? ['Tracking' => $tracking] : [])];
@@ -76,15 +97,84 @@ final class XeroDocumentPayload
         }
         $credit = $document->document_type === FinancialDocumentType::CreditNote;
         $endpoint = $credit ? 'CreditNotes' : 'Invoices';
-        $record = ['Type' => ($document->direction === FinancialDocumentDirection::Receivable ? 'ACCREC' : 'ACCPAY').($credit ? 'CREDIT' : ''),
-            'Contact' => ['ContactID' => $contact->xero_id], 'Date' => $document->document_date->toDateString(), 'CurrencyCode' => $document->currency,
-            'LineAmountTypes' => 'Exclusive', 'Status' => 'AUTHORISED', 'Reference' => $document->reference ?: $document->label(), 'LineItems' => $items,
-            $credit ? 'CreditNoteNumber' : 'InvoiceNumber' => $document->label()];
+        $payable = $document->direction === FinancialDocumentDirection::Payable;
+        $record = ['Type' => ($payable ? 'ACCPAY' : 'ACCREC').($credit ? 'CREDIT' : ''),
+            'Contact' => ['ContactID' => $contactId], 'Date' => $document->document_date->toDateString(), 'CurrencyCode' => $document->currency,
+            'LineAmountTypes' => 'Exclusive', 'Status' => 'SUBMITTED', 'LineItems' => $items,
+            $credit ? 'CreditNoteNumber' : 'InvoiceNumber' => ($payable ? $document->reference : null) ?: $document->label()];
+        if (! $payable) {
+            $record['Reference'] = $document->reference ?: $document->label();
+        }
         if (! $credit) {
             $record['DueDate'] = $document->document_date->toDateString();
         }
 
         return ['endpoint' => $endpoint, 'payload' => [$endpoint => [$record]]];
+    }
+
+    public function documentContactId(FinancialDocument $document): string
+    {
+        $jobId = match ($document->source_type) {
+            'job_card' => $document->source_id,
+            'job_card_credit_note' => JobCardCreditNote::query()->forDealer($document->dealer_id)->whereKey($document->source_id)->value('job_card_id'),
+            default => null,
+        };
+        if (! $document->counterparty_id && $jobId) {
+            $partnerId = JobCard::query()->forDealer($document->dealer_id)->whereKey($jobId)->value('warranty_partner_id');
+            $partner = PaymentPartner::query()->forDealer($document->dealer_id)->where('supports_warranty_claims', true)->find($partnerId);
+
+            return $this->requireContactId($partner?->xero_contact_id, 'Link the warranty partner to Xero before sending this document.');
+        }
+        $contact = Contact::query()->forDealer($document->dealer_id)->find($document->counterparty_id);
+
+        return $this->requireContactId($contact?->xero_id);
+    }
+
+    private function documentTracking(FinancialDocument $document): array
+    {
+        $dealerId = $document->dealer_id;
+        $sourceId = $document->source_id;
+
+        return match ($document->source_type) {
+            'vehicle_purchase' => Vehicle::query()->forDealer($dealerId)->with('extra')->find(
+                VehiclePurchaseBill::query()->forDealer($dealerId)->whereKey($sourceId)->value('vehicle_id')
+            )?->extra?->xero_tracking ?? [],
+            'vehicle_sale' => Sale::query()->forDealer($dealerId)->with('extra')->find($sourceId)?->extra?->xero_tracking ?? [],
+            'job_card' => JobCard::query()->forDealer($dealerId)->with('extra')->find($sourceId)?->extra?->xero_tracking ?? [],
+            'part_sale' => PartSale::query()->forDealer($dealerId)->find($sourceId)?->xero_tracking ?? [],
+            'part_purchase' => PartPurchase::query()->forDealer($dealerId)->find($sourceId)?->xero_tracking ?? [],
+            'overhead' => OverheadTransaction::query()->forDealer($dealerId)->find($sourceId)?->xero_tracking ?? [],
+            default => [],
+        };
+    }
+
+    private function trackingDefaults(array $saved, array $catalogue): array
+    {
+        $defaults = [];
+        foreach ($saved as $row) {
+            $categoryId = $row['tracking_category_id'] ?? $row['categoryId'] ?? null;
+            $optionId = $row['tracking_option_id'] ?? $row['optionId'] ?? null;
+            $category = collect($catalogue)->firstWhere($categoryId ? 'id' : 'name', $categoryId ?: ($row['name'] ?? null));
+            $option = collect($category['options'] ?? [])->firstWhere($optionId ? 'id' : 'name', $optionId ?: ($row['option'] ?? null));
+            if (! $category || ! $option) {
+                $this->invalid('A saved Xero tracking option is unavailable. Review the tracking settings before sending.');
+            }
+            $defaults[$category['id']] = $option['id'];
+        }
+
+        return $defaults;
+    }
+
+    private function fallbackCode(FinancialDocument $document): string
+    {
+        $name = match ($document->source_type) {
+            'part_sale' => 'intXeroPartSaleCounterCode',
+            'part_purchase' => 'intXeroPartPurchaseCode',
+            'overhead' => 'intXeroOverheadTransactionCode',
+            default => null,
+        };
+
+        return $name === null ? '' : trim((string) Integration::query()->forDealer($document->dealer_id)->where('name', $name)->value('value'));
     }
 
     private function tracking(array $selections, array $catalogue): array
@@ -108,11 +198,13 @@ final class XeroDocumentPayload
         return $result;
     }
 
-    private function contactId(Contact $contact): void
+    private function requireContactId(?string $id, string $message = 'Link this contact to a Xero ContactID first.'): string
     {
-        if (! Str::isUuid($contact->xero_id ?? '') || $contact->xero_id === '00000000-0000-0000-0000-000000000000') {
-            $this->invalid('Link this contact to a Xero ContactID first.');
+        if (! Str::isUuid($id ?? '') || $id === '00000000-0000-0000-0000-000000000000') {
+            $this->invalid($message);
         }
+
+        return $id;
     }
 
     private function invalid(string $message): never

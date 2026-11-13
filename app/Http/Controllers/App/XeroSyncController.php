@@ -7,7 +7,9 @@ use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\SyncXeroRecord;
+use App\Integrations\WorkflowXeroExport;
 use App\Integrations\XeroAccountingClient;
+use App\Integrations\XeroDocumentPayload;
 use App\Integrations\XeroSyncData;
 use App\Models\Contact;
 use App\Models\Dealer;
@@ -41,6 +43,15 @@ final class XeroSyncController extends Controller
         $sync = $service->send($type, $id, $request->user(), $data['lines'] ?? []);
 
         return response()->json(XeroSyncData::forShow($sync->load('attempts')));
+    }
+
+    public function sendFromWorkflow(Request $request, string $type, int $id, WorkflowXeroExport $export)
+    {
+        $actor = $request->user();
+        abort_unless($request->integer('user') === (int) $actor->id && $request->integer('dealer') === (int) $actor->dealer_id, 403);
+        $export->send($actor, $type, $id, $request->string('tenant')->value());
+
+        return response()->noContent();
     }
 
     public function inspect(Request $request, int $sync, SyncXeroRecord $service)
@@ -80,7 +91,7 @@ final class XeroSyncController extends Controller
             ['Content-Type' => 'application/pdf', 'Content-Disposition' => 'attachment; filename="xero-'.$record->id.'.pdf"', 'Cache-Control' => 'private, no-store']);
     }
 
-    public function documentPdf(int $document, XeroAccountingClient $client)
+    public function documentPdf(int $document, XeroAccountingClient $client, XeroDocumentPayload $payload)
     {
         Gate::authorize('updateAny', Integration::class);
         $document = FinancialDocument::query()->forCurrentDealer()->where('status', 'posted')->findOrFail($document);
@@ -104,12 +115,12 @@ final class XeroSyncController extends Controller
             throw ValidationException::withMessages(['xero' => 'The linked Xero document could not be verified before downloading.']);
         }
         $remote = $response->successful() ? $response->json($endpoint.'.0') : null;
-        $contact = Contact::query()->forDealer($document->dealer_id)->find($document->counterparty_id);
+        $contactId = $payload->documentContactId($document);
         $type = $document->direction === FinancialDocumentDirection::Payable ? 'ACCPAY' : 'ACCREC';
         if ($endpoint === 'CreditNotes') {
             $type .= 'CREDIT';
         }
-        if (! $contact || ! is_array($remote) || ($remote[$endpoint === 'CreditNotes' ? 'CreditNoteID' : 'InvoiceID'] ?? '') !== $id || ($remote['Contact']['ContactID'] ?? '') !== $contact->xero_id || ($remote['Type'] ?? '') !== $type
+        if (! is_array($remote) || ($remote[$endpoint === 'CreditNotes' ? 'CreditNoteID' : 'InvoiceID'] ?? '') !== $id || ($remote['Contact']['ContactID'] ?? '') !== $contactId || ($remote['Type'] ?? '') !== $type
             || ($remote['CurrencyCode'] ?? '') !== $document->currency || ($remote['Status'] ?? '') === 'DELETED'
             || abs((float) ($remote['Total'] ?? -1) - (float) $document->gross_total) > 0.005) {
             throw ValidationException::withMessages(['xero' => 'The linked Xero document does not match this contact, currency and total. Verify its organisation and link before downloading.']);

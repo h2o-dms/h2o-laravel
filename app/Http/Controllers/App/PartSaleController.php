@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PartSales\PartSaleIndexRequest;
 use App\Http\Requests\PartSales\StorePartSaleRequest;
+use App\Integrations\WorkflowXeroExport;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\Part;
@@ -84,11 +85,14 @@ final class PartSaleController extends Controller
             ? $sale->document_type
             : PartSaleDocumentType::from((string) $sale->document_type);
 
-        return redirect()
+        $response = redirect()
             ->route('app.part-sales.show', $sale)
             ->with('status', $type === PartSaleDocumentType::CreditNote
                 ? 'Customer credit note posted and inventory restored.'
                 : 'Parts invoice posted and inventory updated.');
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $sale->financial_document_id,
+            automatic: $type === PartSaleDocumentType::CreditNote);
     }
 
     public function show(int $partSale): Response
@@ -115,9 +119,11 @@ final class PartSaleController extends Controller
         Gate::authorize('view', $sale);
         Gate::authorize('create', PartSale::class);
         $request->validate(['confirmed' => ['accepted']]);
-        $approve->handle($sale->id, $request->user());
+        $sale = $approve->handle($sale->id, $request->user());
 
-        return redirect()->route('app.part-sales.show', $sale)->with('status', 'Parts quote approved. Invoice issued and stock updated.');
+        $response = redirect()->route('app.part-sales.show', $sale)->with('status', 'Parts quote approved. Invoice issued and stock updated.');
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $sale->financial_document_id);
     }
 
     public function customerMatches(Request $request): JsonResponse

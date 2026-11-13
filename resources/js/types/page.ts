@@ -83,6 +83,7 @@ export interface AppPageProps extends PageProps {
     branding: { system_icon_url: string | null };
     auth: AuthProps;
     dealer: DealerProps | null;
+    xero_connected: boolean;
     impersonation: {
         active: boolean;
         stop_url: string;
@@ -92,6 +93,8 @@ export interface AppPageProps extends PageProps {
         error: string | null;
         temporary_password: string | null;
         temporary_password_for: string | null;
+        xero_export: { url: string; review_url: string | null } | null;
+        xero_review_url: string | null;
     };
     locale: {
         timezone: string;

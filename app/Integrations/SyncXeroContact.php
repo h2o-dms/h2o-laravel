@@ -16,11 +16,14 @@ final class SyncXeroContact
 {
     public function __construct(private XeroAccountingClient $client) {}
 
-    public function send(Contact $contact, int $actorId): XeroSync
+    public function send(Contact $contact, int $actorId, ?string $expectedTenant = null): XeroSync
     {
-        return Cache::lock('xero-contact:'.$contact->dealer_id.':'.$contact->id, 180)->block(5, function () use ($contact, $actorId): XeroSync {
+        return Cache::lock('xero-contact:'.$contact->dealer_id.':'.$contact->id, 180)->block(5, function () use ($contact, $actorId, $expectedTenant): XeroSync {
             $contact = Contact::query()->forDealer($contact->dealer_id)->whereIn('status', ['active', 'contact'])->findOrFail($contact->id);
             $tenant = $this->client->connection($contact->dealer_id)['tenant_id'];
+            if ($expectedTenant !== null && $tenant !== $expectedTenant) {
+                throw ValidationException::withMessages(['xero' => 'The dealer’s Xero connection changed. Reconnect the original organisation before sending.']);
+            }
             $sync = XeroSync::query()->forDealer($contact->dealer_id)->where('entity_type', 'contact')->where('entity_id', $contact->id)->first();
             if ($sync && $sync->tenant_id !== $tenant) {
                 throw ValidationException::withMessages(['xero' => 'Reconnect the original Xero organisation before synchronising this contact.']);

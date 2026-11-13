@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\PrepareVehiclePurchaseBill;
 use App\Integrations\SyncXeroRecord;
 use App\Integrations\VerifyVehicleSupplierInvoice;
@@ -27,6 +28,7 @@ final class VehiclePurchaseXeroController extends Controller
     public function store(Request $request, int $vehicle, PrepareVehiclePurchaseBill $service)
     {
         $record = $this->vehicle($vehicle);
+        abort_unless(app(DealerIntegrationSettings::class)->xeroConnection($record->dealer_id), 422, 'Xero is not active for this dealer.');
         $bill = $service->handle($vehicle, $request->user());
 
         return response()->json($this->state($record, $bill));

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Branding\NavigationIcons;
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Automation;
 use App\Models\Category;
 use App\Models\Contact;
@@ -265,7 +266,10 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn (): mixed => $request->session()->get('error'),
                 'temporary_password' => fn (): mixed => $request->session()->get('temporary_password'),
                 'temporary_password_for' => fn (): mixed => $request->session()->get('temporary_password_for'),
+                'xero_export' => fn (): mixed => $request->session()->get('xero_export'),
+                'xero_review_url' => fn (): mixed => $request->session()->get('xero_review_url'),
             ],
+            'xero_connected' => fn (): bool => $dealer && app(DealerIntegrationSettings::class)->xeroConnection($dealer->id) !== null,
         ];
     }
 

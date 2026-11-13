@@ -28,6 +28,7 @@ final class StoreContactDepositRequest extends FormRequest
             'bank_name' => ['nullable', 'string', 'max:255'],
             'request_uuid' => ['required', 'uuid'],
             'received_at' => ['nullable', 'date_format:Y-m-d\TH:i', 'before_or_equal:now'],
+            'send_to_xero' => ['sometimes', 'boolean'],
         ];
     }
 }

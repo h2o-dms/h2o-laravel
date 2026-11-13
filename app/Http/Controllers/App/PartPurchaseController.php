@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PartPurchases\PartPurchaseIndexRequest;
 use App\Http\Requests\PartPurchases\StorePartPurchaseRequest;
+use App\Integrations\WorkflowXeroExport;
 use App\ListViews\ListViewManager;
 use App\Models\Contact;
 use App\Models\Part;
@@ -85,11 +86,14 @@ final class PartPurchaseController extends Controller
     {
         $purchase = $post->handle($request->validated(), $request->user());
 
-        return redirect()
+        $response = redirect()
             ->route('app.part-purchases.show', $purchase)
             ->with('status', $purchase->type === PartPurchaseType::CreditNote
                 ? 'Supplier credit note posted successfully.'
                 : 'Parts purchase invoice posted successfully.');
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $purchase->financial_document_id,
+            automatic: $purchase->type === PartPurchaseType::CreditNote);
     }
 
     public function previewCsv(Request $request, PreviewPartPurchaseCsv $preview): JsonResponse

@@ -5,6 +5,8 @@ use App\Http\Controllers\App\XeroContactSyncController;
 use App\Http\Controllers\App\XeroSyncController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('/manage/xero/workflow/{type}/{id}', [XeroSyncController::class, 'sendFromWorkflow'])
+    ->whereIn('type', ['vehicle', 'document', 'deposit'])->whereNumber('id')->middleware('signed:relative')->name('xero.workflow.send');
 Route::get('/manage/xero/documents/{document}/pdf', [XeroSyncController::class, 'documentPdf'])->whereNumber('document')->name('xero.documents.pdf');
 Route::get('/manage/xero/tracking', [XeroSyncController::class, 'tracking'])->name('xero.tracking');
 Route::get('/manage/xero/syncs/{sync}/pdf', [XeroSyncController::class, 'pdf'])->whereNumber('sync')->name('xero.pdf');

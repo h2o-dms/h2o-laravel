@@ -12,6 +12,7 @@ use App\Models\AppliedCost;
 use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\Dealer;
+use App\Models\Integration;
 use App\Models\OverheadTransaction;
 use App\Models\OverheadTransactionLine;
 use App\Models\User;
@@ -36,6 +37,7 @@ final class PostOverheadTransaction
     {
         return DB::transaction(function () use ($data, $actor): OverheadTransaction {
             $dealerId = (int) $actor->dealer_id;
+            $xeroCode = Integration::query()->forDealer($dealerId)->where('name', 'intXeroOverheadTransactionCode')->value('value');
             $type = FinancialDocumentType::from($data['type']);
             $isSale = ($data['transaction_type'] ?? 'purchase') === 'sales';
             $family = $isSale
@@ -108,7 +110,7 @@ final class PostOverheadTransaction
                     'net_amount' => DecimalMoney::decimal($lineNet),
                     'vat_amount' => DecimalMoney::decimal($lineVat),
                     'gross_amount' => DecimalMoney::decimal($lineNet + $lineVat),
-                    'xero_code' => $sourceLine?->xero_code ?: ($cost->xero_code ?: '200'),
+                    'xero_code' => $sourceLine?->xero_code ?: ($cost->xero_code ?: $xeroCode),
                 ]);
 
                 $netTotal += $lineNet;

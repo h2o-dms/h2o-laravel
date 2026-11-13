@@ -21,12 +21,17 @@ use Illuminate\Validation\ValidationException;
 
 final class PrepareVehiclePurchaseBill
 {
-    public function handle(int $vehicleId, User $actor): VehiclePurchaseBill
+    public function handle(int $vehicleId, User $actor, bool $fromWorkflow = false): VehiclePurchaseBill
     {
-        return DB::transaction(function () use ($vehicleId, $actor): VehiclePurchaseBill {
+        return DB::transaction(function () use ($vehicleId, $actor, $fromWorkflow): VehiclePurchaseBill {
             $dealer = Dealer::query()->whereKey($actor->dealer_id)->lockForUpdate()->firstOrFail();
             $vehicle = Vehicle::query()->forDealer($actor->dealer_id)->with(['extra', 'vatType', 'vehicleType'])->lockForUpdate()->findOrFail($vehicleId);
-            Gate::forUser($actor)->authorize('prepareSupplierInvoice', $vehicle);
+            if ($fromWorkflow) {
+                Gate::forUser($actor)->authorize('create', Vehicle::class);
+                abort_unless($vehicle->isCurrentStock(), 422, 'This vehicle is no longer in current stock.');
+            } else {
+                Gate::forUser($actor)->authorize('prepareSupplierInvoice', $vehicle);
+            }
             if ($existing = VehiclePurchaseBill::query()->forDealer($actor->dealer_id)->where('vehicle_id', $vehicle->id)->first()) {
                 return $existing;
             }
@@ -46,13 +51,16 @@ final class PrepareVehiclePurchaseBill
             $import = $vehicle->extra?->import_data ?? [];
             if (! $vehicle->extra?->demo_source_id && $vehicle->extra?->imported === 'yes' && (float) ($import['price'] ?? 0) > 0) {
                 $currency = match (strtolower((string) ($import['currency'] ?? 'euro'))) {
-                    'gbp', 'sterling', 'pound' => 'GBP', 'usd', 'dollar' => 'USD', default => 'EUR'
+                    'gbp', 'sterling', 'pound' => 'GBP', 'usd', 'dollar' => 'USD', 'jpy', 'yen' => 'JPY', default => 'EUR'
                 };
                 $net = DecimalMoney::cents(number_format((float) $import['price'], 2, '.', ''));
                 $vat = DecimalMoney::percentage($net, DecimalMoney::rateBasisPoints($effectiveRate));
                 $gross = $net + $vat;
             }
-            if ($gross <= 0 || $vat < 0 || $net <= 0 || abs(DecimalMoney::percentage($net, DecimalMoney::rateBasisPoints($effectiveRate)) - $vat) > 1) {
+            if ($gross <= 0) {
+                throw ValidationException::withMessages(['vehicle' => 'Enter a positive purchase price before preparing the Xero supplier invoice.']);
+            }
+            if ($vat < 0 || $net <= 0 || abs(DecimalMoney::percentage($net, DecimalMoney::rateBasisPoints($effectiveRate)) - $vat) > 1) {
                 throw ValidationException::withMessages(['vehicle' => 'The purchase net amount, VAT and selected VAT percentage do not reconcile. Correct them before preparing the bill.']);
             }
             $contact = ContactData::forShow($supplier);
@@ -82,7 +90,8 @@ final class PrepareVehiclePurchaseBill
                 'number' => app(DealerDocumentNumber::class)->next($actor->dealer_id, FinancialDocumentFamily::SupplierInvoice->value),
                 'date' => $vehicle->date_bought->toDateString(), 'contact' => $supplier, 'name' => $contact['display_name'],
                 'address' => $contact['address'], 'email' => $supplier->email, 'phone' => $supplier->phone_number ?: $supplier->mobile,
-                'reference' => trim($vehicle->stock_number.' '.$vehicle->registration), 'currency' => $currency,
+                'reference' => ($vehicle->extra?->demo_source_id ? '' : trim((string) $vehicle->supplier_reference))
+                    ?: trim($vehicle->stock_number.' '.$vehicle->registration), 'currency' => $currency,
                 'net' => DecimalMoney::decimal($net), 'vat' => DecimalMoney::decimal($vat), 'gross' => DecimalMoney::decimal($gross),
                 'lines' => $lines,
             ], $actor);

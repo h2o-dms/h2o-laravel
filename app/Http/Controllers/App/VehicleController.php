@@ -13,6 +13,7 @@ use App\Http\Requests\Vehicles\StoreVehicleRequest;
 use App\Http\Requests\Vehicles\UpdateVehicleRequest;
 use App\Http\Requests\Vehicles\VehicleIndexRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\WorkflowXeroExport;
 use App\ListViews\ListingCounts;
 use App\ListViews\ListViewManager;
 use App\Models\AppliedCost;
@@ -184,9 +185,11 @@ class VehicleController extends Controller
 
         $automations->vehicleCreated($vehicle, $request->user());
 
-        return redirect()
+        $response = redirect()
             ->route('app.vehicles.show', $vehicle)
             ->with('status', 'Vehicle added to current stock.');
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'vehicle', $vehicle->id);
     }
 
     public function show(
@@ -271,6 +274,7 @@ class VehicleController extends Controller
                     ? route('app.job-cards.create', ['vehicle_id' => $vehicle->getKey()])
                     : null,
                 'supplier_invoice_xero_url' => Gate::allows('sendSupplierInvoiceToXero', $vehicle)
+                    && app(DealerIntegrationSettings::class)->xeroConnection($vehicle->dealer_id)
                     ? route('app.vehicles.purchase-bill.show', $vehicle)
                     : null,
                 'archive_url' => Gate::allows('archive', $vehicle)
@@ -417,8 +421,10 @@ class VehicleController extends Controller
         Gate::authorize('createSupplierCreditNote', $vehicle);
         $credit = $post->handle($vehicle, $request->validated(), $request->user());
 
-        return redirect()->route('app.financial-documents.show', $credit->financial_document_id)
+        $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id)
             ->with('status', "Vehicle returned to supplier on SCN-{$credit->number}.");
+
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $credit->financial_document_id, automatic: true);
     }
 
     public function supplierMatches(Request $request): JsonResponse
