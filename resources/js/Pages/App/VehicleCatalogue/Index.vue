@@ -1,22 +1,34 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Save, X } from '@lucide/vue';
 import { ref } from 'vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
 
 type Status = 'active' | 'archived';
-interface CatalogueModel {
+interface GlobalModel {
     id: number;
     make: string;
     name: string;
+    status: Status;
+}
+interface CatalogueModel extends GlobalModel {
     motorcheck_make: string | null;
     motorcheck_model: string | null;
-    status: Status;
     update_url: string;
 }
 interface CatalogueType { name: string; motorcheck?: string | null; status: Status }
 const props = defineProps<{
     models: CatalogueModel[];
+    global_models: {
+        data: GlobalModel[];
+        from: number | null;
+        to: number | null;
+        total: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
+    };
+    global_search: string;
+    catalogue_url: string;
     makes: string[];
     fuels: CatalogueType[];
     bodies: CatalogueType[];
@@ -27,6 +39,8 @@ const props = defineProps<{
 const editedModel = ref<CatalogueModel | null>(null);
 const makeInput = ref<HTMLInputElement | null>(null);
 const modelForm = useForm({ make: '', name: '', motorcheck_make: '', motorcheck_model: '', status: 'active' as Status });
+const globalSearch = useForm({ global_search: props.global_search });
+const searchGlobalModels = (): void => globalSearch.get(props.catalogue_url, { preserveState: true, preserveScroll: true });
 const typeForm = useForm({ fuels: props.fuels.map(row => ({ ...row })), bodies: props.bodies.map(row => ({ ...row })) });
 const typeGroups = [
     { key: 'fuels', title: 'Fuel types', item: 'fuel type', maxLength: 35 },
@@ -68,7 +82,7 @@ const saveModel = (): void => {
         <p class="mt-2 text-sm text-slate-600">Add options for this dealer alongside the global catalogue.</p>
 
         <section class="mt-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="dealer-models">
-            <h2 id="dealer-models" class="font-bold text-slate-900">Makes and models</h2>
+            <h2 id="dealer-models" class="font-bold text-slate-900">Dealer makes and models</h2>
             <form class="mt-4 space-y-4" @submit.prevent="saveModel">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <label><span class="h2o-label">Make</span><input ref="makeInput" v-model="modelForm.make" list="catalogue-makes" required maxlength="255" class="h2o-field mt-1 w-full"></label>
@@ -90,6 +104,46 @@ const saveModel = (): void => {
                     <button type="button" class="h2o-button-secondary" :disabled="modelForm.processing" @click="editModel(model)"><Pencil :size="14" /> Edit</button>
                 </li>
             </ul>
+            <p v-else class="mt-5 border-t border-slate-200 pt-4 text-sm text-slate-500">No dealer models have been added.</p>
+        </section>
+
+        <section class="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="global-models">
+            <h2 id="global-models" class="font-bold text-slate-900">Global makes and models</h2>
+            <p class="mt-1 text-sm text-slate-600">Read-only · Managed in the back office</p>
+
+            <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="searchGlobalModels">
+                <label class="min-w-0 flex-1">
+                    <span class="h2o-label">Search global models</span>
+                    <input v-model="globalSearch.global_search" type="search" maxlength="100" placeholder="Make or model" class="h2o-field mt-1 w-full">
+                </label>
+                <button type="submit" class="h2o-button-secondary" :disabled="globalSearch.processing">Search</button>
+            </form>
+
+            <div v-if="global_models.data.length" class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm" aria-labelledby="global-models">
+                    <thead class="bg-slate-50 text-slate-600">
+                        <tr><th scope="col" class="px-3 py-2">Make</th><th scope="col" class="px-3 py-2">Model</th><th scope="col" class="px-3 py-2">Status</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        <tr v-for="model in global_models.data" :key="model.id">
+                            <td class="px-3 py-2">{{ model.make }}</td>
+                            <td class="px-3 py-2 font-semibold">{{ model.name }}</td>
+                            <td class="px-3 py-2 capitalize">{{ model.status }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p v-else class="mt-4 text-sm text-slate-500">
+                {{ global_models.total ? 'No global models on this page.' : global_search ? 'No global models match your search.' : 'No global models available.' }}
+            </p>
+
+            <nav v-if="global_models.total" class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600" aria-label="Global model pages">
+                <span v-if="global_models.from !== null">{{ global_models.from }}–{{ global_models.to }} of {{ global_models.total }} models</span>
+                <div class="flex gap-2">
+                    <Link v-if="global_models.prev_page_url" :href="global_models.prev_page_url" preserve-state preserve-scroll class="h2o-button-secondary">Previous</Link>
+                    <Link v-if="global_models.next_page_url" :href="global_models.next_page_url" preserve-state preserve-scroll class="h2o-button-secondary">Next</Link>
+                </div>
+            </nav>
         </section>
 
         <form class="mt-5 space-y-4" @submit.prevent="typeForm.put(types_update_url, { preserveScroll: true })">

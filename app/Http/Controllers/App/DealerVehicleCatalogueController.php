@@ -19,15 +19,25 @@ use Inertia\Response;
 
 final class DealerVehicleCatalogueController extends Controller
 {
-    public function index(DealerContext $context): Response
+    public function index(Request $request, DealerContext $context): Response
     {
         $dealer = $this->dealer($context);
         $types = $dealer->vehicle_catalogue_types ?? [];
+        $search = $request->query('global_search', '');
+        $search = is_string($search) ? mb_substr(trim($search), 0, 100) : '';
 
         return Inertia::render('App/VehicleCatalogue/Index', [
             'models' => VehicleModel::query()->where('dealer_id', $dealer->id)->orderBy('make')->orderBy('name')->get()
                 ->map(fn (VehicleModel $model) => $model->only(['id', 'make', 'name', 'motorcheck_make', 'motorcheck_model', 'status'])
                     + ['update_url' => route('app.vehicle-catalogue.models.update', $model)]),
+            'global_models' => VehicleModel::query()->availableToDealer(null)
+                ->when($search !== '', fn ($query) => $query->where(fn ($query) => $query
+                    ->where('make', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%")))
+                ->orderBy('make')->orderBy('name')->orderBy('id')
+                ->paginate(15, ['id', 'make', 'name', 'status'], 'global_page')
+                ->appends($search === '' ? [] : ['global_search' => $search]),
+            'global_search' => $search,
+            'catalogue_url' => route('app.vehicle-catalogue.index'),
             'makes' => VehicleModel::query()->availableToDealer($dealer->id)->selectable()->orderBy('make')->distinct()->pluck('make'),
             'fuels' => $types['fuels'] ?? [],
             'bodies' => $types['bodies'] ?? [],

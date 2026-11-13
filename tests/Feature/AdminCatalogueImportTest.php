@@ -164,6 +164,12 @@ final class AdminCatalogueImportTest extends TestCase
         $model = VehicleModel::query()->where('dealer_id', $dealer->id)->sole();
         $this->post(route('app.vehicle-catalogue.models.store'), $modelData)->assertSessionHasErrors('name');
         $this->put(route('app.vehicle-catalogue.types.update'), $types)->assertSessionHasNoErrors();
+        $this->get(route('app.vehicle-catalogue.index'))->assertInertia(fn (Assert $page) => $page
+            ->has('models', 1)->where('models.0.id', $model->id)
+            ->where('models.0.update_url', route('app.vehicle-catalogue.models.update', $model))
+            ->has('global_models.data', 1)->where('global_models.data.0.id', $global->id)
+            ->missing('global_models.data.0.update_url'));
+        $this->put(route('app.vehicle-catalogue.models.update', $global), $modelData)->assertNotFound();
 
         $options = app(VehicleOptions::class)->forDealer($dealer->id);
         $this->assertSame([$model->id, $global->id], $options['models']->pluck('id')->all());
@@ -191,7 +197,8 @@ final class AdminCatalogueImportTest extends TestCase
         $this->assertSame('AGRI', $otherVehicle['body']);
 
         $this->actingAs($otherActor)->get(route('app.vehicle-catalogue.index'))->assertInertia(
-            fn (Assert $page) => $page->component('App/VehicleCatalogue/Index')->has('models', 0)->has('fuels', 0)->has('bodies', 0),
+            fn (Assert $page) => $page->component('App/VehicleCatalogue/Index')->has('models', 0)->has('fuels', 0)->has('bodies', 0)
+                ->has('global_models.data', 1)->where('global_models.data.0.id', $global->id),
         );
         $this->put(route('app.vehicle-catalogue.models.update', $model), $modelData)->assertNotFound();
         $this->actingAs($this->admin(), 'admin')->put(route('admin.catalogue.models.update', $model), $modelData)->assertNotFound();
@@ -200,6 +207,25 @@ final class AdminCatalogueImportTest extends TestCase
             ->assertSessionHasNoErrors();
         $this->assertSame([$global->id], app(VehicleOptions::class)->forDealer($dealer->id)['models']->pluck('id')->all());
         $this->assertDatabaseHas('models', ['id' => $model->id, 'status' => 'archived']);
+    }
+
+    public function test_global_models_can_be_searched_and_paginated_without_exposing_private_models(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        $actor = User::factory()->forDealer($dealer)->create(['permissions' => 'administrator']);
+        foreach (range(1, 16) as $number) {
+            VehicleModel::create(['make' => 'AgriCo', 'name' => sprintf('Field %02d', $number), 'status' => 'active']);
+        }
+        VehicleModel::create(['dealer_id' => $other->id, 'make' => 'AgriCo', 'name' => 'Field 17', 'status' => 'active']);
+        $url = route('app.vehicle-catalogue.index', ['global_search' => 'AgriCo']);
+        $this->actingAs($actor)->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('global_models.total', 16)->has('global_models.data', 15)
+            ->where('global_models.next_page_url', route('app.vehicle-catalogue.index', ['global_search' => 'AgriCo', 'global_page' => 2])));
+        $this->get($url.'&global_page=2')->assertInertia(fn (Assert $page) => $page
+            ->has('global_models.data', 1)->where('global_models.data.0.name', 'Field 16'));
+        $this->get(route('app.vehicle-catalogue.index', ['global_search' => 'Field 16']))->assertInertia(fn (Assert $page) => $page
+            ->where('global_models.total', 1)->where('global_models.data.0.name', 'Field 16'));
     }
 
     public function test_preview_rejects_invalid_numeric_values_and_existing_destination_records(): void
