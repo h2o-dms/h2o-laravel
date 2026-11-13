@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\ImportXeroContacts;
 use App\Integrations\SyncXeroContact;
+use App\Integrations\XeroAccountingClient;
 use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\XeroSync;
@@ -16,13 +17,17 @@ use Throwable;
 
 final class XeroContactsController extends Controller
 {
-    public function index(Request $request, int $dealer, DealerIntegrationSettings $settings)
+    public function index(Request $request, int $dealer, DealerIntegrationSettings $settings, XeroAccountingClient $accounting)
     {
         abort_unless($request->user('admin')?->hasAdminPermission('dealers.manage'), 403);
         $dealer = Dealer::query()->findOrFail($dealer);
+        $connectionError = $accounting->verifyConnection($dealer->id);
+        $xero = $settings->forDealer($dealer->id)['xero'];
 
         return Inertia::render('Admin/Xero/Contacts', ['dealer' => ['id' => $dealer->id, 'name' => $dealer->name],
-            'connected' => (bool) $settings->xeroConnection($dealer->id),
+            'connected' => $xero['connected'],
+            'organisation' => $xero['organisation_name'] ?? $xero['tenant_reference'],
+            'connection_error' => $connectionError,
             'total' => Contact::query()->forDealer($dealer->id)->whereIn('status', ['active', 'contact'])->count(),
             'syncs' => XeroSync::query()->forDealer($dealer->id)->where('entity_type', 'contact')->latest()->limit(50)
                 ->get(['entity_id', 'status', 'remote_number', 'error', 'checked_at'])]);

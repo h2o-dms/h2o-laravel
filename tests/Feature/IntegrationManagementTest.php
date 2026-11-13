@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\Dealer;
 use App\Models\Integration;
 use App\Models\Option;
@@ -134,6 +135,10 @@ class IntegrationManagementTest extends TestCase
 
     public function test_xero_disconnect_is_scoped_and_preserves_account_mappings(): void
     {
+        $this->fakeXero([
+            ['id' => 'other-connection', 'tenantId' => 'other-tenant', 'tenantName' => 'Other Company'],
+            ['id' => 'dealer-connection', 'tenantId' => 'tenant', 'tenantName' => 'Dealer Company'],
+        ]);
         $dealer = Dealer::factory()->create();
         $otherDealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'administrator');
@@ -145,7 +150,13 @@ class IntegrationManagementTest extends TestCase
 
         $this->actingAs($user)
             ->delete(route('app.integrations.xero.disconnect'))
-            ->assertSessionHasNoErrors();
+            ->assertSessionHas('status', 'Xero disconnected.');
+
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->url() === 'https://api.xero.com/connections/dealer-connection'
+            && $request->hasHeader('Authorization', 'Bearer access-token'));
+        Http::assertNotSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->url() !== 'https://api.xero.com/connections/dealer-connection');
 
         $this->assertDatabaseHas('integrations', [
             'dealer_id' => $dealer->id,
@@ -222,38 +233,27 @@ class IntegrationManagementTest extends TestCase
 
         $this->assertSame('legacy-client-id', $query['client_id']);
         $this->assertSame(route('app.integrations.xero.callback'), $query['redirect_uri']);
-        $this->assertStringContainsString('offline_access', $query['scope']);
+        $this->assertSame(
+            'offline_access accounting.settings.read accounting.invoices accounting.banktransactions accounting.contacts',
+            $query['scope'],
+        );
     }
 
-    public function test_xero_callback_stores_the_latest_tenant_and_an_encrypted_refresh_token(): void
+    public function test_xero_callback_requires_selecting_an_organisation_when_xero_returns_multiple(): void
     {
-        config()->set('services.xero.client_id', 'client-id');
-        config()->set('services.xero.client_secret', 'client-secret');
-
         $dealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'administrator');
-
-        Http::fake([
-            'https://identity.xero.com/connect/token' => Http::response([
-                'access_token' => 'access-token',
-                'refresh_token' => 'new-refresh-token',
-            ]),
-            'https://api.xero.com/connections' => Http::response([
-                [
-                    'tenantId' => 'older-tenant',
-                    'updatedDateUtc' => '2026-01-01T10:00:00.0000000',
-                ],
-                [
-                    'tenantId' => 'latest-tenant',
-                    'updatedDateUtc' => '2026-07-01T10:00:00.0000000',
-                ],
-            ]),
+        $otherUser = $this->dealerUser(Dealer::factory()->create(), 'administrator');
+        $this->fakeXero([
+            ['id' => 'older-connection', 'tenantId' => 'older-tenant', 'tenantName' => 'Older Company'],
+            ['id' => 'latest-connection', 'tenantId' => 'latest-tenant', 'tenantName' => 'Latest Company'],
         ]);
 
         $this->actingAs($user)
             ->withSession(['xero.oauth' => [
                 'state' => 'valid-state',
                 'dealer_id' => $dealer->id,
+                'user_id' => $user->id,
                 'expires_at' => now()->addMinutes(5)->getTimestamp(),
             ]])
             ->get(route('app.integrations.xero.callback', [
@@ -261,12 +261,27 @@ class IntegrationManagementTest extends TestCase
                 'code' => 'authorization-code',
             ]))
             ->assertRedirectToRoute('app.integrations.index')
+            ->assertSessionHas('xero.pending.refresh_token', fn (string $token): bool => Crypt::decryptString($token) === 'new-refresh-token');
+
+        $this->assertNull(app(DealerIntegrationSettings::class)->xeroConnection($dealer->id));
+        $this->get(route('app.integrations.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('integrations.xero.organisations.0.name', 'Older Company')
+            ->where('integrations.xero.organisations.1.name', 'Latest Company')
+            ->missing('integrations.xero.refresh_token'));
+
+        $selectionUrl = route('app.integrations.xero.select-organisation');
+        $this->post($selectionUrl, ['tenant_id' => 'unlisted'])->assertSessionHasErrors('tenant_id');
+        $this->actingAs($otherUser)->post($selectionUrl, ['tenant_id' => 'older-tenant'])->assertSessionHas('error');
+        $this->assertNull(app(DealerIntegrationSettings::class)->xeroConnection($otherUser->dealer_id));
+        $this->actingAs($user)->post($selectionUrl, ['tenant_id' => 'older-tenant'])
+            ->assertRedirectToRoute('app.integrations.index')
+            ->assertSessionMissing('xero.pending')
             ->assertSessionHas('status', 'Xero connected successfully.');
 
         $this->assertDatabaseHas('integrations', [
             'dealer_id' => $dealer->id,
             'name' => 'intXeroTenant',
-            'value' => 'latest-tenant',
+            'value' => 'older-tenant',
         ]);
         $this->assertDatabaseHas('integrations', [
             'dealer_id' => $dealer->id,
@@ -281,6 +296,89 @@ class IntegrationManagementTest extends TestCase
 
         $this->assertStringStartsWith('encrypted:', $storedToken);
         $this->assertSame('new-refresh-token', Crypt::decryptString(substr($storedToken, 10)));
+        $this->post($selectionUrl, ['tenant_id' => 'latest-tenant'])->assertSessionHas('error');
+    }
+
+    public function test_xero_connects_a_single_organisation_and_marks_it_when_access_is_removed(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $user = $this->dealerUser($dealer, 'administrator');
+        config(['services.xero.client_id' => 'client-id', 'services.xero.client_secret' => 'client-secret']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identity.xero.com/connect/token' => Http::response(['access_token' => 'access-token', 'refresh_token' => 'refresh-token']),
+            'https://api.xero.com/connections' => Http::sequence()
+                ->push([['id' => 'connection', 'tenantId' => 'tenant', 'tenantName' => 'Dealer Company']])
+                ->push([]),
+        ]);
+
+        $this->actingAs($user)->withSession(['xero.oauth' => [
+            'state' => 'valid-state',
+            'dealer_id' => $dealer->id,
+            'user_id' => $user->id,
+            'expires_at' => now()->addMinutes(5)->getTimestamp(),
+        ]])->get(route('app.integrations.xero.callback', ['state' => 'valid-state', 'code' => 'code']))
+            ->assertSessionHas('status', 'Xero connected successfully.')
+            ->assertSessionMissing('xero.pending');
+        $this->assertDatabaseHas('integrations', ['dealer_id' => $dealer->id, 'name' => 'intXeroOrganisationName', 'value' => 'Dealer Company']);
+
+        $this->get(route('app.integrations.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('integrations.xero.state', 'attention')
+            ->where('integrations.xero.connected', false)
+            ->where('integrations.xero.organisation_name', 'Dealer Company'));
+        $this->assertNull(app(DealerIntegrationSettings::class)->xeroConnection($dealer->id));
+    }
+
+    public function test_xero_disconnect_retains_the_connection_if_xero_cannot_remove_it(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $settings = app(DealerIntegrationSettings::class);
+        $settings->connectXero($dealer->id, 'tenant', 'token', 'Dealer Company');
+        $this->fakeXero([['id' => 'connection', 'tenantId' => 'tenant']], 503);
+
+        $this->actingAs($this->dealerUser($dealer, 'administrator'))
+            ->delete(route('app.integrations.xero.disconnect'))
+            ->assertSessionHas('error');
+
+        $this->assertSame('tenant', $settings->xeroConnection($dealer->id)['tenant_id']);
+        $this->assertSame('new-refresh-token', $settings->xeroConnection($dealer->id)['refresh_token']);
+    }
+
+    public function test_xero_disconnect_can_clear_an_expired_connection(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $settings = app(DealerIntegrationSettings::class);
+        $settings->connectXero($dealer->id, 'tenant', 'token', 'Dealer Company');
+        config(['services.xero.client_id' => 'client-id', 'services.xero.client_secret' => 'client-secret']);
+        Http::preventStrayRequests();
+        Http::fake(['https://identity.xero.com/connect/token' => Http::response(['error' => 'invalid_grant'], 400)]);
+
+        $this->actingAs($this->dealerUser($dealer, 'administrator'))
+            ->delete(route('app.integrations.xero.disconnect'))
+            ->assertSessionHas('status', 'Local Xero connection removed. If H2O still appears in Xero Connected Apps, remove it there too.');
+
+        $this->assertNull($settings->xeroConnection($dealer->id));
+        Http::assertSentCount(1);
+    }
+
+    public function test_legacy_encrypted_xero_token_can_be_read_and_rotated(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $key = random_bytes(32);
+        $iv = random_bytes(12);
+        $ciphertext = openssl_encrypt('legacy-refresh-token', 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        $this->setting($dealer, 'intXeroStatus', 'active');
+        $this->setting($dealer, 'intXeroTenant', 'tenant');
+        $token = $this->setting($dealer, 'intXeroRefreshToken', 'enc:v1:'.base64_encode($iv.$tag.$ciphertext));
+
+        $settings = app(DealerIntegrationSettings::class);
+        $this->assertNull($settings->xeroConnection($dealer->id));
+
+        config(['services.xero.legacy_token_encryption_key' => base64_encode($key)]);
+        $this->assertSame('legacy-refresh-token', $settings->xeroConnection($dealer->id)['refresh_token']);
+        $settings->rotateXeroToken($dealer->id, 'tenant', 'legacy-refresh-token', 'new-token');
+        $this->assertStringStartsWith('encrypted:', $token->refresh()->value);
+        $this->assertSame('new-token', $settings->xeroConnection($dealer->id)['refresh_token']);
     }
 
     public function test_xero_callback_rejects_an_invalid_state_without_calling_xero(): void
@@ -291,10 +389,12 @@ class IntegrationManagementTest extends TestCase
 
         $dealer = Dealer::factory()->create();
 
-        $this->actingAs($this->dealerUser($dealer, 'administrator'))
+        $user = $this->dealerUser($dealer, 'administrator');
+        $this->actingAs($user)
             ->withSession(['xero.oauth' => [
                 'state' => 'expected-state',
                 'dealer_id' => $dealer->id,
+                'user_id' => $user->id,
                 'expires_at' => now()->addMinutes(5)->getTimestamp(),
             ]])
             ->get(route('app.integrations.xero.callback', [
@@ -317,6 +417,20 @@ class IntegrationManagementTest extends TestCase
             'dealer_id' => $dealer->id,
             'name' => $name,
             'value' => $value,
+        ]);
+    }
+
+    private function fakeXero(array $connections, int $deleteStatus = 204): void
+    {
+        config(['services.xero.client_id' => 'client-id', 'services.xero.client_secret' => 'client-secret']);
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identity.xero.com/connect/token' => Http::response([
+                'access_token' => 'access-token',
+                'refresh_token' => 'new-refresh-token',
+            ]),
+            'https://api.xero.com/connections' => Http::response($connections),
+            'https://api.xero.com/connections/*' => Http::response('', $deleteStatus),
         ]);
     }
 

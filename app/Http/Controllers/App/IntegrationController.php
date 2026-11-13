@@ -7,14 +7,18 @@ use App\Http\Requests\Integrations\UpdateImapIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateMotorcheckIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateXeroIntegrationRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\XeroAccountingClient;
 use App\Integrations\XeroOAuthClient;
 use App\Leads\InboundEmail\LeadMailboxClient;
 use App\Models\Integration;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -22,15 +26,25 @@ use Throwable;
 class IntegrationController extends Controller
 {
     public function index(
+        Request $request,
         DealerIntegrationSettings $settings,
+        XeroAccountingClient $accounting,
         XeroOAuthClient $xero,
         DealerContext $dealerContext,
     ): Response {
         Gate::authorize('viewAny', Integration::class);
 
-        $integrations = $settings->forDealer($dealerContext->id());
+        $dealerId = $dealerContext->id();
+        $pending = $request->session()->get('xero.pending');
+        $selecting = $this->matchesXeroSession($pending, $request, $dealerId);
+        $connectionError = $selecting ? null : $accounting->verifyConnection($dealerId);
+
+        $integrations = $settings->forDealer($dealerId);
         $integrations['xero']['oauth_configured'] = $xero->configured();
         $integrations['xero']['callback_url'] = $xero->redirectUri();
+        $integrations['xero']['connection_error'] = $connectionError;
+        $integrations['xero']['organisations'] = $selecting ? $pending['organisations'] : [];
+        $integrations['xero']['select_organisation_url'] = route('app.integrations.xero.select-organisation');
 
         return Inertia::render('App/Integrations/Index', [
             'integrations' => $integrations,
@@ -82,13 +96,21 @@ class IntegrationController extends Controller
     }
 
     public function disconnectXero(
-        DealerIntegrationSettings $settings,
+        Request $request,
+        XeroAccountingClient $accounting,
         DealerContext $dealerContext,
     ): RedirectResponse {
         Gate::authorize('updateAny', Integration::class);
-        $settings->disconnectXero($dealerContext->id());
+        $request->session()->forget(['xero.oauth', 'xero.pending']);
+        try {
+            $removed = $accounting->disconnect($dealerContext->id());
+        } catch (Throwable) {
+            return back()->with('error', 'Could not disconnect the organisation in Xero. Try again.');
+        }
 
-        return back()->with('status', 'Xero disconnected.');
+        return back()->with('status', $removed
+            ? 'Xero disconnected.'
+            : 'Local Xero connection removed. If H2O still appears in Xero Connected Apps, remove it there too.');
     }
 
     public function updateXero(
@@ -116,9 +138,11 @@ class IntegrationController extends Controller
         }
 
         $state = Str::random(64);
+        $request->session()->forget('xero.pending');
         $request->session()->put('xero.oauth', [
             'state' => $state,
             'dealer_id' => $dealerContext->id(),
+            'user_id' => $request->user()->getAuthIdentifier(),
             'expires_at' => now()->addMinutes(10)->getTimestamp(),
         ]);
 
@@ -135,11 +159,8 @@ class IntegrationController extends Controller
         $oauth = $request->session()->pull('xero.oauth');
         $state = $request->string('state')->value();
 
-        if (! is_array($oauth)
-            || (int) ($oauth['dealer_id'] ?? 0) !== $dealerContext->id()
-            || (int) ($oauth['expires_at'] ?? 0) < now()->getTimestamp()
-            || ! is_string($oauth['state'] ?? null)
-            || ! hash_equals($oauth['state'], $state)) {
+        $dealerId = $dealerContext->id();
+        if (! $this->matchesXeroSession($oauth, $request, $dealerId) || ! is_string($oauth['state'] ?? null) || ! hash_equals($oauth['state'], $state)) {
             return redirect()->route('app.integrations.index')
                 ->with('error', 'The Xero connection request expired or was invalid. Please try again.');
         }
@@ -158,11 +179,20 @@ class IntegrationController extends Controller
 
         try {
             $connection = $xero->exchangeAuthorizationCode($code);
-            $settings->connectXero(
-                $dealerContext->id(),
-                $connection['tenant_id'],
-                $connection['refresh_token'],
-            );
+            $organisations = $connection['organisations'];
+            if (count($organisations) > 1) {
+                $request->session()->put('xero.pending', [
+                    'dealer_id' => $dealerId,
+                    'user_id' => $request->user()->getAuthIdentifier(),
+                    'expires_at' => now()->addMinutes(10)->getTimestamp(),
+                    'organisations' => $organisations,
+                    'refresh_token' => Crypt::encryptString($connection['refresh_token']),
+                ]);
+
+                return redirect()->route('app.integrations.index');
+            }
+
+            $this->saveXeroConnection($settings, $dealerId, $organisations[0], $connection['refresh_token']);
         } catch (Throwable) {
             return redirect()->route('app.integrations.index')
                 ->with('error', 'H2O could not complete the Xero connection. Please try again.');
@@ -170,5 +200,50 @@ class IntegrationController extends Controller
 
         return redirect()->route('app.integrations.index')
             ->with('status', 'Xero connected successfully.');
+    }
+
+    public function selectXeroOrganisation(
+        Request $request,
+        DealerIntegrationSettings $settings,
+        DealerContext $dealerContext,
+    ): RedirectResponse {
+        Gate::authorize('updateAny', Integration::class);
+        $dealerId = $dealerContext->id();
+        $pending = $request->session()->get('xero.pending');
+        if (! $this->matchesXeroSession($pending, $request, $dealerId)) {
+            return redirect()->route('app.integrations.index')
+                ->with('error', 'The Xero organisation selection expired or was invalid. Connect to Xero again.');
+        }
+        $validated = $request->validate([
+            'tenant_id' => ['required', 'string', Rule::in(array_column($pending['organisations'], 'id'))],
+        ]);
+        $organisation = collect($pending['organisations'])->firstWhere('id', '===', $validated['tenant_id']);
+
+        try {
+            $this->saveXeroConnection($settings, $dealerId, $organisation, Crypt::decryptString($pending['refresh_token']));
+        } catch (Throwable) {
+            return redirect()->route('app.integrations.index')
+                ->with('error', 'H2O could not save the Xero connection. Please try again.');
+        }
+
+        $request->session()->forget('xero.pending');
+
+        return redirect()->route('app.integrations.index')
+            ->with('status', 'Xero connected successfully.');
+    }
+
+    private function saveXeroConnection(DealerIntegrationSettings $settings, int $dealerId, array $organisation, string $refreshToken): void
+    {
+        Cache::lock('xero-oauth:'.$dealerId, 90)->block(5, fn () => $settings->connectXero(
+            $dealerId, $organisation['id'], $refreshToken, $organisation['name'],
+        ));
+    }
+
+    private function matchesXeroSession(mixed $state, Request $request, int $dealerId): bool
+    {
+        return is_array($state)
+            && ($state['dealer_id'] ?? null) === $dealerId
+            && ($state['user_id'] ?? null) === $request->user()->getAuthIdentifier()
+            && ($state['expires_at'] ?? 0) > now()->getTimestamp();
     }
 }

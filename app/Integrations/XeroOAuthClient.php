@@ -15,22 +15,12 @@ class XeroOAuthClient
 
     private const CONNECTIONS_URL = 'https://api.xero.com/connections';
 
-    // Accounting API scopes changes on 13 September 2027
-    // Update your app to request granular scopes before 13 September 2027. The granular scopes map to the broad scopes as follows:
-    // accounting.transactions → accounting.invoices, accounting.payments, accounting.banktransactions, accounting.manualjournals
-    // accounting.reports.read → individual report scopes (e.g. accounting.reports.balancesheet.read, accounting.reports.profitandloss.read)
-
     private const SCOPES = [
-        'openid',
-        'email',
-        'profile',
         'offline_access',
-        'accounting.settings',
-        'accounting.transactions',
+        'accounting.settings.read',
+        'accounting.invoices',
+        'accounting.banktransactions',
         'accounting.contacts',
-        'accounting.journals.read',
-        'accounting.reports.read',
-        'accounting.attachments',
     ];
 
     public function configured(): bool
@@ -58,7 +48,7 @@ class XeroOAuthClient
     }
 
     /**
-     * @return array{tenant_id: string, refresh_token: string}
+     * @return array{organisations: list<array{id: string, name: string}>, refresh_token: string}
      */
     public function exchangeAuthorizationCode(string $code): array
     {
@@ -78,37 +68,56 @@ class XeroOAuthClient
         $accessToken = $token['access_token'] ?? null;
         $refreshToken = $token['refresh_token'] ?? null;
 
-        if (! is_string($accessToken) || ! is_string($refreshToken)) {
+        if (! is_string($accessToken) || $accessToken === '' || ! is_string($refreshToken) || $refreshToken === '') {
             throw new RuntimeException('Xero did not return the required OAuth tokens.');
         }
 
-        $connections = $this->request()
-            ->withToken($accessToken)
-            ->get(self::CONNECTIONS_URL)
-            ->throw()
-            ->json();
-
-        if (! is_array($connections) || $connections === []) {
+        $organisations = array_map(fn (array $connection): array => [
+            'id' => $connection['tenant_id'],
+            'name' => $connection['name'],
+        ], $this->connections($accessToken));
+        if ($organisations === []) {
             throw new RuntimeException('Xero did not return an organisation.');
         }
 
-        usort($connections, static function (array $left, array $right): int {
-            $leftDate = $left['updatedDateUtc'] ?? $left['createdDateUtc'] ?? '';
-            $rightDate = $right['updatedDateUtc'] ?? $right['createdDateUtc'] ?? '';
+        return ['organisations' => $organisations, 'refresh_token' => $refreshToken];
+    }
 
-            return strcmp((string) $rightDate, (string) $leftDate);
-        });
-
-        $tenantId = $connections[0]['tenantId'] ?? null;
-
-        if (! is_string($tenantId) || $tenantId === '') {
-            throw new RuntimeException('Xero returned an invalid organisation.');
+    /**
+     * @return list<array{id: string, tenant_id: string, name: string}>
+     */
+    public function connections(string $accessToken): array
+    {
+        $rows = $this->request()->withToken($accessToken)->get(self::CONNECTIONS_URL)->throw()->json();
+        if (! is_array($rows) || ! array_is_list($rows)) {
+            throw new RuntimeException('Xero returned an invalid list of connections.');
         }
 
-        return [
-            'tenant_id' => $tenantId,
-            'refresh_token' => $refreshToken,
-        ];
+        $connections = [];
+        foreach ($rows as $row) {
+            if (($row['tenantType'] ?? 'ORGANISATION') !== 'ORGANISATION') {
+                continue;
+            }
+            if (! is_string($row['id'] ?? null) || $row['id'] === '' || ! is_string($row['tenantId'] ?? null) || $row['tenantId'] === '') {
+                throw new RuntimeException('Xero returned an invalid organisation.');
+            }
+            $connections[$row['tenantId']] = [
+                'id' => $row['id'],
+                'tenant_id' => $row['tenantId'],
+                'name' => (is_string($row['tenantName'] ?? null) ? trim($row['tenantName']) : '') ?: $row['tenantId'],
+            ];
+        }
+
+        return array_values($connections);
+    }
+
+    public function deleteConnection(string $accessToken, string $connectionId): void
+    {
+        $response = $this->request()->withToken($accessToken)
+            ->delete(self::CONNECTIONS_URL.'/'.rawurlencode($connectionId));
+        if ($response->status() !== 404) {
+            $response->throw();
+        }
     }
 
     protected function request(): PendingRequest

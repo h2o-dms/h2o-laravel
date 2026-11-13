@@ -706,11 +706,13 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
         ->name('integrations.xero.update');
     Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])
-        ->name('integrations.xero.connect');
+        ->block(60, 5)->name('integrations.xero.connect');
     Route::get('/manage/integrations/xero/callback', [IntegrationController::class, 'xeroCallback'])
-        ->name('integrations.xero.callback');
+        ->block(60, 5)->name('integrations.xero.callback');
+    Route::post('/manage/integrations/xero/organisation', [IntegrationController::class, 'selectXeroOrganisation'])
+        ->block(60, 5)->name('integrations.xero.select-organisation');
     Route::delete('/manage/integrations/xero', [IntegrationController::class, 'disconnectXero'])
-        ->name('integrations.xero.disconnect');
+        ->block(90, 5)->name('integrations.xero.disconnect');
     require __DIR__.'/xero-additions.php';
     require __DIR__.'/docusign.php';
     require __DIR__.'/external-integrations.php';

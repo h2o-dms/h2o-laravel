@@ -2,12 +2,14 @@
 
 namespace App\Integrations;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 final class XeroAccountingClient
 {
@@ -25,29 +27,100 @@ final class XeroAccountingClient
 
     public function authenticate(int $dealerId, string $tenant): string
     {
-        return Cache::lock('xero-oauth:'.$dealerId, 60)->block(5, function () use ($dealerId, $tenant): string {
-            $connection = $this->connection($dealerId);
-            if ($connection['tenant_id'] !== $tenant) {
-                throw ValidationException::withMessages(['xero' => 'The Xero organisation changed. Verify the original organisation before continuing.']);
-            }
-            $cacheKey = 'xero-access:'.$dealerId.':'.hash('sha256', $connection['tenant_id'].'|'.$connection['refresh_token']);
-            if ($cached = Cache::get($cacheKey)) {
-                return $cached;
-            }
-            if (! $this->oauth->configured()) {
-                throw ValidationException::withMessages(['xero' => 'Xero OAuth credentials are not configured.']);
-            }
-            try {
-                $tokens = $this->oauth->refresh($connection['refresh_token']);
-            } catch (ConnectionException|RequestException $exception) {
-                throw ValidationException::withMessages(['xero' => 'Xero authentication failed. Reconnect or retry before sending.']);
-            }
-            $this->settings->rotateXeroToken($dealerId, $tenant, $connection['refresh_token'], $tokens['refresh_token']);
-            $cacheKey = 'xero-access:'.$dealerId.':'.hash('sha256', $tenant.'|'.$tokens['refresh_token']);
-            Cache::put($cacheKey, $tokens['access_token'], now()->addSeconds(max(1, min(1500, (int) ($tokens['expires_in'] ?? 1800) - 60))));
+        return Cache::lock('xero-oauth:'.$dealerId, 90)->block(5, fn (): string => $this->accessToken($dealerId, $tenant));
+    }
 
-            return $tokens['access_token'];
+    public function verifyConnection(int $dealerId): ?string
+    {
+        if (! $this->settings->xeroConnection($dealerId) || ! $this->oauth->configured()) {
+            return null;
+        }
+
+        try {
+            return Cache::lock('xero-oauth:'.$dealerId, 90)->block(5, function () use ($dealerId): ?string {
+                $tenant = $this->settings->xeroConnection($dealerId)['tenant_id'] ?? null;
+                if ($tenant === null) {
+                    return null;
+                }
+                $token = $this->accessToken($dealerId, $tenant);
+                $organisation = collect($this->oauth->connections($token))->firstWhere('tenant_id', $tenant);
+                if ($organisation === null) {
+                    $this->settings->requireXeroReconnect($dealerId);
+
+                    return 'The Xero connection was removed. Reconnect Xero to restore access.';
+                }
+
+                $this->settings->updateXeroOrganisationName($dealerId, $organisation['name']);
+
+                return null;
+            });
+        } catch (ValidationException $exception) {
+            return $exception->getMessage();
+        } catch (ConnectionException|RequestException|LockTimeoutException|RuntimeException) {
+            return 'Could not verify the Xero connection. Try again.';
+        }
+    }
+
+    public function disconnect(int $dealerId): bool
+    {
+        return Cache::lock('xero-oauth:'.$dealerId, 90)->block(5, function () use ($dealerId): bool {
+            $tenant = $this->settings->xeroConnection($dealerId)['tenant_id'] ?? null;
+            if ($tenant === null || ! $this->oauth->configured()) {
+                $this->settings->disconnectXero($dealerId);
+
+                return false;
+            }
+
+            try {
+                $token = $this->accessToken($dealerId, $tenant);
+            } catch (ValidationException $exception) {
+                if ($this->settings->xeroConnection($dealerId) !== null) {
+                    throw $exception;
+                }
+                $this->settings->disconnectXero($dealerId);
+
+                return false;
+            }
+
+            $organisation = collect($this->oauth->connections($token))->firstWhere('tenant_id', $tenant);
+            if ($organisation !== null) {
+                $this->oauth->deleteConnection($token, $organisation['id']);
+            }
+            $this->settings->disconnectXero($dealerId);
+
+            return true;
         });
+    }
+
+    private function accessToken(int $dealerId, string $tenant): string
+    {
+        $connection = $this->connection($dealerId);
+        if ($connection['tenant_id'] !== $tenant) {
+            throw ValidationException::withMessages(['xero' => 'The Xero organisation changed. Verify the original organisation before continuing.']);
+        }
+        $cacheKey = 'xero-access:'.$dealerId.':'.hash('sha256', $tenant.'|'.$connection['refresh_token']);
+        if ($cached = Cache::get($cacheKey)) {
+            return $cached;
+        }
+        if (! $this->oauth->configured()) {
+            throw ValidationException::withMessages(['xero' => 'Xero OAuth credentials are not configured.']);
+        }
+        try {
+            $tokens = $this->oauth->refresh($connection['refresh_token']);
+        } catch (ConnectionException|RequestException $exception) {
+            if ($exception instanceof RequestException && $exception->response->status() === 400 && $exception->response->json('error') === 'invalid_grant') {
+                $this->settings->requireXeroReconnect($dealerId);
+
+                throw ValidationException::withMessages(['xero' => 'Xero authorization expired. Reconnect Xero in Integrations.']);
+            }
+            throw ValidationException::withMessages(['xero' => 'Xero authentication failed. Reconnect or retry before sending.']);
+        }
+
+        $this->settings->rotateXeroToken($dealerId, $tenant, $connection['refresh_token'], $tokens['refresh_token']);
+        $cacheKey = 'xero-access:'.$dealerId.':'.hash('sha256', $tenant.'|'.$tokens['refresh_token']);
+        Cache::put($cacheKey, $tokens['access_token'], now()->addSeconds(max(1, min(1500, (int) ($tokens['expires_in'] ?? 1800) - 60))));
+
+        return $tokens['access_token'];
     }
 
     public function send(int $dealerId, string $tenant, string $method, string $endpoint, array $data = [], ?string $key = null, ?string $token = null)

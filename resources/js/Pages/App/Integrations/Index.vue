@@ -42,6 +42,10 @@ interface XeroIntegration {
     enabled: boolean;
     connected: boolean;
     tenant_reference: string | null;
+    organisation_name: string | null;
+    organisations: { id: string; name: string }[];
+    select_organisation_url: string;
+    connection_error: string | null;
     account_mappings: number;
     account_codes: XeroAccountCode[];
     oauth_configured: boolean;
@@ -98,6 +102,7 @@ const providers = computed<ProviderDefinition[]>(() => [
 const selectedProvider = ref<IntegrationKey>('xero');
 const disconnectingXero = ref(false);
 const disconnectDialogOpen = ref(false);
+const xeroOrganisationForm = useForm({ tenant_id: '' });
 const imapTesting = ref(false);
 const motorcheckForm = useForm({
     status: props.integrations.motorcheck.enabled ? 'active' : 'inactive',
@@ -380,11 +385,34 @@ const disconnectXero = (): void => {
                 </div>
             </form>
 
+            <form
+                v-else-if="integrations.xero.organisations.length"
+                class="space-y-4 p-5 sm:p-6"
+                @submit.prevent="xeroOrganisationForm.post(integrations.xero.select_organisation_url)"
+            >
+                <label class="grid max-w-md gap-2 font-semibold text-slate-800">
+                    Choose the Xero organisation for this dealer
+                    <select v-model="xeroOrganisationForm.tenant_id" class="h2o-field" required>
+                        <option value="" disabled>Select an organisation</option>
+                        <option v-for="organisation in integrations.xero.organisations" :key="organisation.id" :value="organisation.id">
+                            {{ organisation.name }}
+                        </option>
+                    </select>
+                </label>
+                <p v-if="xeroOrganisationForm.errors.tenant_id" role="alert" class="text-sm text-red-700">{{ xeroOrganisationForm.errors.tenant_id }}</p>
+                <div class="flex flex-wrap gap-3">
+                    <button type="submit" class="h2o-button-primary" :disabled="xeroOrganisationForm.processing || !xeroOrganisationForm.tenant_id">
+                        Connect organisation
+                    </button>
+                    <a :href="integrations.xero.connect_url" class="h2o-button-secondary">Restart connection</a>
+                </div>
+            </form>
+
             <form v-else class="p-5 sm:p-6" @submit.prevent="saveXero">
                 <div class="grid gap-4 lg:grid-cols-2">
                     <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
                         <div class="text-xs font-semibold uppercase text-slate-500">Organisation</div>
-                        <div class="mt-1 font-semibold text-slate-900">{{ integrations.xero.tenant_reference ?? 'Not linked' }}</div>
+                        <div class="mt-1 font-semibold text-slate-900">{{ integrations.xero.organisation_name ?? integrations.xero.tenant_reference ?? 'Not linked' }}</div>
                     </div>
                     <div class="rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
                         <div class="text-xs font-semibold uppercase text-slate-500">Account mappings</div>
@@ -395,18 +423,21 @@ const disconnectXero = (): void => {
                 <div class="mt-5 flex flex-col gap-3 border-b border-slate-200 pb-6 sm:flex-row sm:items-center">
                     <a :href="integrations.xero.connect_url" class="h2o-button-primary self-start">
                         <ExternalLink :size="17" />
-                        {{ integrations.xero.connected ? 'Reconnect Xero' : 'Connect Xero' }}
+                        {{ integrations.xero.state === 'inactive' ? 'Connect to Xero' : 'Reconnect Xero' }}
                     </a>
                     <button
-                        v-if="integrations.xero.enabled"
+                        v-if="integrations.xero.enabled || integrations.xero.tenant_reference"
                         type="button"
                         class="h2o-button-secondary self-start border-red-200 text-red-700 hover:bg-red-50"
                         @click="disconnectDialogOpen = true"
                     >
                         Disconnect Xero
                     </button>
-                    <span v-if="!integrations.xero.oauth_configured" class="text-sm font-semibold text-amber-700">OAuth credentials need to be configured in backoffice.</span>
+                    <span v-if="!integrations.xero.oauth_configured" class="text-sm font-semibold text-amber-700">Xero OAuth credentials need to be configured on the server.</span>
                 </div>
+                <p v-if="integrations.xero.connection_error || integrations.xero.state === 'attention'" role="alert" class="mt-3 text-sm text-amber-800">
+                    {{ integrations.xero.connection_error || 'Reconnect Xero to restore access to this organisation.' }}
+                </p>
 
                 <div class="mt-6">
                     <div>

@@ -21,6 +21,7 @@ class DealerIntegrationSettings
     private const XERO_KEYS = [
         'status' => 'intXeroStatus',
         'tenant' => 'intXeroTenant',
+        'organisation' => 'intXeroOrganisationName',
         'refresh_token' => 'intXeroRefreshToken',
     ];
 
@@ -47,7 +48,7 @@ class DealerIntegrationSettings
         $motorcheckHasPassword = filled($values->get(self::MOTORCHECK_KEYS['password']));
         $xeroEnabled = $values->get(self::XERO_KEYS['status']) === 'active';
         $xeroHasTenant = filled($values->get(self::XERO_KEYS['tenant']));
-        $xeroHasToken = filled($values->get(self::XERO_KEYS['refresh_token']));
+        $xeroHasToken = filled($this->decryptXeroToken((string) $values->get(self::XERO_KEYS['refresh_token'])));
         $imapHasUsername = filled($values->get(self::IMAP_KEYS['username']));
         $imapHasPassword = filled($values->get(self::IMAP_KEYS['password']));
         $imapEnabled = $values->get(self::IMAP_KEYS['status']) === 'active';
@@ -70,14 +71,15 @@ class DealerIntegrationSettings
                 'update_url' => route('app.integrations.motorcheck.update'),
             ],
             'xero' => [
-                'state' => $xeroEnabled
-                    ? ($xeroHasTenant && $xeroHasToken ? 'connected' : 'attention')
-                    : 'inactive',
+                'state' => $xeroEnabled && $xeroHasTenant && $xeroHasToken
+                    ? 'connected'
+                    : ($xeroEnabled || $values->get(self::XERO_KEYS['status']) === 'reconnect_required' ? 'attention' : 'inactive'),
                 'enabled' => $xeroEnabled,
                 'connected' => $xeroEnabled && $xeroHasTenant && $xeroHasToken,
                 'tenant_reference' => $xeroHasTenant
                     ? '****'.substr((string) $values->get(self::XERO_KEYS['tenant']), -6)
                     : null,
+                'organisation_name' => $values->get(self::XERO_KEYS['organisation']),
                 'account_mappings' => $accountCodes
                     ->filter(fn (array $accountCode): bool => filled($accountCode['value']))
                     ->count(),
@@ -245,8 +247,22 @@ class DealerIntegrationSettings
             Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $this->set($dealerId, self::XERO_KEYS['status'], 'inactive');
             $this->set($dealerId, self::XERO_KEYS['tenant'], null);
+            $this->set($dealerId, self::XERO_KEYS['organisation'], null);
             $this->set($dealerId, self::XERO_KEYS['refresh_token'], null);
         });
+    }
+
+    public function requireXeroReconnect(int $dealerId): void
+    {
+        DB::transaction(function () use ($dealerId): void {
+            $this->set($dealerId, self::XERO_KEYS['status'], 'reconnect_required');
+            $this->set($dealerId, self::XERO_KEYS['refresh_token'], null);
+        });
+    }
+
+    public function updateXeroOrganisationName(int $dealerId, string $name): void
+    {
+        $this->set($dealerId, self::XERO_KEYS['organisation'], $name);
     }
 
     /**
@@ -281,11 +297,12 @@ class DealerIntegrationSettings
         return filled($value) ? trim((string) $value) : null;
     }
 
-    public function connectXero(int $dealerId, string $tenantId, string $refreshToken): void
+    public function connectXero(int $dealerId, string $tenantId, string $refreshToken, ?string $organisationName = null): void
     {
-        DB::transaction(function () use ($dealerId, $refreshToken, $tenantId): void {
+        DB::transaction(function () use ($dealerId, $refreshToken, $tenantId, $organisationName): void {
             Dealer::query()->whereKey($dealerId)->lockForUpdate()->firstOrFail();
             $this->set($dealerId, self::XERO_KEYS['tenant'], $tenantId);
+            $this->set($dealerId, self::XERO_KEYS['organisation'], $organisationName);
             $this->set(
                 $dealerId,
                 self::XERO_KEYS['refresh_token'],
@@ -298,7 +315,7 @@ class DealerIntegrationSettings
     public function xeroConnection(int $dealerId): ?array
     {
         $values = Integration::query()->forDealer($dealerId)->pluck('value', 'name');
-        $token = $this->decryptSecret((string) $values->get(self::XERO_KEYS['refresh_token']));
+        $token = $this->decryptXeroToken((string) $values->get(self::XERO_KEYS['refresh_token']));
         if ($values->get(self::XERO_KEYS['status']) !== 'active' || ! filled($values->get(self::XERO_KEYS['tenant'])) || ! filled($token)) {
             return null;
         }
@@ -352,5 +369,22 @@ class DealerIntegrationSettings
         } catch (DecryptException) {
             return null;
         }
+    }
+
+    private function decryptXeroToken(string $value): ?string
+    {
+        if (! str_starts_with($value, 'enc:v1:')) {
+            return $this->decryptSecret($value);
+        }
+
+        $key = base64_decode((string) config('services.xero.legacy_token_encryption_key'), true);
+        $data = base64_decode(substr($value, 7), true);
+        if ($key === false || strlen($key) !== 32 || $data === false || strlen($data) <= 28) {
+            return null;
+        }
+
+        $token = openssl_decrypt(substr($data, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($data, 0, 12), substr($data, 12, 16));
+
+        return $token === false ? null : $token;
     }
 }
