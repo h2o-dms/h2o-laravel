@@ -93,7 +93,7 @@ final class SyncXeroContact
         if (Str::isUuid($contact->xero_id ?? '') && $contact->xero_id !== '00000000-0000-0000-0000-000000000000') {
             $record['ContactID'] = $contact->xero_id;
         } else {
-            $record['ContactNumber'] = 'CINCH-'.$contact->dealer_id.'-'.$contact->id;
+            $record['ContactNumber'] = 'H2O-'.$contact->dealer_id.'-'.$contact->id;
         }
 
         return ['Contacts' => [$record]];

@@ -81,8 +81,8 @@ final class ImportXeroContacts
     {
         $number = trim((string) ($remote['ContactNumber'] ?? ''));
         $contact = null;
-        if (str_starts_with($number, 'H2O-CONTACT-') || str_starts_with($number, 'CINCH-')) {
-            if (! preg_match('/^(?:H2O-CONTACT-(\d+)|CINCH-'.preg_quote((string) $dealerId, '/').'-(\d+))$/', $number, $match)) {
+        if (str_starts_with($number, 'H2O-') || str_starts_with($number, 'CINCH-')) {
+            if (! preg_match('/^(?:H2O-CONTACT-(\d+)|(?:H2O|CINCH)-'.preg_quote((string) $dealerId, '/').'-(\d+))$/', $number, $match)) {
                 throw ValidationException::withMessages(['xero' => 'The contact number belongs to another dealer or is invalid.']);
             }
             $contact = $contacts->firstWhere('id', (int) ($match[2] ?? $match[1]));

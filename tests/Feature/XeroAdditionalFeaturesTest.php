@@ -76,7 +76,7 @@ class XeroAdditionalFeaturesTest extends TestCase
         $url = route('app.xero.contacts.sync', $contact->id);
         $this->actingAs($user)->postJson($url)->assertOk()->assertJsonPath('status', 'synced');
         self::assertSame(self::CONTACT, $contact->refresh()->xero_id);
-        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/Contacts') && $request['Contacts'][0]['ContactNumber'] === 'CINCH-'.$dealer->id.'-'.$contact->id);
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/Contacts') && $request['Contacts'][0]['ContactNumber'] === 'H2O-'.$dealer->id.'-'.$contact->id);
         $count = count(Http::recorded());
         $this->postJson($url)->assertOk();
         self::assertCount($count, Http::recorded());
@@ -287,7 +287,7 @@ class XeroAdditionalFeaturesTest extends TestCase
             ['ContactID' => self::REMOTE, 'Name' => 'Same Name'],
             ['ContactID' => self::REMOTE, 'Name' => 'Archived', 'ContactNumber' => 'H2O-CONTACT-'.$archived->id],
             ['ContactID' => self::REMOTE, 'Name' => 'Foreign', 'ContactNumber' => 'H2O-CONTACT-'.$foreign->id],
-            ['ContactID' => self::REMOTE, 'Name' => 'Conflict', 'ContactNumber' => 'CINCH-'.$dealer->id.'-'.$contact->id],
+            ['ContactID' => self::REMOTE, 'Name' => 'Conflict', 'ContactNumber' => 'H2O-'.$dealer->id.'-'.$contact->id],
             ['ContactID' => '00000000-0000-0000-0000-000000000000', 'Name' => 'Zero ID'],
         ]);
         $url = route('admin.dealers.xero-contacts.import', $dealer->id);
@@ -297,6 +297,21 @@ class XeroAdditionalFeaturesTest extends TestCase
         self::assertSame(self::CONTACT, $contact->refresh()->xero_id);
         $user->update(['admin_permissions' => ['dealers.view']]);
         $this->postJson($url, ['page' => 1])->assertForbidden();
+    }
+
+    public function test_xero_import_links_contacts_with_previously_exported_cinch_numbers(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $user->update(['can_access_admin' => true, 'admin_status' => 'active', 'admin_permissions' => ['dealers.manage']]);
+        $contact->update(['xero_id' => null]);
+        $this->fakeImport([
+            ['ContactID' => self::REMOTE, 'Name' => 'Previously Exported', 'ContactNumber' => 'CINCH-'.$dealer->id.'-'.$contact->id],
+        ]);
+
+        $this->actingAs($user, 'admin')->postJson(route('admin.dealers.xero-contacts.import', $dealer->id), ['page' => 1])
+            ->assertOk()->assertJsonPath('results.0.status', 'linked');
+        self::assertSame(self::REMOTE, $contact->refresh()->xero_id);
+        $this->assertDatabaseCount('contacts', 1);
     }
 
     public function test_xero_import_pages_are_bounded_and_api_failure_does_not_create_contacts(): void
