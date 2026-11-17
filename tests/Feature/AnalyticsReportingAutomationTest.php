@@ -759,16 +759,16 @@ class AnalyticsReportingAutomationTest extends TestCase
             'title' => 'Create preparation job',
             'status' => 'active',
             'rules' => [],
-            'actions' => [[
-                'title' => 'Add Job Card',
-                'value' => (string) $template->id,
-                'timing' => '',
-            ]],
+            'actions' => [
+                ['title' => 'Add Job Card', 'value' => $template->id.'invalid', 'timing' => ''],
+                ['title' => 'Add Job Card', 'value' => (string) $template->id, 'timing' => ''],
+            ],
         ]);
 
         $result = app(AutomationRunner::class)->vehicleCreated($vehicle, $administrator);
 
         self::assertSame('completed', $result[0]['status']);
+        self::assertSame(['Skipped Add Job Card at position 1 because its template is unavailable.'], $result[0]['warnings']);
         $jobCard = JobCard::query()->sole();
         self::assertSame($pipelineId, $jobCard->job_card_pipeline_id);
         self::assertSame($vehicle->id, $jobCard->vehicle_id);

@@ -126,10 +126,12 @@ final class AutomationRunner
                 $actions[] = ['action' => 'add_cost', 'cost_id' => (int) $cost->getKey(), 'applied_cost_id' => (int) $applied->getKey()];
                 $costApplied = true;
             } elseif ($title === 'Add Job Card') {
-                $template = JobCardTemplate::query()->where('dealer_id', $vehicle->dealer_id)->where('status', 'active')
-                    ->find((int) ($action['value'] ?? 0));
+                $templateId = filter_var($action['value'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+                $template = $templateId ? JobCardTemplate::query()->forDealer($vehicle->dealer_id)->where('status', 'active')->find($templateId) : null;
                 if (! $template) {
-                    throw new \RuntimeException('Job card template #'.(int) ($action['value'] ?? 0).' is unavailable.');
+                    $warnings[] = 'Skipped Add Job Card at position '.($index + 1).' because its template is unavailable.';
+
+                    continue;
                 }
                 $jobCard = $this->createJobCard->handle($vehicle, $template, $actor, $automation->title);
                 $actions[] = ['action' => 'add_job_card', 'template_id' => (int) $template->getKey(), 'job_card_id' => (int) $jobCard->getKey()];
