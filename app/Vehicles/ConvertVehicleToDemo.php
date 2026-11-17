@@ -5,7 +5,6 @@ namespace App\Vehicles;
 use App\Integrations\PrepareVehiclePurchaseBill;
 use App\Models\Contact;
 use App\Models\Dealer;
-use App\Models\Link;
 use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\User;
@@ -101,10 +100,7 @@ final class ConvertVehicleToDemo
                     $names[] = $newName;
                 }
                 VehiclePhotos::writeOrder($vehicle->load('extra'), $names);
-                $registration = str_replace([' ', '-'], '', strtoupper(trim($source->registration)));
-                Link::query()->forDealer($dealer->id)->where('status', 'active')->whereRaw("REPLACE(REPLACE(UPPER(TRIM(registration)), ' ', ''), '-', '') = ?", [$registration])->update(['status' => 'archived']);
-                Link::query()->create(['dealer_id' => $dealer->id, 'contact_id' => $contact->id, 'vehicle_id' => $vehicle->id, 'registration' => $registration,
-                    'make' => $source->make_name, 'model' => $source->model_name, 'trim' => $source->trim, 'vin' => $source->chassis, 'status' => 'active', 'saved' => now('UTC')]);
+                app(LinkSoldVehicle::class)->handle($vehicle, $contact, $source->id);
                 app(RecordVehicleRetailPrice::class)->handle($vehicle, '0', $actor, created: true);
                 app(PrepareVehiclePurchaseBill::class)->handle($vehicle->id, $actor);
 

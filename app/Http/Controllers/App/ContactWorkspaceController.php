@@ -100,14 +100,15 @@ final class ContactWorkspaceController extends Controller
         DB::transaction(function () use ($data, $contact, $request): void {
             Dealer::query()->whereKey($request->user()->dealer_id)->lockForUpdate()->firstOrFail();
             $contact = $this->editable($contact);
-            $registration = preg_replace('/\s+/', '', mb_strtoupper($data['registration']));
+            $registration = preg_replace('/[\s-]+/', '', mb_strtoupper($data['registration']));
             $existing = Link::query()->forCurrentDealer()->where('status', 'active')
-                ->whereRaw("REPLACE(UPPER(registration), ' ', '') = ?", [$registration])->lockForUpdate()->get();
+                ->forRegistration($registration)->lockForUpdate()->get();
             if ($existing->contains(fn (Link $link) => (int) $link->contact_id !== (int) $contact->id) && ! $data['reassign']) {
                 throw ValidationException::withMessages(['registration' => 'This registration is linked to another contact. Confirm reassignment to continue.']);
             }
             $existing->each->update(['status' => 'archived']);
-            $vehicle = Vehicle::query()->forCurrentDealer()->where('status', '!=', 'deleted')->whereRaw("REPLACE(UPPER(registration), ' ', '') = ?", [$registration])->first();
+            $vehicle = Vehicle::query()->forCurrentDealer()->where('status', '!=', 'deleted')
+                ->whereRaw("REPLACE(REPLACE(UPPER(TRIM(registration)), ' ', ''), '-', '') = ?", [$registration])->latest('id')->first();
             Link::query()->create([
                 ...collect($data)->except('reassign')->all(), 'registration' => $registration, 'contact_id' => $contact->id,
                 'dealer_id' => $contact->dealer_id, 'vehicle_id' => $vehicle?->id, 'saved' => now(), 'status' => 'active',

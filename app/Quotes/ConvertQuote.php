@@ -50,7 +50,7 @@ final class ConvertQuote
                 ->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [$reg])->exists();
             if (! $stock && $reg !== '') {
                 $link = Link::query()->forDealer((int) $actor->dealer_id)->where('status', 'active')
-                    ->whereRaw("REPLACE(REPLACE(UPPER(registration), ' ', ''), '-', '') = ?", [$reg])->orderByDesc('id')->first();
+                    ->forRegistration($reg)->orderByRaw('CASE WHEN contact_id > 0 THEN 0 ELSE 1 END')->latest('id')->first();
                 $data['vehicle_snapshot'] = ['vehicle_make' => $link?->make, 'vehicle_model' => $link?->model,
                     'vehicle_trim' => $link?->trim, 'vehicle_vin' => $link?->vin, 'previous_registration' => $link?->previous_registration];
                 if (app(DealerIntegrationSettings::class)->motorcheckAvailable((int) $actor->dealer_id)) {

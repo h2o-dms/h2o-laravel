@@ -33,6 +33,7 @@ use App\Models\JobCard;
 use App\Models\JobCardPipeline;
 use App\Models\JobCardTemplate;
 use App\Models\JobCardWorkCategory;
+use App\Models\Link;
 use App\Models\Part;
 use App\Models\PaymentPartner;
 use App\Models\User;
@@ -400,6 +401,18 @@ final class JobCardController extends Controller
             'sales' => fn ($sales) => $sales->forCurrentDealer()->where('status', VehicleSaleStatus::Sold->value)->latest('id')->limit(1),
             'sales.customer' => fn ($customers) => $customers->forCurrentDealer()->where('status', 'active'),
         ]);
+
+        if ($exact && $vehicles->isEmpty()) {
+            $link = Link::query()->forCurrentDealer()->where('status', 'active')->forRegistration($registration)
+                ->withWhereHas('contact', fn ($contacts) => $contacts->forCurrentDealer()->where('status', 'active'))->latest('id')->first();
+            if ($link) {
+                return response()->json(['vehicles' => [[
+                    'id' => null, 'link_id' => $link->id, 'registration' => $link->registration, 'make' => $link->make,
+                    'model' => $link->model, 'trim' => $link->trim, 'vin' => $link->vin, 'previous_registration' => $link->previous_registration,
+                    'status' => 'linked', 'is_stock_vehicle' => false, 'customer' => $this->contactMatch($link->contact),
+                ]]]);
+            }
+        }
 
         return response()->json(['vehicles' => $vehicles->map(function (Vehicle $vehicle): array {
             $customer = $vehicle->relationLoaded('sales') ? $vehicle->sales->first()?->customer : null;

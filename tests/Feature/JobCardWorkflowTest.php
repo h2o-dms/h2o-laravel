@@ -267,6 +267,11 @@ class JobCardWorkflowTest extends TestCase
             ->assertJsonPath('vehicles.0.id', $stock->id)
             ->assertJsonPath('vehicles.0.is_stock_vehicle', true)
             ->assertJsonPath('vehicles.0.customer', null);
+
+        $link->update(['registration' => '221-D-500']);
+        $this->getJson(route('app.job-cards.vehicle-matches', ['search' => '221 D 500', 'exact' => 1]))
+            ->assertOk()->assertJsonPath('vehicles.0.link_id', $link->id)
+            ->assertJsonPath('vehicles.0.customer.id', $previous->id);
     }
 
     public function test_vehicle_prefill_is_dealer_scoped_and_generic_creation_remains_blank(): void

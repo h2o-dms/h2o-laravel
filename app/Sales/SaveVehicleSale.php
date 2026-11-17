@@ -13,6 +13,7 @@ use App\Models\VatType;
 use App\Models\Vehicle;
 use App\Sales\Financials\BuildVehicleSaleFinancialInput;
 use App\Sales\Financials\PersistSaleFinancialCalculation;
+use App\Vehicles\LinkSoldVehicle;
 use App\Vehicles\VehicleStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -194,6 +195,7 @@ final class SaveVehicleSale
 
             if ($data['status'] === VehicleSaleStatus::Sold->value) {
                 $this->postInvoice->handle($sale, $actor);
+                app(LinkSoldVehicle::class)->handle($vehicle, $customer);
                 $financial->update(['invoice_locked_at' => $financial->invoice_locked_at ?? now('UTC')]);
                 $tradeVehicle?->update([
                     'status' => VehicleStatus::Stock->value,

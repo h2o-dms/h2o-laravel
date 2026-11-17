@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToDealer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Link extends LegacyModel
@@ -15,6 +16,11 @@ class Link extends LegacyModel
     }
 
     protected $table = 'links';
+
+    public function scopeForRegistration(Builder $query, string $registration): Builder
+    {
+        return $query->whereRaw("REPLACE(REPLACE(UPPER(TRIM(registration)), ' ', ''), '-', '') = ?", [$registration]);
+    }
 
     public function contact(): BelongsTo
     {

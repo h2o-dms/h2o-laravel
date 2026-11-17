@@ -36,7 +36,7 @@ final class LinkJobCardVehicle
             'previous_registration' => ['nullable', 'max:100'],
         ])->validate();
         $links = Link::query()->forDealer((int) $actor->dealer_id)->where('status', 'active')
-            ->whereRaw("REPLACE(REPLACE(UPPER(TRIM(registration)), ' ', ''), '-', '') = ?", [$registration])
+            ->forRegistration($registration)->latest('id')
             ->lockForUpdate()->get();
         $conflicts = $links->filter(fn (Link $link): bool => (int) $link->contact_id !== (int) $contact->id);
         if ($conflicts->isNotEmpty() && ! $reassign) {
