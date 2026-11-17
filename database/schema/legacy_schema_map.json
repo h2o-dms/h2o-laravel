@@ -600,7 +600,11 @@
                 "pipelineStatus": "status",
                 "pipelineUser": "user_id",
                 "pipelineDefault": "is_default",
-                "pipelineCategory": "job_status"
+                "pipelineCategory": "job_status",
+                "pipelineEntity": "entity",
+                "pipelineBoard": "board",
+                "pipelineColour": "colour",
+                "pipelineOrder": "display_order"
             },
             "auto_increment_column": "pipelineId"
         },
@@ -736,7 +740,9 @@
                 "leadAddress": "address",
                 "leadCreatedDate": "created_date",
                 "leadCustom": "custom",
-                "leadMobileNumber": "mobile_number"
+                "leadMobileNumber": "mobile_number",
+                "leadPipeline": "pipeline_id",
+                "leadPipelineOrder": "pipeline_order"
             },
             "auto_increment_column": "leadId"
         },

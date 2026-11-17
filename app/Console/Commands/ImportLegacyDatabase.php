@@ -94,7 +94,13 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_job_cards_extras.extraSendToTechinician' => 'sent_to_technician',
         'sys_dealer_job_cards_pipelines.pipelineCategory' => 'job_status',
         'sys_dealer_job_cards_pipelines.pipelineDefault' => 'is_default',
+        'sys_dealer_job_cards_pipelines.pipelineEntity' => 'entity',
+        'sys_dealer_job_cards_pipelines.pipelineBoard' => 'board',
+        'sys_dealer_job_cards_pipelines.pipelineColour' => 'colour',
+        'sys_dealer_job_cards_pipelines.pipelineOrder' => 'display_order',
         'sys_dealer_pipelines_categories.catDealer' => 'legacy_dealer_id',
+        'sys_dealer_leads.leadPipeline' => 'pipeline_id',
+        'sys_dealer_leads.leadPipelineOrder' => 'pipeline_order',
         'sys_dealer_lead_emails.emailDate' => 'received_at',
         'sys_dealer_lead_emails.emailFrom' => 'from_address',
         'sys_dealer_lead_emails.emailReplyTo' => 'reply_to_address',
@@ -956,6 +962,10 @@ class ImportLegacyDatabase extends Command
 
         $this->switchMysqlDatabase($database);
 
+        if ($this->option('schema-source') === 'legacy') {
+            $this->runMigrationPath($this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php'));
+        }
+
         $excludedPaths = [
             ...$this->preImportMigrationPaths(),
             $this->requiredMigrationPath('*_add_legacy_schema_foreign_keys.php'),
@@ -1062,6 +1072,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_prepare_system_conversations.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_vat_references_and_vehicle_images.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_quote_types_and_conversions.php');
+        $paths[] = $this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php');
 
         return $paths;
     }

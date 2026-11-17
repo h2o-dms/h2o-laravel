@@ -12,25 +12,30 @@ return new class extends Migration
             return;
         }
 
-        DB::table('job_card_pipelines')
+        $jobCards = DB::table('job_card_pipelines');
+        if (Schema::hasColumn('job_card_pipelines', 'entity')) {
+            $jobCards->where('entity', 'jobcard');
+        }
+
+        (clone $jobCards)
             ->where('status', 'active')
             ->where(fn ($query) => $query
                 ->whereNull('job_status')
                 ->orWhere('job_status', '!=', 'active'))
             ->update(['job_status' => 'active']);
 
-        DB::table('job_card_pipelines')
+        (clone $jobCards)
             ->where('status', '!=', 'active')
             ->update(['is_default' => false]);
 
-        $dealerIds = DB::table('job_card_pipelines')
+        $dealerIds = (clone $jobCards)
             ->where('status', 'active')
             ->distinct()
             ->orderBy('dealer_id')
             ->pluck('dealer_id');
 
         foreach ($dealerIds as $dealerId) {
-            $pipelines = DB::table('job_card_pipelines')
+            $pipelines = (clone $jobCards)
                 ->where('dealer_id', $dealerId)
                 ->where('status', 'active')
                 ->orderBy('id')
@@ -40,13 +45,13 @@ return new class extends Migration
                 ->pluck('id');
             $defaultId = $defaultIds->first() ?? $pipelines->first()?->id;
 
-            DB::table('job_card_pipelines')
+            (clone $jobCards)
                 ->where('dealer_id', $dealerId)
                 ->where('status', 'active')
                 ->update(['is_default' => false]);
 
             if ($defaultId) {
-                DB::table('job_card_pipelines')
+                (clone $jobCards)
                     ->where('id', $defaultId)
                     ->update(['is_default' => true]);
             }
