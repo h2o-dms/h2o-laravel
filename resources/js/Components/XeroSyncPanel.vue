@@ -13,10 +13,16 @@ const accounts = ref<Array<{ code: string; name: string }>>([]);
 const catalogueLoaded = ref(false);
 const tracking = ref<Array<{ id: string; name: string; options: Array<{ id: string; name: string }> }>>([]);
 const taxes = ref<Array<{ code: string; name: string; rate: string }>>([]);
-const selections = ref<Record<number, { account: string; tax_type: string; tracking: Record<string, string> }>>(Object.fromEntries((props.lines ?? []).map((line) => [line.id, { account: line.xero_code ?? '', tax_type: Number(line.vat_rate) === 0 ? 'NONE' : '', tracking: {} }])));
+const selections = ref<Record<number, { account: string; tax_type: string; tracking: Record<string, string> }>>(Object.fromEntries((props.lines ?? []).map((line) => [line.id, { account: line.xero_code ?? '', tax_type: '', tracking: {} }])));
 const synced = computed(() => state.value ? state.value.status === 'synced' && !state.value.stale : ['synced', 'sent'].includes(props.status));
 const canEditLines = computed(() => !synced.value && (!state.value || state.value.status === 'failed') && Boolean(props.lines?.length));
 const requiresLineReview = computed(() => props.type === 'document' && state.value?.status === 'failed' && !props.lines?.length);
+const matchingTaxes = computed(() => Object.fromEntries((props.lines ?? []).map((line) => [
+    line.id,
+    taxes.value.filter((rate) => Math.abs(Number(rate.rate) - Number(line.vat_rate)) < 0.001),
+])));
+const missingTaxRate = computed(() => catalogueLoaded.value && canEditLines.value
+    && Object.values(matchingTaxes.value).some((rates) => rates.length === 0));
 const paymentDate = (value?: string): string => {
     const timestamp = value?.match(/\/Date\((\d+)/)?.[1];
     return timestamp ? new Date(Number(timestamp)).toISOString().slice(0, 10) : value?.slice(0, 10) ?? '';
@@ -76,11 +82,21 @@ const inspect = async (): Promise<void> => {
                     </select>
                     <input v-else v-model="selections[line.id]!.account" class="h2o-field w-full" maxlength="50">
                 </label>
-                <label>Xero tax code<select v-model="selections[line.id]!.tax_type" class="h2o-field w-full"><option value="">Select tax rate</option><option v-if="Number(line.vat_rate) === 0" value="NONE">Tax exempt</option><option v-for="rate in taxes.filter((rate) => Number(rate.rate) === Number(line.vat_rate))" :key="rate.code" :value="rate.code">{{ rate.name }} · {{ rate.rate }}%</option></select></label>
+                <label>
+                    Xero tax code
+                    <select v-model="selections[line.id]!.tax_type" class="h2o-field w-full" :disabled="!matchingTaxes[line.id]?.length">
+                        <option value="">{{ catalogueLoaded && !matchingTaxes[line.id]?.length ? 'No matching VAT rate' : 'Use matching Xero default' }}</option>
+                        <option v-for="rate in matchingTaxes[line.id]" :key="rate.code" :value="rate.code">{{ rate.name }} · {{ rate.rate }}%</option>
+                    </select>
+                    <span v-if="catalogueLoaded && !matchingTaxes[line.id]?.length" class="h2o-error">
+                        Xero has no active VAT rate of {{ line.vat_rate }}% in the connected organisation.
+                        Check the organisation or its tax rates, then reload the list.
+                    </span>
+                </label>
                 <label v-for="category in tracking" :key="category.id">{{ category.name }}<select v-model="selections[line.id]!.tracking[category.id]" class="h2o-field w-full"><option value="">No tracking</option><option v-for="option in category.options" :key="option.id" :value="option.id">{{ option.name }}</option></select></label>
             </div>
         </div>
-        <div v-if="!synced" class="mt-3"><p v-if="state?.status === 'unknown'" class="mb-2 text-amber-800">The result is uncertain. Retry uses the saved request. After five minutes, verify the record ID in Xero before continuing.</p><p v-if="requiresLineReview" class="mb-2 text-amber-800">Open the source document to review accounts and tax rates before retrying.</p><button v-if="(!state || state.retry_allowed) && !requiresLineReview" type="button" class="h2o-button-primary" :disabled="busy" @click="send">{{ busy ? 'Processing...' : state?.stale ? 'Send updated contact' : state ? 'Retry export' : 'Send to Xero' }}</button></div>
+        <div v-if="!synced" class="mt-3"><p v-if="state?.status === 'unknown'" class="mb-2 text-amber-800">The result is uncertain. Retry uses the saved request. After five minutes, verify the record ID in Xero before continuing.</p><p v-if="requiresLineReview" class="mb-2 text-amber-800">Open the source document to review accounts and tax rates before retrying.</p><button v-if="(!state || state.retry_allowed) && !requiresLineReview" type="button" class="h2o-button-primary" :disabled="busy || missingTaxRate" @click="send">{{ busy ? 'Processing...' : state?.stale ? 'Send updated contact' : state ? 'Retry export' : 'Send to Xero' }}</button></div>
         <form v-if="state && !synced && type !== 'contact'" class="mt-3 flex flex-wrap gap-2" @submit.prevent="inspect"><label>Xero record ID<input v-model="remoteId" required class="h2o-field ml-2" placeholder="Record UUID"></label><button class="h2o-button-secondary" :disabled="busy">Verify and link</button></form>
         <button v-if="state?.status === 'synced' && type !== 'contact'" type="button" class="h2o-button-secondary mt-3" :disabled="busy" @click="inspect">Refresh Xero status and payments</button>
         <a v-if="!hideManagementLinks && state?.pdf_url" :href="state.pdf_url" class="h2o-button-secondary mt-3">Download original Xero PDF</a>

@@ -188,6 +188,24 @@ class XeroTransactionalSyncTest extends TestCase
         Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), 'api.xero.com'));
     }
 
+    public function test_invoice_with_no_matching_xero_vat_rate_identifies_the_line_and_rate(): void
+    {
+        [$dealer, $user, $contact] = $this->context();
+        $document = $this->document($dealer, $contact);
+        $document->update(['vat_total' => '13.50', 'gross_total' => '113.50']);
+        $line = $document->lines()->sole();
+        $line->update(['vat_rate' => '13.50', 'vat_amount' => '13.50', 'gross_amount' => '113.50']);
+        $this->fake();
+
+        $response = $this->actingAs($user)->postJson($this->sendUrl('document', $document->id), [
+            'lines' => [$line->id => ['account' => '200']],
+        ])->assertUnprocessable()->assertJsonValidationErrors("lines.{$line->id}.tax_type");
+
+        self::assertStringContainsString('no active VAT rate of 13.50%', $response->json('message'));
+        $this->assertDatabaseCount('xero_syncs', 0);
+        Http::assertNotSent(fn (Request $request) => $request->method() === 'POST' && str_contains($request->url(), 'api.xero.com'));
+    }
+
     public function test_workshop_invoice_is_sent_to_the_warranty_partner(): void
     {
         Schema::create('job_cards_extras', function (Blueprint $table): void {

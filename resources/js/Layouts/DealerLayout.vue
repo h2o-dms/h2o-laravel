@@ -543,7 +543,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
                         :open="Boolean(xeroExport)"
                         title="Send to Xero"
                         description="The record has been saved. Send it to this dealer’s Xero organisation?"
-                        :confirm-label="xeroNeedsLineReview && xeroReviewUrl ? 'Review Xero accounts' : 'Send to Xero'"
+                        :confirm-label="xeroNeedsLineReview && xeroReviewUrl ? 'Review Xero accounts and VAT' : 'Send to Xero'"
                         :processing="xeroSending"
                         @close="!xeroSending && (xeroExport = null)"
                         @confirm="reviewOrSendToXero"
@@ -551,7 +551,7 @@ const copyTemporaryPassword = async (): Promise<void> => {
                         <div v-if="xeroError" role="alert" class="text-sm text-red-800">
                             {{ xeroError }}
                             <Link v-if="xeroReviewUrl && !xeroNeedsLineReview" :href="xeroReviewUrl" class="mt-2 block underline">Review Xero export</Link>
-                            <p v-if="xeroNeedsLineReview && !xeroReviewUrl" class="mt-2">Ask a user with Xero export access to review the account on this record.</p>
+                            <p v-if="xeroNeedsLineReview && !xeroReviewUrl" class="mt-2">Ask a user with Xero export access to review the account and VAT rate on this record.</p>
                         </div>
                     </ConfirmDialog>
                     <div

@@ -76,6 +76,12 @@ final class XeroDocumentPayload
             }
             $rate = (float) $line->vat_rate;
             $matchingTaxes = $taxes->filter(fn ($tax) => abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001);
+            if ($matchingTaxes->isEmpty()) {
+                throw ValidationException::withMessages([
+                    "lines.{$line->id}.tax_type" => "The connected Xero organisation has no active VAT rate of {$line->vat_rate}% for \"{$line->description_snapshot}\". Check the connected organisation or its tax rates.",
+                ]);
+            }
+
             $defaultTax = $accounts[$account]['TaxType'] ?? '';
             $taxType = trim((string) ($selection['tax_type'] ?? ''));
             if ($taxType === '') {
@@ -87,7 +93,9 @@ final class XeroDocumentPayload
                 };
             }
             if (! $matchingTaxes->has($taxType)) {
-                $this->invalid('Select a Xero tax rate matching the VAT percentage on every line.');
+                throw ValidationException::withMessages([
+                    "lines.{$line->id}.tax_type" => "Select a Xero VAT rate of {$line->vat_rate}% for \"{$line->description_snapshot}\".",
+                ]);
             }
             $net += DecimalMoney::cents($line->net_amount);
             $vat += DecimalMoney::cents($line->vat_amount);
