@@ -330,6 +330,8 @@ trait CreatesTenantTestSchema
 
         Schema::create('leads', function (Blueprint $table): void {
             $table->id();
+            $table->integer('pipeline_id')->nullable();
+            $table->integer('pipeline_order')->default(0);
             $table->foreignId('customer_id')->nullable();
             $table->foreignId('dealer_id');
             $table->string('email')->nullable();
@@ -956,6 +958,10 @@ trait CreatesTenantTestSchema
 
         Schema::create('job_card_pipelines', function (Blueprint $table): void {
             $table->id();
+            $table->string('entity', 20)->default('jobcard');
+            $table->string('board', 20)->nullable();
+            $table->string('colour', 7)->nullable();
+            $table->integer('display_order')->default(0);
             $table->string('name', 100)->nullable();
             $table->foreignId('dealer_id');
             $table->string('status', 20)->default('active');

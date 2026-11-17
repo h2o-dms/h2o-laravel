@@ -6,6 +6,7 @@ use App\Models\Contact;
 use App\Models\Dealer;
 use App\Models\Lead;
 use App\Models\LeadDocument;
+use App\Models\LeadPipeline;
 use App\Models\LeadVehicle;
 use App\Models\Note;
 use App\Models\User;
@@ -59,6 +60,52 @@ class LeadManagementTest extends TestCase
                 ->component('App/Leads/Index')
                 ->has('leads.data', 1)
                 ->where('leads.data.0.id', $visibleLead->id));
+    }
+
+    public function test_board_orders_moves_and_retires_pipelines_without_crossing_dealers_or_statuses(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $other = Dealer::factory()->create();
+        $actor = $this->dealerUser($dealer, 'sales executive');
+        $columns = [];
+        foreach ([['Inbox', 'open', true], ['Enquiry', 'open', false], ['Lost', 'closed', true], ['Converted', 'converted', true]] as [$name, $board, $default]) {
+            $columns[$board][] = LeadPipeline::query()->create(['dealer_id' => $dealer->id, 'name' => $name, 'board' => $board, 'is_default' => $default, 'status' => 'active']);
+        }
+        [$inbox, $enquiry] = $columns['open'];
+        $foreignStage = LeadPipeline::query()->create(['dealer_id' => $other->id, 'name' => 'Other', 'board' => 'open']);
+        $lead = Lead::factory()->forDealer($dealer)->create(['salesperson_id' => $actor->id]);
+        $second = Lead::factory()->forDealer($dealer)->create(['pipeline_id' => $enquiry->id]);
+        $foreignLead = Lead::factory()->forDealer($other)->create();
+
+        self::assertSame($inbox->id, $lead->pipeline_id);
+        $this->actingAs($actor)->get(route('app.leads.board', ['mine' => 1]))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page->component('App/Leads/Board')
+            ->where('boards.0.columns.0.cards.0.id', $lead->id)
+            ->where('boards.0.columns.1.total', 0));
+        $this->patch(route('app.leads.board.move', $foreignLead), ['pipeline_id' => $enquiry->id])->assertNotFound();
+        foreach ([$foreignStage, $columns['closed'][0]] as $invalid) {
+            $this->patch(route('app.leads.board.move', $lead), ['pipeline_id' => $invalid->id])->assertSessionHasErrors('pipeline_id');
+        }
+
+        $this->patch(route('app.leads.board.move', $lead), ['pipeline_id' => $enquiry->id, 'before_id' => $second->id])->assertSessionHasNoErrors();
+        $this->patch(route('app.leads.board.pipelines.order'), ['board' => 'open', 'ids' => [$enquiry->id, $inbox->id]])->assertSessionHasNoErrors();
+        $this->get(route('app.leads.board'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('boards.0.columns.0.id', $enquiry->id)
+            ->where('boards.0.columns.0.cards.0.id', $lead->id)
+            ->where('boards.0.columns.0.cards.1.id', $second->id));
+
+        $this->patchJson(route('app.leads.close', $lead))->assertNoContent();
+        self::assertSame($columns['closed'][0]->id, $lead->fresh()->pipeline_id);
+        $this->delete(route('app.leads.board.pipelines.destroy', $enquiry))->assertSessionHasNoErrors();
+        self::assertSame($inbox->id, $second->fresh()->pipeline_id);
+        self::assertSame('deleted', $enquiry->fresh()->status);
+
+        $this->delete(route('app.leads.board.pipelines.destroy', $inbox))->assertSessionHasNoErrors();
+        self::assertNull($second->fresh()->pipeline_id);
+        $this->post(route('app.leads.board.pipelines.store'), ['board' => 'open', 'name' => 'Ready', 'colour' => '#63C5D7', 'is_default' => true])->assertSessionHasNoErrors();
+        self::assertSame('Ready', LeadPipeline::query()->findOrFail($second->fresh()->pipeline_id)->name);
+        $this->patchJson(route('app.leads.convert', $second))->assertNoContent();
+        self::assertSame($columns['converted'][0]->id, $second->fresh()->pipeline_id);
     }
 
     public function test_authorized_user_can_create_an_open_lead_with_a_valid_source(): void

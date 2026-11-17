@@ -73,7 +73,7 @@ final class ReportRuleCatalog
             ->orderBy('id')->get(['id', 'name'])->map(fn (object $category): array => [
                 'value' => (string) $category->id, 'label' => $category->name,
             ])->all();
-        $pipelines = DB::table('job_card_pipelines')->where('dealer_id', $dealerId)->where('status', 'active')
+        $pipelines = DB::table('job_card_pipelines')->where('dealer_id', $dealerId)->where('entity', 'jobcard')->where('status', 'active')
             ->orderByDesc('is_default')->orderBy('id')->orderBy('name')->pluck('name')->map(fn (string $name): array => [
                 'value' => $name, 'label' => $name,
             ])->all();

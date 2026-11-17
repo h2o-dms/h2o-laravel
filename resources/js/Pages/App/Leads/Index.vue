@@ -130,10 +130,12 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
                 <h1 class="mt-1 text-2xl font-bold text-slate-950">Lead Manager</h1>
                 <p class="mt-1 text-sm text-slate-500">Track enquiries from first interest through conversion.</p>
             </div>
-            <Link v-if="page.props.auth.can.create_leads" href="/app/leads/create" class="h2o-button-primary">
-                <Plus :size="18" />
-                New lead
-            </Link>
+            <div class="flex flex-wrap gap-2">
+                <Link href="/app/leads/board" :data="{ search: filters.search, status: filters.status, source: filters.source, salesperson_id: filters.salesperson_id, contact_id: filters.contact_id }" class="h2o-button-secondary">Board view</Link>
+                <Link v-if="page.props.auth.can.create_leads" href="/app/leads/create" class="h2o-button-primary">
+                    <Plus :size="18" /> New lead
+                </Link>
+            </div>
         </div>
 
         <form class="mt-6 rounded-lg border border-slate-200 bg-white p-4 shadow-sm" @submit.prevent="applyFilters">
@@ -153,7 +155,9 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
                 </select>
                 <select v-model="form.salesperson_id" class="h2o-field w-full" aria-label="Salesperson">
                     <option :value="null">All salespeople</option>
-                    <option v-for="salesperson in salespeople" :key="salesperson.id" :value="salesperson.id">{{ salesperson.name }}</option>
+                    <option v-if="page.props.auth.user" :value="page.props.auth.user.id">My leads</option>
+                    <option :value="0">Unassigned</option>
+                    <option v-for="salesperson in salespeople.filter((person) => person.id !== page.props.auth.user?.id)" :key="salesperson.id" :value="salesperson.id">{{ salesperson.name }}</option>
                 </select>
                 <select v-model="form.sort" class="h2o-field w-full" aria-label="Sort order"><ColumnSortOption :sort="form.sort" />
                     <option value="newest">Newest first</option>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToDealer;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -11,6 +12,11 @@ class JobCardPipeline extends LegacyModel
     use BelongsToDealer;
 
     protected $table = 'job_card_pipelines';
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope('jobcard', fn (Builder $query) => $query->where('job_card_pipelines.entity', 'jobcard'));
+    }
 
     protected function casts(): array
     {

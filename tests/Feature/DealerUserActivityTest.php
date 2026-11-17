@@ -54,6 +54,10 @@ final class DealerUserActivityTest extends TestCase
                 if ($name === 'applied_costs') {
                     $table->boolean('is_internal_warranty_snapshot')->default(false);
                 }
+                if ($name === 'leads') {
+                    $table->integer('pipeline_id')->nullable();
+                    $table->integer('pipeline_order')->default(0);
+                }
                 foreach (['created_date', 'created_at', 'updated_at', 'date_applied', 'date', 'document_date'] as $column) {
                     $table->dateTime($column)->nullable();
                 }

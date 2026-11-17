@@ -29,6 +29,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class LeadController extends Controller
 {
@@ -169,7 +170,7 @@ class LeadController extends Controller
             ->with('status', 'Lead updated successfully.');
     }
 
-    public function close(int $lead): RedirectResponse
+    public function close(Request $request, int $lead): HttpResponse
     {
         $lead = $this->findLead($lead);
 
@@ -181,18 +182,26 @@ class LeadController extends Controller
             'updated_at' => now(),
         ]);
 
+        if ($request->expectsJson()) {
+            return response()->noContent();
+        }
+
         return redirect()
             ->route('app.leads.show', $lead)
             ->with('status', 'Lead closed successfully.');
     }
 
-    public function convert(int $lead, ConvertLeadToContact $converter): RedirectResponse
+    public function convert(Request $request, int $lead, ConvertLeadToContact $converter): HttpResponse
     {
         $lead = $this->findLead($lead);
 
         Gate::authorize('convert', $lead);
 
         $contact = $converter->handle($lead);
+
+        if ($request->expectsJson()) {
+            return response()->noContent();
+        }
 
         return redirect()
             ->route('app.leads.show', $lead)

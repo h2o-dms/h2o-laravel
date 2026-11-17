@@ -13,6 +13,17 @@ class Lead extends LegacyModel
 
     protected $table = 'leads';
 
+    protected static function booted(): void
+    {
+        static::saving(function (Lead $lead): void {
+            if ((! $lead->exists || $lead->isDirty('status')) && ! $lead->isDirty('pipeline_id')) {
+                $board = $lead->status ?? 'open';
+                $lead->pipeline_id = LeadPipeline::defaultFor((int) $lead->dealer_id, $board);
+                $lead->pipeline_order = 0;
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [

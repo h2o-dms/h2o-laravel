@@ -29,6 +29,7 @@ use App\Http\Controllers\App\JobCardMaintenanceController;
 use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\JobCardTemplateController;
 use App\Http\Controllers\App\KeyboardController;
+use App\Http\Controllers\App\LeadBoardController;
 use App\Http\Controllers\App\LeadController;
 use App\Http\Controllers\App\LeadDocumentController;
 use App\Http\Controllers\App\LeadNoteController;
@@ -263,6 +264,12 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
         ->name('contacts.show');
 
     Route::get('/leads', [LeadController::class, 'index'])->name('leads.index');
+    Route::get('/leads/board', [LeadBoardController::class, 'index'])->name('leads.board');
+    Route::post('/leads/board/pipelines', [LeadBoardController::class, 'saveStage'])->name('leads.board.pipelines.store');
+    Route::patch('/leads/board/pipelines/order', [LeadBoardController::class, 'reorder'])->name('leads.board.pipelines.order');
+    Route::patch('/leads/board/pipelines/{stage}', [LeadBoardController::class, 'saveStage'])->whereNumber('stage')->name('leads.board.pipelines.update');
+    Route::delete('/leads/board/pipelines/{stage}', [LeadBoardController::class, 'deleteStage'])->whereNumber('stage')->name('leads.board.pipelines.destroy');
+    Route::patch('/leads/{lead}/pipeline', [LeadBoardController::class, 'move'])->whereNumber('lead')->name('leads.board.move');
     Route::get('/leads/create', [LeadController::class, 'create'])->name('leads.create');
     Route::get('/leads/contact-matches', [LeadController::class, 'contactMatches'])
         ->name('leads.contact-matches');

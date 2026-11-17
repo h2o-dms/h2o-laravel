@@ -35,6 +35,7 @@ final class SaveJobCardPipelineRequest extends FormRequest
                     ->ignore($pipelineId ?: null)
                     ->where(fn ($query) => $query
                         ->where('dealer_id', $dealerId)
+                        ->where('entity', 'jobcard')
                         ->where('status', 'active')),
             ],
             'is_default' => ['required', 'boolean'],

@@ -264,7 +264,7 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_payment_partners,
     },
     {
-        label: 'Job Card Pipelines',
+        label: 'System Pipelines',
         href: '/app/manage/job-card-pipelines',
         icon: Columns3,
         visible: auth.value.can.manage_job_card_pipelines,

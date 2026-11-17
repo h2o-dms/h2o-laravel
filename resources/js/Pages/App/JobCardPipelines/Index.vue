@@ -60,18 +60,18 @@ const pipelineRow = (row: object): PipelineRow => row as PipelineRow;
 </script>
 
 <template>
-    <Head title="Job Card Pipelines" />
+    <Head title="System Pipelines" />
     <DealerLayout>
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
                 <div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div>
-                <h1 class="text-2xl font-bold text-slate-950">Job Card Pipelines</h1>
+                <h1 class="text-2xl font-bold text-slate-950">System Pipelines</h1>
                 <p class="mt-1 text-sm text-slate-500">Dealer-specific workflow stages used by active job cards.</p>
             </div>
-            <Link href="/app/manage/job-card-pipelines/create" class="h2o-button-primary">
-                <Plus :size="18" />
-                New pipeline
-            </Link>
+            <div class="flex flex-wrap gap-2">
+                <Link href="/app/leads/board?status=all" class="h2o-button-secondary">Lead pipelines</Link>
+                <Link href="/app/manage/job-card-pipelines/create" class="h2o-button-primary"><Plus :size="18" /> New job card pipeline</Link>
+            </div>
         </div>
 
         <div class="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
