@@ -292,6 +292,8 @@ final class VehicleSaleController extends Controller
                 'company' => $sale->extra?->company,
                 'customer_id' => $sale->customer_id,
                 'customer_name' => $sale->customer ? ContactData::forIndex($sale->customer)['display_name'] : $sale->customer_name,
+                'customer_email' => $sale->customer?->email,
+                'customer_phone' => $sale->customer?->mobile ?: $sale->customer?->phone_number,
                 'salesperson_id' => $sale->salesperson_id,
                 'vat_type_id' => $sale->extra?->vat_type_id,
                 'status' => $sale->status,

@@ -17,7 +17,7 @@ interface Workflow { status:string; status_label:string; next_status:string|null
 interface Charge { key:string; description:string; net_amount:string; vat_type_id:number|null; vat_rate:string }
 interface Accessory { lineId:number|null; partId?:number; name?:string; qty:string; amount:string; vatRate:string }
 interface AccessoryOption { lineId:number; partId:number; name:string; qty:string; amount:string; vatRate:string; job:string|number }
-interface SalePrefill { company:string|null; id:number; customer_id:number|null; customer_name:string; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; sales_invoice:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[]; accessories:Accessory[] }
+interface SalePrefill { company:string|null; id:number; customer_id:number|null; customer_name:string; customer_email:string|null; customer_phone:string|null; salesperson_id:number|null; vat_type_id:number|null; status:string; sale_date:string; expected_date:string|null; retail_price:string; sales_invoice:string; discount:string; finance_subsidy:string; odometer:string|null; odometer_type:string; warranty_expiry:string|null; key_terms:string|null; payment_partner_id:number|null; finance_details:Record<string,string|number|null>; charges:Omit<Charge,'key'>[]; accessories:Accessory[] }
 interface FinancialPreview { invoice_net:string; invoice_vat:string; invoice_gross:string; purchase_net:string; total_cost_net:string; vehicle_output_vat:string; accounting_gross_profit:string; accounting_net_profit:string; actual_net_profit:string; finance_subsidy:string; profit_including_finance_subsidy:string }
 
 const props=defineProps<{locations:string[];mode:'create'|'edit';vehicle:Vehicle;sale:SalePrefill|null;workflow:Workflow;salespeople:Option[];vat_types:Option[];payment_partners:Option[];trade_in:TradeInSetup;action:string;customer_matches_url:string;financial_preview_url:string;can_view_profit:boolean;accessory_options:AccessoryOption[]}>();
@@ -42,8 +42,9 @@ const form=useForm({
 });
 const customerQuery=ref(props.sale?.customer_name||'');const customerMatches=ref<Match[]>([]);const customerOpen=ref(false);let customerTimer:number|undefined;
 watch(customerQuery,value=>{if(form.customer_id)return;clearTimeout(customerTimer);if(value.trim().length<2){customerMatches.value=[];return;}customerTimer=window.setTimeout(async()=>{const response=await fetch(`${props.customer_matches_url}?search=${encodeURIComponent(value.trim())}`);customerMatches.value=(await response.json()).customers;customerOpen.value=true;},200);});
-const chooseCustomer=(item:Match):void=>{form.customer_id=item.id;customerQuery.value=item.name;customerOpen.value=false;};
-const invalidateCustomer=():void=>{form.customer_id=null;};
+const customerDetails = ref({ email: props.sale?.customer_email, phone: props.sale?.customer_phone });
+const chooseCustomer=(item:Match):void=>{form.customer_id=item.id;customerQuery.value=item.name;customerDetails.value=item;customerOpen.value=false;};
+const invalidateCustomer=():void=>{form.customer_id=null;customerDetails.value={email:null,phone:null};};
 const selectedVat=computed(()=>props.vat_types.find(item=>item.id===form.vat_type_id));
 const vehicleGross=computed(()=>Math.max(0,Number(form.retail_price||0)-Number(form.discount||0)));
 const chargeAmounts=computed(()=>[
@@ -114,9 +115,21 @@ useUnsavedChanges(form);
         <div class="mt-3"><div class="text-xs font-bold uppercase text-h2o-700">Sales / Vehicle Sales</div><h1 class="mt-1 text-2xl font-bold text-slate-950">{{ mode==='edit'?'Edit vehicle sale':'Sell vehicle' }}</h1></div>
         <form class="mt-6 space-y-5" @submit.prevent="submit()">
             <section class="rounded-lg border border-slate-200 bg-white shadow-sm">
-                <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><CarFront :size="20" class="text-h2o-800" /><div><h2 class="font-bold text-slate-900">{{ vehicle.display_name }}</h2><p class="text-xs text-slate-500">{{ vehicle.registration||'No registration' }} · Stock {{ vehicle.stock_number||'-' }} · Purchase {{ money(Number(vehicle.purchase_price)) }}</p></div></div>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+                    <div class="flex items-center gap-3"><CarFront :size="20" class="text-h2o-800" /><div><h2 class="font-bold text-slate-900">{{ vehicle.display_name }}</h2><p class="mt-1 text-xs text-slate-500">Stock {{ vehicle.stock_number || '—' }} · Purchase {{ money(Number(vehicle.purchase_price)) }}</p></div></div>
+                    <Link :href="`/app/vehicles/${vehicle.id}`" class="rounded-md border border-slate-300 bg-slate-50 px-2 py-1 text-sm font-bold uppercase tracking-wide text-h2o-900 hover:underline">{{ vehicle.registration || 'Open vehicle' }}</Link>
+                </div>
                 <div class="grid gap-5 p-5 sm:grid-cols-2 xl:grid-cols-4">
-                    <div class="relative sm:col-span-2"><label class="h2o-label">Customer</label><div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17"/><input v-model="customerQuery" required autocomplete="off" class="h2o-field w-full pl-9" placeholder="Search active customers" @input="invalidateCustomer"></div><div v-if="customerOpen&&!form.customer_id" class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in customerMatches" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseCustomer(item)"><strong class="block text-sm">{{ item.name }}</strong><span class="text-xs text-slate-500">{{ item.email||item.phone }}</span></button></div><a v-if="form.customer_id && page.props.auth.can.create_contacts" :href="`/app/contacts/${form.customer_id}/edit`" target="_blank" rel="noopener" class="mt-2 inline-block text-sm font-semibold text-h2o-800">Edit contact (new tab)</a><span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span></div>
+                    <div class="relative sm:col-span-2">
+                        <label for="sale-customer" class="h2o-label">Customer</label>
+                        <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17"/><input id="sale-customer" v-model="customerQuery" required autocomplete="off" class="h2o-field w-full pl-9" placeholder="Search active customers" @input="invalidateCustomer"></div>
+                        <div v-if="customerOpen&&!form.customer_id" class="absolute z-30 mt-1 max-h-60 w-full overflow-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in customerMatches" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseCustomer(item)"><strong class="block text-sm">{{ item.name }}</strong><span class="text-xs text-slate-500">{{ item.email||item.phone }}</span></button></div>
+                        <div v-if="form.customer_id" class="mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
+                            <p v-if="customerDetails.email || customerDetails.phone" class="break-all text-slate-600">{{ [customerDetails.email, customerDetails.phone].filter(Boolean).join(' · ') }}</p>
+                            <a v-if="page.props.auth.can.create_contacts" :href="`/app/contacts/${form.customer_id}/edit`" target="_blank" rel="noopener" class="font-semibold text-h2o-800 underline">Edit contact (new tab)</a>
+                        </div>
+                        <span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span>
+                    </div>
                     <div><label class="h2o-label">Salesperson</label><select v-model="form.salesperson_id" required class="h2o-field mt-1 w-full"><option :value="null">Select salesperson</option><option v-for="item in salespeople" :key="item.id" :value="item.id">{{ item.name }}</option></select><span v-if="form.errors.salesperson_id" class="h2o-error">{{ form.errors.salesperson_id }}</span></div>
                     <div>
                         <label class="h2o-label">Status</label>

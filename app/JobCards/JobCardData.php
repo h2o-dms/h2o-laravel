@@ -101,6 +101,7 @@ final class JobCardData
             'work_category' => $jobCard->workCategory?->name,
             'closed_work_category' => $jobCard->closedWorkCategory && (int) $jobCard->closedWorkCategory->dealer_id === (int) $jobCard->dealer_id ? $jobCard->closedWorkCategory->name : null,
             'warranty_partner' => $jobCard->warrantyPartner?->name,
+            'is_stock_vehicle' => $jobCard->vehicle?->isCurrentStock() ?? false,
             'created_by' => $jobCard->created_by,
             'created_date' => $jobCard->created_date?->toIso8601String(),
             'is_closed' => strtolower(trim((string) $jobCard->status)) === 'closed',
