@@ -30,6 +30,7 @@ const format = (value: string | number | undefined, column: DashboardColumn): st
         <div v-if="metrics?.length" class="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
             <MetricCard v-for="metric in metrics" :key="metric.label" :label="metric.label" :value="metric.value" />
         </div>
+        <slot />
         <div v-if="columns?.length" class="mt-4 overflow-x-auto rounded-md border border-slate-200 bg-white">
             <table class="w-full whitespace-nowrap text-left text-sm">
                 <caption class="sr-only">{{ tableTitle || title }}</caption>

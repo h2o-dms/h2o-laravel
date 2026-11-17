@@ -3,6 +3,7 @@
 namespace App\Reports;
 
 use App\Analytics\DateRange;
+use App\Analytics\RetailSalesSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -51,40 +52,44 @@ final class ReportSummary
         ];
     }
 
-    private function sales(int $dealerId, Builder|Collection $rows): array
+    private function sales(int $dealerId, Builder|Enumerable $rows): array
     {
         $types = DB::table('vehicle_types')->where('dealer_id', $dealerId)->get()->keyBy('id');
-        $groups = $rows instanceof Builder
-            ? $this->query($rows)->selectRaw('vehicle_type_id, vehicle_type, COUNT(*) units, SUM(actual_net_profit) profit,
-                SUM(invoice_net) invoice_net, SUM(CASE WHEN finance_subsidy > 0 THEN 1 ELSE 0 END) financed')
-                ->groupBy('vehicle_type_id', 'vehicle_type')->orderByRaw('MAX(sale_date) DESC, MAX(sale_id) DESC')->get()
-            : $rows->groupBy('_vehicle_type_id')->map(fn ($group) => (object) [
+        $settings = new RetailSalesSettings($dealerId);
+        if ($rows instanceof Builder) {
+            $groups = $this->query($rows)->leftJoinSub($settings->excludedCosts(), 'retail_costs', 'retail_costs.vehicle_id', '=', 'report_rows.vehicle_id')
+                ->selectRaw('vehicle_type_id, vehicle_type, COUNT(*) units, SUM(actual_net_profit) profit,
+                    SUM(invoice_net) invoice_net, SUM(CASE WHEN finance_subsidy > 0 THEN 1 ELSE 0 END) financed,
+                    SUM(finance_subsidy) subsidy, SUM(retail_costs.amount) excluded_costs')
+                ->groupBy('vehicle_type_id', 'vehicle_type')->orderByRaw('MAX(sale_date) DESC, MAX(sale_id) DESC')->get();
+        } else {
+            $costs = $settings->excludedCosts()->whereIn('vehicle_id', $rows->pluck('vehicle_id')->all())->pluck('amount', 'vehicle_id');
+            $groups = $rows->groupBy('_vehicle_type_id')->map(fn ($group) => (object) [
                 'vehicle_type_id' => $group->first()['_vehicle_type_id'], 'vehicle_type' => $group->first()['vehicle_type'],
                 'units' => $group->count(), 'profit' => $group->sum('actual_net_profit'),
                 'invoice_net' => $group->sum('invoice_net'), 'financed' => $group->where('finance_subsidy', '>', 0)->count(),
+                'subsidy' => $group->sum('finance_subsidy'), 'excluded_costs' => $group->sum(fn ($row) => (float) ($costs[$row['vehicle_id'] ?? 0] ?? 0)),
             ]);
-        $count = $profit = $invoice = $newUsed = $financed = $financeBase = $retailProfit = $retailCount = 0;
+        }
+        $count = $profit = $invoice = $newUsed = $financed = $retailProfit = $retailCount = 0;
         $categories = [];
         foreach ($groups as $group) {
             $type = $types->get($group->vehicle_type_id);
             $typeName = strtolower((string) ($type?->type ?? ''));
             $profit += (float) $group->profit;
             $invoice += (float) $group->invoice_net;
-            $financed += (int) $group->financed;
             if ($type?->include_vehicle_stock_calc) {
                 $count += (int) $group->units;
                 $name = $group->vehicle_type ?: 'Unknown';
                 $categories[$name] = ($categories[$name] ?? 0) + (int) $group->units;
             }
-            if ($type?->include_retail_average_calc) {
+            if (in_array((int) $group->vehicle_type_id, $settings->categoryIds, true)) {
                 $retailCount += (int) $group->units;
-                $retailProfit += (float) $group->profit;
+                $financed += (int) $group->financed;
+                $retailProfit += (float) $group->profit + ($settings->includeSubsidy ? (float) $group->subsidy : 0) + (float) $group->excluded_costs;
             }
             if (in_array($typeName, ['new vehicle', 'new', 'used vehicle', 'used', 'used retail'], true)) {
                 $newUsed += (int) $group->units;
-            }
-            if (in_array($typeName, ['new vehicle', 'new', 'used vehicle', 'used'], true)) {
-                $financeBase += (int) $group->units;
             }
         }
         $cards = [$this->item('vehicles_sold', 'Vehicles Sold', $count)];
@@ -93,7 +98,7 @@ final class ReportSummary
         }
         $cards[] = [...$this->item('actual_net_profit', 'Actual Net Profit', $profit, 'money'), 'percentage' => round($this->ratio($profit, $invoice) * 100, 2)];
         $cards[] = $this->item('average_net_profit', 'Average Net Profit', $this->ratio($profit, $newUsed), 'money');
-        $cards[] = $this->item('finance_penetration', 'Finance Penetration', $this->ratio($financed, $financeBase) * 100, 'percentage');
+        $cards[] = $this->item('finance_penetration', 'Finance Penetration', $this->ratio($financed, $retailCount) * 100, 'percentage');
         $cards[] = $this->item('retail_average_net_profit', 'Retail Average Net Profit', $this->ratio($retailProfit, $retailCount), 'money');
 
         return $cards;

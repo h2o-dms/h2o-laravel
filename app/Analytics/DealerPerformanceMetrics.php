@@ -4,7 +4,6 @@ namespace App\Analytics;
 
 use App\Models\Dealer;
 use App\Models\User;
-use App\Models\VehicleType;
 use App\Vehicles\VehicleStatus;
 use App\Vehicles\VehicleWorkshopCosts;
 use Illuminate\Support\Carbon;
@@ -132,25 +131,8 @@ final class DealerPerformanceMetrics
 
     private function sales(int $dealerId, Collection $rows): array
     {
-        $settings = Dealer::query()->find($dealerId)?->dashboard_settings ?? [];
-        $retailCategoryIds = collect($settings['retailCategories'] ?? [])->map(fn (mixed $id): int => (int) $id);
-        if ($retailCategoryIds->isEmpty()) {
-            $retailCategoryIds = VehicleType::query()->where('dealer_id', $dealerId)->where('status', 'active')
-                ->where('include_retail_average_calc', true)->pluck('id');
-        }
-        $excludedCostIds = collect($settings['retailCostIds'] ?? [])->map(fn (mixed $id): int => (int) $id)->filter();
-        $includeSubsidy = ! array_key_exists('retailFinanceSubsidy', $settings)
-            || (bool) $settings['retailFinanceSubsidy'];
-        $excludedCostsByVehicle = $excludedCostIds->isEmpty() || $rows->isEmpty()
-            ? collect()
-            : DB::table('applied_costs')
-                ->where('dealer_id', $dealerId)
-                ->where('status', 'active')
-                ->whereIn('vehicle_id', $rows->pluck('vehicle_id'))
-                ->whereIn('cost_id', $excludedCostIds)
-                ->selectRaw('vehicle_id, SUM(amount) amount')
-                ->groupBy('vehicle_id')
-                ->pluck('amount', 'vehicle_id');
+        $settings = new RetailSalesSettings($dealerId);
+        $excludedCostsByVehicle = $settings->excludedCosts()->whereIn('vehicle_id', $rows->pluck('vehicle_id'))->pluck('amount', 'vehicle_id');
         $preSaleCosts = $rows->isEmpty()
             ? collect()
             : DB::table('applied_costs as ac')
@@ -166,17 +148,16 @@ final class DealerPerformanceMetrics
                     SUM(CASE WHEN ac.cost_category_key_snapshot = 'service_aftersales' THEN ac.amount ELSE 0 END) aftersales")
                 ->get()
                 ->keyBy('sale_id');
-        $retailRows = $rows->filter(fn (object $row): bool => $retailCategoryIds->contains((int) $row->vehicle_type_id));
-        $reconditioningIds = collect($settings['reconditioningCategories'] ?? [])->map(fn ($id) => (int) $id);
-        $reconditioningRows = $reconditioningIds->isEmpty() ? $retailRows
-            : $retailRows->filter(fn ($row) => $reconditioningIds->contains((int) $row->vehicle_type_id));
+        $retailRows = $rows->whereIn('vehicle_type_id', $settings->categoryIds);
+        $reconditioningRows = $settings->reconditioningCategoryIds
+            ? $retailRows->whereIn('vehicle_type_id', $settings->reconditioningCategoryIds) : $retailRows;
         $financeRows = $rows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
         $financeRetailRows = $retailRows->filter(fn (object $row): bool => (float) ($row->finance_subsidy ?? 0) > 0);
         $profit = fn (object $row): float => (float) ($row->actual_net_profit ?? $row->net_profit ?? 0);
         $revenue = fn (object $row): float => (float) ($row->invoice_net ?? $row->net_invoice ?? $row->retail_price ?? 0);
-        $retailProfit = function (object $row) use ($profit, $includeSubsidy, $excludedCostsByVehicle): float {
+        $retailProfit = function (object $row) use ($profit, $settings, $excludedCostsByVehicle): float {
             return $profit($row)
-                + ($includeSubsidy ? (float) ($row->finance_subsidy ?? 0) : 0)
+                + ($settings->includeSubsidy ? (float) ($row->finance_subsidy ?? 0) : 0)
                 + (float) ($excludedCostsByVehicle[$row->vehicle_id] ?? 0);
         };
         $salespeople = $retailRows->groupBy(fn (object $row): string => (string) ($row->salesperson_id ?: 0))
@@ -283,7 +264,7 @@ final class DealerPerformanceMetrics
         $attendance = $this->attendance($dealerId, $range, $rows, $filters['technician_id'] ?? null);
         $clocked = (float) $attendance->sum('hours_clocked');
         $available = (float) $attendance->sum('hours_available');
-        $holiday = (float) $attendance->sum('holiday_hours');
+        $holiday = (float) $attendance->where('hours_available', '>', 0)->sum('holiday_hours');
         $future = $includeCurrentSnapshot ? $this->futureServiceRevenue($dealerId) : ['count' => 0, 'net' => 0.0];
 
         return [
@@ -360,8 +341,12 @@ final class DealerPerformanceMetrics
             ->where('end', '>=', $range->startUtc())->where('start', '<=', $range->endUtc())
             ->get()->groupBy('user_id');
 
+        if (! $technicianId && $jobRows->contains(fn ($row) => ! $row->technician_id)) {
+            $users->push((object) ['id' => 0, 'name' => 'Parts Only']);
+        }
+
         return $users->map(function (object $user) use ($jobRows, $clocked, $capacity, $range): array {
-            $assigned = $jobRows->where('technician_id', $user->id);
+            $assigned = $jobRows->filter(fn ($row) => (int) $row->technician_id === (int) $user->id);
             $hours = $capacity->get($user->id, collect());
             $duration = function (object $entry) use ($range): float {
                 $start = Carbon::parse($entry->start)->max($range->startUtc());

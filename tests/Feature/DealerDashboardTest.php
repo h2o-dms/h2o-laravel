@@ -123,9 +123,9 @@ class DealerDashboardTest extends TestCase
         $this->assertSame(0, $categories['Excluded']['units']);
         $this->assertSame(1, $data['sold_stock']['units']);
         $this->assertEquals(250, $data['sold_stock']['actual_net_profit']);
-        $this->assertEquals(200, $data['sold_stock']['retail_average_profit']);
+        $this->assertEquals(350, $data['sold_stock']['retail_average_profit']);
         $this->assertEquals(20, $data['sold_stock']['average_days']);
-        $this->assertEquals(50, $data['sold_stock']['finance_penetration']);
+        $this->assertEquals(100, $data['sold_stock']['finance_penetration']);
         $this->assertEquals(150, $data['sold_stock']['finance_subsidy']);
         $this->assertDatabaseHas('sales', ['id' => $sale, 'net_profit' => 999]);
         $this->assertDatabaseHas('sale_financials', ['sale_id' => $sale, 'actual_net_profit' => 200]);
@@ -179,7 +179,7 @@ class DealerDashboardTest extends TestCase
         $this->assertEquals(5, $data['job_cards']['hours_sold']);
         $this->assertEquals(500, $data['job_cards']['labour_sales']);
         $this->assertEquals(100, $data['job_cards']['recovery_rate']);
-        $this->assertSame(3, $data['job_cards']['closed_job_cards']);
+        $this->assertSame(2, $data['job_cards']['closed_job_cards']);
         $this->assertSame(1, $data['job_cards']['active_job_cards']);
         $this->assertEquals(50, $data['job_cards']['reconditioning_internal']);
         $this->assertEquals(80, $data['job_cards']['reconditioning_retail']);
@@ -238,7 +238,8 @@ class DealerDashboardTest extends TestCase
         $dealer = Dealer::factory()->create();
         $person = User::factory()->forDealer($dealer)->create(['type' => 'sales executive', 'permissions' => 'sales executive']);
         foreach (['used vehicle', 'trade vehicle'] as $type) {
-            $vehicle = $this->vehicle($dealer, ['status' => 'sold', 'type' => $type]);
+            $category = $this->category($dealer, $type, ['include_retail_average_calc' => $type === 'used vehicle']);
+            $vehicle = $this->vehicle($dealer, ['status' => 'sold', 'type' => $type, 'type_id' => $category]);
             $this->sale($dealer, $vehicle, ['salesperson_id' => $person->id, 'finance_subsidy' => $type === 'used vehicle' ? 100 : 0]);
         }
         $data = $this->metrics($dealer);

@@ -242,9 +242,16 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(600.0, $cards['actual_net_profit']['value']);
         self::assertSame(2.0, $cards['actual_net_profit']['percentage']);
         self::assertSame(300.0, $cards['average_net_profit']['value']);
-        self::assertSame(200.0, $cards['retail_average_net_profit']['value']);
+        self::assertSame(225.0, $cards['retail_average_net_profit']['value']);
         self::assertSame(50.0, $cards['finance_penetration']['value']);
         self::assertSame($result['summary'], app(ReportRunner::class)->export($report, '2026-08-01', '2026-08-31')['summary']);
+
+        $trade = Vehicle::query()->forDealer($dealer)->where('type_id', $excluded)->sole();
+        DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $trade->id, 'cost_id' => 77, 'amount' => 25, 'status' => 'active']);
+        $dealer->update(['dashboard_settings' => ['retailCategories' => [$excluded], 'retailCostIds' => [77]]]);
+        $configured = collect(app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31')['summary'])->keyBy('key');
+        self::assertSame(225.0, $configured['retail_average_net_profit']['value']);
+        self::assertSame(0.0, $configured['finance_penetration']['value']);
     }
 
     public function test_stock_number_report_cards_reconstruct_opening_closing_and_period_movements(): void

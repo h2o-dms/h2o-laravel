@@ -18,7 +18,7 @@ final class DealerDashboardMetrics
             ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
             ->select('s.*', 'v.type_id', 'v.type as vehicle_type', 'v.status as vehicle_status')
             ->selectRaw('COALESCE(sf.actual_net_profit, s.net_profit, 0) actual_profit, COALESCE(sf.invoice_net, s.net_invoice, s.retail_price - s.vat, 0) revenue_net')->get();
-        $sold = $this->soldStock($sales, $types);
+        $sold = $this->soldStock($sales, $types, new RetailSalesSettings($dealerId));
         $jobs = $this->jobRows($dealerId, $range);
         $positive = $jobs->filter(fn ($job) => (float) $job->total > 0);
         $hours = (float) $positive->sum('hours');
@@ -26,7 +26,11 @@ final class DealerDashboardMetrics
         $recovery = $this->ratio($labour, $hours);
         $capacity = DB::table('target_hours')->where('dealer_id', $dealerId)
             ->whereBetween('start', [$range->startUtc(), $range->endUtc()])->get();
-        $available = (float) $capacity->filter(fn ($row) => strtolower((string) $row->type) === 'available')->sum(fn ($row) => $this->duration($row));
+        $availability = $capacity->filter(fn ($row) => strtolower((string) $row->type) === 'available');
+        $available = (float) $availability->sum(fn ($row) => $this->duration($row));
+        $staffWithAvailableHours = $availability->filter(fn ($row) => $this->duration($row) > 0)->pluck('user_id');
+        $holiday = (float) $capacity->whereIn('user_id', $staffWithAvailableHours)
+            ->filter(fn ($row) => strtolower((string) ($row->description ?: $row->type)) === 'holiday')->sum(fn ($row) => $this->duration($row));
         $logs = DB::table('schedule_time_logs as l')->join('job_cards as j', 'j.id', '=', 'l.job_card_id')
             ->where('j.dealer_id', $dealerId)->whereIn('j.id', $positive->pluck('id'))
             ->whereNotNull('l.end')->get(['l.user_id', 'l.start', 'l.end']);
@@ -37,13 +41,14 @@ final class DealerDashboardMetrics
             'labour_sales' => $labour,
             'hours_sold' => $hours,
             'recovery_rate' => $recovery,
-            'closed_job_cards' => $jobs->count(),
-            'hours_per_job' => $this->ratio($hours, $jobs->count()),
+            'closed_job_cards' => $positive->count(),
+            'hours_per_job' => $this->ratio($hours, $positive->count()),
             'active_job_cards' => DB::table('job_cards')->where('dealer_id', $dealerId)->where('status', 'active')->where('total', '>', 0)
                 ->whereBetween('date', [$range->startUtc(), $range->endUtc()])->count(),
             'efficiency' => $this->ratio($hours, $available, 100),
             'productivity' => $this->ratio($hours, $clocked, 100),
             'utilisation' => $this->ratio($clocked, $available, 100),
+            'capacity_utilisation' => $this->ratio($hours, $available - $holiday, 100),
         ];
         $technicians = $this->technicians($dealerId, $jobs, $positive, $capacity, $logs, $recovery, $service);
 
@@ -93,33 +98,28 @@ final class DealerDashboardMetrics
         ];
     }
 
-    private function soldStock(Collection $sales, Collection $types): array
+    private function soldStock(Collection $sales, Collection $types, RetailSalesSettings $settings): array
     {
         $counted = $sales->filter(fn ($sale) => $sale->vehicle_status === 'sold' && ($types->get($sale->type_id)?->include_vehicle_stock_calc ?? false));
         $dated = $sales->filter(fn ($sale) => $sale->vehicle_status === 'sold' && $sale->days && ($types->get($sale->type_id)?->include_sold_days_in_stock_calc ?? false));
-        $retail = $sales->filter(fn ($sale) => $types->get($sale->type_id)?->include_retail_average_calc ?? false);
+        $retail = $sales->whereIn('type_id', $settings->categoryIds);
+        $excludedCosts = $settings->excludedCosts()->whereIn('vehicle_id', $retail->pluck('vehicle_id'))->pluck('amount', 'vehicle_id');
 
         return [
             'units' => $counted->count(),
             'actual_net_profit' => round((float) $sales->sum('actual_profit'), 2),
             'revenue_net' => round((float) $sales->sum('revenue_net'), 2),
             'average_days' => round((float) $dated->avg('days'), 1),
-            'finance_penetration' => $this->financePenetration($sales),
+            'finance_penetration' => $this->ratio($retail->where('finance_subsidy', '>', 0)->count(), $retail->count(), 100),
             'finance_subsidy' => round((float) $sales->sum('finance_subsidy'), 2),
-            'retail_average_profit' => round((float) $retail->avg('actual_profit'), 2),
+            'retail_average_profit' => round((float) $retail->avg(fn ($sale) => (float) $sale->actual_profit
+                + ($settings->includeSubsidy ? (float) $sale->finance_subsidy : 0) + (float) ($excludedCosts[$sale->vehicle_id] ?? 0)), 2),
             'categories' => $types->map(fn ($type) => [
                 'id' => (int) $type->id, 'name' => $type->name,
                 'average_profit' => $type->include_vehicle_stock_calc ? round((float) $sales->where('type_id', $type->id)->avg('actual_profit'), 2) : 0,
                 'units' => $counted->where('type_id', $type->id)->count(),
             ])->values()->all(),
         ];
-    }
-
-    private function financePenetration(Collection $sales): float
-    {
-        $retail = $sales->filter(fn ($sale) => in_array(strtolower(trim($sale->vehicle_type)), ['new', 'new vehicle', 'used', 'used vehicle'], true));
-
-        return $this->ratio($sales->where('finance_subsidy', '>', 0)->count(), $retail->count(), 100);
     }
 
     private function jobRows(int $dealerId, DateRange $range): Collection
@@ -144,7 +144,7 @@ final class DealerDashboardMetrics
             ->leftJoin('job_card_work_categories as closed', fn ($join) => $join->on('closed.id', '=', 'j.closed_work_category_id')
                 ->where(fn ($query) => $query->whereNull('closed.dealer_id')->orWhere('closed.dealer_id', 0)->orWhere('closed.dealer_id', $dealerId)))
             ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->whereBetween('j.date', [$range->startUtc(), $range->endUtc()])
-            ->select('j.id', 'j.contact_id', 'j.total', 'e.technician_id')
+            ->select('j.id', 'j.contact_id', 'j.total', DB::raw('COALESCE(e.technician_id, 0) technician_id'))
             ->selectRaw("COALESCE(l.hours, 0) hours, COALESCE(l.labour, 0) labour, COALESCE(l.reconditioning, 0) reconditioning, COALESCE(l.parts, 0) parts,
                 COALESCE(l.linked_parts, 0) linked_parts, COALESCE(l.pipeline_reconditioning, 0) pipeline_reconditioning,
                 COALESCE(CASE WHEN closed.status = 'active' OR closed.dealer_id = {$dealerId} THEN closed.name END, CASE WHEN wc.status = 'active' THEN wc.name END, 'Other') category")
@@ -181,9 +181,10 @@ final class DealerDashboardMetrics
             ]);
         })->filter(fn ($row) => $row['id'] === 0 || $row['workshop_hours'] > 0 || $row['hours_clocked'] > 0)->sortByDesc('workshop_hours')->values();
         $totals = [];
-        foreach (['workshop_hours', 'holiday_hours', 'unavailable_hours', 'hours_available', 'job_cards', 'hours_clocked', 'hours_sold', 'parts_sales', 'lost_opportunity', 'capacity_utilisation'] as $field) {
+        foreach (['workshop_hours', 'holiday_hours', 'unavailable_hours', 'hours_available', 'job_cards', 'hours_clocked', 'hours_sold', 'parts_sales', 'lost_opportunity'] as $field) {
             $totals[$field] = $rows->sum($field);
         }
+        $totals['capacity_utilisation'] = $this->ratio($totals['hours_sold'], $totals['workshop_hours'] - $totals['holiday_hours'], 100);
         $totals['parts_per_hour'] = $this->ratio($totals['parts_sales'], $totals['hours_sold']);
         foreach (['efficiency', 'utilisation', 'productivity'] as $field) {
             $totals[$field] = $service[$field];

@@ -58,12 +58,12 @@ const jobMetrics: MetricDefinition[] = [
     ['reconditioning_internal', 'Reconditioning sales internal', 'money'], ['reconditioning_retail', 'Reconditioning sales retail', 'money'],
     ['labour_sales', 'Labour sales', 'money'], ['hours_sold', 'Hours sold'], ['recovery_rate', 'Recovery rate', 'money'],
     ['closed_job_cards', 'Closed job cards'], ['hours_per_job', 'Hours sold per job card'], ['active_job_cards', 'Active job cards'],
-    ['efficiency', 'Efficiency', 'percent'], ['productivity', 'Productivity', 'percent'], ['utilisation', 'Utilisation', 'percent'],
+    ['efficiency', 'Efficiency', 'percent'], ['productivity', 'Productivity', 'percent'], ['utilisation', 'Utilisation', 'percent'], ['capacity_utilisation', 'Capacity utilisation', 'percent'],
 ];
 const partMetrics: MetricDefinition[] = [
     ['total_sales', 'Part sales total', 'money'], ['job_card_sales', 'Parts sold on job cards', 'money'],
     ['retail_job_card_sales', 'Parts sold on retail job cards', 'money'], ['internal_job_card_sales', 'Parts sold on internal job cards', 'money'],
-    ['counter_sales', 'Parts sold over counter', 'money'], ['per_job_card', 'Parts sold per job card', 'money'],
+    ['per_job_card', 'Parts sold per job card', 'money'],
     ['job_card_margin', 'Parts margin (job card)', 'percent'], ['counter_margin', 'Parts margin (counter)', 'percent'],
     ['stock_value', 'Total parts stock value', 'money'], ['depreciated_value', 'Depreciated parts value', 'money'], ['accumulated_depreciation', 'Accumulated depreciation value', 'money'],
 ];
@@ -124,7 +124,11 @@ const salespersonColumns: DashboardColumn[] = [
             <DashboardSection title="Current Stock" detail="Current stock position" :currency="currency" :metrics="metrics(dashboard.current_stock, stockMetrics)" :columns="stockColumns" :rows="dashboard.current_stock.categories" />
             <DashboardSection title="Sold Stock" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.sold_stock, soldMetrics)" :columns="soldColumns" :rows="dashboard.sold_stock.categories" />
             <DashboardSection title="Job Cards" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.job_cards, jobMetrics)" :columns="pipelineColumns" :rows="dashboard.closed_pipeline.rows" :totals="dashboard.closed_pipeline.totals" table-title="Closed pipeline" />
-            <DashboardSection title="Parts" :detail="`${page.props.range.label} · Stock values show the current position`" :currency="currency" :metrics="metrics(dashboard.parts, partMetrics)" />
+            <DashboardSection title="Parts" :detail="`${page.props.range.label} · Stock values show the current position`" :currency="currency" :metrics="metrics(dashboard.parts, partMetrics)">
+                <dl class="mt-4 flex justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
+                    <dt>Parts sold over counter</dt><dd class="font-semibold tabular-nums">{{ money(dashboard.parts.counter_sales ?? 0) }}</dd>
+                </dl>
+            </DashboardSection>
         </div>
         <div class="mt-5 space-y-5">
             <DashboardSection title="Technicians" :detail="page.props.range.label" :currency="currency" :columns="technicianColumns" :rows="dashboard.technicians.rows" :totals="dashboard.technicians.totals" />
