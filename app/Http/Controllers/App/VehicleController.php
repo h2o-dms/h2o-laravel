@@ -418,11 +418,14 @@ class VehicleController extends Controller
         PostVehicleSupplierCreditNote $post,
     ): RedirectResponse {
         $vehicle = $this->findVehicle($vehicle);
-        Gate::authorize('createSupplierCreditNote', $vehicle);
         $credit = $post->handle($vehicle, $request->validated(), $request->user());
 
-        $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id)
-            ->with('status', "Vehicle returned to supplier on SCN-{$credit->number}.");
+        $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id);
+        if (! $credit->wasRecentlyCreated) {
+            return $response->with('status', 'A supplier credit note has already been posted for this vehicle.');
+        }
+
+        $response->with('status', "Vehicle returned to supplier on SCN-{$credit->number}.");
 
         return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $credit->financial_document_id, automatic: true);
     }

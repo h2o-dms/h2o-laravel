@@ -17,6 +17,7 @@ use App\Models\VehicleSupplierCreditNote;
 use App\Sales\Financials\DecimalMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -39,6 +40,13 @@ final class PostVehicleSupplierCreditNote
                 ->lockForUpdate()
                 ->findOrFail($vehicle->getKey());
 
+            if ($credit = $vehicle->supplierCreditNote()->whereNotNull('financial_document_id')->first()) {
+                Gate::forUser($actor)->authorize('viewPurchaseAccounting', $vehicle);
+
+                return $credit;
+            }
+
+            Gate::forUser($actor)->authorize('createSupplierCreditNote', $vehicle);
             $this->validateEligibility($vehicle);
             $this->validateDate($dealer, $data['document_date']);
 
@@ -143,7 +151,7 @@ final class PostVehicleSupplierCreditNote
                 'updated_at' => now('UTC'),
             ]);
 
-            return $credit->fresh(['financialDocument.lines', 'postedBy', 'supplier', 'vatType', 'vehicle']);
+            return $credit->load(['financialDocument.lines', 'postedBy', 'supplier', 'vatType', 'vehicle']);
         }, 3);
     }
 

@@ -397,7 +397,7 @@ const closeSupplierCreditDialog = (): void => {
 };
 
 const postSupplierCreditNote = (): void => {
-    if (!props.actions.supplier_credit_note_url) {
+    if (!props.actions.supplier_credit_note_url || supplierCreditForm.processing) {
         return;
     }
 

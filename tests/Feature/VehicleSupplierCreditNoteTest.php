@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Integrations\DealerIntegrationSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -28,13 +30,15 @@ final class VehicleSupplierCreditNoteTest extends TestCase
                 ->where('actions.supplier_credit_note_url', route('app.vehicles.supplier-credit-note', 100))
                 ->where('vehicle.supplier_credit_note', null));
 
-        $response = $this->actingAs($actor)->post(route('app.vehicles.supplier-credit-note', 100), [
+        $url = route('app.vehicles.supplier-credit-note', 100);
+        $payload = [
             'document_date' => '2026-08-28',
             'supplier_reference' => 'SUP-CN-9001',
             'reason' => 'Vehicle specification did not match the order.',
-        ]);
+        ];
+        $response = $this->actingAs($actor)->post($url, $payload);
 
-        $response->assertSessionHasNoErrors();
+        $response->assertSessionHasNoErrors()->assertSessionHas('status', 'Vehicle returned to supplier on SCN-1.');
         $credit = DB::table('vehicle_supplier_credit_notes')->first();
         $this->assertNotNull($credit);
         $response->assertRedirectToRoute('app.financial-documents.show', $credit->financial_document_id);
@@ -91,6 +95,21 @@ final class VehicleSupplierCreditNoteTest extends TestCase
                 ->where('vehicle.supplier_credit_note.document', 'SCN-000001')
                 ->where('vehicle.supplier_credit_note.gross_total', 12300)
                 ->where('actions.supplier_credit_note_url', null));
+
+        config(['services.xero.client_id' => 'test-client', 'services.xero.client_secret' => 'test-secret']);
+        app(DealerIntegrationSettings::class)->connectXero(1, 'tenant-a', 'refresh-token');
+        Http::fake();
+
+        $this->post($url, $payload)
+            ->assertRedirectToRoute('app.financial-documents.show', $credit->financial_document_id)
+            ->assertSessionHas('status', 'A supplier credit note has already been posted for this vehicle.');
+
+        $actor->update(['permissions' => 'sales executive', 'type' => 'sales executive']);
+        $this->actingAs($actor)->post($url, $payload)->assertForbidden();
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('vehicle_supplier_credit_notes', 1);
+        $this->assertDatabaseCount('financial_documents', 1);
     }
 
     public function test_used_vehicle_cannot_be_returned_through_the_new_vehicle_supplier_flow(): void
