@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Leads\LeadIndexRequest;
 use App\Http\Requests\Leads\StoreLeadRequest;
 use App\Http\Requests\Leads\UpdateLeadRequest;
+use App\Jobs\SendBrowserPush;
 use App\Leads\ConvertLeadToContact;
 use App\Leads\LeadData;
 use App\Leads\LeadSource;
@@ -95,6 +96,8 @@ class LeadController extends Controller
             'created_date' => now(),
         ]);
 
+        $this->notifyAssignedSalesperson($lead, $request->user()->id);
+
         return redirect()
             ->route('app.leads.show', $lead)
             ->with('status', 'Lead created successfully.');
@@ -164,6 +167,9 @@ class LeadController extends Controller
         Gate::authorize('update', $lead);
 
         $lead->update($request->leadAttributes());
+        if ($lead->wasChanged('salesperson_id')) {
+            $this->notifyAssignedSalesperson($lead, $request->user()->id);
+        }
 
         return redirect()
             ->route('app.leads.show', $lead)
@@ -206,6 +212,18 @@ class LeadController extends Controller
         return redirect()
             ->route('app.leads.show', $lead)
             ->with('status', "Lead converted and linked to {$contact->first_name} {$contact->last_name}.");
+    }
+
+    private function notifyAssignedSalesperson(Lead $lead, int $actorId): void
+    {
+        if (! $lead->salesperson_id || (int) $lead->salesperson_id === $actorId) {
+            return;
+        }
+
+        $salesperson = $lead->salesperson()->where('dealer_id', $lead->dealer_id)->where('status', 'active')->first();
+        if ($salesperson) {
+            SendBrowserPush::notify($salesperson, 'leads', 'New lead assigned', route('app.leads.show', $lead, false));
+        }
     }
 
     public function contactMatches(Request $request): JsonResponse

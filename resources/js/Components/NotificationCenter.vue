@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
 import { Bell, BellRing, CheckCheck, X } from '@lucide/vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import BrowserPushSettings from './BrowserPushSettings.vue';
 import { http } from '../http';
 import type { AppPageProps, InternalNotification } from '../types/page';
 
@@ -71,6 +72,7 @@ onUnmounted(() => {
                 <div class="font-bold text-slate-900">Notifications</div>
                 <button v-if="unreadCount" type="button" class="flex items-center gap-1 text-xs font-semibold text-h2o-800 hover:text-h2o-950" @click="markAllRead"><CheckCheck :size="15" /> Mark all read</button>
             </div>
+            <BrowserPushSettings />
             <div class="max-h-96 overflow-y-auto">
                 <div v-if="!notifications.length" class="px-5 py-10 text-center text-sm text-slate-500">No notifications yet.</div>
                 <component :is="notification.link ? Link : 'button'" v-for="notification in notifications" :key="notification.id" :href="notification.link ?? undefined" type="button" class="block w-full border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50" :class="!notification.read_at ? 'bg-h2o-50/60' : ''" @click="markRead(notification)">

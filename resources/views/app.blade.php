@@ -7,6 +7,8 @@
 
     <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="32x32">
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="manifest" href="{{ asset('app.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('app-icon-192.png') }}">
 
     @vite(['resources/css/app.css', 'resources/js/app.ts'])
     <x-inertia::head />

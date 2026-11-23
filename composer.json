@@ -12,6 +12,7 @@
         "laravel/reverb": "^1.0",
         "laravel/tinker": "^3.0",
         "league/flysystem-sftp-v3": "^3.0",
+        "minishlink/web-push": "^11",
         "mpdf/mpdf": "^8.2",
         "phpoffice/phpspreadsheet": "^5.10",
         "symfony/html-sanitizer": "^7.3",

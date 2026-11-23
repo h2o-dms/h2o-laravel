@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ImpersonationController as AdminImpersonationController;
 use App\Http\Controllers\App\AppliedCostController;
 use App\Http\Controllers\App\AutomationController;
+use App\Http\Controllers\App\BrowserPushController;
 use App\Http\Controllers\App\ContactController;
 use App\Http\Controllers\App\ContactDepositController;
 use App\Http\Controllers\App\ContactWorkspaceController;
@@ -126,6 +127,9 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::patch('/reminders/{reminder}/complete', [ReminderController::class, 'complete'])->whereNumber('reminder')->name('reminders.complete');
     Route::patch('/reminders/{reminder}/archive', [ReminderController::class, 'archive'])->whereNumber('reminder')->name('reminders.archive');
 
+    Route::get('/notifications/browser-push', [BrowserPushController::class, 'show']);
+    Route::post('/notifications/browser-push', [BrowserPushController::class, 'store'])->middleware('throttle:15,1');
+    Route::delete('/notifications/browser-push', [BrowserPushController::class, 'destroy']);
     Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/read-all', [UserNotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::patch('/notifications/{notification}/read', [UserNotificationController::class, 'read'])->whereNumber('notification')->name('notifications.read');

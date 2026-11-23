@@ -16,7 +16,8 @@ interface Conversation { id: number; type: 'direct' | 'group' | 'system'; title:
 const props = defineProps<{ conversations: Conversation[]; users: UserOption[] }>();
 const page = usePage<AppPageProps>();
 const conversations = ref<Conversation[]>(props.conversations.map((item) => ({ ...item })));
-const selectedId = ref<number | null>(conversations.value[0]?.id ?? null);
+const requestedConversation = Number(new URLSearchParams(window.location.search).get('conversation'));
+const selectedId = ref<number | null>(conversations.value.find((item) => item.id === requestedConversation)?.id ?? conversations.value[0]?.id ?? null);
 const messages = ref<Message[]>([]);
 const readReceipts = ref<Record<number, string | null>>({});
 const loading = ref(false);

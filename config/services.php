@@ -41,6 +41,12 @@ return [
         'timeout' => (int) env('MOTORCHECK_TIMEOUT', 15),
     ],
 
+    'browser_push' => [
+        'public_key' => env('WEB_PUSH_PUBLIC_KEY'),
+        'private_key' => env('WEB_PUSH_PRIVATE_KEY'),
+        'subject' => env('WEB_PUSH_SUBJECT') ?: env('APP_URL'),
+    ],
+
     'lead_email_ingest' => [
         'secret' => env('LEAD_EMAIL_INGEST_SECRET'),
     ],

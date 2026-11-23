@@ -3,6 +3,7 @@
 namespace App\Communications;
 
 use App\Events\ConversationMessageSent;
+use App\Jobs\SendBrowserPush;
 use App\Mail\ConversationMessageMail;
 use App\Models\Conversation;
 use App\Models\ConversationAttachment;
@@ -98,6 +99,12 @@ class ConversationManager
         });
 
         event(new ConversationMessageSent($message));
+        foreach ($message->conversation->participants as $participant) {
+            if (! $participant->is($author) && (int) $participant->dealer_id === (int) $conversation->dealer_id) {
+                SendBrowserPush::notify($participant, 'chat', 'New chat message', '/app/chat?conversation='.$conversation->getKey());
+            }
+        }
+
         $this->queueMessageEmails($message);
 
         return $message;
