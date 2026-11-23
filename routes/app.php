@@ -128,7 +128,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::patch('/reminders/{reminder}/archive', [ReminderController::class, 'archive'])->whereNumber('reminder')->name('reminders.archive');
 
     Route::get('/notifications/browser-push', [BrowserPushController::class, 'show']);
-    Route::post('/notifications/browser-push', [BrowserPushController::class, 'store'])->middleware('throttle:15,1');
+    Route::post('/notifications/browser-push', [BrowserPushController::class, 'store'])->middleware('throttle:15,1,browser-push:');
     Route::delete('/notifications/browser-push', [BrowserPushController::class, 'destroy']);
     Route::get('/notifications', [UserNotificationController::class, 'index'])->name('notifications.index');
     Route::patch('/notifications/read-all', [UserNotificationController::class, 'readAll'])->name('notifications.read-all');
