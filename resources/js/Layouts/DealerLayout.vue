@@ -168,7 +168,7 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_scheduler,
     },
     {
-        label: 'Lead Manager',
+        label: 'Lead Stream',
         href: '/app/leads',
         icon: UserSearch,
         visible: auth.value.can.view_leads,

@@ -32,13 +32,14 @@ final class LeadBoardController extends Controller
         $boards = collect(LeadStatus::cases())->filter(fn (LeadStatus $board) => in_array($filters['status'], ['all', $board->value], true));
         $query = $leads->query([
             ...$filters, 'status' => 'all',
-            'salesperson_id' => $filters['mine'] ? $request->user()->id : $filters['salesperson_id'],
+            'salesperson_ids' => $filters['mine'] ? [$request->user()->id] : $filters['salesperson_ids'],
         ])->reorder()->orderBy('pipeline_order')->orderByDesc('id')->with([
             'leadVehicles' => fn ($query) => $query->where('dealer_id', $context->id())->where('status', 'active')->latest('saved')->orderByDesc('id')->limit(1),
         ]);
 
         return Inertia::render('App/Leads/Board', [
             'filters' => $filters,
+            'can_manage_pipelines' => Gate::allows('managePipelines', Lead::class),
             'statuses' => LeadStatus::options(),
             'salespeople' => $salespeople->forDealer($context->id()),
             'boards' => $boards->map(function (LeadStatus $board) use ($context, $query, $filters): array {
@@ -109,7 +110,7 @@ final class LeadBoardController extends Controller
 
     public function saveStage(Request $request, DealerContext $context, ?int $stage = null): RedirectResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('managePipelines', Lead::class);
         $data = $request->validate([
             'board' => ['required', Rule::enum(LeadStatus::class)], 'name' => 'required|string|max:100',
             'colour' => 'nullable|regex:/^#[0-9a-fA-F]{6}$/', 'is_default' => 'required|boolean',
@@ -144,7 +145,7 @@ final class LeadBoardController extends Controller
 
     public function deleteStage(DealerContext $context, int $stage): RedirectResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('managePipelines', Lead::class);
         DB::transaction(function () use ($context, $stage): void {
             $dealerId = $context->id();
             Dealer::query()->lockForUpdate()->findOrFail($dealerId);
@@ -162,7 +163,7 @@ final class LeadBoardController extends Controller
 
     public function reorder(Request $request, DealerContext $context): RedirectResponse
     {
-        Gate::authorize('create', Lead::class);
+        Gate::authorize('managePipelines', Lead::class);
         $data = $request->validate([
             'board' => ['required', Rule::enum(LeadStatus::class)], 'ids' => 'required|array', 'ids.*' => 'required|integer|distinct',
         ]);

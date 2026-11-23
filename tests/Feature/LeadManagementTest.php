@@ -88,7 +88,10 @@ class LeadManagementTest extends TestCase
         }
 
         $this->patch(route('app.leads.board.move', $lead), ['pipeline_id' => $enquiry->id, 'before_id' => $second->id])->assertSessionHasNoErrors();
-        $this->patch(route('app.leads.board.pipelines.order'), ['board' => 'open', 'ids' => [$enquiry->id, $inbox->id]])->assertSessionHasNoErrors();
+        $order = ['board' => 'open', 'ids' => [$enquiry->id, $inbox->id]];
+        $this->patch(route('app.leads.board.pipelines.order'), $order)->assertForbidden();
+        $this->actingAs($this->dealerUser($dealer, 'administrator'))
+            ->patch(route('app.leads.board.pipelines.order'), $order)->assertSessionHasNoErrors();
         $this->get(route('app.leads.board'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('boards.0.columns.0.id', $enquiry->id)
             ->where('boards.0.columns.0.cards.0.id', $lead->id)

@@ -5,6 +5,7 @@ import { CarFront, ChevronRight, MessageSquareText, Plus, RotateCcw, Search, Use
 import ConfigurableListTable from '../../../Components/ConfigurableListTable.vue';
 import ListViewSelector from '../../../Components/ListViewSelector.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import LeadSalespersonFilter from '../../../Components/LeadSalespersonFilter.vue';
 import type { ListViewConfig } from '../../../types/listViews';
 import type { AppPageProps } from '../../../types/page';
 
@@ -63,6 +64,7 @@ interface LeadFilters {
     status: string;
     source: string | null;
     salesperson_id: number | null;
+    salesperson_ids: number[];
     contact_id: number | null;
     sort: string;
     per_page: number;
@@ -79,7 +81,12 @@ const props = defineProps<{
 }>();
 
 const page = usePage<AppPageProps>();
-const form = useForm<LeadFilters>({ ...props.filters });
+const form = useForm<LeadFilters>({
+    ...props.filters,
+    salesperson_id: null,
+    salesperson_ids: props.filters.salesperson_ids.length ? props.filters.salesperson_ids
+        : props.filters.salesperson_id === null ? [] : [props.filters.salesperson_id],
+});
 
 const applyFilters = (): void => {
     form.get('/app/leads', {
@@ -94,6 +101,7 @@ const clearFilters = (): void => {
     form.status = 'open';
     form.source = null;
     form.salesperson_id = null;
+    form.salesperson_ids = [];
     form.contact_id = null;
     form.sort = 'newest';
     form.per_page = 25;
@@ -121,17 +129,17 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
 </script>
 
 <template>
-    <Head title="Lead Manager" />
+    <Head title="Lead Stream" />
 
     <DealerLayout>
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
                 <div class="text-xs font-bold uppercase text-h2o-700">Sales</div>
-                <h1 class="mt-1 text-2xl font-bold text-slate-950">Lead Manager</h1>
+                <h1 class="mt-1 text-2xl font-bold text-slate-950">Lead Stream</h1>
                 <p class="mt-1 text-sm text-slate-500">Track enquiries from first interest through conversion.</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Link href="/app/leads/board" :data="{ search: filters.search, status: filters.status, source: filters.source, salesperson_id: filters.salesperson_id, contact_id: filters.contact_id }" class="h2o-button-secondary">Board view</Link>
+                <Link href="/app/leads/board" :data="{ search: filters.search, status: filters.status, source: filters.source, salesperson_id: filters.salesperson_id, salesperson_ids: filters.salesperson_ids, contact_id: filters.contact_id }" class="h2o-button-secondary">Board view</Link>
                 <Link v-if="page.props.auth.can.create_leads" href="/app/leads/create" class="h2o-button-primary">
                     <Plus :size="18" /> New lead
                 </Link>
@@ -153,12 +161,8 @@ const leadRow = (row: object): LeadSummary => row as LeadSummary;
                     <option :value="null">All sources</option>
                     <option v-for="source in sources" :key="source.value" :value="source.value">{{ source.label }}</option>
                 </select>
-                <select v-model="form.salesperson_id" class="h2o-field w-full" aria-label="Salesperson">
-                    <option :value="null">All salespeople</option>
-                    <option v-if="page.props.auth.user" :value="page.props.auth.user.id">My leads</option>
-                    <option :value="0">Unassigned</option>
-                    <option v-for="salesperson in salespeople.filter((person) => person.id !== page.props.auth.user?.id)" :key="salesperson.id" :value="salesperson.id">{{ salesperson.name }}</option>
-                </select>
+                <LeadSalespersonFilter v-model="form.salesperson_ids"
+                    :people="page.props.auth.user ? [{ id: page.props.auth.user.id, name: 'My leads' }, ...salespeople.filter((person) => person.id !== page.props.auth.user?.id)] : salespeople" />
                 <select v-model="form.sort" class="h2o-field w-full" aria-label="Sort order"><ColumnSortOption :sort="form.sort" />
                     <option value="newest">Newest first</option>
                     <option value="oldest">Oldest first</option>

@@ -5,16 +5,22 @@ import { ref } from 'vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import { http } from '../../../http';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import LeadSalespersonFilter from '../../../Components/LeadSalespersonFilter.vue';
 import type { AppPageProps } from '../../../types/page';
 
 interface Card { id: number; name: string; phone: string | null; salesperson: string | null; registration: string | null; date: string | null; url: string; has_contact: boolean }
 interface Column { id: number | null; name: string; colour: string | null; is_default: boolean; total: number; cards: Card[] }
 interface Board { value: string; label: string; columns: Column[] }
-interface Filters { status: string; search: string | null; mine: boolean; salesperson_id: number | null; source: string | null; contact_id: number | null; limits: Record<string, number> }
+interface Filters { status: string; search: string | null; mine: boolean; salesperson_id: number | null; salesperson_ids: number[]; source: string | null; contact_id: number | null; limits: Record<string, number> }
 
-const props = defineProps<{ boards: Board[]; statuses: { value: string; label: string }[]; filters: Filters; salespeople: { id: number; name: string }[] }>();
+const props = defineProps<{ can_manage_pipelines: boolean; boards: Board[]; statuses: { value: string; label: string }[]; filters: Filters; salespeople: { id: number; name: string }[] }>();
 const page = usePage<AppPageProps>();
-const filters = useForm<Filters>({ ...props.filters });
+const filters = useForm<Filters>({
+    ...props.filters,
+    salesperson_id: null,
+    salesperson_ids: props.filters.salesperson_ids.length ? props.filters.salesperson_ids
+        : props.filters.salesperson_id === null ? [] : [props.filters.salesperson_id],
+});
 const apply = (): void => filters.transform((data) => ({ ...data, mine: data.mine ? 1 : 0 }))
     .get('/app/leads/board', { preserveState: true, preserveScroll: true, replace: true });
 const filter = (): void => {
@@ -97,13 +103,13 @@ const confirm = async (): Promise<void> => {
 </script>
 
 <template>
-    <Head title="Lead Manager · Board" />
+    <Head title="Lead Stream · Board" />
     <DealerLayout>
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h1 class="text-2xl font-bold text-slate-950">Lead Manager</h1>
+            <h1 class="text-2xl font-bold text-slate-950">Lead Stream</h1>
             <div class="flex flex-wrap gap-2">
                 <Link v-if="page.props.auth.can.manage_job_card_pipelines" href="/app/manage/job-card-pipelines" class="h2o-button-secondary">Job card pipelines</Link>
-                <Link href="/app/leads" :data="{ status: filters.status, search: filters.search, salesperson_id: filters.salesperson_id, source: filters.source, contact_id: filters.contact_id }" class="h2o-button-secondary">List view</Link>
+                <Link href="/app/leads" :data="{ status: filters.status, search: filters.search, salesperson_ids: filters.mine ? [] : filters.salesperson_ids, source: filters.source, contact_id: filters.contact_id }" class="h2o-button-secondary">List view</Link>
                 <Link href="/app/leads/create" class="h2o-button-primary"><Plus :size="18" /> New lead</Link>
             </div>
         </div>
@@ -114,11 +120,7 @@ const confirm = async (): Promise<void> => {
                 <option value="all">All boards</option>
                 <option v-for="status in statuses" :key="status.value" :value="status.value">{{ status.label }}</option>
             </select>
-            <select v-model="filters.salesperson_id" aria-label="Assigned salesperson" :disabled="filters.mine" class="h2o-field" @change="filter">
-                <option :value="null">All salespeople</option>
-                <option :value="0">Unassigned</option>
-                <option v-for="person in salespeople" :key="person.id" :value="person.id">{{ person.name }}</option>
-            </select>
+            <LeadSalespersonFilter v-model="filters.salesperson_ids" :people="salespeople" :disabled="filters.mine" @change="filter" />
             <label class="flex items-center gap-2 text-sm font-medium"><input v-model="filters.mine" type="checkbox" @change="filter"> My leads</label>
             <button class="h2o-button-secondary" :disabled="filters.processing">Search</button>
         </form>
@@ -127,7 +129,7 @@ const confirm = async (): Promise<void> => {
         <section v-for="board in boards" :key="board.value" class="mt-6">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-lg font-bold">{{ board.label }} leads</h2>
-                <button type="button" class="h2o-button-secondary" @click="editStage(board)"><Plus :size="16" /> Add pipeline</button>
+                <button v-if="can_manage_pipelines" type="button" class="h2o-button-secondary" @click="editStage(board)"><Plus :size="16" /> Add pipeline</button>
             </div>
             <div class="flex items-start gap-3 overflow-x-auto pb-3">
                 <section
@@ -136,9 +138,9 @@ const confirm = async (): Promise<void> => {
                     class="w-72 shrink-0 rounded-lg border border-t-4 border-slate-200 bg-slate-50 p-3"
                     @dragover.prevent @drop.prevent="drop(board, column)"
                 >
-                    <div class="flex items-center justify-between gap-2" :draggable="column.id !== null" @dragstart.stop="column.id !== null && (drag = { type: 'stage', id: column.id, board: board.value })" @dragend="drag = null">
+                    <div class="flex items-center justify-between gap-2" :draggable="can_manage_pipelines && column.id !== null" @dragstart.stop="can_manage_pipelines && column.id !== null && (drag = { type: 'stage', id: column.id, board: board.value })" @dragend="drag = null">
                         <h3 class="min-w-0 break-words font-semibold" :class="{ underline: column.is_default }" :title="column.is_default ? 'Default pipeline' : undefined">{{ column.name }} <span class="text-xs text-slate-500">{{ column.total }}</span></h3>
-                        <div v-if="column.id !== null" class="flex shrink-0 items-center text-slate-600">
+                        <div v-if="can_manage_pipelines && column.id !== null" class="flex shrink-0 items-center text-slate-600">
                             <button type="button" aria-label="Move pipeline left" :disabled="index === 0 || busy" class="p-1 disabled:opacity-30" @click="replacePosition(board, column.id, index - 1)"><ChevronLeft :size="15" /></button>
                             <button type="button" aria-label="Move pipeline right" :disabled="index === board.columns.length - 1 || busy" class="p-1 disabled:opacity-30" @click="replacePosition(board, column.id, index + 1)"><ChevronRight :size="15" /></button>
                             <button type="button" aria-label="Edit pipeline" class="p-1" @click="editStage(board, column)"><Pencil :size="15" /></button>

@@ -35,6 +35,11 @@ class LeadPolicy
         return $this->viewAny($user);
     }
 
+    public function managePipelines(User $user): bool
+    {
+        return $user->isDealerAdministrator() || $user->isSuperAdmin();
+    }
+
     public function update(User $user, Lead $lead): bool
     {
         return $this->view($user, $lead)

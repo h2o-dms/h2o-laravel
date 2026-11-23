@@ -71,7 +71,7 @@ final class ListViewRegistry
                 ],
             ],
             'leads' => [
-                'label' => 'Lead Manager',
+                'label' => 'Lead Stream',
                 'default_columns' => ['lead', 'status', 'source', 'salesperson', 'mobile', 'viewed_vehicles', 'created_at'],
                 'columns' => [
                     $this->column('lead', 'Lead', 'Lead', ['Name']),

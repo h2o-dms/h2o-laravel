@@ -181,7 +181,7 @@ useUnsavedChanges(form);
     <Head :title="mode === 'edit' ? `Edit ${quote?.document}` : 'New Quote'" />
     <DealerLayout>
         <Link :href="quote ? `/app/quotes/${quote.id}` : '/app/quotes'" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950"><ArrowLeft :size="17" /> {{ quote ? 'Back to quote' : 'Back to quotes' }}</Link>
-        <div class="mt-3"><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Sales / Lead Manager</div><h1 class="text-2xl font-bold text-slate-950">{{ mode === 'edit' ? `Edit ${quote?.document}` : 'New Quote' }}</h1><p class="mt-1 text-sm text-slate-500">{{ mode === 'edit' ? 'Saving keeps the existing quote number and version.' : 'Build a lead quotation from stock, parts, costs and free-type lines.' }}</p></div>
+        <div class="mt-3"><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Sales / Lead Stream</div><h1 class="text-2xl font-bold text-slate-950">{{ mode === 'edit' ? `Edit ${quote?.document}` : 'New Quote' }}</h1><p class="mt-1 text-sm text-slate-500">{{ mode === 'edit' ? 'Saving keeps the existing quote number and version.' : 'Build a lead quotation from stock, parts, costs and free-type lines.' }}</p></div>
 
         <form class="mt-6" @submit.prevent="submit">
             <section class="overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">

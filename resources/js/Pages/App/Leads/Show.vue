@@ -229,7 +229,7 @@ const addVehicle = (): void => {
         <Link :href="`/app/correspondence/lead/${lead.id}`" class="h2o-button-secondary">Email / history</Link>
         <Link href="/app/leads" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950">
             <ArrowLeft :size="17" />
-            Back to Lead Manager
+            Back to Lead Stream
         </Link>
 
         <div class="mt-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">

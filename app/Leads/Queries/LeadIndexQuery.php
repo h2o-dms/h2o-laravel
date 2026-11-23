@@ -31,14 +31,15 @@ class LeadIndexQuery
                 }
             })
             ->when($filters['source'] ?? null, fn (Builder $query, string $source) => $query->where('source', $source))
-            ->when(isset($filters['salesperson_id']), function (Builder $query) use ($filters): void {
-                $salespersonId = $filters['salesperson_id'];
-                if ($salespersonId === 0) {
-                    $query->where(fn (Builder $query) => $query->whereNull('salesperson_id')->orWhere('salesperson_id', 0));
-                } else {
-                    $query->where('salesperson_id', $salespersonId);
-                }
-            })
+            ->when(($filters['salesperson_ids'] ?? []) ?: (isset($filters['salesperson_id']) ? [$filters['salesperson_id']] : []),
+                function (Builder $query, array $ids): void {
+                    $query->where(function (Builder $query) use ($ids): void {
+                        $query->whereIn('salesperson_id', $ids);
+                        if (in_array(0, $ids, true)) {
+                            $query->orWhereNull('salesperson_id');
+                        }
+                    });
+                })
             ->when($filters['contact_id'] ?? null, fn (Builder $query, int $contactId) => $query->where('customer_id', $contactId))
             ->when($filters['search'] ?? null, function (Builder $query, string $search): void {
                 $term = '%'.trim($search).'%';

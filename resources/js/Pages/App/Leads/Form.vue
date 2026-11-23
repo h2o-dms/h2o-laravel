@@ -158,7 +158,7 @@ useUnsavedChanges(form);
     <DealerLayout>
         <Link :href="cancelUrl" class="inline-flex items-center gap-2 text-sm font-semibold text-h2o-800 hover:text-h2o-950">
             <ArrowLeft :size="17" />
-            {{ mode === 'edit' ? 'Back to lead' : 'Back to Lead Manager' }}
+            {{ mode === 'edit' ? 'Back to lead' : 'Back to Lead Stream' }}
         </Link>
 
         <div class="mt-5">
