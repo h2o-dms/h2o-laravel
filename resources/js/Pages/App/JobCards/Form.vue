@@ -7,6 +7,7 @@ import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import JobCardCustomerDialog from '../../../Components/JobCardCustomerDialog.vue';
 import type { CustomFieldDefinition } from '../../../types/custom-fields';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { http } from '../../../http';
 import type { AppPageProps } from '../../../types/page';
 
 interface Option { id: number; name: string; is_default?: boolean }
@@ -30,7 +31,7 @@ interface StoredJobCard {
 const props = defineProps<{
     templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
     vehicle_defaults: (Pick<StoredJobCard, 'vehicle_id' | 'registration' | 'vehicle_make' | 'vehicle_model' | 'vehicle_trim' | 'vehicle_vin' | 'vehicle_engine' | 'vehicle_fuel' | 'date_first_reg' | 'previous_registration' | 'odometer' | 'odometer_type'> & { is_stock_vehicle: boolean }) | null;
-    item_matches_url: string; job_date: string; pipelines: Option[]; work_categories: Option[]; closed_pipeline_enabled: boolean; warranty_partners: Option[]; technicians: Option[];
+    item_matches_url: string; can_create_cost: boolean; job_date: string; pipelines: Option[]; work_categories: Option[]; closed_pipeline_enabled: boolean; warranty_partners: Option[]; technicians: Option[];
     motorcheck: { enabled: boolean; lookup_url: string };
     contact_store_url: string | null; contact_custom_fields: CustomFieldDefinition[];
 }>();
@@ -224,7 +225,31 @@ const lookupRegistration = async (): Promise<void> => {
         if (version === vehicleSearchVersion && form.registration.trim() === registration) motorcheckError.value = caught instanceof Error ? caught.message : 'Unable to look up this registration.';
     } finally { motorcheckLoading.value = false; }
 };
-const queueItemSearch = (line: Line): void => { line.item_id = null; line.description = ''; line.additional_description = ''; window.clearTimeout(itemTimers.get(line.key)); if (line.item_search.trim().length < 2) { itemMatches[line.key] = []; return; } itemTimers.set(line.key, window.setTimeout(async () => { const response = await fetch(`${props.item_matches_url}?type=${line.item_type}&search=${encodeURIComponent(line.item_search.trim())}`); itemMatches[line.key] = (await response.json()).items; }, 220)); };
+const itemSearchComplete = reactive<Record<string, boolean>>({});
+const queueItemSearch = (line: Line): void => {
+    line.item_id = null;
+    line.description = '';
+    line.additional_description = '';
+    itemMatches[line.key] = [];
+    itemSearchComplete[line.key] = false;
+    window.clearTimeout(itemTimers.get(line.key));
+    const search = line.item_search.trim();
+    const type = line.item_type;
+    if (search.length < 2) return;
+
+    itemTimers.set(line.key, window.setTimeout(async () => {
+        try {
+            const result = await http<{ items: ItemMatch[] }>(`${props.item_matches_url}?type=${type}&search=${encodeURIComponent(search)}`);
+            if (line.item_id || type !== line.item_type || search !== line.item_search.trim()) return;
+            itemMatches[line.key] = result.items;
+            itemSearchComplete[line.key] = true;
+            const exact = result.items.filter((item) => [item.code, item.description].some((value) => value?.trim().toLowerCase() === search.toLowerCase()));
+            if (exact.length === 1) chooseItem(line, exact[0]);
+        } catch {
+            if (type === line.item_type && search === line.item_search.trim()) itemMatches[line.key] = [];
+        }
+    }, 220));
+};
 const chooseItem = (line: Line, item: ItemMatch): void => { line.item_id = item.id; line.item_code = item.code; line.item_search = item.description; line.description = item.description; line.additional_description = item.description; line.unit_price_net = item.unit_price_net; line.vat_type_id = item.vat_type_id; line.vat_rate = item.vat_rate; itemMatches[line.key] = []; };
 const resetLine = (line: Line): void => { Object.assign(line, makeLine({ item_type: line.item_type, vat_rate: line.vat_rate })); };
 const lineNet = (line: Line): number => Number(line.quantity || 0) * Number(line.unit_price_net || 0) * (1 - Number(line.discount_rate || 0) / 100);
@@ -297,7 +322,9 @@ useUnsavedChanges(form);
                 </div>
                 <div class="space-y-4 p-4 sm:p-5"><p v-if="!form.lines.length" class="text-sm text-slate-500">No parts or labour added.</p><div v-for="(line, index) in form.lines" :key="line.key" class="grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 xl:grid-cols-[7rem_minmax(12rem,1fr)_minmax(12rem,1.2fr)_6rem_8rem_6rem_6rem_7rem_2.5rem]">
                     <div><label class="h2o-label">Type</label><select v-model="line.item_type" class="h2o-field mt-1 w-full" @change="resetLine(line)"><option value="cost">Cost</option><option value="part">Part</option></select></div>
-                    <div class="relative"><label class="h2o-label">Item</label><input v-model="line.item_search" required autocomplete="off" class="h2o-field mt-1 w-full" placeholder="Search catalogue" @input="queueItemSearch(line)"><div v-if="itemMatches[line.key]?.length" class="absolute z-20 mt-1 max-h-56 w-96 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in itemMatches[line.key]" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseItem(line,item)"><span class="block text-sm font-bold">{{ item.code }} · {{ item.description }}</span><span class="text-xs text-slate-500">{{ item.meta }} · {{ money(Number(item.unit_price_net)) }}</span></button></div><span v-if="error(`lines.${index}.item_id`)" class="h2o-error">{{ error(`lines.${index}.item_id`) }}</span></div>
+                    <div class="relative"><label class="h2o-label">Item</label><input v-model="line.item_search" required autocomplete="off" class="h2o-field mt-1 w-full" placeholder="Search catalogue" @input="queueItemSearch(line)"><div v-if="itemMatches[line.key]?.length" class="absolute z-20 mt-1 max-h-56 w-96 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="item in itemMatches[line.key]" :key="item.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseItem(line,item)"><span class="block text-sm font-bold">{{ item.code }} · {{ item.description }}</span><span class="text-xs text-slate-500">{{ item.meta }} · {{ money(Number(item.unit_price_net)) }}</span></button></div><a v-if="line.item_type === 'cost' && can_create_cost && !line.item_id && itemSearchComplete[line.key] && !itemMatches[line.key]?.length"
+                        :href="'/app/manage/costs/create?name=' + encodeURIComponent(line.item_search.trim())" target="_blank" rel="noopener"
+                        class="mt-1 block text-sm font-semibold text-h2o-800 underline">Create cost “{{ line.item_search.trim() }}”</a><span v-if="error(`lines.${index}.item_id`)" class="h2o-error">{{ error(`lines.${index}.item_id`) }}</span></div>
                     <div><label class="h2o-label">Description</label><input v-model="line.description" readonly required maxlength="1000" class="h2o-field mt-1 w-full bg-slate-100"><input v-model="line.additional_description" maxlength="10000" class="h2o-field mt-2 w-full" placeholder="Additional description"></div>
                     <div><label class="h2o-label">Qty</label><input v-model="line.quantity" type="number" min="0.01" max="999.99" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Unit ex VAT</label><input v-model="line.unit_price_net" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Disc %</label><input v-model="line.discount_rate" type="number" min="0" max="100" step="0.01" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">VAT %</label><input v-model="line.vat_rate" type="number" min="0" max="100" step="0.01" class="h2o-field mt-1 w-full" @input="line.vat_type_id = null"><span v-if="error(`lines.${index}.vat_type_id`)" class="h2o-error">{{ error(`lines.${index}.vat_type_id`) }}</span></div><div><div class="h2o-label">Net</div><div class="mt-2 font-bold">{{ money(lineNet(line)) }}</div></div><button type="button" class="mt-6 grid size-10 place-items-center text-red-600" title="Remove line" @click="form.lines.splice(index,1)"><Trash2 :size="18" /></button>
                 </div><button type="button" class="h2o-button-secondary" @click="form.lines.push(makeLine())"><CirclePlus :size="17" /> Add line</button></div>

@@ -14,6 +14,7 @@ use App\Models\Cost;
 use App\Models\VatType;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,13 +43,14 @@ final class CostController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', Cost::class);
 
         return Inertia::render('App/Costs/Form', [
             'mode' => 'create',
             'cost' => null,
+            'suggested_name' => $request->validate(['name' => 'nullable|string|max:255'])['name'] ?? '',
             'categories' => CostCategory::options(),
             'vat_types' => $this->vatTypeOptions(),
             'action' => route('app.costs.store'),

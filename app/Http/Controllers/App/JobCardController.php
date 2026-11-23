@@ -804,6 +804,7 @@ final class JobCardController extends Controller
                 ? app(DealerCustomFieldManager::class)->definitions($dealerId, 'contacts') : [],
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
+            'can_create_cost' => Gate::allows('create', Cost::class),
             'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),
             'template_store_url' => Gate::allows('create', JobCard::class) && request()->user()->hasOperationalPermission('service manager')
                 ? route('app.job-card-templates.store')
@@ -849,6 +850,7 @@ final class JobCardController extends Controller
         return Part::query()->forCurrentDealer()->where('status', 'active')->with('extra.serviceVatType')
             ->where(fn (Builder $query) => $query->where('code', 'like', "%{$search}%")
                 ->orWhere('name', 'like', "%{$search}%"))
+            ->orderByRaw('CASE WHEN LOWER(TRIM(code)) = ? OR LOWER(TRIM(name)) = ? THEN 0 ELSE 1 END', [mb_strtolower($search), mb_strtolower($search)])
             ->orderBy('code')->limit(12)->get()
             ->map(fn (Part $part): array => [
                 'id' => (int) $part->getKey(),
@@ -861,7 +863,7 @@ final class JobCardController extends Controller
                 'vat_rate' => $part->extra?->serviceVatType?->rate
                     ?? $part->extra?->service_vat
                     ?? '23.00',
-                'meta' => "Stock {$part->stock}",
+                'meta' => (float) $part->stock <= 0 ? 'Out of stock · add stock through Buy Parts' : "Stock {$part->stock}",
             ])->all();
     }
 
@@ -872,6 +874,7 @@ final class JobCardController extends Controller
             ->where(fn (Builder $query) => $query->where('name', 'like', "%{$search}%")
                 ->orWhere('description', 'like', "%{$search}%")
                 ->orWhere('category', 'like', "%{$search}%"))
+            ->orderByRaw('CASE WHEN LOWER(TRIM(name)) = ? THEN 0 ELSE 1 END', [mb_strtolower($search)])
             ->orderBy('category')->orderBy('name')->limit(12)->get()
             ->map(fn (Cost $cost): array => [
                 'id' => (int) $cost->getKey(),

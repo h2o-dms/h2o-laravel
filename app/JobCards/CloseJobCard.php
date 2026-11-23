@@ -140,7 +140,7 @@ final class CloseJobCard
                         $movementId = $movement->getKey();
                     } catch (DomainException $exception) {
                         throw ValidationException::withMessages([
-                            "lines.{$line->getKey()}.quantity" => $exception->getMessage(),
+                            "lines.{$line->getKey()}.quantity" => $exception->getMessage().' Add stock through Buy Parts.',
                         ]);
                     }
                 } elseif (in_array($category, ['Internal Work', 'Internal Warranty'], true)

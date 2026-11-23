@@ -39,13 +39,14 @@ interface ExistingCost extends CostFormData {
 const props = defineProps<{
     mode: 'create' | 'edit';
     cost: ExistingCost | null;
+    suggested_name?: string;
     categories: CostCategoryOption[];
     vat_types: VatTypeOption[];
     action: string;
 }>();
 
 const form = useForm<CostFormData>({
-    name: props.cost?.name ?? '',
+    name: props.cost?.name ?? props.suggested_name ?? '',
     description: props.cost?.description ?? '',
     category: props.cost?.category ?? 'reconditioning',
     default_amount: props.cost?.default_amount ?? '0.00',
