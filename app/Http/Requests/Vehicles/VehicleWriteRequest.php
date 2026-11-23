@@ -28,8 +28,10 @@ abstract class VehicleWriteRequest extends FormRequest
             'model_name' => trim((string) $this->input('model_name')),
             'trim' => trim((string) $this->input('trim')),
             'supplier_name' => trim((string) $this->input('supplier_name')),
-            'salesperson_id' => $this->integer('salesperson_id') ?: null,
         ]);
+        if ($this->has('salesperson_id')) {
+            $this->merge(['salesperson_id' => $this->integer('salesperson_id') ?: null]);
+        }
     }
 
     public function rules(): array

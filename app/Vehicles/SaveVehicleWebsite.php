@@ -16,6 +16,9 @@ final class SaveVehicleWebsite
             $vehicle->update(['sticker_price' => $data['retail_price']]);
             $this->history->handle($vehicle, $old, $user);
         }
+        if (array_key_exists('salesperson_id', $data)) {
+            $vehicle->update(['salesperson_id' => $data['salesperson_id']]);
+        }
         $attributes = [];
         foreach (['price_including_vat' => 'inc_vat_price_api', 'description' => 'vehicle_description'] as $key => $column) {
             if (array_key_exists($key, $data)) {

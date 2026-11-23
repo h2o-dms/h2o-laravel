@@ -2,10 +2,13 @@
 
 namespace App\Vehicles;
 
+use App\Leads\SalespersonOptions;
+use App\Models\DealerApiCredential;
 use App\Models\Vehicle;
 use App\Sales\Financials\BuildVehicleSaleFinancialInput;
 use App\Sales\Financials\DecimalMoney;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 
 final class VehicleWebsiteData
 {
@@ -35,6 +38,13 @@ final class VehicleWebsiteData
             'features' => collect($features)->map(fn ($name, $id) => ['id' => (int) $id, 'name' => $name])->values()->all()])->values()->all();
     }
 
+    public static function hasStockApi(int $dealerId): bool
+    {
+        return Schema::hasTable('dealer_api_credentials')
+            && DealerApiCredential::query()->where('dealer_id', $dealerId)->where('enabled', true)
+                ->whereJsonContains('scopes', 'vehicles')->exists();
+    }
+
     public static function forShow(Vehicle $vehicle): array
     {
         $extra = $vehicle->extra;
@@ -44,7 +54,13 @@ final class VehicleWebsiteData
         $features = self::featureIds($extra?->features);
         $highlights = array_values(array_intersect(self::featureIds($extra?->exciting_features), $features));
 
+        $salespeople = self::hasStockApi((int) $vehicle->dealer_id)
+            ? app(SalespersonOptions::class)->forDealer((int) $vehicle->dealer_id)
+            : null;
+
         return [
+            'salesperson_id' => $salespeople !== null ? $vehicle->salesperson_id : null,
+            'salespeople' => $salespeople,
             'price_including_vat' => $extra?->inc_vat_price_api === null ? null : (float) $extra->inc_vat_price_api,
             'derivative' => $api['trim'] ?? $vehicle->trim,
             'engine_cc' => $api['engine size'] ?? $extra?->engine,

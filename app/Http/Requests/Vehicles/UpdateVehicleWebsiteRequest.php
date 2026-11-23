@@ -25,6 +25,12 @@ class UpdateVehicleWebsiteRequest extends FormRequest
         $ids = collect(VehicleWebsiteData::featureOptions($this->vehicle()))->flatMap(fn ($group) => $group['features'])->pluck('id')->all();
 
         return [
+            'salesperson_id' => [
+                'sometimes', 'nullable', 'integer',
+                Rule::prohibitedIf(fn () => ! VehicleWebsiteData::hasStockApi((int) $this->vehicle()->dealer_id)),
+                Rule::exists('users', 'id')->where(fn ($query) => $query->where('dealer_id', $this->vehicle()->dealer_id)
+                    ->where('status', 'active')->whereIn('type', ['sales executive', 'sales manager'])),
+            ],
             'retail_price' => ['sometimes', 'required', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'price_including_vat' => ['sometimes', 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'],
             'derivative' => ['sometimes', 'nullable', 'string', 'max:255'], 'engine_cc' => ['sometimes', 'nullable', 'string', 'max:255'],

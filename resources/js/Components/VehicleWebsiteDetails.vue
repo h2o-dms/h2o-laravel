@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue';
 import type { AppPageProps } from '../types/page';
 
 export interface WebsiteDetails {
+    salesperson_id: number | null; salespeople: { id: number; name: string }[] | null;
     price_including_vat: number | null; derivative: string | null; engine_cc: string | null; body_type: string | null; fuel_type: string | null;
     description: string; description_text: string; feature_ids: number[]; highlight_ids: number[];
     features: Array<{ id: number; name: string }>; feature_groups: Array<{ name: string; features: Array<{ id: number; name: string }> }>;
@@ -14,7 +15,7 @@ const props = defineProps<{ website: WebsiteDetails }>();
 const page = usePage<AppPageProps>();
 const editing = ref(false);
 const pricing = ref(false);
-const values = () => ({ price_including_vat: props.website.price_including_vat, derivative: props.website.derivative ?? '',
+const values = () => ({ ...(props.website.salespeople ? { salesperson_id: props.website.salesperson_id } : {}), price_including_vat: props.website.price_including_vat, derivative: props.website.derivative ?? '',
     engine_cc: props.website.engine_cc ?? '', body_type: props.website.body_type ?? '', fuel_type: props.website.fuel_type ?? '',
     description: props.website.description_text, feature_ids: [...props.website.feature_ids], highlight_ids: [...props.website.highlight_ids] });
 const form = useForm(values());
@@ -33,7 +34,7 @@ const openEdit = (): void => { form.defaults(values()); form.reset(); form.clear
 const openPrice = (): void => { price.retail_price = props.website.retail_history.current_price; price.clearErrors(); pricing.value = true; editing.value = false; };
 const save = (): void => {
     if (!props.website.update_url) return;
-    form.transform((data) => ({ ...data, description: data.description === props.website.description_text ? props.website.description : data.description }))
+    form.transform((data) => ({ ...data, salesperson_id: data.salesperson_id === props.website.salesperson_id ? undefined : data.salesperson_id, description: data.description === props.website.description_text ? props.website.description : data.description }))
         .patch(props.website.update_url, { preserveScroll: true, onSuccess: () => { editing.value = false; } });
 };
 const savePrice = (): void => {
@@ -67,6 +68,13 @@ const savePrice = (): void => {
             <h3 class="font-bold">Edit Website Details</h3>
             <div v-if="errors.length" role="alert" class="space-y-1 text-sm text-red-700"><p v-for="error in errors" :key="error">{{ error }}</p></div>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"><label class="text-sm font-semibold">Derivative<input v-model="form.derivative" maxlength="255" class="h2o-field mt-1 w-full"></label><label class="text-sm font-semibold">Engine CC<input v-model="form.engine_cc" maxlength="255" class="h2o-field mt-1 w-full"></label><label class="text-sm font-semibold">Body Type<input v-model="form.body_type" maxlength="255" class="h2o-field mt-1 w-full"></label><label class="text-sm font-semibold">Fuel Type<input v-model="form.fuel_type" maxlength="255" class="h2o-field mt-1 w-full"></label></div>
+            <label v-if="website.salespeople" class="block text-sm font-semibold">Salesperson
+                <select v-model="form.salesperson_id" class="h2o-field mt-1 block">
+                    <option :value="null">Unassigned</option>
+                    <option v-if="form.salesperson_id && !website.salespeople.some((person) => person.id === form.salesperson_id)" :value="form.salesperson_id" disabled>Previous salesperson unavailable</option>
+                    <option v-for="person in website.salespeople" :key="person.id" :value="person.id">{{ person.name }}</option>
+                </select>
+            </label>
             <label class="block text-sm font-semibold">Vehicle price including VAT<input v-model="form.price_including_vat" type="number" min="0" max="99999999.99" step="0.01" class="h2o-field mt-1 block"></label>
             <label class="block text-sm font-semibold">Vehicle description<textarea v-model="form.description" rows="6" maxlength="3000" class="h2o-field mt-1 w-full"></textarea></label>
             <div class="grid gap-5 lg:grid-cols-3"><fieldset v-for="group in website.feature_groups" :key="group.name"><legend class="mb-2 text-sm font-bold">{{ group.name }}</legend><label v-for="feature in group.features" :key="feature.id" class="mb-1 flex items-start gap-2 text-sm"><input v-model="form.feature_ids" type="checkbox" :value="feature.id" class="mt-1">{{ feature.name }}</label></fieldset></div>

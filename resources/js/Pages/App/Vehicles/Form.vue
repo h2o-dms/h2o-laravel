@@ -95,7 +95,6 @@ interface VehicleFormData {
     vat_type_id: number | null;
     vehicle_type_id: number | null;
     category_id: number | null;
-    salesperson_id: number | null;
     purchase_price: number;
     sticker_price: number;
     ready_for_sale: boolean;
@@ -132,7 +131,6 @@ const props = defineProps<{
         stock_lists: NamedOption[];
         vat_types: VatOption[];
         keyboards: KeyboardOption[];
-        salespeople: NamedOption[];
         fuel_types: string[];
         body_types: string[];
     };
@@ -163,7 +161,6 @@ const form = useForm<VehicleFormData>({
     vat_type_id: props.vehicle.vat_type_id,
     vehicle_type_id: props.vehicle.vehicle_type_id,
     category_id: props.vehicle.category_id,
-    salesperson_id: props.vehicle.salesperson_id,
     purchase_price: props.vehicle.purchase_price,
     sticker_price: props.vehicle.sticker_price,
     ready_for_sale: props.vehicle.ready_for_sale,
@@ -661,14 +658,6 @@ useUnsavedChanges(form);
                             <option v-for="stockList in options.stock_lists" :key="stockList.id" :value="stockList.id">{{ stockList.name }}</option>
                         </select>
                         <span v-if="form.errors.category_id" class="h2o-error">{{ form.errors.category_id }}</span>
-                    </label>
-                    <label class="block">
-                        <span class="h2o-label">Salesperson</span>
-                        <select v-model="form.salesperson_id" class="h2o-field mt-1 w-full">
-                            <option :value="null">No salesperson assigned</option>
-                            <option v-for="salesperson in options.salespeople" :key="salesperson.id" :value="salesperson.id">{{ salesperson.name }}</option>
-                        </select>
-                        <span v-if="form.errors.salesperson_id" class="h2o-error">{{ form.errors.salesperson_id }}</span>
                     </label>
                     <label class="block">
                         <span class="h2o-label">Purchase price including VAT *</span>
