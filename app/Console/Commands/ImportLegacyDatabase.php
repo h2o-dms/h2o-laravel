@@ -30,6 +30,8 @@ class ImportLegacyDatabase extends Command
 
     private array $ignoredLegacyTables = [
         'sys_dealer_contacts_2024-06-19',
+        'sys_dealer_push_subscriptions',
+        'sys_dealer_push_queue',
     ];
 
     private array $tableNameOverrides = [
@@ -1072,7 +1074,9 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_prepare_system_conversations.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_vat_references_and_vehicle_images.php');
         $paths[] = $this->requiredMigrationPath('*_prepare_legacy_quote_types_and_conversions.php');
+        $paths[] = $this->requiredMigrationPath('*_add_vehicle_demo_links.php');
         $paths[] = $this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php');
+        $paths[] = $this->requiredMigrationPath('*_add_legacy_dealer_onboarding_flag.php');
 
         return $paths;
     }
@@ -1265,7 +1269,7 @@ class ImportLegacyDatabase extends Command
             return '';
         }
 
-        return " WHERE LOWER(TRIM(`optionTitle`)) NOT IN ('imap secret')";
+        return " WHERE LOWER(TRIM(`optionTitle`)) NOT IN ('imap secret', 'notifications public key', 'notifications private key')";
     }
 
     private function createMergedUsersTable(PDO $pdo, string $targetDatabase): void
@@ -1638,6 +1642,13 @@ SQL,
                 ),
         ));
 
+        $columns = $pdo->prepare("SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND IS_NULLABLE = 'YES'");
+        $columns->execute([$targetDatabase]);
+        $nullable = [];
+        foreach ($columns->fetchAll(PDO::FETCH_NUM) as [$table, $column]) {
+            $nullable[$table.'.'.$column] = true;
+        }
+
         $summary = [
             'generated_at' => now()->toISOString(),
             'target_database' => $targetDatabase,
@@ -1684,7 +1695,8 @@ SQL,
                 continue;
             }
 
-            if (isset($foreignKey['zero_value_rows']) && (int) $foreignKey['zero_value_rows'] > 0) {
+            $isNullable = isset($nullable[$foreignKey['table'].'.'.$foreignKey['column']]);
+            if ($isNullable) {
                 $affected = $this->normalizeZeroToNull($pdo, $targetDatabase, $foreignKey);
 
                 if ($affected > 0) {
@@ -1696,7 +1708,7 @@ SQL,
                 }
             }
 
-            if ($cleanupAction === 'nullify_invalid_references') {
+            if ($isNullable || $cleanupAction === 'nullify_invalid_references') {
                 $affected = $this->nullifyInvalidReferences($pdo, $targetDatabase, $foreignKey);
 
                 if ($affected > 0) {
@@ -2078,14 +2090,11 @@ SQL,
     {
         $statement = $pdo->prepare(sprintf(
             'UPDATE %1$s child
+             LEFT JOIN %3$s parent ON parent.%4$s = child.%2$s
              SET child.%2$s = NULL
              WHERE child.%2$s IS NOT NULL
                AND child.%2$s <> 0
-               AND NOT EXISTS (
-                    SELECT 1
-                    FROM %3$s parent
-                    WHERE parent.%4$s = child.%2$s
-               )',
+               AND parent.%4$s IS NULL',
             $this->qualified($targetDatabase, (string) $foreignKey['table']),
             $this->identifier((string) $foreignKey['column']),
             $this->qualified($targetDatabase, (string) $foreignKey['references']),
