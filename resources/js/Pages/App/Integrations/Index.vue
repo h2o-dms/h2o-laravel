@@ -7,6 +7,7 @@ import XeroContactSettings from '../../../Components/XeroContactSettings.vue';
 import DocuSignPanel from '../../../Components/DocuSignPanel.vue';
 import ConfirmDialog from '../../../Components/ConfirmDialog.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import { http } from '../../../http';
 
 type IntegrationKey = 'xero' | 'motorcheck' | 'imap';
 type IntegrationState = 'connected' | 'attention' | 'inactive';
@@ -109,7 +110,11 @@ const motorcheckForm = useForm({
     username: props.integrations.motorcheck.username,
     password: '',
 });
-const xeroForm = useForm<{ account_codes: Record<string, string> }>({
+const accountChoices = ref<Record<string, { code: string; name: string }[]> | null>(null);
+const loadingAccounts = ref(false);
+const accountError = ref('');
+const xeroForm = useForm<{ tenant: string; account_codes: Record<string, string> }>({
+    tenant: '',
     account_codes: Object.fromEntries(
         props.integrations.xero.account_codes.map((accountCode) => [accountCode.key, accountCode.value]),
     ),
@@ -151,6 +156,23 @@ const saveMotorcheck = (): void => {
         onSuccess: () => motorcheckForm.reset('password'),
     });
 };
+
+const loadAccounts = async (): Promise<void> => {
+    loadingAccounts.value = true;
+    accountError.value = '';
+    accountChoices.value = null;
+    try {
+        const response = await http<{ tenant: string; choices: Record<string, { code: string; name: string }[]> }>('/app/manage/integrations/xero/accounts');
+        xeroForm.tenant = response.tenant;
+        accountChoices.value = response.choices;
+    } catch (error) {
+        accountError.value = error instanceof Error ? error.message : 'Could not load Xero accounts.';
+    } finally {
+        loadingAccounts.value = false;
+    }
+};
+
+const xeroError = computed(() => (xeroForm.errors as Record<string, string>).xero);
 
 const saveXero = (): void => {
     xeroForm.put(props.integrations.xero.update_url, {
@@ -441,20 +463,30 @@ const disconnectXero = (): void => {
 
                 <div class="mt-6">
                     <div>
-                        <h3 class="font-bold text-slate-950">Account codes</h3>
-                        <p class="mt-1 text-sm text-slate-500">These codes are used when H2O creates transactions in Xero.</p>
+                        <h3 class="font-bold text-slate-950">Account mapping</h3>
+                        <p class="mt-1 text-sm text-slate-500">Create any missing accounts in Xero, then refresh the list.</p>
+                        <button type="button" class="h2o-button-secondary mt-3" :disabled="!integrations.xero.connected || loadingAccounts || xeroForm.processing" @click="loadAccounts">
+                            {{ loadingAccounts ? 'Loading accounts…' : 'Refresh accounts' }}
+                        </button>
+                        <p v-if="accountError || xeroError" role="alert" class="h2o-error">{{ accountError || xeroError }}</p>
                     </div>
 
                     <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         <label v-for="accountCode in integrations.xero.account_codes" :key="accountCode.key" class="grid gap-1.5 text-sm font-semibold text-slate-800">
                             {{ accountCode.label }}
-                            <input v-model="xeroForm.account_codes[accountCode.key]" class="h2o-field" type="text" maxlength="100" required>
+                            <select v-if="accountChoices" v-model="xeroForm.account_codes[accountCode.key]" class="h2o-field" required>
+                                <option value="" disabled>Select a Xero account</option>
+                                <option v-if="xeroForm.account_codes[accountCode.key] && !accountChoices[accountCode.key]?.some((option) => option.code === xeroForm.account_codes[accountCode.key])"
+                                    :value="xeroForm.account_codes[accountCode.key]" disabled>{{ xeroForm.account_codes[accountCode.key] }} · unavailable</option>
+                                <option v-for="option in accountChoices[accountCode.key]" :key="option.code" :value="option.code">{{ option.code }} · {{ option.name }}</option>
+                            </select>
+                            <span v-else class="font-normal text-slate-600">{{ accountCode.value || 'Unmapped' }}</span>
                             <span v-if="xeroCodeError(accountCode.key)" class="text-xs font-normal text-red-700">{{ xeroCodeError(accountCode.key) }}</span>
                         </label>
                     </div>
 
                     <div class="mt-6 border-t border-slate-200 pt-5">
-                        <button type="submit" class="h2o-button-primary" :disabled="xeroForm.processing">
+                        <button type="submit" class="h2o-button-primary" :disabled="xeroForm.processing || !accountChoices || Object.entries(xeroForm.account_codes).some(([key, code]) => !accountChoices?.[key]?.some((option) => option.code === code))">
                             <Save :size="17" />
                             {{ xeroForm.processing ? 'Saving...' : 'Save Xero account codes' }}
                         </button>

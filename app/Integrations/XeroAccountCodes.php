@@ -61,4 +61,32 @@ final class XeroAccountCodes
             'label' => 'Contact Deposits',
         ],
     ];
+
+    public static function choices(array $accounts): array
+    {
+        $sales = ['REVENUE', 'SALES', 'OTHERINCOME'];
+        $purchases = ['DIRECTCOSTS', 'EXPENSE', 'OVERHEADS', 'INVENTORY', 'CURRENT'];
+        $liabilities = [...$sales, 'CURRLIAB', 'LIABILITY'];
+
+        $choices = [];
+        foreach (array_keys(self::DEFINITIONS) as $key) {
+            $types = match ($key) {
+                'used_vehicle_purchases', 'new_vehicle_purchases', 'vrt', 'parts_purchases' => $purchases,
+                'trade_ins' => [...$purchases, ...$sales],
+                'taxes_and_charges', 'warranty' => $liabilities,
+                default => $sales,
+            };
+            $choices[$key] = collect($accounts)
+                ->filter(fn (array $account): bool => filled($account['Code'] ?? null)
+                    && ($account['Status'] ?? null) === 'ACTIVE'
+                    && ($key === 'contact_deposits'
+                        ? ($account['SystemAccount'] ?? null) === 'DEBTORS'
+                        : blank($account['SystemAccount'] ?? null) && in_array($account['Type'] ?? null, $types, true)))
+                ->sortBy('Name', SORT_NATURAL | SORT_FLAG_CASE)
+                ->map(fn (array $account): array => ['code' => (string) $account['Code'], 'name' => $account['Name'] ?? ''])
+                ->values()->all();
+        }
+
+        return $choices;
+    }
 }

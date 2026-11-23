@@ -177,11 +177,20 @@ final class XeroAccountingClient
         return $response->body();
     }
 
+    public function accounts(int $dealerId, string $tenant): array
+    {
+        try {
+            return $this->send($dealerId, $tenant, 'GET', 'Accounts')->throw()->json('Accounts') ?? [];
+        } catch (ConnectionException|RequestException) {
+            throw ValidationException::withMessages(['xero' => 'Xero accounts could not be loaded. Reconnect or retry.']);
+        }
+    }
+
     public function catalogue(int $dealerId): array
     {
         $tenant = $this->connection($dealerId)['tenant_id'];
         try {
-            $accounts = $this->send($dealerId, $tenant, 'GET', 'Accounts')->throw()->json('Accounts') ?? [];
+            $accounts = $this->accounts($dealerId, $tenant);
             $rates = $this->send($dealerId, $tenant, 'GET', 'TaxRates')->throw()->json('TaxRates') ?? [];
         } catch (ConnectionException|RequestException $exception) {
             throw ValidationException::withMessages(['xero' => 'Xero accounts and VAT rates could not be loaded. Reconnect or retry.']);

@@ -186,11 +186,31 @@ class IntegrationManagementTest extends TestCase
         $otherDealer = Dealer::factory()->create();
         $user = $this->dealerUser($dealer, 'administrator');
         $this->setting($otherDealer, 'intXeroUsedSalesCode', 'other-code');
+        config(['services.xero.client_id' => 'client-id', 'services.xero.client_secret' => 'client-secret']);
+        $this->setting($dealer, 'intXeroStatus', 'active');
+        $this->setting($dealer, 'intXeroTenant', 'tenant');
+        $this->setting($dealer, 'intXeroRefreshToken', Crypt::encryptString('refresh-token'));
+        $accounts = collect($this->xeroCodes())->map(fn ($code, $key) => [
+            'Code' => $code, 'Name' => $key, 'Status' => 'ACTIVE',
+            'Type' => in_array($code, ['402', '403', '405', '409'], true) ? 'DIRECTCOSTS' : 'REVENUE',
+            'SystemAccount' => $code === '412' ? 'DEBTORS' : '',
+        ])->values()->all();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://identity.xero.com/connect/token' => Http::response(['access_token' => 'access-token', 'refresh_token' => 'new-token']),
+            'https://api.xero.com/api.xro/2.0/Accounts' => Http::response(['Accounts' => $accounts]),
+        ]);
 
-        $this->actingAs($user)
-            ->put(route('app.integrations.xero.update'), [
-                'account_codes' => $this->xeroCodes(),
-            ])
+        $this->actingAs($user)->getJson(route('app.integrations.xero.accounts'))
+            ->assertOk()->assertJsonPath('choices.contact_deposits.0.code', '412');
+        $this->put(route('app.integrations.xero.update'), [
+            'tenant' => 'tenant',
+            'account_codes' => [...$this->xeroCodes(), 'used_vehicle_sales' => '402'],
+        ])->assertSessionHasErrors('account_codes.used_vehicle_sales');
+        $this->put(route('app.integrations.xero.update'), [
+            'tenant' => 'tenant',
+            'account_codes' => $this->xeroCodes(),
+        ])
             ->assertSessionHasNoErrors()
             ->assertSessionHas('status', 'Xero account codes updated.');
 

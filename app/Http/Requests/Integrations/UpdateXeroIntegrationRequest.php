@@ -19,6 +19,7 @@ class UpdateXeroIntegrationRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
+            'tenant' => ['required', 'string', 'max:100'],
             'account_codes' => ['required', 'array'],
         ];
 

@@ -7,11 +7,13 @@ use App\Http\Requests\Integrations\UpdateImapIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateMotorcheckIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateXeroIntegrationRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\XeroAccountCodes;
 use App\Integrations\XeroAccountingClient;
 use App\Integrations\XeroOAuthClient;
 use App\Leads\InboundEmail\LeadMailboxClient;
 use App\Models\Integration;
 use App\Tenancy\DealerContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -113,15 +116,41 @@ class IntegrationController extends Controller
             : 'Local Xero connection removed. If H2O still appears in Xero Connected Apps, remove it there too.');
     }
 
+    public function xeroAccountChoices(XeroAccountingClient $accounting, DealerContext $context): JsonResponse
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $dealerId = $context->id();
+        $tenant = $accounting->connection($dealerId)['tenant_id'];
+
+        return response()->json(['tenant' => $tenant, 'choices' => XeroAccountCodes::choices($accounting->accounts($dealerId, $tenant))]);
+    }
+
     public function updateXero(
         UpdateXeroIntegrationRequest $request,
         DealerIntegrationSettings $settings,
+        XeroAccountingClient $accounting,
         DealerContext $dealerContext,
     ): RedirectResponse {
-        $settings->updateXeroAccountCodes(
-            $dealerContext->id(),
-            $request->validated('account_codes'),
-        );
+        $id = $dealerContext->id();
+        $tenant = $accounting->connection($id)['tenant_id'];
+        if ($tenant !== $request->validated('tenant')) {
+            throw ValidationException::withMessages(['xero' => 'The Xero organisation changed. Refresh accounts.']);
+        }
+        $choices = XeroAccountCodes::choices($accounting->accounts($id, $tenant));
+        $codes = $request->validated('account_codes');
+        foreach ($choices as $key => $options) {
+            if (! in_array($codes[$key], array_column($options, 'code'), true)) {
+                throw ValidationException::withMessages(["account_codes.{$key}" => 'Choose an active Xero account of the correct type.']);
+            }
+        }
+
+        Cache::lock('xero-oauth:'.$id, 90)->block(5, function () use ($accounting, $id, $tenant, $settings, $codes): void {
+            if ($tenant !== $accounting->connection($id)['tenant_id']) {
+                throw ValidationException::withMessages(['xero' => 'The Xero organisation changed. Refresh accounts.']);
+            }
+
+            $settings->updateXeroAccountCodes($id, $codes);
+        });
 
         return back()->with('status', 'Xero account codes updated.');
     }

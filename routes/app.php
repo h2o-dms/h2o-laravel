@@ -716,6 +716,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::get('/manage/stock-check/export', [StockCheckController::class, 'export'])->name('stock-check.export');
     Route::put('/manage/integrations/xero', [IntegrationController::class, 'updateXero'])
         ->name('integrations.xero.update');
+    Route::get('/manage/integrations/xero/accounts', [IntegrationController::class, 'xeroAccountChoices'])->name('integrations.xero.accounts');
     Route::get('/manage/integrations/xero/connect', [IntegrationController::class, 'connectXero'])
         ->block(60, 5)->name('integrations.xero.connect');
     Route::get('/manage/integrations/xero/callback', [IntegrationController::class, 'xeroCallback'])
