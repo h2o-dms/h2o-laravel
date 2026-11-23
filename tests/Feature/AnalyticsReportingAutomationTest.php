@@ -254,6 +254,27 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame(0.0, $configured['finance_penetration']['value']);
     }
 
+    public function test_sold_vehicle_report_distinguishes_normal_sales_from_demos(): void
+    {
+        $dealer = Dealer::factory()->create();
+        foreach ([false, true] as $demo) {
+            $vehicle = Vehicle::query()->create([
+                'dealer_id' => $dealer->id, 'registration' => $demo ? 'DEMO' : 'RETAIL',
+                'make_name' => 'Toyota', 'model_name' => 'Corolla', 'status' => 'sold',
+            ]);
+            DB::table('sales')->insert([
+                'dealer_id' => $dealer->id, 'vehicle_id' => $vehicle->id,
+                'date' => '2026-08-10', 'status' => 'sold', 'demo' => $demo,
+            ]);
+        }
+        $report = new Report(['dealer_id' => $dealer->id, 'title' => 'Sale status', 'section' => 'sold vehicles',
+            'status' => 'active', 'fields' => ['registration'], 'share' => []]);
+        foreach ([['sold', 1], ['demo', 1], [['sold', 'demo'], 2]] as [$status, $count]) {
+            $report->rules = [['field' => 'sale_status', 'operator' => '=', 'value' => $status]];
+            self::assertSame($count, app(ReportRunner::class)->run($report, from: '2026-08-01', to: '2026-08-31')['rows']->total());
+        }
+    }
+
     public function test_stock_number_report_cards_reconstruct_opening_closing_and_period_movements(): void
     {
         $dealer = Dealer::factory()->create();

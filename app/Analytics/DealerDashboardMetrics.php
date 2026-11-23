@@ -14,7 +14,7 @@ final class DealerDashboardMetrics
         $types = DB::table('vehicle_types')->where('dealer_id', $dealerId)->where('status', 'active')->orderBy('name')->get()->keyBy('id');
         $sales = DB::table('sales as s')->join('vehicles as v', 'v.id', '=', 's.vehicle_id')
             ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
-            ->where('s.dealer_id', $dealerId)->where('v.dealer_id', $dealerId)->where('s.status', 'sold')
+            ->where('s.dealer_id', $dealerId)->where('v.dealer_id', $dealerId)->where('s.status', 'sold')->where('s.demo', false)
             ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
             ->select('s.*', 'v.type_id', 'v.type as vehicle_type', 'v.status as vehicle_status')
             ->selectRaw('COALESCE(sf.actual_net_profit, s.net_profit, 0) actual_profit, COALESCE(sf.invoice_net, s.net_invoice, s.retail_price - s.vat, 0) revenue_net')->get();
@@ -53,7 +53,7 @@ final class DealerDashboardMetrics
         $technicians = $this->technicians($dealerId, $jobs, $positive, $capacity, $logs, $recovery, $service);
 
         return [
-            'current_stock' => $this->currentStock($dealerId, $types, $range->timezone),
+            'current_stock' => $this->currentStock($dealerId, $types, $range),
             'sold_stock' => $sold,
             'job_cards' => $this->rounded($service),
             'closed_pipeline' => $this->pipelines($dealerId, $positive, $hours),
@@ -63,30 +63,48 @@ final class DealerDashboardMetrics
         ];
     }
 
-    private function currentStock(int $dealerId, Collection $types, string $timezone): array
+    private function currentStock(int $dealerId, Collection $types, DateRange $range): array
     {
-        $rows = DB::table('vehicles as v')->leftJoin('vehicle_extras as e', 'e.id', '=', 'v.id')
-            ->where('v.dealer_id', $dealerId)->whereIn('v.status', ['stock', 'awaiting invoice', 'awaiting approval'])
-            ->get(['v.id', 'v.type_id', 'v.status', 'v.date_bought', 'v.purchase_price', 'v.vat', 'e.advertise']);
+        $now = CarbonImmutable::now($range->timezone);
+        $historical = $range->to->isBefore($now);
+        $cutoff = $historical ? $range->endUtc() : $now->utc();
+        $stockStatuses = ['stock', 'booked', 'awaiting invoice', 'awaiting approval'];
+        $vehicles = DB::table('vehicles as v')->leftJoin('vehicle_extras as e', 'e.id', '=', 'v.id')
+            ->where('v.dealer_id', $dealerId);
+        if ($historical) {
+            $sales = DB::table('sales')->where('dealer_id', $dealerId)->whereIn('status', ['sold', 'credited'])
+                ->selectRaw('vehicle_id, MIN(date) sold_at')->groupBy('vehicle_id');
+            $vehicles->leftJoinSub($sales, 'stock_sales', 'stock_sales.vehicle_id', '=', 'v.id')
+                ->whereIn('v.status', [...$stockStatuses, 'sold'])
+                ->where('v.date_bought', '<=', $cutoff)
+                ->where(fn ($query) => $query->where('stock_sales.sold_at', '>', $cutoff)
+                    ->orWhere(fn ($query) => $query->whereNull('stock_sales.sold_at')->whereIn('v.status', $stockStatuses)));
+        } else {
+            $vehicles->whereIn('v.status', $stockStatuses);
+        }
+
+        $rows = $vehicles->get(['v.id', 'v.type_id', 'v.status', 'v.date_bought', 'v.purchase_price', 'v.vat', 'e.advertise']);
         $costs = DB::table('applied_costs as a')->join('costs as c', 'c.id', '=', 'a.cost_id')
             ->where('a.dealer_id', $dealerId)->where('c.dealer_id', $dealerId)->where('a.status', 'active')
             ->where(fn ($query) => $query->whereNull('a.is_internal_warranty_snapshot')->orWhere('a.is_internal_warranty_snapshot', false))
             ->whereIn('a.vehicle_id', $rows->pluck('id'))
+            ->when($historical, fn ($query) => $query->where('a.date_applied', '<=', $cutoff))
             ->whereIn('c.category_key', ['reconditioning', 'administration', 'warranty', 'service_aftersales'])
             ->selectRaw('a.vehicle_id, SUM(a.amount) amount')->groupBy('a.vehicle_id')->pluck('amount', 'vehicle_id');
         $parts = DB::table('job_cards as j')->join('job_cards_lines as l', 'l.job_card_id', '=', 'j.id')
             ->where('j.dealer_id', $dealerId)->where('j.status', 'closed')->where('j.archived', false)->whereIn('j.vehicle_id', $rows->pluck('id'))
             ->where(fn ($query) => $query->whereNull('j.warranty_partner_id')->orWhere('j.warranty_partner_id', 0))
+            ->when($historical, fn ($query) => $query->where(DB::raw('COALESCE(j.closure_document_date, j.date)'), '<=', $cutoff))
             ->where('l.item_type', 'part')->where('l.item_id', '>', 0)
             ->selectRaw('j.vehicle_id, SUM(COALESCE(l.net_amount_snapshot, l.total, 0)) amount')
             ->groupBy('j.vehicle_id')->pluck('amount', 'vehicle_id');
-        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $today = $cutoff->setTimezone($range->timezone)->startOfDay();
         $dated = $rows->filter(fn ($row) => ($types->get($row->type_id)?->include_days_in_stock_calc ?? false) && $row->date_bought);
         $value = $rows->filter(fn ($row) => $types->get($row->type_id)?->include_current_stock_calc ?? false)
             ->sum(fn ($row) => (float) $row->purchase_price - (float) $row->vat + (float) ($costs[$row->id] ?? 0) + (float) ($parts[$row->id] ?? 0));
 
         return [
-            'average_days' => (int) round((float) $dated->avg(fn ($row) => CarbonImmutable::parse($row->date_bought, 'UTC')->setTimezone($timezone)->startOfDay()->diffInDays($today, true))),
+            'average_days' => (int) round((float) $dated->avg(fn ($row) => CarbonImmutable::parse($row->date_bought, 'UTC')->setTimezone($range->timezone)->startOfDay()->diffInDays($today, true))),
             'units' => $rows->count(),
             'awaiting_invoice' => $rows->where('status', 'awaiting invoice')->count(),
             'value_net' => round($value, 2),

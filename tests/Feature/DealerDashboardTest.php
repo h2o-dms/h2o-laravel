@@ -29,7 +29,10 @@ class DealerDashboardTest extends TestCase
             $table->string('name');
             $table->string('status')->default('active');
         });
-        Schema::table('job_cards', fn (Blueprint $table) => $table->unsignedBigInteger('job_card_work_category_id')->nullable());
+        Schema::table('job_cards', function (Blueprint $table): void {
+            $table->unsignedBigInteger('job_card_work_category_id')->nullable();
+            $table->date('closure_document_date')->nullable();
+        });
         Schema::table('job_cards_lines', function (Blueprint $table): void {
             $table->decimal('total', 14, 2)->default(0);
             $table->decimal('net_amount_snapshot', 14, 2)->nullable();
@@ -99,7 +102,7 @@ class DealerDashboardTest extends TestCase
         $recon = $this->cost($dealer, 'reconditioning');
         $tax = $this->cost($dealer, 'taxes_and_charges');
         foreach ([[$recon, 100, 'active'], [$tax, 500, 'active'], [$recon, 300, 'deleted']] as [$cost, $amount, $status]) {
-            DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $stock, 'cost_id' => $cost, 'amount' => $amount, 'status' => $status]);
+            DB::table('applied_costs')->insert(['dealer_id' => $dealer->id, 'vehicle_id' => $stock, 'cost_id' => $cost, 'amount' => $amount, 'status' => $status, 'date_applied' => '2026-10-02 12:00:00']);
         }
         $job = $this->job($dealer, ['vehicle_id' => $stock, 'date' => '2026-09-01 12:00:00']);
         $this->line($job, 1, 'part', 2, 40);
@@ -129,6 +132,25 @@ class DealerDashboardTest extends TestCase
         $this->assertEquals(150, $data['sold_stock']['finance_subsidy']);
         $this->assertDatabaseHas('sales', ['id' => $sale, 'net_profit' => 999]);
         $this->assertDatabaseHas('sale_financials', ['sale_id' => $sale, 'actual_net_profit' => 200]);
+    }
+
+    public function test_closing_stock_keeps_vehicles_sold_in_a_later_period(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $type = $this->category($dealer, 'Used');
+        $laterSale = $this->vehicle($dealer, [
+            'type_id' => $type, 'status' => 'sold', 'date_bought' => '2026-09-20 11:00:00',
+            'purchase_price' => 1200, 'vat' => 200,
+        ]);
+        $this->sale($dealer, $laterSale);
+        $alreadySold = $this->vehicle($dealer, ['type_id' => $type, 'status' => 'sold', 'date_bought' => '2026-09-01 11:00:00']);
+        $this->sale($dealer, $alreadySold, ['date' => '2026-09-30 12:00:00']);
+        $this->vehicle($dealer, ['type_id' => $type, 'status' => 'stock']);
+
+        $data = app(DealerDashboardMetrics::class)->build($dealer->id, DateRange::make('2026-09-01', '2026-09-30'));
+        $this->assertSame(1, $data['current_stock']['units']);
+        $this->assertSame(10, $data['current_stock']['average_days']);
+        $this->assertEquals(1000, $data['current_stock']['value_net']);
     }
 
     public function test_workshop_parts_pipeline_and_technician_totals_match_the_legacy_scope(): void
@@ -286,7 +308,7 @@ class DealerDashboardTest extends TestCase
 
     private function vehicle(Dealer $dealer, array $attributes = []): int
     {
-        return DB::table('vehicles')->insertGetId(array_merge(['dealer_id' => $dealer->id, 'registration' => 'TEST', 'make_name' => 'Ford', 'model_name' => 'Focus'], $attributes));
+        return DB::table('vehicles')->insertGetId(array_merge(['dealer_id' => $dealer->id, 'registration' => 'TEST', 'make_name' => 'Ford', 'model_name' => 'Focus', 'date_bought' => '2026-10-02 11:00:00'], $attributes));
     }
 
     private function sale(Dealer $dealer, int $vehicle, array $attributes = []): int

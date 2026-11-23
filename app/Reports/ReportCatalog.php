@@ -78,7 +78,7 @@ final class ReportCatalog
     {
         return [
             $this->field('sale_date', 'Date Sold', 'Sale', 'date', 's.date', ['Sale Date']),
-            $this->field('sale_status', 'Sale Status', 'Sale', 'text', 's.status', ['Status']),
+            $this->field('sale_status', 'Sale Status', 'Sale', 'text', "CASE WHEN s.demo = 1 AND s.status = 'sold' THEN 'demo' ELSE s.status END", ['Status']),
             $this->field('delivery_date', 'Delivery Date', 'Sale', 'date', 's.expected_date'),
             $this->field('salesperson', 'Salesperson', 'Sale', 'text', 's.salesperson_id', ['Sales Person']),
             $this->field('customer', 'Customer', 'Customer', 'text', 's.customer_name', ['Name', 'Name/Company']),

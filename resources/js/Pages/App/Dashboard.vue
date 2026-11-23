@@ -121,7 +121,7 @@ const salespersonColumns: DashboardColumn[] = [
         </section>
 
         <div class="mt-6 grid gap-5 xl:grid-cols-2">
-            <DashboardSection title="Current Stock" detail="Current stock position" :currency="currency" :metrics="metrics(dashboard.current_stock, stockMetrics)" :columns="stockColumns" :rows="dashboard.current_stock.categories" />
+            <DashboardSection title="Closing Stock" :detail="'Stock at ' + page.props.range.to" :currency="currency" :metrics="metrics(dashboard.current_stock, stockMetrics)" :columns="stockColumns" :rows="dashboard.current_stock.categories" />
             <DashboardSection title="Sold Stock" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.sold_stock, soldMetrics)" :columns="soldColumns" :rows="dashboard.sold_stock.categories" />
             <DashboardSection title="Job Cards" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.job_cards, jobMetrics)" :columns="pipelineColumns" :rows="dashboard.closed_pipeline.rows" :totals="dashboard.closed_pipeline.totals" table-title="Closed pipeline" />
             <DashboardSection title="Parts" :detail="`${page.props.range.label} · Stock values show the current position`" :currency="currency" :metrics="metrics(dashboard.parts, partMetrics)">

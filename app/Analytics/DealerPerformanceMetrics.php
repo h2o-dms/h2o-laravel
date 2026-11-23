@@ -114,7 +114,7 @@ final class DealerPerformanceMetrics
             ->leftJoin('users as u', 'u.id', '=', 's.salesperson_id')
             ->leftJoin('sale_financials as sf', 'sf.sale_id', '=', 's.id')
             ->where('s.dealer_id', $dealerId)
-            ->where('s.status', 'sold')
+            ->where('s.status', 'sold')->where('s.demo', false)
             ->whereBetween('s.date', [$range->startUtc(), $range->endUtc()])
             ->when($filters['salesperson_id'] ?? null, fn ($query, $value) => $query->where('s.salesperson_id', $value))
             ->when($filters['vehicle_type_id'] ?? null, fn ($query, $value) => $query->where('v.type_id', $value))

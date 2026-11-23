@@ -860,13 +860,6 @@ final class ReportRunner
                 continue;
             }
             $value = $rule['value'] ?? null;
-            if ($section === ReportSection::SoldVehicles && ($field['key'] ?? null) === 'sale_status' && in_array('demo', (array) $value, true)) {
-                $query->where('s.demo', ! in_array($rule['operator'] ?? $rule['option'] ?? '=', ['!=', 'not in'], true));
-                $value = array_values(array_diff((array) $value, ['demo']));
-                if ($value === []) {
-                    continue;
-                }
-            }
             $condition = $this->conditionSql(
                 $field['type'] === 'date' ? 'DATE('.$field['filter'].')' : (string) $field['filter'],
                 (string) ($rule['operator'] ?? $rule['option'] ?? '='),
