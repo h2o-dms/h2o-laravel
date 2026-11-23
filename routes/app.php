@@ -676,6 +676,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/favourites', [ProfileController::class, 'addFavourite'])->name('profile.favourites.store');
     Route::get('/profile/change-password', [ProfileController::class, 'changePassword'])->name('profile.password.change');
     Route::put('/profile/password', [ProfileController::class, 'updatePassword'])->name('profile.password');
 

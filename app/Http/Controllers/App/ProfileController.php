@@ -9,6 +9,8 @@ use App\Http\Requests\Profile\UpdateProfilePasswordRequest;
 use App\Http\Requests\Profile\UpdateProfileRequest;
 use App\Support\AppLandingPage;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -62,6 +64,38 @@ final class ProfileController extends Controller
         $request->user()->update($attributes);
 
         return back()->with('status', 'Profile updated successfully.');
+    }
+
+    public function addFavourite(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => 'required|string|max:255',
+            'url' => ['required', 'string', 'max:500', 'regex:#^/app(?:/[a-zA-Z0-9_-]+)*/?$#'],
+        ]);
+
+        return DB::transaction(function () use ($request, $data): RedirectResponse {
+            $user = $request->user()->newQuery()->lockForUpdate()->findOrFail($request->user()->id);
+            $available = null;
+            foreach (range(1, 5) as $slot) {
+                $url = $user->getAttribute("favourite_{$slot}_url");
+                if ($url === $data['url']) {
+                    return back()->with('status', 'This page is already a favourite.');
+                }
+                if (blank($url)) {
+                    $available ??= $slot;
+                }
+            }
+            if (! $available) {
+                return back()->with('error', 'All five favourites are in use. Edit your favourite links in Profile.');
+            }
+
+            $user->update([
+                "favourite_{$available}_name" => $data['name'],
+                "favourite_{$available}_url" => $data['url'],
+            ]);
+
+            return back()->with('status', 'Page added to favourites.');
+        });
     }
 
     public function changePassword(): Response|RedirectResponse

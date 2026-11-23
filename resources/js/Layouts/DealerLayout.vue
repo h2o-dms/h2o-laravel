@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { useEcho } from '@laravel/echo-vue';
-import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
+import { BarChart3, Bot, Building2, CalendarClock, CarFront, CircleCheck, ClipboardList, Columns3, Copy, CreditCard, Eye, FileBarChart, FileText, Gauge, KeyRound, LayoutList, ListOrdered, LogOut, Mail, Menu, MessageCircle, PackageSearch, Percent, PlugZap, ReceiptText, RotateCcw, ShoppingCart, SlidersHorizontal, Star, Target as TargetIcon, TriangleAlert, User, UserCog, UserSearch, UsersRound, X } from '@lucide/vue';
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import BrandMark from '../Components/BrandMark.vue';
 import ConfirmDialog from '../Components/ConfirmDialog.vue';
@@ -483,6 +483,10 @@ const copyTemporaryPassword = async (): Promise<void> => {
                         <div class="text-[11px] font-semibold uppercase text-h2o-700">Dealer application</div>
                         <div class="truncate text-base font-bold text-slate-900">{{ currentPage }}</div>
                     </div>
+                    <Link v-if="!isTechnician" as="button" method="post" href="/app/profile/favourites"
+                        :data="{ name: currentPage, url: page.url.split('?')[0] }" preserve-scroll
+                        title="Add this page to favourites" aria-label="Add this page to favourites"
+                        class="grid size-8 shrink-0 place-items-center rounded text-slate-600 hover:bg-slate-100"><Star :size="16" /></Link>
                 </div>
 
                 <div class="flex items-center gap-2 sm:gap-3">
