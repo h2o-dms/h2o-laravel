@@ -210,7 +210,10 @@ const resetPassword = (): void => {
 
                 <div class="grid gap-5 p-5 sm:grid-cols-2 sm:p-6">
                     <div>
-                        <label for="user-role" class="mb-1.5 block text-sm font-semibold text-slate-700">Company role</label>
+                        <div class="mb-1.5 flex flex-wrap items-center gap-x-3">
+                            <label for="user-role" class="text-sm font-semibold text-slate-700">Company role</label>
+                            <a href="https://www.h2o.ie/permissions" target="_blank" rel="noopener" class="text-xs text-h2o-800 underline">What can each role do?</a>
+                        </div>
                         <select id="user-role" v-model="form.operational_role" required :disabled="!canSave || lock_access_fields" class="h2o-field w-full disabled:bg-slate-100">
                             <option v-for="role in roles" :key="role.value" :value="role.value">{{ role.label }}</option>
                         </select>
