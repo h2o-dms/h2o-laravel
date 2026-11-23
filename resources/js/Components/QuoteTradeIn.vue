@@ -13,7 +13,7 @@ const fields = [
     { key: 'derivative', label: 'Trim / derivative', type: 'text' }, { key: 'chassis', label: 'VIN / chassis', type: 'text' },
     { key: 'colour', label: 'Colour', type: 'text' }, { key: 'engine', label: 'Engine cc', type: 'text' },
     { key: 'body', label: 'Body', type: 'text' }, { key: 'fuel', label: 'Fuel', type: 'text' },
-    { key: 'year', label: 'Year', type: 'number' }, { key: 'mileage', label: 'Mileage', type: 'number' },
+    { key: 'year', label: 'Year', type: 'number' },
     { key: 'firstReg', label: 'First registration', type: 'date' }, { key: 'nctExpiry', label: 'NCT expiry', type: 'date' },
     { key: 'previousReg', label: 'Previous registration', type: 'text' }, { key: 'transmission', label: 'Transmission', type: 'text' },
     { key: 'doors', label: 'Doors', type: 'number' }, { key: 'seats', label: 'Seats', type: 'number' },
@@ -46,7 +46,7 @@ const lookup = async (): Promise<void> => {
     <section class="mt-5 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div><h2 class="font-bold text-slate-900">Trade-in</h2><p class="text-sm text-slate-500">Record the vehicle and allowance for this quotation.</p></div>
-            <button v-if="!model" type="button" class="h2o-button-secondary" @click="model = { reg: '', value: '0.00', odometer_type: 'km' }">Add trade-in</button>
+            <button v-if="!model" type="button" class="h2o-button-secondary" @click="model = { reg: '', value: '0.00' }">Add trade-in</button>
             <button v-else type="button" class="h2o-button-secondary" @click="model = null">Remove trade-in</button>
         </div>
         <div v-if="model" class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -55,7 +55,6 @@ const lookup = async (): Promise<void> => {
                 <input :id="`trade-${field.key}`" v-model="model[field.key]" :type="field.type" :required="field.key === 'reg'" :min="field.type === 'number' ? 0 : undefined" :step="['value', 'mpg', 'emissions'].includes(field.key) ? '0.01' : undefined" class="h2o-field mt-1 w-full">
                 <span v-if="errors[`trade_in.${field.key}`]" class="h2o-error">{{ errors[`trade_in.${field.key}`] }}</span>
             </div>
-            <div><label for="trade-mileage-unit" class="h2o-label">Mileage unit</label><select id="trade-mileage-unit" v-model="model.odometer_type" class="h2o-field mt-1 w-full"><option value="km">km</option><option value="miles">miles</option></select></div>
             <div v-if="motorcheck.enabled" class="flex items-end"><button type="button" class="h2o-button-secondary" :disabled="busy || !model.reg" @click="lookup">{{ busy ? 'Looking up...' : 'Look up registration' }}</button></div>
         </div>
         <p v-if="message" role="status" class="mt-3 text-sm text-slate-700">{{ message }}</p>
