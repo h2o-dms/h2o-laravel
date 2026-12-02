@@ -131,7 +131,8 @@ final class PartSaleController extends Controller
         Gate::authorize('create', PartSale::class);
         $search = trim((string) $request->query('search'));
 
-        if (mb_strlen($search) < 2) {
+        $recent = $search === '' && $request->boolean('recent');
+        if (! $recent && mb_strlen($search) < 2) {
             return response()->json(['customers' => []]);
         }
 
@@ -139,7 +140,8 @@ final class PartSaleController extends Controller
             ->forCurrentDealer()
             ->whereIn('status', ['active', 'contact'])
             ->whereIn('type', ['customer', 'both'])
-            ->where(function (Builder $query) use ($search): void {
+            ->when($recent, fn (Builder $query) => $query->recentUse($request->user()->dealer_id, 'parts_sales', 'customer_id', 'document_date', ['status' => 'posted']))
+            ->when(! $recent, fn (Builder $matches) => $matches->where(function (Builder $query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
@@ -147,10 +149,10 @@ final class PartSaleController extends Controller
                     ->orWhere('alt_email', 'like', "%{$search}%")
                     ->orWhere('mobile', 'like', "%{$search}%")
                     ->orWhere('phone_number', 'like', "%{$search}%");
-            })
+            }))
             ->orderBy('name')
             ->orderBy('first_name')
-            ->limit(12)
+            ->limit($recent ? 5 : 12)
             ->get()
             ->map(fn (Contact $customer): array => [
                 'id' => (int) $customer->getKey(),

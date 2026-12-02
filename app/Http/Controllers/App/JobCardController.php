@@ -343,12 +343,15 @@ final class JobCardController extends Controller
         Gate::authorize('create', JobCard::class);
         $search = trim((string) $request->query('search'));
 
-        if (mb_strlen($search) < 2) {
+        $recent = $search === '' && $request->boolean('recent');
+        if (! $recent && mb_strlen($search) < 2) {
             return response()->json(['contacts' => []]);
         }
 
         $contacts = Contact::query()->forCurrentDealer()->where('status', 'active')
-            ->where(function (Builder $query) use ($search): void {
+            ->when($recent, fn (Builder $query) => $query->whereIn('type', ['customer', 'both']))
+            ->when($recent, fn (Builder $query) => $query->recentUse($request->user()->dealer_id, 'job_cards', 'contact_id', 'created_date', ['archived' => false]))
+            ->when(! $recent, fn (Builder $matches) => $matches->where(function (Builder $query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
@@ -356,8 +359,8 @@ final class JobCardController extends Controller
                     ->orWhere('alt_email', 'like', "%{$search}%")
                     ->orWhere('mobile', 'like', "%{$search}%")
                     ->orWhere('phone_number', 'like', "%{$search}%");
-            })
-            ->orderBy('name')->limit(12)->get()
+            }))
+            ->orderBy('name')->limit($recent ? 5 : 12)->get()
             ->map(fn (Contact $contact): array => $this->contactMatch($contact));
 
         return response()->json(['contacts' => $contacts]);

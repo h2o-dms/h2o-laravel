@@ -436,7 +436,8 @@ class VehicleController extends Controller
 
         $term = trim((string) $request->query('search'));
 
-        if (mb_strlen($term) < 2) {
+        $recent = $term === '' && $request->boolean('recent');
+        if (! $recent && mb_strlen($term) < 2) {
             return response()->json(['suppliers' => []]);
         }
 
@@ -445,16 +446,17 @@ class VehicleController extends Controller
             ->forCurrentDealer()
             ->where('status', 'active')
             ->whereIn('type', ['supplier', 'both'])
-            ->where(function (Builder $query) use ($search): void {
+            ->when($recent, fn (Builder $query) => $query->recentUse($request->user()->dealer_id, 'vehicles', 'supplier_id', 'created_date', ['archive' => false]))
+            ->when(! $recent, fn (Builder $matches) => $matches->where(function (Builder $query) use ($search): void {
                 $query
                     ->where('name', 'like', $search)
                     ->orWhere('first_name', 'like', $search)
                     ->orWhere('last_name', 'like', $search)
                     ->orWhere('email', 'like', $search)->orWhere('mobile', 'like', $search)->orWhere('phone_number', 'like', $search);
-            })
+            }))
             ->orderBy('name')
             ->orderBy('first_name')
-            ->limit(12)
+            ->limit($recent ? 5 : 12)
             ->get()
             ->map(fn (Contact $contact): array => [
                 'id' => (int) $contact->getKey(),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecentContacts from '../../../Components/RecentContacts.vue';
 import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, ArrowRight, Calculator, CarFront, CirclePlus, CreditCard, Plus, Save, Search, Trash2 } from '@lucide/vue';
@@ -128,7 +129,7 @@ useUnsavedChanges(form);
                             <p v-if="customerDetails.email || customerDetails.phone" class="break-all text-slate-600">{{ [customerDetails.email, customerDetails.phone].filter(Boolean).join(' · ') }}</p>
                             <a v-if="page.props.auth.can.create_contacts" :href="`/app/contacts/${form.customer_id}/edit`" target="_blank" rel="noopener" class="font-semibold text-h2o-800 underline">Edit contact (new tab)</a>
                         </div>
-                        <span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span>
+                        <RecentContacts v-if="!form.customer_id" :url="customer_matches_url" result="customers" label="Recent customers" @choose="contact => chooseCustomer(contact as Match)" /><span v-if="form.errors.customer_id" class="h2o-error">{{ form.errors.customer_id }}</span>
                     </div>
                     <div><label class="h2o-label">Salesperson</label><select v-model="form.salesperson_id" required class="h2o-field mt-1 w-full"><option :value="null">Select salesperson</option><option v-for="item in salespeople" :key="item.id" :value="item.id">{{ item.name }}</option></select><span v-if="form.errors.salesperson_id" class="h2o-error">{{ form.errors.salesperson_id }}</span></div>
                     <div>

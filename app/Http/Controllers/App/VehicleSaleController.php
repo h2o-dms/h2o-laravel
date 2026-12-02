@@ -179,20 +179,22 @@ final class VehicleSaleController extends Controller
         Gate::authorize('create', Sale::class);
         $search = trim((string) $request->query('search'));
 
-        if (mb_strlen($search) < 2) {
+        $recent = $search === '' && $request->boolean('recent');
+        if (! $recent && mb_strlen($search) < 2) {
             return response()->json(['customers' => []]);
         }
 
         $customers = Contact::query()->forCurrentDealer()
             ->whereIn('status', ['active', 'contact'])
             ->whereIn('type', ['customer', 'both'])
-            ->where(function (Builder $query) use ($search): void {
+            ->when($recent, fn (Builder $query) => $query->recentUse($request->user()->dealer_id, 'sales', 'customer_id', 'date', ['status' => 'sold']))
+            ->when(! $recent, fn (Builder $matches) => $matches->where(function (Builder $query) use ($search): void {
                 $term = "%{$search}%";
                 $query->where('name', 'like', $term)->orWhere('first_name', 'like', $term)
                     ->orWhere('last_name', 'like', $term)->orWhere('email', 'like', $term)
                     ->orWhere('alt_email', 'like', $term)
                     ->orWhere('mobile', 'like', $term)->orWhere('phone_number', 'like', $term);
-            })->orderBy('name')->limit(12)->get()
+            }))->orderBy('name')->limit($recent ? 5 : 12)->get()
             ->map(fn (Contact $contact): array => [
                 'id' => (int) $contact->getKey(),
                 'name' => ContactData::forIndex($contact)['display_name'],

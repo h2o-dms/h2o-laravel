@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import RecentContacts from '../../../Components/RecentContacts.vue';
 import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, Search, X } from '@lucide/vue';
@@ -624,7 +625,7 @@ useUnsavedChanges(form);
                             </button>
                             <div v-if="supplierMatches.length === 0" class="px-3 py-3 text-sm text-slate-500">No active suppliers found.</div>
                         </div>
-                        <span v-if="form.errors.supplier_id || form.errors.supplier_name" class="h2o-error">
+                        <RecentContacts v-if="!form.supplier_id" :url="supplier_matches_url" result="suppliers" label="Recent suppliers" @choose="contact => chooseSupplier(contact as SupplierMatch)" /><span v-if="form.errors.supplier_id || form.errors.supplier_name" class="h2o-error">
                             {{ form.errors.supplier_id || form.errors.supplier_name }}
                         </span>
                     </div>
