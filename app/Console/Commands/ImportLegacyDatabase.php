@@ -32,6 +32,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_contacts_2024-06-19',
         'sys_dealer_push_subscriptions',
         'sys_dealer_push_queue',
+        'sys_dealer_lifts',
     ];
 
     private array $tableNameOverrides = [
@@ -39,6 +40,7 @@ class ImportLegacyDatabase extends Command
         'conversations_messages' => 'conversation_messages',
         'conversations_users' => 'conversation_user',
         'job_cards_pipelines' => 'job_card_pipelines',
+        'job_cards_health' => 'job_cards_health',
         'job_cards_notes_carried_out' => 'job_cards_notes_carried_out',
         'job_cards_notes_outstanding' => 'job_cards_notes_outstanding',
         'menus' => 'menus',
@@ -67,6 +69,17 @@ class ImportLegacyDatabase extends Command
     ];
 
     private array $legacyColumnOverrides = [
+        'sys_dealer_invoice_inboxes.dealer_id' => 'dealer_id',
+        'sys_dealer_invoice_mailbox_cursors.folder_key' => 'folder_key',
+        'sys_dealer.dealerHealthCheck' => 'health_check_enabled',
+        'sys_dealer_job_cards_templates.tempHealthCheck' => 'health_check_id',
+        'sys_dealer_health_items.itemDealer' => 'dealer_id',
+        'sys_dealer_health_items.itemOrder' => 'display_order',
+        'sys_dealer_health_checks.checkDealer' => 'dealer_id',
+        'sys_dealer_job_cards_health.healthDealer' => 'dealer_id',
+        'sys_dealer_job_cards_health.healthJob' => 'job_card_id',
+        'sys_dealer_job_cards_health.healthCheck' => 'health_check_id',
+        'sys_dealer_job_cards_health.healthTechnician' => 'technician_id',
         'sys_dealer_sales.saleDemo' => 'demo',
         'sys_dealer_vehicle_extras.extraDemoSource' => 'demo_source_id',
         'sys_dealer_vehicle_type.typeXeroPCodeMargin' => 'legacy_xero_purchase_margin_code',
@@ -321,6 +334,17 @@ class ImportLegacyDatabase extends Command
 
             if (! $this->option('schema-only')) {
                 $this->runApplicationMigrations($target['database']);
+                $inboxes = $this->qualified($target['database'], 'invoice_inboxes');
+                $pdo->exec("UPDATE {$inboxes} SET enabled = 0");
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_lifts')) {
+                    $sourceLifts = $this->qualified($source['database'], 'sys_dealer_lifts');
+                    $targetLifts = $this->qualified($target['database'], 'dealer_lift_history');
+                    $dealers = $this->qualified($target['database'], 'dealers');
+                    $liftCount = $pdo->exec("INSERT INTO {$targetLifts} (dealer_id, effective_from, lift_count, recorded_at)
+                        SELECT liftDealer, liftStart, liftCount, liftCreated FROM {$sourceLifts}
+                        INNER JOIN {$dealers} ON id = liftDealer");
+                    $this->info("Imported {$liftCount} historical workshop lift counts.");
+                }
                 if ($this->tableExists($pdo, $source['database'], 'sys_dealer_job_cards_lines')) {
                     app(LegacyJobCardLineTypes::class)->preserve($source['database']);
                 }
@@ -966,6 +990,8 @@ class ImportLegacyDatabase extends Command
 
         if ($this->option('schema-source') === 'legacy') {
             $this->runMigrationPath($this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php'));
+            $this->runMigrationPath($this->requiredMigrationPath('*_create_workshop_health_checks.php'));
+            $this->runMigrationPath($this->requiredMigrationPath('*_create_supplier_invoice_inbox.php'));
         }
 
         $excludedPaths = [
@@ -1077,6 +1103,8 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_vehicle_demo_links.php');
         $paths[] = $this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php');
         $paths[] = $this->requiredMigrationPath('*_add_legacy_dealer_onboarding_flag.php');
+        $paths[] = $this->requiredMigrationPath('*_create_workshop_health_checks.php');
+        $paths[] = $this->requiredMigrationPath('*_create_supplier_invoice_inbox.php');
 
         return $paths;
     }
