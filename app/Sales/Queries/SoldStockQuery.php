@@ -20,7 +20,7 @@ final class SoldStockQuery
     {
         $query = Sale::query()->forCurrentDealer()
             ->whereIn('status', VehicleSaleStatus::values())
-            ->with(['customer', 'extra', 'financial', 'paymentPartner', 'salesperson', 'vehicle'])
+            ->with(['customer', 'extra.tradeVehicle', 'financial', 'paymentPartner', 'salesperson', 'vehicle'])
             ->when($filters['status'] ?? null, fn (Builder $query, string $status): Builder => $query->where('status', $status))
             ->when($filters['date_from'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('date', '>=', $date))
             ->when($filters['date_to'] ?? null, fn (Builder $query, string $date): Builder => $query->whereDate('date', '<=', $date))

@@ -68,7 +68,7 @@ final class ListingExcel
         if (in_array($key, ['date', 'date_sold', 'purchased', 'created_at', 'document_date', 'date_bought', 'sale_date', 'last_order', 'last_sale', 'completed_date'], true)) {
             return CarbonImmutable::parse($value)->timezone(config('h2o.display_timezone'))->format('d/m/Y');
         }
-        if (preg_match('/(?:price|cost|total|amount|^stock$|^line_count$|^days_in_stock$|^vat$|^discount$|profit$)/', $key) && is_numeric($value)) {
+        if (preg_match('/(?:price|cost|total|amount|^balance_due$|^stock$|^line_count$|^days_in_stock$|^vat$|^discount$|profit$)/', $key) && is_numeric($value)) {
             return (float) $value;
         }
 

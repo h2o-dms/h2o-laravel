@@ -9,7 +9,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import type { ListViewConfig } from '../../../types/listViews';
 import type { AppPageProps } from '../../../types/page';
 
-interface SaleRow { id:number; vehicle:string; stock_number:number|null; registration:string|null; date_sold:string; customer:string; invoice_price:number; vat:number; discount:number; net_profit:number; gross_profit:number; salesperson:string|null; payment_method:string|null; days_in_stock:number; status:string; url:string }
+interface SaleRow { id:number; vehicle:string; stock_number:number|null; registration:string|null; date_sold:string; customer:string; invoice_price:number; balance_due:number; vat:number; discount:number; net_profit:number; gross_profit:number; salesperson:string|null; payment_method:string|null; days_in_stock:number; status:string; url:string }
 interface PageLink { url:string|null; label:string; active:boolean }
 interface SalesPage { data:SaleRow[]; current_page:number; from:number|null; last_page:number; links:PageLink[]; to:number|null; total:number }
 interface Filters { search:string|null; status:string|null; date_from:string|null; date_to:string|null; sort: string; per_page:number }
@@ -44,7 +44,7 @@ const row = (value:object):SaleRow => value as SaleRow;
             </form>
             <ConfigurableListTable :columns="list_view.selected_columns" :rows="sales.data" :row-label="value => row(value).vehicle" :row-url="value => row(value).url">
                 <template #cell-vehicle="{row:value}"><Link :href="row(value).url" class="font-bold text-h2o-800">{{ row(value).vehicle }}</Link></template>
-                <template #cell-invoice_price="{row:value}"><strong>{{ money(row(value).invoice_price) }}</strong></template><template #cell-vat="{row:value}">{{ money(row(value).vat) }}</template><template #cell-discount="{row:value}">{{ money(row(value).discount) }}</template><template #cell-net_profit="{row:value}">{{ money(row(value).net_profit) }}</template><template #cell-gross_profit="{row:value}">{{ money(row(value).gross_profit) }}</template>
+                <template #cell-invoice_price="{row:value}"><strong>{{ money(row(value).invoice_price) }}</strong></template><template #cell-balance_due="{row:value}">{{ money(row(value).balance_due) }}</template><template #cell-vat="{row:value}">{{ money(row(value).vat) }}</template><template #cell-discount="{row:value}">{{ money(row(value).discount) }}</template><template #cell-net_profit="{row:value}">{{ money(row(value).net_profit) }}</template><template #cell-gross_profit="{row:value}">{{ money(row(value).gross_profit) }}</template>
                 <template #empty><CarFront class="mx-auto text-slate-300" :size="34" /><div class="mt-3 font-semibold text-slate-700">No vehicle sales found</div></template>
             </ConfigurableListTable>
             <div class="divide-y divide-slate-100 md:hidden"><Link v-for="sale in sales.data" :key="sale.id" :href="sale.url" class="flex items-center gap-3 px-4 py-3.5"><div class="grid size-10 place-items-center rounded-md bg-h2o-50 text-h2o-800"><CarFront :size="19" /></div><div class="min-w-0 flex-1"><div class="truncate font-bold text-slate-900">{{ sale.vehicle }}</div><div class="truncate text-xs text-slate-500">{{ sale.registration }} · {{ sale.customer }} · {{ money(sale.invoice_price) }}</div></div><ChevronRight :size="17" class="text-slate-400" /></Link></div>

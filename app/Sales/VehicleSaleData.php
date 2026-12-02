@@ -4,6 +4,7 @@ namespace App\Sales;
 
 use App\Models\Sale;
 use App\Models\Vehicle;
+use App\Vehicles\VehicleFinancialData;
 
 final class VehicleSaleData
 {
@@ -23,6 +24,7 @@ final class VehicleSaleData
             'date_sold' => $sale->date?->setTimezone(config('h2o.display_timezone'))->toDateString(),
             'customer' => $sale->customer_name,
             'invoice_price' => self::money($financial?->invoice_gross ?? $sale->retail_price),
+            'balance_due' => VehicleFinancialData::balanceDue($sale, self::money($financial?->invoice_gross ?? $sale->retail_price)),
             'vat' => self::money($financial?->invoice_vat ?? $sale->vat),
             'discount' => self::money($sale->discount),
             'net_profit' => self::money($financial?->actual_net_profit ?? $sale->net_profit),

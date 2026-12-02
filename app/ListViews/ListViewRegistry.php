@@ -61,6 +61,7 @@ final class ListViewRegistry
                     $this->column('date_sold', 'Date sold', 'Sale'),
                     $this->column('customer', 'Customer', 'Sale', ['Name']),
                     $this->column('invoice_price', 'Invoice price', 'Financial'),
+                    $this->column('balance_due', 'Balance due', 'Financial', ['saleBalanceDue']),
                     $this->column('vat', 'VAT', 'Financial'),
                     $this->column('discount', 'Discount', 'Financial'),
                     $this->column('net_profit', 'Net profit', 'Financial'),

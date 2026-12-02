@@ -339,11 +339,13 @@ final class VehicleFinancialData
         ];
     }
 
-    private static function balanceDue(Sale $sale, float $invoiceGross): float
+    public static function balanceDue(Sale $sale, float $invoiceGross): float
     {
         $extra = $sale->extra;
         $finance = self::financeData($extra);
-        $tradeIn = self::money($extra?->tradeVehicle?->purchase_price);
+        $tradeVehicle = $extra?->tradeVehicle;
+        $tradeIn = $tradeVehicle && (int) $tradeVehicle->dealer_id === (int) $sale->dealer_id
+            ? self::money($tradeVehicle->purchase_price) : 0.0;
 
         return self::money(
             $invoiceGross
