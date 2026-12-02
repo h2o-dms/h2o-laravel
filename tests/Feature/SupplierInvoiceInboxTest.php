@@ -3,15 +3,18 @@
 namespace Tests\Feature;
 
 use App\Invoices\IncomingInvoices;
+use App\Jobs\CombineSupplierInvoicePdf;
 use App\Models\Dealer;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Mpdf\Mpdf;
+use setasign\Fpdi\PdfParser\StreamReader;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
 
@@ -62,10 +65,19 @@ final class SupplierInvoiceInboxTest extends TestCase
         $this->get(route('app.incoming-invoices.pdf', $invoice->id))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->get(route('app.part-purchases.create', ['incoming_invoice' => $invoice->id]))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('incoming_invoice.part_matches.AB01.id', $part));
+
+        DB::table('incoming_invoices')->where('id', $invoice->id)->update([
+            'status' => 'approved', 'approved_at' => now(), 'approved_by' => $actor->id,
+        ]);
+        (new CombineSupplierInvoicePdf($dealer->id, $invoice->id))->handle();
+        $response = $this->get(route('app.incoming-invoices.pdf', [$invoice->id, 'approved' => 1]))->assertOk();
+        $parser = new Mpdf(['tempDir' => storage_path('framework/cache/mpdf')]);
+        $this->assertSame(2, $parser->setSourceFile(StreamReader::createByString($response->getContent())));
     }
 
     public function test_approval_is_atomic_with_the_record_and_a_stale_request_does_not_post_again(): void
     {
+        Queue::fake();
         $dealer = Dealer::factory()->create();
         $actor = User::factory()->create(['dealer_id' => $dealer->id, 'permissions' => 'administrator']);
         $invoices = app(IncomingInvoices::class);
@@ -90,6 +102,7 @@ final class SupplierInvoiceInboxTest extends TestCase
         $this->assertDatabaseHas('incoming_invoices', ['id' => $id, 'status' => 'review', 'revision' => 1]);
         $invoices->post($request, 'parts-invoice', fn () => $dealer);
         $this->assertDatabaseHas('incoming_invoices', ['id' => $id, 'status' => 'approved', 'approved_by' => $actor->id, 'revision' => 2]);
+        Queue::assertPushed(CombineSupplierInvoicePdf::class, 1);
         $this->expectException(ValidationException::class);
         $invoices->post($request, 'parts-invoice', fn () => $this->fail('The stale request must not post.'));
     }

@@ -3,6 +3,7 @@
 namespace App\Invoices;
 
 use App\Integrations\XeroAccountingClient;
+use App\Jobs\CombineSupplierInvoicePdf;
 use App\Models\Dealer;
 use App\Models\FinancialDocument;
 use App\Models\OverheadTransaction;
@@ -75,7 +76,9 @@ final class IncomingInvoices
         } else {
             $query->where('financial_document_id', $document->id);
         }
-        $invoice = $query->first(['id', 'xero_id', 'xero_tenant', 'source_pdf']);
+        $invoice = $query->select(['id', 'xero_id', 'xero_tenant'])
+            ->selectRaw('CASE WHEN LENGTH(combined_pdf) BETWEEN 1 AND ? THEN combined_pdf ELSE source_pdf END AS attachment_pdf', [self::MAX_BYTES])
+            ->first();
         if (! $invoice || ($invoice->xero_tenant && $invoice->xero_tenant !== $sync->tenant_id)
             || ($invoice->xero_id && $invoice->xero_id !== $sync->remote_id)) {
             return;
@@ -84,7 +87,7 @@ final class IncomingInvoices
         $row = $this->rows($document->dealer_id)->where('id', $invoice->id);
         try {
             app(XeroAccountingClient::class)->attachSupplierPdf($document->dealer_id, $sync->tenant_id, $sync->endpoint,
-                $sync->remote_id, "supplier-invoice-{$invoice->id}.pdf", $invoice->source_pdf, $token);
+                $sync->remote_id, "supplier-invoice-{$invoice->id}.pdf", $invoice->attachment_pdf, $token);
             $row->update(['financial_document_id' => $document->id, 'xero_id' => $sync->remote_id, 'xero_tenant' => $sync->tenant_id,
                 'xero_attachment_at' => now('UTC'), 'xero_attachment_failed' => false]);
         } catch (Throwable $exception) {
@@ -159,7 +162,7 @@ final class IncomingInvoices
         $user = $request->user();
         abort_unless($this->canPost($user, $type), 403);
 
-        return DB::transaction(function () use ($request, $post, $type, $link, $user, $supplierId): Model {
+        $record = DB::transaction(function () use ($request, $post, $type, $link, $user, $supplierId): Model {
             DB::table('invoice_inboxes')->where('dealer_id', $user->dealer_id)->lockForUpdate()->first();
             $query = $this->rows($user->dealer_id)->where('id', $link['incoming_invoice_id']);
             $invoice = (clone $query)->whereNotNull('source_pdf')->lockForUpdate()->first(['type', 'status', 'revision', 'manual_review']) ?? abort(404);
@@ -190,5 +193,13 @@ final class IncomingInvoices
 
             return $record;
         });
+
+        try {
+            CombineSupplierInvoicePdf::dispatch($user->dealer_id, (int) $link['incoming_invoice_id']);
+        } catch (Throwable $exception) {
+            logger()->warning('Could not queue the approved supplier PDF.', ['invoice_id' => $link['incoming_invoice_id'], 'failure' => $exception::class]);
+        }
+
+        return $record;
     }
 }
