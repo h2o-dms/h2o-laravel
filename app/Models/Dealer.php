@@ -19,6 +19,7 @@ class Dealer extends LegacyModel
             'invoice' => 'array',
             'multi_address' => 'array',
             'monthly_value' => 'decimal:2',
+            'onboarding_pending' => 'boolean',
             'parts_depreciation' => 'array',
             'sales_sheet' => 'integer',
             'simi' => 'boolean',

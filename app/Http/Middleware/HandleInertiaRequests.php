@@ -251,6 +251,7 @@ class HandleInertiaRequests extends Middleware
                 'id' => $dealer->getKey(),
                 'name' => $dealer->name,
                 'currency' => $dealer->currency,
+                'onboarding_pending' => (bool) $dealer->onboarding_pending,
                 'icon_url' => fn () => app(NavigationIcons::class)->url($dealer),
             ] : null,
             'communications' => $communicationSummary,

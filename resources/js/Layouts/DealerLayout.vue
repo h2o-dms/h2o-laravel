@@ -573,6 +573,13 @@ const copyTemporaryPassword = async (): Promise<void> => {
                             {{ passwordCopied ? 'Copied' : 'Copy' }}
                         </button>
                     </div>
+                    <div v-if="dealer?.onboarding_pending && auth.can.manage_users" class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
+                        <div><p class="font-semibold">Set up your dealership team</p><p>Add your sales and workshop users so they can be assigned to sales, appointments and job cards.</p></div>
+                        <div class="flex flex-wrap gap-2">
+                            <Link href="/app/manage/users/create" class="h2o-button-primary">Add user</Link>
+                            <Link href="/app/manage/users/onboarding" method="patch" as="button" class="h2o-button-secondary" preserve-scroll>Dismiss</Link>
+                        </div>
+                    </div>
                     <slot />
                 </div>
             </main>

@@ -69,6 +69,14 @@ final class UserController extends Controller
         ]);
     }
 
+    public function completeOnboarding(DealerContext $dealerContext): RedirectResponse
+    {
+        Gate::authorize('create', User::class);
+        $dealerContext->dealer()->update(['onboarding_pending' => false]);
+
+        return back();
+    }
+
     public function store(StoreUserRequest $request, DealerContext $dealerContext): RedirectResponse
     {
         $temporaryPassword = Str::random(20);

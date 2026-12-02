@@ -50,6 +50,7 @@ final class DealerOnboardingTest extends TestCase
         $response->assertSessionHasNoErrors();
         $dealer = Dealer::query()->where('email', $this->payload()['email'])->firstOrFail();
         $this->assertSame('123.45', $dealer->monthly_value);
+        $this->assertTrue($dealer->onboarding_pending);
         $response->assertRedirect(route('admin.dealers.edit', $dealer));
         $response->assertSessionMissing('temporary_password');
         $mail = Mail::sent(DealerWelcomeMail::class)->sole();
@@ -108,6 +109,20 @@ final class DealerOnboardingTest extends TestCase
         }
         Queue::assertNothingPushed();
         $this->assertDatabaseCount('integrations', 0);
+    }
+
+    public function test_only_dealer_user_managers_can_complete_team_onboarding(): void
+    {
+        $dealer = Dealer::factory()->create(['onboarding_pending' => true]);
+        $other = Dealer::factory()->create(['onboarding_pending' => true]);
+        $staff = User::factory()->create(['dealer_id' => $dealer->id, 'permissions' => 'service manager']);
+        $manager = User::factory()->create(['dealer_id' => $dealer->id, 'permissions' => 'administrator']);
+        $url = route('app.users.onboarding.complete');
+
+        $this->actingAs($staff)->patch($url)->assertForbidden();
+        $this->actingAs($manager)->patch($url)->assertSessionHasNoErrors();
+        $this->assertFalse($dealer->refresh()->onboarding_pending);
+        $this->assertTrue($other->refresh()->onboarding_pending);
     }
 
     public function test_administrator_names_and_unique_login_are_required_before_creating_any_data(): void

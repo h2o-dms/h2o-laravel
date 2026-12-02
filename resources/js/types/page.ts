@@ -73,6 +73,7 @@ export interface AuthProps {
 }
 
 export interface DealerProps {
+    onboarding_pending?: boolean;
     id: number;
     name: string;
     currency: string | null;

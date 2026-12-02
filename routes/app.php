@@ -531,6 +531,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
 
     Route::get('/manage/users', [UserController::class, 'index'])->name('users.index');
     Route::get('/manage/users/create', [UserController::class, 'create'])->name('users.create');
+    Route::patch('/manage/users/onboarding', [UserController::class, 'completeOnboarding'])->name('users.onboarding.complete');
     Route::post('/manage/users', [UserController::class, 'store'])->name('users.store');
     Route::get('/manage/users/technicians', [UserController::class, 'technicians'])
         ->name('users.technicians');

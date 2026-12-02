@@ -92,6 +92,7 @@ final class DealerController extends Controller
                 'simi' => $data['simi'] ?? false,
                 'sales_sheet' => $data['sales_sheet'] ?? 0,
                 'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? false,
+                'onboarding_pending' => true,
                 'subscription_id' => null,
             ]);
 
