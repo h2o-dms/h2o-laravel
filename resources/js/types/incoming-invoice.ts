@@ -32,4 +32,6 @@ export interface IncomingInvoicePrefill {
     review_url: string;
     pdf_url: string;
     draft: ExtractedInvoice;
+    part_matches?: Record<string, { id: number; code: string; name: string } | null>;
+    can_create_parts?: boolean;
 }

@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,6 +70,16 @@ final class PartPurchaseController extends Controller
             : null;
 
         $inbox = $type === PartPurchaseType::Invoice ? app(IncomingInvoices::class)->prefill($request, 'parts-invoice') : null;
+        if ($inbox) {
+            $codes = collect($inbox['draft']['lines'] ?? [])->pluck('code')
+                ->filter(fn ($code) => is_string($code) && trim($code) !== '')
+                ->map(fn (string $code) => mb_strtoupper(trim($code)))->unique()->values();
+            $inbox['part_matches'] = Part::query()->forDealer($dealerContext->id())->where('status', 'active')
+                ->whereIn(DB::raw('UPPER(TRIM(code))'), $codes)->get(['id', 'code', 'name'])
+                ->groupBy(fn (Part $part) => mb_strtoupper(trim($part->code)))
+                ->map(fn ($matches) => $matches->count() === 1 ? $matches->first()->only(['id', 'code', 'name']) : null);
+            $inbox['can_create_parts'] = Gate::allows('create', Part::class);
+        }
 
         return $this->formResponse($type, $dealerContext->id(), initialPart: $part, inbox: $inbox);
     }

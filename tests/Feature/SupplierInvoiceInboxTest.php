@@ -35,6 +35,8 @@ final class SupplierInvoiceInboxTest extends TestCase
         DB::table('invoice_inboxes')->insert([
             'dealer_id' => $dealer->id, 'address' => 'invoices.first@example.test', 'folder' => null, 'enabled' => true,
         ]);
+        $part = DB::table('parts')->insertGetId(['dealer_id' => $dealer->id, 'code' => 'AB01', 'name' => 'Filter', 'status' => 'active']);
+        DB::table('parts')->insert(['dealer_id' => $other->id, 'code' => 'AB01', 'name' => 'Other dealer filter', 'status' => 'active']);
         File::ensureDirectoryExists(storage_path('framework/cache/mpdf'));
         $renderer = new Mpdf(['tempDir' => storage_path('framework/cache/mpdf')]);
         $renderer->WriteHTML('Supplier invoice INV-123');
@@ -47,7 +49,7 @@ final class SupplierInvoiceInboxTest extends TestCase
         Http::fake(['api.openai.com/*' => Http::response([
             'status' => 'completed', 'output' => [['content' => [[
                 'type' => 'output_text',
-                'text' => json_encode(['scope' => 'single', 'type' => 'parts-invoice', 'reference' => 'INV-123', 'lines' => []]),
+                'text' => json_encode(['scope' => 'single', 'type' => 'parts-invoice', 'reference' => 'INV-123', 'lines' => [['code' => ' ab01 ', 'description' => 'Supplier filter']]]),
             ]]]],
         ])]);
         $this->artisan('invoices:import-supplier-pdfs')->assertSuccessful();
@@ -58,6 +60,8 @@ final class SupplierInvoiceInboxTest extends TestCase
         $this->actingAs($actor)->get(route('app.incoming-invoices.show', $invoice->id))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('App/IncomingInvoices/Show')->where('draft.reference', 'INV-123'));
         $this->get(route('app.incoming-invoices.pdf', $invoice->id))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->get(route('app.part-purchases.create', ['incoming_invoice' => $invoice->id]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('incoming_invoice.part_matches.AB01.id', $part));
     }
 
     public function test_approval_is_atomic_with_the_record_and_a_stale_request_does_not_post_again(): void

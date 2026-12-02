@@ -72,16 +72,20 @@ const makeLine = (line: Omit<PurchaseLine, 'key'>): PurchaseLine => ({
 });
 const draft = props.incoming_invoice?.draft;
 const sameCurrency = !draft?.currency || draft.currency === page.props.dealer?.currency;
-const extractedLines = draft?.lines?.map((line): PurchaseLine => ({
-    ...blankLine(),
-    part_code: line.code ?? '',
-    part_name: line.description ?? '',
-    qty: line.quantity == null ? '' : String(line.quantity),
-    unit_cost_net: !sameCurrency || line.unitNet == null ? '' : Number(line.unitNet).toFixed(2),
-    vat_rate: line.vatRate == null ? '' : Number(line.vatRate).toFixed(2),
-    additional_description: [line.description, line.deliveryNote ? 'Delivery note ' + line.deliveryNote : ''].filter(Boolean).join(' · '),
-    retail_price: !sameCurrency || line.retailPrice == null ? null : Number(line.retailPrice).toFixed(2),
-})) ?? [];
+const extractedLines = draft?.lines?.map((line): PurchaseLine => {
+    const match = props.incoming_invoice?.part_matches?.[line.code?.trim().toUpperCase() ?? ''];
+    return {
+        ...blankLine(),
+        part_id: match?.id ?? null,
+        part_code: match?.code ?? line.code ?? '',
+        part_name: match?.name ?? line.description ?? '',
+        qty: line.quantity == null ? '' : String(line.quantity),
+        unit_cost_net: !sameCurrency || line.unitNet == null ? '' : Number(line.unitNet).toFixed(2),
+        vat_rate: line.vatRate == null ? '' : Number(line.vatRate).toFixed(2),
+        additional_description: [line.description, line.deliveryNote ? 'Delivery note ' + line.deliveryNote : ''].filter(Boolean).join(' · '),
+        retail_price: !sameCurrency || line.retailPrice == null ? null : Number(line.retailPrice).toFixed(2),
+    };
+}) ?? [];
 const initialLines = props.prefill?.lines.map(line => makeLine({ ...line, qty: props.incoming_invoice ? '' : line.qty }))
     ?? (extractedLines.length ? extractedLines : props.initial_line ? [makeLine(props.initial_line)] : [blankLine()]);
 const today = new Date().toISOString().slice(0, 10);
@@ -195,6 +199,7 @@ function toggleNewPart(line: PurchaseLine) {
     partResults.value[line.key] = [];
 }
 
+const unresolvedParts = computed(() => form.lines.filter(line => !line.part_id && !line.new_part && line.part_code.trim()));
 const addLine = (): void => { form.lines.push(blankLine()); };
 const emptyInitialLine = computed(() => form.lines.length === 1 && !form.lines[0]?.part_id && !form.lines[0]?.new_part && !form.lines[0]?.part_code && !form.lines[0]?.additional_description);
 const applyCsv = (lines: PurchaseCsvLine[]): void => {
@@ -260,11 +265,12 @@ useUnsavedChanges(form);
             <section class="mt-5 overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6"><div class="flex items-center gap-3"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><PackageSearch :size="19" /></div><div><h2 class="font-bold text-slate-900">Parts</h2><p class="text-xs text-slate-500">Only active parts can be posted to stock.</p></div></div><a href="/app/parts/create" target="_blank" rel="noopener" class="h2o-button-secondary"><CirclePlus :size="17" /> New part</a></div>
                 <div class="space-y-4 p-4 sm:p-6">
+                    <button v-if="incoming_invoice?.can_create_parts && form.type === 'invoice' && unresolvedParts.length" type="button" class="h2o-button-secondary" @click="unresolvedParts.forEach(toggleNewPart)">Create parts for all unresolved codes</button>
                     <div v-for="(line, index) in form.lines" :key="line.key" class="relative grid gap-3 rounded-md border border-slate-200 bg-slate-50 p-4 lg:grid-cols-[minmax(12rem,1.1fr)_minmax(12rem,1.5fr)_7rem_9rem_7rem_9rem_2.5rem]">
                         <div class="relative">
                             <label :for="`part-code-${line.key}`" class="h2o-label">Part code</label>
                             <input :id="`part-code-${line.key}`" v-model="line.part_code" type="text" autocomplete="off" required :readonly="Boolean(line.new_part)" :disabled="Boolean(line.credited_purchase_line_id)" placeholder="Search code" class="h2o-field mt-1 w-full uppercase disabled:bg-slate-100" @input="queuePartSearch(line)">
-                            <button v-if="incoming_invoice && form.type === 'invoice' && line.part_code.trim() && !line.part_id" type="button" class="mt-2 block text-sm font-semibold text-h2o-800 underline" @click="toggleNewPart(line)">{{ line.new_part ? 'Use existing part' : 'Create on posting' }}</button>
+                            <button v-if="incoming_invoice?.can_create_parts && form.type === 'invoice' && line.part_code.trim() && !line.part_id" type="button" class="mt-2 block text-sm font-semibold text-h2o-800 underline" @click="toggleNewPart(line)">{{ line.new_part ? 'Use existing part' : 'Create on posting' }}</button>
                             <span v-if="line.new_part && !incoming_invoice" class="mt-1 block text-xs text-h2o-700">New part (created on posting)</span>
                             <div v-if="line.retail_price != null && !incoming_invoice" class="mt-2 text-xs text-slate-600">Catalogue retail price: {{ money(Number(line.retail_price)) }} ex VAT.<template v-if="line.new_part"> Retail VAT {{ line.new_part.retail_vat }}% · Service VAT {{ line.new_part.service_vat }}%.</template></div>
                             <div v-if="partResults[line.key]?.length" class="absolute z-20 mt-1 max-h-56 w-80 overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="part in partResults[line.key]" :key="part.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="choosePart(line, part)"><span class="block text-sm font-bold text-slate-800">{{ part.code }} · {{ part.name }}</span><span class="block text-xs text-slate-500">Stock {{ part.stock }} · Cost {{ money(Number(part.cost_price)) }}<template v-if="part.bin_number"> · Bin {{ part.bin_number }}</template></span></button></div>
