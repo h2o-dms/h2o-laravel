@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
+use App\JobCards\WorkshopHealthChecks;
 use App\Http\Requests\JobCards\CloseJobCardRequest;
 use App\Http\Requests\JobCards\CreateJobCardCreditNoteRequest;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
@@ -111,6 +112,7 @@ final class JobCardController extends Controller
                 ]),
             ],
             'actions' => [
+                'health_check_url' => $jobCard->dealer->health_check_enabled ? route('app.job-cards.health-check.show', $jobCard) : null,
                 'edit_url' => Gate::allows('update', $jobCard)
                     ? route('app.job-cards.edit', $jobCard)
                     : null,
@@ -773,7 +775,8 @@ final class JobCardController extends Controller
     private function formResponse(?JobCard $jobCard, int $dealerId, ?Vehicle $vehicle = null): Response
     {
         $integrationSettings = app(DealerIntegrationSettings::class);
-        $closedPipelineEnabled = (bool) Dealer::query()->findOrFail($dealerId)->closed_pipeline_enabled;
+        $dealer = Dealer::query()->findOrFail($dealerId);
+        $closedPipelineEnabled = $dealer->closed_pipeline_enabled;
         $workCategories = $closedPipelineEnabled
             ? JobCardWorkCategory::query()->closedPipelines()
             : JobCardWorkCategory::query()->availableToDealer($dealerId)->where('status', 'active')
@@ -809,6 +812,8 @@ final class JobCardController extends Controller
             'item_matches_url' => route('app.job-cards.item-matches'),
             'can_create_cost' => Gate::allows('create', Cost::class),
             'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),
+            'health_checks' => $dealer->health_check_enabled && request()->user()->hasOperationalPermission(['service advisor', 'service manager'])
+                ? app(WorkshopHealthChecks::class)->options($dealerId)->get(['id', 'name']) : [],
             'template_store_url' => Gate::allows('create', JobCard::class) && request()->user()->hasOperationalPermission('service manager')
                 ? route('app.job-card-templates.store')
                 : null,

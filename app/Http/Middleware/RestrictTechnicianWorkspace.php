@@ -13,6 +13,7 @@ final class RestrictTechnicianWorkspace
         'app.dealer-info.icon',
         'app.technician.job-cards.*',
         'app.job-cards.documents.*',
+        'app.job-cards.health-check.*',
         'app.profile.*',
         'app.impersonation.stop',
     ];

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\JobCards\WorkshopHealthChecks;
 use App\Http\Requests\JobCards\UpdateTechnicianJobCardRequest;
 use App\JobCards\JobCardActivityLogger;
 use App\JobCards\JobCardAuditSnapshot;
@@ -67,6 +68,8 @@ final class TechnicianJobCardController extends Controller
                 'documents' => JobCardDocumentData::collection($jobCard),
             ],
             'actions' => [
+                'health_check_url' => $jobCard->dealer->health_check_enabled && app(WorkshopHealthChecks::class)->assigned($jobCard)->exists()
+                    ? route('app.job-cards.health-check.show', $jobCard) : null,
                 'update_url' => route('app.technician.job-cards.update', $jobCard),
                 'timer_url' => route('app.technician.job-cards.timer', $jobCard),
                 'document_upload_url' => route('app.job-cards.documents.store', $jobCard),

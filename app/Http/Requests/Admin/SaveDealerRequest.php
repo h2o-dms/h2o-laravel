@@ -46,6 +46,7 @@ final class SaveDealerRequest extends FormRequest
             'simi' => ['sometimes', 'required', 'boolean'],
             'sales_sheet' => ['sometimes', 'required', Rule::in([0, 1])],
             'closed_pipeline_enabled' => ['sometimes', 'required', 'boolean'],
+            'health_check_enabled' => ['sometimes', 'required', 'boolean'],
             'reply_to_name' => ['nullable', 'string', 'max:255'],
             'reply_to_email' => ['nullable', 'email:rfc', 'max:255'],
             'plan_id' => ['nullable', 'integer', 'exists:plans,id'],

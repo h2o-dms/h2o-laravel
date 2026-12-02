@@ -30,7 +30,7 @@ interface StoredJobCard {
 }
 
 const props = defineProps<{
-    templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
+    health_checks: { id: number; name: string }[]; templates: { id: number; title: string }[]; template_store_url: string | null; mode: 'create' | 'edit'; job_card: StoredJobCard | null; action: string; contact_matches_url: string; vehicle_matches_url: string;
     vehicle_defaults: (Pick<StoredJobCard, 'vehicle_id' | 'registration' | 'vehicle_make' | 'vehicle_model' | 'vehicle_trim' | 'vehicle_vin' | 'vehicle_engine' | 'vehicle_fuel' | 'date_first_reg' | 'previous_registration' | 'odometer' | 'odometer_type'> & { is_stock_vehicle: boolean }) | null;
     item_matches_url: string; can_create_cost: boolean; job_date: string; pipelines: Option[]; work_categories: Option[]; closed_pipeline_enabled: boolean; warranty_partners: Option[]; technicians: Option[];
     motorcheck: { enabled: boolean; lookup_url: string };
@@ -39,7 +39,7 @@ const props = defineProps<{
 const templateId = ref('');
 const templateError = ref('');
 const saveTemplateOpen = ref(false);
-const templateForm = useForm({ title: '', status: 'active', lines: [] as Omit<Line, 'key' | 'item_search'>[], faults: [] as string[] });
+const templateForm = useForm({ title: '', status: 'active', health_check_id: null as number | null, lines: [] as Omit<Line, 'key' | 'item_search'>[], faults: [] as string[] });
 const reviewTemplate = (): void => {
     templateForm.clearErrors();
     saveTemplateOpen.value = true;
@@ -47,6 +47,12 @@ const reviewTemplate = (): void => {
 const saveTemplate = (): void => {
     if (!props.template_store_url || templateForm.processing || form.processing) return;
     templateForm.title = templateForm.title.trim();
+    templateForm.health_check_id = form.health_check_id;
+    templateForm.transform(data => {
+        if (props.health_checks.length) return data;
+        const { health_check_id, ...rest } = data;
+        return rest;
+    });
     templateForm.lines = form.lines.map(({ key, item_search, ...line }) => ({ ...line }));
     templateForm.faults = form.faults.map(fault => fault.trim()).filter(Boolean);
     templateForm.post(props.template_store_url, {
@@ -65,6 +71,9 @@ const applyTemplate = async () => {
     if (!response.ok) { templateError.value = 'Unable to load this template.'; return; }
     const template = await response.json();
     form.lines = template.lines.map(makeLine);
+    if (props.mode === 'create') {
+        form.health_check_id = props.health_checks.some(check => check.id === template.health_check_id) ? template.health_check_id : null;
+    }
     form.faults = template.faults.length ? template.faults : [''];
     if (template.missing_items) templateError.value = `${template.missing_items} unavailable items were omitted. Review the lines before saving.`;
 };
@@ -75,6 +84,7 @@ const emptyVehicleDetail = { mileage: '', odometer_type: 'km', tyre_size: '', lf
 const inspectionFields = ['lf', 'rf', 'lr', 'rr', 'spare', 'fb', 'rb'] as const;
 const initialVehicle = props.job_card ?? props.vehicle_defaults;
 const form = useForm({
+    health_check_id: null as number | null,
     contact_id: props.job_card?.contact_id || null as number | null,
     vehicle_id: initialVehicle?.vehicle_id || null as number | null,
     registration: initialVehicle?.registration || '', vehicle_make: initialVehicle?.vehicle_make || '', vehicle_model: initialVehicle?.vehicle_model || '', vehicle_trim: initialVehicle?.vehicle_trim || '', vehicle_vin: initialVehicle?.vehicle_vin || '', vehicle_engine: initialVehicle?.vehicle_engine || '', vehicle_fuel: initialVehicle?.vehicle_fuel || '', date_first_reg: initialVehicle?.date_first_reg || '', previous_registration: initialVehicle?.previous_registration || '',
@@ -338,6 +348,15 @@ useUnsavedChanges(form);
 
             <details class="rounded-lg border border-slate-200 bg-white shadow-sm"><summary class="cursor-pointer px-5 py-4 font-bold text-slate-900">Workshop inspection and service details</summary><div class="grid gap-4 border-t p-5 sm:grid-cols-2 lg:grid-cols-4"><div><label class="h2o-label">Odometer</label><div class="mt-1 flex gap-2"><input v-model="form.odometer" type="number" min="0" class="h2o-field min-w-0 flex-1"><select v-model="form.odometer_type" class="h2o-field w-24"><option value="km">km</option><option value="miles">miles</option></select></div></div><div><label class="h2o-label">Next service</label><input v-model="form.next_service" type="date" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Next service odometer</label><input v-model="form.next_service_odometer" type="number" min="0" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Tyre size</label><input v-model="form.vehicle_detail.tyre_size" class="h2o-field mt-1 w-full"></div><div v-for="field in inspectionFields" :key="field"><label class="h2o-label">{{ field.toUpperCase() }}</label><input v-model="form.vehicle_detail[field]" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Wheel nut location</label><input v-model="form.vehicle_detail.nut_location" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Oil type</label><input v-model="form.vehicle_detail.oil_type" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Oil amount</label><input v-model="form.vehicle_detail.oil_amount" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Gear oil</label><input v-model="form.vehicle_detail.gear_oil" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">Coolant</label><input v-model="form.vehicle_detail.coolant_amount" class="h2o-field mt-1 w-full"></div><div><label class="h2o-label">AdBlue</label><input v-model="form.vehicle_detail.ad_blue_amount" class="h2o-field mt-1 w-full"></div></div></details>
             <div v-if="Object.keys(form.errors).length" class="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">Please review the highlighted fields. {{ Object.values(form.errors)[0] }}</div>
+            <div v-if="mode === 'create' && health_checks.length" class="rounded-lg border border-slate-200 bg-white p-5">
+                <label class="block max-w-sm text-sm font-semibold">Health check
+                    <select v-model="form.health_check_id" class="h2o-field mt-1 w-full">
+                        <option :value="null">No health check</option>
+                        <option v-for="check in health_checks" :key="check.id" :value="check.id">{{ check.name }}</option>
+                    </select>
+                </label>
+                <p v-if="form.errors.health_check_id" class="h2o-error" role="alert">{{ form.errors.health_check_id }}</p>
+            </div>
             <div class="flex gap-3"><button type="submit" class="h2o-button-primary" :disabled="form.processing || templateForm.processing"><Save :size="18" /> {{ form.processing ? 'Saving...' : mode === 'edit' ? 'Update job card' : 'Create job card' }}</button><Link href="/app/service/job-cards" class="h2o-button-secondary">Cancel</Link></div>
         </form>
         <JobCardCustomerDialog v-if="customerDialogOpen && contact_store_url" :action="contact_store_url" :fields="contact_custom_fields" @close="customerDialogOpen = false" @created="customerCreated" />

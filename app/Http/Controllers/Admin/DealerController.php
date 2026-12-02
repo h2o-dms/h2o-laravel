@@ -93,6 +93,7 @@ final class DealerController extends Controller
                 'sales_sheet' => $data['sales_sheet'] ?? 0,
                 'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? false,
                 'onboarding_pending' => true,
+                ...array_intersect_key($data, ['health_check_enabled' => true]),
                 'subscription_id' => null,
             ]);
 
@@ -153,7 +154,7 @@ final class DealerController extends Controller
         AdminAuditLogger $audit,
     ): RedirectResponse {
         $data = $request->validated();
-        $auditedFields = ['name', 'email', 'status', 'currency', 'monthly_value', 'subscription_id', 'simi', 'sales_sheet', 'closed_pipeline_enabled'];
+        $auditedFields = ['name', 'email', 'status', 'currency', 'monthly_value', 'subscription_id', 'simi', 'sales_sheet', 'closed_pipeline_enabled', 'health_check_enabled'];
         $before = $dealer->only($auditedFields);
 
         DB::transaction(function () use ($data, $dealer, $subscriptions): void {
@@ -169,6 +170,7 @@ final class DealerController extends Controller
                 'simi' => $data['simi'] ?? $dealer->simi,
                 'sales_sheet' => $data['sales_sheet'] ?? $dealer->sales_sheet,
                 'closed_pipeline_enabled' => $data['closed_pipeline_enabled'] ?? $dealer->closed_pipeline_enabled,
+                ...array_intersect_key($data, ['health_check_enabled' => true]),
             ]);
             $subscriptions->update($dealer, $data);
         });
@@ -243,6 +245,7 @@ final class DealerController extends Controller
             'sales_sheet' => (int) $dealer->sales_sheet,
             'monthly_value' => $dealer->monthly_value,
             'closed_pipeline_enabled' => (bool) $dealer->closed_pipeline_enabled,
+            'health_check_enabled' => (bool) $dealer->health_check_enabled,
             'reply_to_name' => $dealer->reply_to_name,
             'reply_to_email' => $dealer->reply_to_email,
             'plan_id' => $dealer->subscription?->plan_id,

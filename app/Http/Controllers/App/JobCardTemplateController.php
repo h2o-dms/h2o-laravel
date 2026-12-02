@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\JobCards\SaveJobCardRequest;
 use App\JobCards\JobCardTemplateData;
+use App\JobCards\WorkshopHealthChecks;
 use App\Models\Cost;
 use App\Models\JobCard;
 use App\Models\JobCardTemplate;
@@ -21,7 +22,10 @@ final class JobCardTemplateController extends Controller
     {
         $this->manage();
 
+        $dealer = app(\App\Tenancy\DealerContext::class)->dealer();
         return Inertia::render('App/JobCardTemplates/Index', ['templates' => JobCardTemplateData::collection(JobCardTemplate::query()->forCurrentDealer()->where('status', '!=', 'deleted')->orderBy('title')->get()),
+            'health_checks' => $dealer->health_check_enabled ? app(WorkshopHealthChecks::class)->options($dealer->id)->get(['id', 'name']) : [],
+            'health_checks_url' => $dealer->health_check_enabled ? route('app.health-checks.index') : null,
             'item_matches_url' => route('app.job-cards.item-matches')]);
     }
 
@@ -38,6 +42,7 @@ final class JobCardTemplateController extends Controller
         $rules = (new SaveJobCardRequest)->rules();
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'], 'status' => ['required', 'in:active,inactive'],
+            'health_check_id' => ['nullable', 'integer', 'min:1'],
             ...collect($rules)->filter(fn ($rule, $key) => $key === 'lines' || str_starts_with($key, 'lines.') || $key === 'faults' || str_starts_with($key, 'faults.'))->all(),
         ]);
         foreach ($data['lines'] ?? [] as $index => $line) {
@@ -50,6 +55,14 @@ final class JobCardTemplateController extends Controller
             }
         }
         $model = $template ? JobCardTemplate::query()->forCurrentDealer()->findOrFail($template) : new JobCardTemplate;
+        if (array_key_exists('health_check_id', $data)) {
+            $dealer = app(\App\Tenancy\DealerContext::class)->dealer();
+            $id = (int) ($data['health_check_id'] ?? 0);
+            if ($id && (! $dealer->health_check_enabled || ! app(WorkshopHealthChecks::class)->options($dealer->id)->where('id', $id)->exists())) {
+                throw ValidationException::withMessages(['health_check_id' => 'Choose an active health check for this dealer.']);
+            }
+            $model->health_check_id = $id;
+        }
         $model->fill(['dealer_id' => $request->user()->dealer_id, 'title' => $data['title'], 'status' => $data['status'], 'lines' => json_encode($data['lines'] ?? []), 'faults' => json_encode($data['faults'] ?? [])])->save();
 
         return back()->with('status', 'Job card template saved.');

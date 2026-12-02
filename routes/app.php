@@ -26,6 +26,8 @@ use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\InvoicePdfController;
 use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardDocumentController;
+use App\Http\Controllers\App\JobCardHealthCheckController;
+use App\Http\Controllers\App\WorkshopHealthCheckSettingsController;
 use App\Http\Controllers\App\JobCardMaintenanceController;
 use App\Http\Controllers\App\JobCardPipelineController;
 use App\Http\Controllers\App\JobCardTemplateController;
@@ -158,6 +160,19 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
         ->whereNumber('scheduleEntry')->name('scheduler.destroy');
     Route::get('/service/job-cards/create', [JobCardController::class, 'create'])->name('job-cards.create');
     Route::get('/manage/job-card-templates', [JobCardTemplateController::class, 'index'])->name('job-card-templates.index');
+    Route::get('/manage/health-checks', [WorkshopHealthCheckSettingsController::class, 'index'])->name('health-checks.index');
+    Route::post('/manage/health-checks/{check?}', [WorkshopHealthCheckSettingsController::class, 'storeCheck'])->whereNumber('check')->name('health-checks.store');
+    Route::post('/manage/health-check-items/{item?}', [WorkshopHealthCheckSettingsController::class, 'storeItem'])->whereNumber('item')->name('health-check-items.store');
+    Route::prefix('/service/job-cards/{jobCard}/health-check')->where(['jobCard' => '[0-9]+'])->name('job-cards.health-check.')->group(function (): void {
+        Route::get('/', [JobCardHealthCheckController::class, 'show'])->name('show');
+        Route::post('/', [JobCardHealthCheckController::class, 'assign'])->name('store');
+        Route::put('/', [JobCardHealthCheckController::class, 'update'])->name('update');
+        Route::delete('/', [JobCardHealthCheckController::class, 'remove'])->name('destroy');
+        Route::get('/pdf', [JobCardHealthCheckController::class, 'pdf'])->name('pdf');
+        Route::post('/items/{item}', [JobCardHealthCheckController::class, 'upload'])->whereNumber('item')->name('upload');
+        Route::get('/items/{item}/{filename}', [JobCardHealthCheckController::class, 'download'])->whereNumber('item')->name('download');
+        Route::delete('/items/{item}/{filename}', [JobCardHealthCheckController::class, 'removeAttachment'])->whereNumber('item')->name('remove-attachment');
+    });
     Route::get('/manage/work-categories', [WorkCategoryController::class, 'index'])->name('work-categories.index');
     Route::post('/manage/work-categories', [WorkCategoryController::class, 'store'])->name('work-categories.store');
     Route::put('/manage/work-categories/{category}', [WorkCategoryController::class, 'store'])->whereNumber('category')->name('work-categories.update');

@@ -72,6 +72,7 @@ final class JobCardTemplateData
         }
 
         return ['id' => $template->id, 'title' => $template->title, 'status' => $template->status, 'lines' => $normalised,
+            'health_check_id' => (int) $template->health_check_id ?: null,
             'faults' => collect(is_array($faults) ? $faults : [])->map(fn ($fault) => is_string($fault) ? $fault : ($fault['description'] ?? $fault['fault'] ?? ''))->filter()->values()->all(),
             'missing_items' => count(is_array($lines) ? $lines : []) - count($normalised)];
     }

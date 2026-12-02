@@ -17,7 +17,7 @@ class StoreQuoteRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return $this->quoteRules();
+        return $this->quoteRules() + ['health_check_job_id' => ['nullable', 'integer', 'min:1']];
     }
 
     /** @return array<string, mixed> */

@@ -29,7 +29,7 @@ interface AprOption { id: number; name: string; periods: Record<string, number |
 interface QuoteTemplate { id: number; title: string; lines: StoredLine[]; delete_url: string }
 
 const props = defineProps<{
-    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_lines: StoredLine[]; action: string;
+    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_lines: StoredLine[]; health_check: { job_id: number; contact_id: number; contact_name: string } | null; action: string;
     lead_matches_url: string; customer_matches_url: string; item_matches_url: string;
     line_types: { value: LineType; label: string }[]; default_vat_rate: string; document_date: string;
     aprs: AprOption[]; templates: QuoteTemplate[]; template_store_url: string;
@@ -51,10 +51,11 @@ const makeLine = (line?: Partial<StoredLine>): QuoteLine => ({
     vat_rate: line?.vat_rate || props.default_vat_rate,
 });
 const form = useForm({
-    type: props.quote?.type || 'sales' as 'sales' | 'service',
+    type: props.quote?.type || (props.health_check ? 'service' : 'sales') as 'sales' | 'service',
+    health_check_job_id: props.health_check?.job_id ?? null,
     trade_in: props.quote?.trade_in ? { ...props.quote.trade_in } : null as QuoteTradeIn | null,
     lead_id: props.quote?.lead_id || props.initial_lead?.id || null as number | null,
-    contact_id: null as number | null,
+    contact_id: props.health_check?.contact_id ?? null as number | null,
     document_date: props.quote?.document_date || props.document_date,
     reference: props.quote?.reference || '',
     note: props.quote?.note || '',
@@ -77,8 +78,8 @@ const changeQuoteType = (): void => {
     form.lines = form.lines.filter((line) => allowedLineTypes.value.some((type) => type.value === line.item_type));
     if (!form.lines.length) form.lines = [makeLine({ item_type: form.type === 'service' ? 'cost' : 'stock' })];
 };
-const recipientType = ref<'lead' | 'customer'>('lead');
-const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || '');
+const recipientType = ref<'lead' | 'customer'>(props.health_check ? 'customer' : 'lead');
+const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || props.health_check?.contact_name || '');
 const leadMatches = ref<LeadMatch[]>([]);
 const leadOpen = ref(false);
 const itemResults = reactive<Record<string, ItemMatch[]>>({});
@@ -187,14 +188,15 @@ useUnsavedChanges(form);
             <section class="overflow-visible rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4"><div class="grid size-9 place-items-center rounded-md bg-h2o-50 text-h2o-800"><FileText :size="19" /></div><div><h2 class="font-bold text-slate-900">Quote details</h2><p class="text-xs text-slate-500">Every quote belongs to one lead.</p></div></div>
                 <div class="grid gap-5 p-5 sm:grid-cols-2 lg:grid-cols-4 sm:p-6">
-                    <div><label for="quote-document-type" class="h2o-label">Quote type</label><select id="quote-document-type" v-model="form.type" :disabled="mode === 'edit'" class="h2o-field mt-1 w-full" @change="changeQuoteType"><option value="sales">Sales</option><option value="service">Service</option></select><span v-if="form.errors.type" class="h2o-error">{{ form.errors.type }}</span></div>
+                    <div><label for="quote-document-type" class="h2o-label">Quote type</label><select id="quote-document-type" v-model="form.type" :disabled="mode === 'edit' || !!health_check" class="h2o-field mt-1 w-full" @change="changeQuoteType"><option value="sales">Sales</option><option value="service">Service</option></select><span v-if="form.errors.type" class="h2o-error">{{ form.errors.type }}</span></div>
                     <div class="relative lg:col-span-2">
                         <label for="quote-recipient-type" class="h2o-label">Quote for</label>
-                        <select id="quote-recipient-type" v-model="recipientType" class="h2o-field mt-1 mb-2 w-full"><option value="lead">Lead</option><option value="customer">Existing customer</option></select>
+                        <select id="quote-recipient-type" v-model="recipientType" :disabled="!!health_check" class="h2o-field mt-1 mb-2 w-full"><option value="lead">Lead</option><option value="customer">Existing customer</option></select>
                         <label for="quote-lead" class="h2o-label">{{ recipientType === 'lead' ? 'Lead' : 'Customer' }}</label>
-                        <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="quote-lead" v-model="leadQuery" type="text" autocomplete="off" required :placeholder="recipientType === 'lead' ? 'Search open leads' : 'Search existing customers'" class="h2o-field w-full pl-9" @input="invalidateLead"></div>
+                        <div class="relative mt-1"><Search class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" :size="17" /><input id="quote-lead" v-model="leadQuery" :readonly="!!health_check" type="text" autocomplete="off" required :placeholder="recipientType === 'lead' ? 'Search open leads' : 'Search existing customers'" class="h2o-field w-full pl-9" @input="invalidateLead"></div>
                         <div v-if="leadOpen" class="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-md border border-slate-200 bg-white p-1 shadow-xl"><button v-for="lead in leadMatches" :key="lead.id" type="button" class="block w-full rounded px-3 py-2 text-left hover:bg-h2o-50" @mousedown.prevent="chooseLead(lead)"><span class="block text-sm font-bold text-slate-800">{{ lead.name }}</span><span class="block text-xs text-slate-500">{{ lead.email || lead.phone || `Lead #${lead.id}` }}</span></button><div v-if="!leadMatches.length" class="px-3 py-2 text-sm text-slate-500">No matches found.</div></div>
                         <span v-if="form.errors.lead_id || form.errors.contact_id" class="h2o-error">{{ form.errors.lead_id || form.errors.contact_id }}</span>
+                        <p v-if="form.errors.health_check_job_id" class="h2o-error">{{ form.errors.health_check_job_id }}</p>
                     </div>
                     <div><label for="quote-date" class="h2o-label">Quote date</label><input id="quote-date" v-model="form.document_date" type="date" required class="h2o-field mt-1 w-full"><span v-if="form.errors.document_date" class="h2o-error">{{ form.errors.document_date }}</span></div>
                     <div><label for="quote-reference" class="h2o-label">Reference</label><input id="quote-reference" v-model="form.reference" type="text" maxlength="255" placeholder="Optional reference" class="h2o-field mt-1 w-full"></div>

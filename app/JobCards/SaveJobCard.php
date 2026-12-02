@@ -24,6 +24,7 @@ final class SaveJobCard
     public function __construct(
         private readonly JobCardActivityLogger $activity,
         private readonly JobCardAuditSnapshot $auditSnapshot,
+        private readonly WorkshopHealthChecks $healthChecks,
     ) {}
 
     /**
@@ -120,6 +121,10 @@ final class SaveJobCard
             }
 
             $jobCard->extra()->updateOrCreate(['id' => $jobCard->getKey()], $extraPayload);
+            if (isset($data['health_check_id'])) {
+                abort_unless($actor->hasOperationalPermission(['service advisor', 'service manager']), 403);
+                $this->healthChecks->assign($jobCard, (int) $data['health_check_id']);
+            }
 
             $jobCard->jobCardLines()->delete();
             $jobCard->jobCardLines()->createMany($linePayloads);

@@ -7,6 +7,7 @@ use App\Http\Requests\Quotes\QuoteIndexRequest;
 use App\Http\Requests\Quotes\StoreQuoteRequest;
 use App\Http\Requests\Quotes\UpdateQuoteRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\JobCards\WorkshopHealthChecks;
 use App\ListViews\ListViewManager;
 use App\Models\Apr;
 use App\Models\Cost;
@@ -31,6 +32,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -67,6 +72,18 @@ final class QuoteController extends Controller
     {
         Gate::authorize('create', Quote::class);
 
+        if ($request->integer('health_check_job') > 0) {
+            $job = JobCard::query()->forCurrentDealer()->findOrFail($request->integer('health_check_job'));
+            Gate::authorize('view', $job);
+            abort_unless($job->dealer->health_check_enabled && $job->contact_id, 404);
+            $checks = app(WorkshopHealthChecks::class);
+            $check = $checks->assigned($job)->whereNotNull('completed_at')->where('quote_id', 0)->first() ?? abort(404);
+            $lines = $checks->quoteItems($check);
+            abort_if($lines === [], 404);
+
+            return $this->formResponse(healthCheck: $job, inspectionItems: array_slice($lines, 0, 100));
+        }
+
         $lead = $request->integer('lead_id') > 0
             ? Lead::query()
                 ->forCurrentDealer()
@@ -86,11 +103,50 @@ final class QuoteController extends Controller
 
     public function store(StoreQuoteRequest $request, SaveQuote $save): RedirectResponse
     {
-        $quote = $save->handle($request->validated(), $request->user());
+        $data = $request->validated();
+        $quote = isset($data['health_check_job_id'])
+            ? $this->saveHealthCheckQuote($request, $data, $save)
+            : $save->handle($data, $request->user());
 
         return redirect()
             ->route('app.quotes.show', $quote)
             ->with('status', 'Quote created. Prices and tax were calculated on the server.');
+    }
+
+    private function saveHealthCheckQuote(StoreQuoteRequest $request, array $data, SaveQuote $save): Quote
+    {
+        $job = JobCard::query()->forCurrentDealer()->findOrFail($data['health_check_job_id']);
+        Gate::authorize('view', $job);
+        abort_unless($job->dealer->health_check_enabled, 404);
+        $checks = app(WorkshopHealthChecks::class);
+        $path = null;
+        try {
+            return DB::transaction(function () use ($request, $data, $save, $job, $checks, &$path): Quote {
+                $job = JobCard::query()->forCurrentDealer()->lockForUpdate()->findOrFail($job->id);
+                $assigned = $checks->assigned($job)->whereNotNull('completed_at')->lockForUpdate()->first() ?? abort(404);
+                if ($assigned->quote_id || $checks->quoteItems($assigned) === []
+                    || (int) ($data['contact_id'] ?? 0) !== (int) $job->contact_id || ($data['type'] ?? '') !== 'service') {
+                    throw ValidationException::withMessages(['health_check_job_id' => 'This inspection already has a quote or its customer has changed. Open the health check again.']);
+                }
+                $quote = $save->handle($data, $request->user());
+                $pdf = $checks->pdf($job, $assigned);
+                $path = "dealers/{$job->dealer_id}/quotes/{$quote->id}/".Str::uuid().'.pdf';
+                abort_unless(Storage::disk('local')->put($path, $pdf), 500, 'Unable to save the inspection PDF.');
+                $quote->documents()->create([
+                    'dealer_id' => $job->dealer_id, 'category' => 'attachment', 'name' => 'health-check.pdf',
+                    'storage_disk' => 'local', 'storage_key' => $path, 'mime' => 'application/pdf', 'size' => strlen($pdf),
+                    'uploaded_by_user_id' => $request->user()->id,
+                ]);
+                $checks->assigned($job)->update(['quote_id' => $quote->id]);
+
+                return $quote;
+            });
+        } catch (\Throwable $exception) {
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+            throw $exception;
+        }
     }
 
     public function show(int $quote): Response
@@ -215,6 +271,8 @@ final class QuoteController extends Controller
         ?Quote $quote = null,
         ?Lead $initialLead = null,
         ?Vehicle $initialVehicle = null,
+        ?JobCard $healthCheck = null,
+        array $inspectionItems = [],
     ): Response {
         $vatRate = VatType::query()
             ->forCurrentDealer()
@@ -227,7 +285,14 @@ final class QuoteController extends Controller
             'mode' => $quote ? 'edit' : 'create',
             'quote' => $quote ? QuoteData::forForm($quote) : null,
             'initial_lead' => $initialLead ? $this->leadPayload($initialLead) : null,
-            'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)] : [],
+            'health_check' => $healthCheck ? ['job_id' => $healthCheck->id, 'contact_id' => $healthCheck->contact_id, 'contact_name' => $healthCheck->contact_name] : null,
+            'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)] : array_map(
+                fn (array $item): array => [
+                    'item_type' => 'freetype', 'description' => mb_substr($item['title'], 0, 1000),
+                    'additional_description' => $item['note'] ?? '', 'vat_rate' => (string) $vatRate,
+                ],
+                $inspectionItems,
+            ),
             'action' => $quote
                 ? route('app.quotes.update', $quote)
                 : route('app.quotes.store'),

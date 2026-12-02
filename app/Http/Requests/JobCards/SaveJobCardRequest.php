@@ -51,6 +51,7 @@ final class SaveJobCardRequest extends FormRequest
             'job_description' => ['nullable', 'string', 'max:2000'],
             'advisor_notes' => ['nullable', 'string', 'max:2000'],
             'technician_id' => ['nullable', 'integer', 'min:1'],
+            'health_check_id' => ['nullable', 'integer', 'min:1'],
             'odometer' => ['nullable', 'integer', 'min:0'],
             'odometer_type' => ['nullable', 'in:km,miles'],
             'next_service' => ['nullable', 'date_format:Y-m-d'],

@@ -16,6 +16,7 @@ class Dealer extends LegacyModel
             'closed_pipeline_enabled' => 'boolean',
             'created_date' => 'datetime',
             'dashboard_settings' => 'array',
+            'health_check_enabled' => 'boolean',
             'invoice' => 'array',
             'multi_address' => 'array',
             'monthly_value' => 'decimal:2',

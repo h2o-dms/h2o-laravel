@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\MailSettingController;
 use App\Http\Controllers\Admin\PlanController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\App\WorkshopHealthCheckSettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.')->group(function (): void {
@@ -18,6 +19,8 @@ Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.
     Route::delete('/branding/icon', [BrandingController::class, 'destroy'])->name('branding.destroy');
 
     Route::get('/dealers', [DealerController::class, 'index'])->name('dealers.index');
+    Route::get('/health-check-items', [WorkshopHealthCheckSettingsController::class, 'globalIndex'])->name('health-check-items.index');
+    Route::post('/health-check-items/{item?}', [WorkshopHealthCheckSettingsController::class, 'storeGlobalItem'])->whereNumber('item')->name('health-check-items.store');
     Route::get('/dealers/create', [DealerController::class, 'create'])->name('dealers.create');
     Route::get('/dealers/{dealer}/activity', DealerUserActivityController::class)->whereNumber('dealer')->name('dealers.activity');
     Route::post('/dealers', [DealerController::class, 'store'])->name('dealers.store');
