@@ -18,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -93,6 +94,11 @@ final class SchedulerController extends Controller
 
         $jobs = JobCard::query()->forCurrentDealer()->where('archived', false)
             ->whereIn('status', ['active', 'awaiting approval'])
+            ->withSum(['jobCardLines as labour_hours' => fn ($lines) => $lines
+                ->where('item_type', 'cost')->whereIn('item_id', DB::table('costs')
+                    ->where('dealer_id', $request->user()->dealer_id)->where('category_key', 'service_aftersales')->select('id'))], 'qty')
+            ->withSum(['scheduleEntries as booked_minutes' => fn ($entries) => $entries
+                ->where('dealer_id', $request->user()->dealer_id)->whereIn('status', ['active', 'complete'])], 'length')
             ->where(function (Builder $query) use ($search): void {
                 $query->where('number', 'like', "%{$search}%")
                     ->orWhere('registration', 'like', "%{$search}%")
@@ -107,6 +113,7 @@ final class SchedulerController extends Controller
                 'registration' => $job->registration,
                 'contact' => $job->contact_name,
                 'vehicle' => trim("{$job->vehicle_make} {$job->vehicle_model} {$job->vehicle_trim}"),
+                'suggested_minutes' => $this->suggestedMinutes((float) $job->labour_hours, (int) $job->booked_minutes),
             ]);
 
         return response()->json(['job_cards' => $jobs]);
@@ -119,12 +126,20 @@ final class SchedulerController extends Controller
     ): RedirectResponse {
         Gate::authorize('create', ScheduleEntry::class);
         $entry = $save->handle($request->validated(), $request->user());
-        if ($entry->status === 'active' && filter_var($entry->jobCard?->contact_email, FILTER_VALIDATE_EMAIL)
+        if ($entry->status === 'active' && $entry->firstBooking
+            && filter_var($entry->jobCard?->contact_email, FILTER_VALIDATE_EMAIL)
             && Automation::query()->forDealer($entry->dealer_id)->where('section', 'workshop scheduler')->where('status', 'active')->exists()) {
             $request->session()->flash('booking_email_schedule_id', $entry->id);
         }
 
         return back()->with('status', "Appointment #{$entry->getKey()} created.");
+    }
+
+    private function suggestedMinutes(float $labourHours, int $booked): int
+    {
+        $remaining = (int) round($labourHours * 60) - $booked;
+
+        return $remaining > 0 ? min(480, max(5, $remaining)) : 60;
     }
 
     public function bookingEmail(Request $request, int $scheduleEntry, AutomationRunner $automations): RedirectResponse

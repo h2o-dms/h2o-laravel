@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ScheduleEntry extends LegacyModel
 {
+    public bool $firstBooking = false;
+
     use BelongsToDealer;
 
     protected $table = 'schedules';

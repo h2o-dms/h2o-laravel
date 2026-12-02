@@ -54,6 +54,8 @@ final class SaveScheduleEntry
                 throw ValidationException::withMessages(['technician_id' => 'The selected technician is not available for this dealer.']);
             }
 
+            $firstBooking = ! $existing && ! $jobCard->scheduleEntries()->where('dealer_id', $dealerId)
+                ->whereIn('status', ['active', 'complete'])->exists();
             $entry ??= new ScheduleEntry([
                 'dealer_id' => $dealerId,
                 'created_date' => now('UTC'),
@@ -73,6 +75,7 @@ final class SaveScheduleEntry
             ])->save();
 
             $entry = $entry->fresh(['jobCard.extra', 'jobCard.jobCardFaults', 'user']);
+            $entry->firstBooking = $firstBooking;
             $after = $this->snapshot($entry);
 
             if ($existing && $previousJobCard && $previousJobCard->isNot($jobCard)) {

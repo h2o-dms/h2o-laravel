@@ -59,6 +59,8 @@ final class SchedulerWorkflowTest extends TestCase
 
         $first = $save->handle($payload, $actor);
         $second = $save->handle([...$payload, 'details' => 'Overlapping task'], $actor);
+        $this->assertTrue($first->firstBooking);
+        $this->assertFalse($second->firstBooking);
 
         $this->assertSame('2026-08-25 09:30:00', $first->start->format('Y-m-d H:i:s'));
         $this->assertSame($first->start->toDateTimeString(), $second->start->toDateTimeString());
@@ -68,6 +70,11 @@ final class SchedulerWorkflowTest extends TestCase
     public function test_scheduler_exposes_job_card_status_for_events_and_search_results(): void
     {
         $actor = $this->records();
+        $cost = DB::table('costs')->insertGetId([
+            'dealer_id' => 1, 'name' => 'Labour', 'description' => '', 'category' => 'Service Aftersales',
+            'category_key' => 'service_aftersales', 'default_amount' => 70, 'vat_rate' => 23,
+        ]);
+        DB::table('job_cards_lines')->insert(['job_card_id' => 50, 'item_id' => $cost, 'item_type' => 'cost', 'qty' => 4]);
         app(SaveScheduleEntry::class)->handle([
             'job_card_id' => 50,
             'technician_id' => 11,
@@ -88,7 +95,8 @@ final class SchedulerWorkflowTest extends TestCase
         $this->actingAs($actor)
             ->getJson(route('app.scheduler.job-matches', ['search' => '100']))
             ->assertOk()
-            ->assertJsonPath('job_cards.0.status', 'active');
+            ->assertJsonPath('job_cards.0.status', 'active')
+            ->assertJsonPath('job_cards.0.suggested_minutes', 150);
     }
 
     private function records(): User
