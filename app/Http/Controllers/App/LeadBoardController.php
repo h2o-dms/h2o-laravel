@@ -35,6 +35,7 @@ final class LeadBoardController extends Controller
             'salesperson_ids' => $filters['mine'] ? [$request->user()->id] : $filters['salesperson_ids'],
         ])->reorder()->orderBy('pipeline_order')->orderByDesc('id')->with([
             'leadVehicles' => fn ($query) => $query->where('dealer_id', $context->id())->where('status', 'active')->latest('saved')->orderByDesc('id')->limit(1),
+            'notes' => fn ($query) => $query->where('dealer_id', $context->id())->where('status', 'active')->latest('created_at')->orderByDesc('id')->limit(1),
         ]);
 
         return Inertia::render('App/Leads/Board', [
@@ -66,6 +67,7 @@ final class LeadBoardController extends Controller
                             'cards' => $cards->limit($filters['limits'][$stage->id ?? $board->value] ?? 10)->get()->map(fn (Lead $lead): array => [
                                 'id' => $lead->id, 'name' => trim($lead->first_name.' '.$lead->last_name), 'phone' => $lead->mobile_number ?: $lead->phone_number,
                                 'salesperson' => $lead->salesperson?->name, 'registration' => $lead->leadVehicles->first()?->registration,
+                                'note_preview' => str((string) $lead->notes->first()?->content)->limit(240)->toString(),
                                 'date' => $lead->created_date?->toDateString(), 'url' => route('app.leads.show', $lead), 'has_contact' => (bool) $lead->customer_id,
                             ]),
                         ];

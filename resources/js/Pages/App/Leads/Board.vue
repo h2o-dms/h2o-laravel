@@ -8,7 +8,7 @@ import DealerLayout from '../../../Layouts/DealerLayout.vue';
 import LeadSalespersonFilter from '../../../Components/LeadSalespersonFilter.vue';
 import type { AppPageProps } from '../../../types/page';
 
-interface Card { id: number; name: string; phone: string | null; salesperson: string | null; registration: string | null; date: string | null; url: string; has_contact: boolean }
+interface Card { id: number; name: string; phone: string | null; salesperson: string | null; registration: string | null; date: string | null; url: string; has_contact: boolean; note_preview: string }
 interface Column { id: number | null; name: string; colour: string | null; is_default: boolean; total: number; cards: Card[] }
 interface Board { value: string; label: string; columns: Column[] }
 interface Filters { status: string; search: string | null; mine: boolean; salesperson_id: number | null; salesperson_ids: number[]; source: string | null; contact_id: number | null; limits: Record<string, number> }
@@ -154,7 +154,13 @@ const confirm = async (): Promise<void> => {
                             @dragstart.stop="drag = { type: 'lead', id: card.id, board: board.value }" @dragend="drag = null"
                             @dragover.prevent @drop.stop.prevent="drop(board, column, card.id)"
                         >
-                            <Link :href="card.url" class="break-words font-semibold text-h2o-900">{{ card.name || 'Unnamed lead' }}</Link>
+                            <div class="flex flex-wrap items-baseline gap-2">
+                                <Link :href="card.url" class="break-words font-semibold text-h2o-900">{{ card.name || 'Unnamed lead' }}</Link>
+                                <details v-if="card.note_preview" class="relative text-xs" @dragstart.stop>
+                                    <summary class="cursor-pointer font-semibold text-h2o-800" :title="card.note_preview">Note</summary>
+                                    <p class="mt-1 whitespace-pre-wrap break-words rounded border bg-white p-2 text-slate-700">{{ card.note_preview }}</p>
+                                </details>
+                            </div>
                             <div v-if="card.phone || card.registration" class="mt-1 text-slate-600">{{ [card.phone, card.registration].filter(Boolean).join(' · ') }}</div>
                             <div class="mt-2 flex flex-wrap justify-between gap-1 text-xs text-slate-600">
                                 <span>{{ card.salesperson || 'Unassigned' }}</span><span>{{ card.date }}</span>
