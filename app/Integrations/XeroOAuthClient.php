@@ -21,6 +21,7 @@ class XeroOAuthClient
         'accounting.invoices',
         'accounting.banktransactions',
         'accounting.contacts',
+        'accounting.attachments',
     ];
 
     public function configured(): bool

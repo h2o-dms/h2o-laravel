@@ -155,6 +155,20 @@ final class XeroAccountingClient
         ])->filter(fn ($row) => count($row['options']))->values()->all();
     }
 
+    public function attachSupplierPdf(int $dealerId, string $tenant, string $endpoint, string $remoteId, string $filename, string $pdf, ?string $token = null): void
+    {
+        if (! in_array($endpoint, ['Invoices', 'CreditNotes', 'BankTransactions'], true) || ! Str::isUuid($remoteId)) {
+            throw ValidationException::withMessages(['xero' => 'This Xero record cannot receive a supplier PDF.']);
+        }
+        $token ??= $this->authenticate($dealerId, $tenant);
+        if ($this->connection($dealerId)['tenant_id'] !== $tenant) {
+            throw ValidationException::withMessages(['xero' => 'Reconnect the original Xero organisation before uploading the PDF.']);
+        }
+        Http::acceptJson()->withToken($token)->withHeaders(['xero-tenant-id' => $tenant])
+            ->connectTimeout(10)->timeout(30)->withBody($pdf, 'application/pdf')
+            ->put("https://api.xero.com/api.xro/2.0/{$endpoint}/{$remoteId}/Attachments/{$filename}")->throw();
+    }
+
     public function pdf(int $dealerId, string $tenant, string $endpoint, string $id): string
     {
         if (! in_array($endpoint, ['Invoices', 'CreditNotes'], true) || ! Str::isUuid($id)) {

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import RecentContacts from '../../../Components/RecentContacts.vue';
 import { useUnsavedChanges } from '../../../composables/useUnsavedChanges';
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import type { AppPageProps } from '../../../types/page';
 import { ArrowLeft, Check, ChevronDown, LoaderCircle, Search, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import CustomFieldsEditor from '../../../Components/CustomFieldsEditor.vue';
 import DealerLayout from '../../../Layouts/DealerLayout.vue';
+import IncomingInvoiceNotice from '../../../Components/IncomingInvoiceNotice.vue';
+import type { IncomingInvoicePrefill } from '../../../types/incoming-invoice';
 import { customFieldValues, type CustomFieldDefinition } from '../../../types/custom-fields';
 
 interface ModelOption {
@@ -80,6 +83,8 @@ interface ImportData {
 }
 
 interface VehicleFormData {
+    incoming_invoice_id?: number | null;
+    incoming_invoice_revision?: number | null;
     purchase_costs: { cost_id: number | null; net_amount: string }[];
     registration: string;
     chassis: string;
@@ -125,6 +130,7 @@ interface VehicleFormData {
 
 const props = defineProps<{
     mode: 'create' | 'edit';
+    incoming_invoice?: IncomingInvoicePrefill | null;
     vehicle: VehicleFormData & { id: number | null; stock_number: number | null };
     options: {
         models: ModelOption[];
@@ -145,24 +151,28 @@ const props = defineProps<{
     custom_fields: CustomFieldDefinition[];
 }>();
 
+const page = usePage<AppPageProps>();
+const draft = props.incoming_invoice?.draft;
 const form = useForm<VehicleFormData>({
+    incoming_invoice_id: props.incoming_invoice?.id ?? null,
+    incoming_invoice_revision: props.incoming_invoice?.revision ?? null,
     purchase_costs: [],
-    registration: props.vehicle.registration,
-    chassis: props.vehicle.chassis,
+    registration: draft?.registration || props.vehicle.registration,
+    chassis: draft?.vin || props.vehicle.chassis,
     model_id: props.vehicle.model_id,
-    make_name: props.vehicle.make_name,
-    model_name: props.vehicle.model_name,
-    trim: props.vehicle.trim,
+    make_name: draft?.make || props.vehicle.make_name,
+    model_name: draft?.model || props.vehicle.model_name,
+    trim: draft?.trim || props.vehicle.trim,
     reg_book: props.vehicle.reg_book,
-    date_bought: props.vehicle.date_bought,
+    date_bought: draft?.date || props.vehicle.date_bought,
     supplier_id: props.vehicle.supplier_id,
     supplier_name: props.vehicle.supplier_name || '',
-    supplier_reference: props.vehicle.supplier_reference || '',
+    supplier_reference: draft?.reference || props.vehicle.supplier_reference || '',
     price_check: props.vehicle.price_check,
     vat_type_id: props.vehicle.vat_type_id,
     vehicle_type_id: props.vehicle.vehicle_type_id,
     category_id: props.vehicle.category_id,
-    purchase_price: props.vehicle.purchase_price,
+    purchase_price: draft?.total != null && (!draft.currency || draft.currency === page.props.dealer?.currency) ? Number(draft.total) : props.vehicle.purchase_price,
     sticker_price: props.vehicle.sticker_price,
     ready_for_sale: props.vehicle.ready_for_sale,
     colour: props.vehicle.colour,
@@ -425,6 +435,8 @@ useUnsavedChanges(form);
                 </Link>
                 <div class="text-xs font-bold uppercase text-h2o-700">Sales</div>
                 <h1 class="mt-1 text-2xl font-bold text-slate-950">{{ title }}</h1>
+                <IncomingInvoiceNotice v-if="incoming_invoice" :invoice="incoming_invoice" :error="form.errors.incoming_invoice_id" />
+                <p v-if="draft?.supplier" class="mt-2 text-sm text-slate-600">Supplier on PDF · {{ draft.supplier }} {{ draft.currency || '' }}</p>
                 <p class="mt-1 text-sm text-slate-500">
                     Stock #{{ props.vehicle.stock_number || 'assigned on save' }}
                 </p>

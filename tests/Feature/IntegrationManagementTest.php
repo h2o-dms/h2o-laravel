@@ -254,7 +254,7 @@ class IntegrationManagementTest extends TestCase
         $this->assertSame('legacy-client-id', $query['client_id']);
         $this->assertSame(route('app.integrations.xero.callback'), $query['redirect_uri']);
         $this->assertSame(
-            'offline_access accounting.settings.read accounting.invoices accounting.banktransactions accounting.contacts',
+            'offline_access accounting.settings.read accounting.invoices accounting.banktransactions accounting.contacts accounting.attachments',
             $query['scope'],
         );
     }

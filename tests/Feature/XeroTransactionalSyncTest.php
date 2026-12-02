@@ -17,6 +17,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -75,6 +76,39 @@ class XeroTransactionalSyncTest extends TestCase
             self::assertSame('110.70', $document->gross_total);
             self::assertSame('synced', $document->xero_sync_status);
         }
+    }
+
+    public function test_supplier_pdf_retry_does_not_create_another_xero_invoice(): void
+    {
+        (require database_path('migrations/2026_12_02_100000_create_supplier_invoice_inbox.php'))->up();
+        [$dealer, $user, $contact] = $this->context();
+        $document = $this->document($dealer, $contact, 'payable');
+        $invoice = DB::table('incoming_invoices')->insertGetId([
+            'dealer_id' => $dealer->id, 'filename' => 'supplier.pdf', 'fingerprint' => str_repeat('b', 64),
+            'source_pdf' => '%PDF-fixture', 'financial_document_id' => $document->id, 'type' => 'parts-invoice', 'status' => 'approved',
+        ]);
+        $attachments = 0;
+        $exports = 0;
+        $this->fake(function (Request $request) use (&$attachments, &$exports, $invoice) {
+            if ($request->method() === 'PUT') {
+                $this->assertStringEndsWith('/Attachments/supplier-invoice-'.$invoice.'.pdf', $request->url());
+                $this->assertSame('%PDF-fixture', $request->body());
+
+                return Http::response([], ++$attachments === 1 ? 403 : 200);
+            }
+            $exports++;
+
+            return $this->success($request);
+        });
+
+        $this->actingAs($user)->postJson($this->sendUrl('document', $document->id), [
+            'lines' => [$document->lines()->sole()->id => ['account' => '200', 'tax_type' => 'OUTPUT23']],
+        ])->assertOk()->assertJsonPath('status', 'synced');
+        $this->assertDatabaseHas('incoming_invoices', ['id' => $invoice, 'xero_attachment_failed' => true]);
+        $this->post(route('app.incoming-invoices.retry-attachment', $invoice))->assertSessionHas('status', 'Supplier PDF attached in Xero.');
+        $this->assertDatabaseHas('incoming_invoices', ['id' => $invoice, 'xero_attachment_failed' => false, 'xero_id' => self::REMOTE]);
+        $this->assertSame(1, $exports);
+        $this->assertSame(2, $attachments);
     }
 
     public function test_uncertain_result_retries_the_exact_saved_payload_and_key_within_the_window(): void

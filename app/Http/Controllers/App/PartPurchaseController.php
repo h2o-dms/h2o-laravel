@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Invoices\IncomingInvoices;
 use App\Http\Requests\PartPurchases\PartPurchaseIndexRequest;
 use App\Http\Requests\PartPurchases\StorePartPurchaseRequest;
 use App\Integrations\WorkflowXeroExport;
@@ -67,10 +68,12 @@ final class PartPurchaseController extends Controller
                 ->findOrFail($request->integer('part_id'))
             : null;
 
-        return $this->formResponse($type, $dealerContext->id(), initialPart: $part);
+        $inbox = $type === PartPurchaseType::Invoice ? app(IncomingInvoices::class)->prefill($request, 'parts-invoice') : null;
+
+        return $this->formResponse($type, $dealerContext->id(), initialPart: $part, inbox: $inbox);
     }
 
-    public function createCreditNote(int $partPurchase, DealerContext $dealerContext): Response
+    public function createCreditNote(Request $request, int $partPurchase, DealerContext $dealerContext): Response
     {
         $purchase = $this->findPurchase($partPurchase, withDetails: true);
 
@@ -79,12 +82,15 @@ final class PartPurchaseController extends Controller
 
         abort_unless($purchase->type === PartPurchaseType::Invoice && $purchase->status === 'posted', 404);
 
-        return $this->formResponse(PartPurchaseType::CreditNote, $dealerContext->id(), $purchase);
+        return $this->formResponse(PartPurchaseType::CreditNote, $dealerContext->id(), $purchase,
+            inbox: app(IncomingInvoices::class)->prefill($request, 'parts-credit'));
     }
 
     public function store(StorePartPurchaseRequest $request, PostPartPurchase $post): RedirectResponse
     {
-        $purchase = $post->handle($request->validated(), $request->user());
+        $type = $request->validated('type') === PartPurchaseType::CreditNote->value ? 'parts-credit' : 'parts-invoice';
+        $purchase = app(IncomingInvoices::class)->post($request, $type,
+            fn () => $post->handle($request->validated(), $request->user()));
 
         $response = redirect()
             ->route('app.part-purchases.show', $purchase)
@@ -210,6 +216,7 @@ final class PartPurchaseController extends Controller
         int $dealerId,
         ?PartPurchase $creditedPurchase = null,
         ?Part $initialPart = null,
+        ?array $inbox = null,
     ): Response {
         $prefill = null;
 
@@ -269,6 +276,7 @@ final class PartPurchaseController extends Controller
         return Inertia::render('App/PartPurchases/Form', [
             'document_type' => $type->value,
             'prefill' => $prefill,
+            'incoming_invoice' => $inbox,
             'initial_line' => $initialPart ? [
                 'part_id' => (int) $initialPart->getKey(),
                 'part_code' => $initialPart->code,

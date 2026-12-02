@@ -7,6 +7,7 @@ use App\Costs\SaveAppliedVehicleCost;
 use App\CustomFields\DealerCustomFieldManager;
 use App\Exports\ListingExcel;
 use App\Http\Controllers\Controller;
+use App\Invoices\IncomingInvoices;
 use App\Http\Requests\Vehicles\ArchiveVehicleRequest;
 use App\Http\Requests\Vehicles\CreateVehicleSupplierCreditNoteRequest;
 use App\Http\Requests\Vehicles\StoreVehicleRequest;
@@ -111,6 +112,7 @@ class VehicleController extends Controller
     }
 
     public function create(
+        Request $request,
         VehicleOptions $options,
         DealerIntegrationSettings $integrationSettings,
         DealerContext $dealerContext,
@@ -125,6 +127,7 @@ class VehicleController extends Controller
 
         return Inertia::render('App/Vehicles/Form', [
             'mode' => 'create',
+            'incoming_invoice' => app(IncomingInvoices::class)->prefill($request, 'vehicle-invoice'),
             'purchase_cost_options' => Cost::query()->forDealer($dealerContext->id())->where('status', 'active')
                 ->whereNotIn('category_key', ['overhead', 'transactions', 'quote_add_on'])->orderBy('name')->get(['id', 'name', 'default_amount']),
             'vehicle' => VehicleData::forForm($vehicle),
@@ -141,7 +144,7 @@ class VehicleController extends Controller
         DealerContext $dealerContext,
         AutomationRunner $automations,
     ): RedirectResponse {
-        $vehicle = DB::transaction(function () use ($request, $dealerContext): Vehicle {
+        $vehicle = app(IncomingInvoices::class)->post($request, 'vehicle-invoice', fn () => DB::transaction(function () use ($request, $dealerContext): Vehicle {
             Dealer::query()->whereKey($dealerContext->id())->lockForUpdate()->firstOrFail();
 
             $vehicleType = VehicleType::query()->findOrFail($request->integer('vehicle_type_id'));
@@ -181,7 +184,7 @@ class VehicleController extends Controller
             }
 
             return $vehicle;
-        }, 3);
+        }, 3));
 
         $automations->vehicleCreated($vehicle, $request->user());
 
@@ -418,7 +421,8 @@ class VehicleController extends Controller
         PostVehicleSupplierCreditNote $post,
     ): RedirectResponse {
         $vehicle = $this->findVehicle($vehicle);
-        $credit = $post->handle($vehicle, $request->validated(), $request->user());
+        $credit = app(IncomingInvoices::class)->post($request, 'vehicle-credit',
+            fn () => $post->handle($vehicle, $request->validated(), $request->user()), (int) $vehicle->supplier_id);
 
         $response = redirect()->route('app.financial-documents.show', $credit->financial_document_id);
         if (! $credit->wasRecentlyCreated) {

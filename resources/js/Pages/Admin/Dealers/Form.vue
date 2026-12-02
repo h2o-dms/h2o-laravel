@@ -25,6 +25,7 @@ const page = usePage<import("../../../types/page").AppPageProps>();
         <div><p class="text-xs font-bold uppercase text-h2o-700">Dealers</p><h1 class="mt-1 text-2xl font-bold text-slate-950">{{ mode === 'create' ? 'Add dealer' : dealer?.name }}</h1></div>
         <Link v-if="dealer && page.props.auth.can.admin_manage_dealers" :href="`/admin/dealers/${dealer.id}/xero-contacts`" class="h2o-button-secondary mt-5">Bulk Xero contact sync</Link>
         <Link v-if="dealer" :href="`/admin/dealers/${dealer.id}/activity`" class="h2o-button-secondary ml-3 mt-5">User activity</Link>
+        <Link v-if="dealer" :href="`/admin/dealers/${dealer.id}/invoice-inbox`" class="h2o-button-secondary ml-3 mt-5">Supplier invoice inbox</Link>
         <section v-if="page.props.flash.temporary_password" class="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm text-amber-950" role="status">
             <h2 class="font-bold">Administrator access for {{ page.props.flash.temporary_password_for }}</h2>
             <p class="mt-2">Login email: {{ dealer?.email }}</p>

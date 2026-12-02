@@ -24,6 +24,7 @@ use App\Http\Controllers\App\FinancialDocumentController;
 use App\Http\Controllers\App\GlobalSearchController;
 use App\Http\Controllers\App\IntegrationController;
 use App\Http\Controllers\App\InvoicePdfController;
+use App\Http\Controllers\App\IncomingInvoiceController;
 use App\Http\Controllers\App\JobCardController;
 use App\Http\Controllers\App\JobCardDocumentController;
 use App\Http\Controllers\App\JobCardHealthCheckController;
@@ -511,6 +512,14 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
         ->name('costs.restore');
 
     Route::get('/manage/invoices/export.xlsx', [FinancialDocumentController::class, 'index'])->defaults('excel', true)->name('financial-documents.excel');
+    Route::prefix('/manage/invoices/inbox')->name('incoming-invoices.')->group(function (): void {
+        Route::get('/', [IncomingInvoiceController::class, 'index'])->name('index');
+        Route::post('/', [IncomingInvoiceController::class, 'store'])->name('store');
+        Route::get('/{invoice}', [IncomingInvoiceController::class, 'show'])->whereNumber('invoice')->name('show');
+        Route::put('/{invoice}', [IncomingInvoiceController::class, 'update'])->whereNumber('invoice')->name('update');
+        Route::get('/{invoice}/pdf', [IncomingInvoiceController::class, 'pdf'])->whereNumber('invoice')->name('pdf');
+        Route::post('/{invoice}/xero-attachment', [IncomingInvoiceController::class, 'retryAttachment'])->whereNumber('invoice')->name('retry-attachment');
+    });
     Route::get('/manage/invoices', [FinancialDocumentController::class, 'index'])
         ->name('financial-documents.index');
     Route::get('/manage/invoices/{financialDocument}', [FinancialDocumentController::class, 'show'])

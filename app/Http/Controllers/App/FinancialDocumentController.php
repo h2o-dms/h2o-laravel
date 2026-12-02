@@ -7,6 +7,7 @@ use App\FinancialDocuments\FinancialDocumentData;
 use App\FinancialDocuments\Queries\FinancialDocumentIndexQuery;
 use App\FinancialDocuments\Queries\InvoiceSourceIndexQuery;
 use App\Http\Controllers\Controller;
+use App\Invoices\IncomingInvoices;
 use App\Http\Requests\FinancialDocuments\FinancialDocumentIndexRequest;
 use App\Integrations\DealerIntegrationSettings;
 use App\Integrations\XeroSyncData;
@@ -63,6 +64,7 @@ final class FinancialDocumentController extends Controller
 
         return Inertia::render('App/FinancialDocuments/Index', [
             'documents' => $documents,
+            'incoming_invoices_url' => app(IncomingInvoices::class)->visible($request->user()) ? route('app.incoming-invoices.index') : null,
             'source_rows' => $sourceRows,
             'filters' => [
                 'category' => $category,

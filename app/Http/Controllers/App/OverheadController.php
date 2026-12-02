@@ -4,6 +4,7 @@ namespace App\Http\Controllers\App;
 
 use App\FinancialDocuments\FinancialDocumentType;
 use App\Http\Controllers\Controller;
+use App\Invoices\IncomingInvoices;
 use App\Http\Requests\Overheads\OverheadIndexRequest;
 use App\Http\Requests\Overheads\StoreOverheadTransactionRequest;
 use App\Integrations\WorkflowXeroExport;
@@ -58,11 +59,11 @@ final class OverheadController extends Controller
         ]);
     }
 
-    public function create(DealerContext $dealerContext): Response
+    public function create(Request $request, DealerContext $dealerContext): Response
     {
         Gate::authorize('create', OverheadTransaction::class);
 
-        return $this->formResponse($dealerContext->id());
+        return $this->formResponse($dealerContext->id(), inbox: app(IncomingInvoices::class)->prefill($request, 'transaction-invoice'));
     }
 
     public function createCreditNote(int $overhead, DealerContext $dealerContext): Response
@@ -77,7 +78,10 @@ final class OverheadController extends Controller
         StoreOverheadTransactionRequest $request,
         PostOverheadTransaction $post,
     ): RedirectResponse {
-        $transaction = $post->handle($request->validated(), $request->user());
+        $type = $request->validated('type') === 'invoice' && ($request->validated('transaction_type') ?? 'purchase') === 'purchase'
+            ? 'transaction-invoice' : '';
+        $transaction = app(IncomingInvoices::class)->post($request, $type,
+            fn () => $post->handle($request->validated(), $request->user()));
 
         foreach ($request->file('documents', []) as $file) {
             $this->storeDocument($transaction, $file, $request);
@@ -163,7 +167,7 @@ final class OverheadController extends Controller
         return response()->json(['vehicles' => $vehicles]);
     }
 
-    private function formResponse(int $dealerId, ?OverheadTransaction $creditedTransaction = null): Response
+    private function formResponse(int $dealerId, ?OverheadTransaction $creditedTransaction = null, ?array $inbox = null): Response
     {
         $prefill = null;
 
@@ -211,6 +215,7 @@ final class OverheadController extends Controller
         return Inertia::render('App/Overheads/Form', [
             'document_type' => $creditedTransaction ? 'credit_note' : 'invoice',
             'prefill' => $prefill,
+            'incoming_invoice' => $inbox,
             'action' => route('app.overheads.store'),
             'supplier_matches_url' => route('app.overheads.supplier-matches'),
             'vehicle_matches_url' => route('app.overheads.vehicle-matches'),

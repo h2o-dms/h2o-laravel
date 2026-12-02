@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\BrandingController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\DealerController;
+use App\Http\Controllers\Admin\InvoiceInboxController;
 use App\Http\Controllers\Admin\DealerUserActivityController;
 use App\Http\Controllers\Admin\ImpersonationController;
 use App\Http\Controllers\Admin\MailSettingController;
@@ -25,6 +26,8 @@ Route::middleware(['auth:admin', 'admin.access'])->prefix('admin')->name('admin.
     Route::get('/dealers/{dealer}/activity', DealerUserActivityController::class)->whereNumber('dealer')->name('dealers.activity');
     Route::post('/dealers', [DealerController::class, 'store'])->name('dealers.store');
     Route::get('/dealers/{dealer}/edit', [DealerController::class, 'edit'])->whereNumber('dealer')->name('dealers.edit');
+    Route::get('/dealers/{dealer}/invoice-inbox', [InvoiceInboxController::class, 'edit'])->whereNumber('dealer')->name('dealers.invoice-inbox.edit');
+    Route::put('/dealers/{dealer}/invoice-inbox', [InvoiceInboxController::class, 'update'])->whereNumber('dealer')->name('dealers.invoice-inbox.update');
     Route::put('/dealers/{dealer}', [DealerController::class, 'update'])->whereNumber('dealer')->name('dealers.update');
     Route::patch('/dealers/{dealer}/archive', [DealerController::class, 'archive'])->whereNumber('dealer')->name('dealers.archive');
     Route::patch('/dealers/{dealer}/restore', [DealerController::class, 'restore'])->whereNumber('dealer')->name('dealers.restore');

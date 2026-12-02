@@ -2,6 +2,7 @@
 
 namespace App\Integrations;
 
+use App\Invoices\IncomingInvoices;
 use App\Models\ContactDeposit;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
@@ -61,6 +62,10 @@ final class SyncXeroRecord
                     : 'This export may already exist in another Xero organisation. Verify it there before sending again.');
             }
             if ($sync?->status === 'synced') {
+                if ($source instanceof FinancialDocument) {
+                    app(IncomingInvoices::class)->attachToXero($source, $sync);
+                }
+
                 return $sync;
             }
             if (filled($source->xero_id)) {
@@ -116,7 +121,12 @@ final class SyncXeroRecord
                 $this->localState($source, 'unknown', $message);
             }
 
-            return $sync->refresh();
+            $sync->refresh();
+            if ($source instanceof FinancialDocument && $sync->status === 'synced') {
+                app(IncomingInvoices::class)->attachToXero($source, $sync, $token);
+            }
+
+            return $sync;
         });
     }
 

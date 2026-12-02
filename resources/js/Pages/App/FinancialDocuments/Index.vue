@@ -14,7 +14,7 @@ interface SourceRow { id: number; date: string | null; name: string; make?: stri
 interface SourceRows { data: SourceRow[]; links: PaginationLink[]; total: number; from: number | null; to: number | null; last_page: number }
 interface Filters { category: 'documents' | 'vehicles' | 'services' | 'part_sales' | 'part_purchases' | 'lead_quotes'; search: string; direction: string; type: string; source: string; xero: string; date_from: string; date_to: string; sort: string; per_page: number }
 
-const props = defineProps<{ documents: Documents | null; source_rows: SourceRows | null; filters: Filters; summary: { receivable_documents: number; payable_documents: number; receivable_gross: string; payable_gross: string; not_synced: number } }>();
+const props = defineProps<{ incoming_invoices_url: string | null; documents: Documents | null; source_rows: SourceRows | null; filters: Filters; summary: { receivable_documents: number; payable_documents: number; receivable_gross: string; payable_gross: string; not_synced: number } }>();
 const page = usePage<AppPageProps>();
 const selectedInvoices = toRef(useRemember<number[]>([], `invoice-selection:${page.props.auth.user?.id}:${page.props.dealer?.id}`));
 watch(() => [props.filters.category, page.props.dealer?.id], () => selectedInvoices.value = []);
@@ -39,7 +39,7 @@ const paginationLabel = (label: string): string => label.replace('&laquo;', '').
     <Head title="Invoices" />
     <DealerLayout>
         <div class="mb-4 flex flex-wrap items-center justify-end gap-3"><p v-if="page.props.errors.export" role="alert" class="text-sm text-red-700">{{ page.props.errors.export }}</p><a :href="excelUrl" class="h2o-button-secondary">Download Excel</a></div>
-        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Vehicle and parts sales, service work, purchases and quotes.</p></div>
+        <div><div class="mb-1 text-xs font-bold uppercase text-h2o-700">Manage</div><h1 class="text-2xl font-bold text-slate-950">Invoices</h1><p class="mt-1 text-sm text-slate-500">Vehicle and parts sales, service work, purchases and quotes.</p><Link v-if="incoming_invoices_url" :href="incoming_invoices_url" class="mt-3 inline-block font-semibold text-h2o-800 underline">Supplier invoice inbox</Link></div>
 
         <nav class="mt-6 flex flex-wrap gap-2" aria-label="Invoice listings">
             <button v-for="category in categories" :key="category.key" type="button" class="rounded-lg border px-4 py-2 text-sm font-semibold" :class="form.category === category.key ? 'border-h2o-800 bg-h2o-800 text-white' : 'border-slate-200 bg-white text-slate-700 hover:border-h2o-400'" :aria-pressed="form.category === category.key" @click="selectCategory(category.key)">{{ category.label }}</button>
