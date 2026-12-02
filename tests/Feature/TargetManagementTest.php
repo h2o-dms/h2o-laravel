@@ -83,6 +83,7 @@ class TargetManagementTest extends TestCase
             ]))
             ->assertInertia(fn (Assert $page): Assert => $page
                 ->component('App/Targets/Index')
+                ->where('years.0', $year + 1)
                 ->where('selection.year', $year)
                 ->where('field.name', 'Units Sold')
                 ->has('dimensions.splits', 1)

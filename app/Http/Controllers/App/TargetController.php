@@ -31,7 +31,7 @@ final class TargetController extends Controller
             ->distinct()
             ->pluck('year')
             ->map(fn (mixed $year): int => (int) $year)
-            ->push($currentYear)
+            ->push($currentYear, $currentYear + 1)
             ->unique()
             ->sortDesc()
             ->values();
