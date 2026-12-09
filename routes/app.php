@@ -518,6 +518,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
         Route::get('/{invoice}', [IncomingInvoiceController::class, 'show'])->whereNumber('invoice')->name('show');
         Route::put('/{invoice}', [IncomingInvoiceController::class, 'update'])->whereNumber('invoice')->name('update');
         Route::get('/{invoice}/pdf', [IncomingInvoiceController::class, 'pdf'])->whereNumber('invoice')->name('pdf');
+        Route::get('/{invoice}/vehicle-vat', [IncomingInvoiceController::class, 'vehicleVat'])->whereNumber('invoice')->name('vehicle-vat');
         Route::post('/{invoice}/xero-attachment', [IncomingInvoiceController::class, 'retryAttachment'])->whereNumber('invoice')->name('retry-attachment');
     });
     Route::get('/manage/invoices', [FinancialDocumentController::class, 'index'])

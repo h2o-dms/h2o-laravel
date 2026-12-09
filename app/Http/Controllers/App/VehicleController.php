@@ -192,7 +192,8 @@ class VehicleController extends Controller
             ->route('app.vehicles.show', $vehicle)
             ->with('status', 'Vehicle added to current stock.');
 
-        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'vehicle', $vehicle->id);
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'vehicle', $vehicle->id,
+            automatic: $request->filled('incoming_invoice_id'));
     }
 
     public function show(

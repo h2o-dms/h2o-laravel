@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Models\FinancialDocument;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleSupplierCreditNote;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -47,7 +48,9 @@ final class CombineSupplierInvoicePdf implements ShouldQueue
         $vehicle = $invoice->type === 'vehicle-invoice'
             ? Vehicle::query()->forDealer($this->dealerId)->find($invoice->record_id) : null;
         $approvedBy = User::query()->where('dealer_id', $this->dealerId)->whereKey($invoice->approved_by)->value('name');
-        $pdf->WriteHTML(view('documents.supplier-invoice-approval', compact('invoice', 'document', 'vehicle', 'approvedBy'))->render());
+        $notes = $invoice->type === 'vehicle-credit'
+            ? VehicleSupplierCreditNote::query()->forDealer($this->dealerId)->whereKey($invoice->record_id)->value('reason') : null;
+        $pdf->WriteHTML(view('documents.supplier-invoice-approval', compact('invoice', 'document', 'vehicle', 'approvedBy', 'notes'))->render());
         for ($page = 1; $page <= $pages; $page++) {
             $template = $pdf->importPage($page);
             $size = $pdf->getTemplateSize($template);

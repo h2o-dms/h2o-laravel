@@ -8,7 +8,7 @@
     @endif
     @if($document)
         <tr><th>Record</th><td>{{ $document->label() }}</td></tr>
-        <tr><th>Supplier reference</th><td>{{ $document->source_reference }}</td></tr>
+        <tr><th>Supplier reference</th><td>{{ $document->reference }}</td></tr>
         <tr><th>Total</th><td>{{ $document->currency }} {{ $document->gross_total }}</td></tr>
     @elseif($vehicle)
         <tr><th>Stock number</th><td>{{ $vehicle->stock_number }} · {{ $vehicle->registration }}</td></tr>
@@ -16,3 +16,6 @@
         <tr><th>Purchase price</th><td>{{ $vehicle->purchase_price }}</td></tr>
     @endif
 </table>
+@if($notes)
+    <p><strong>Notes</strong><br>{!! nl2br(e($notes)) !!}</p>
+@endif

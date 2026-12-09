@@ -145,6 +145,7 @@ final class IncomingInvoices
             'id' => (int) $row->id, 'filename' => $row->filename, 'revision' => (int) $row->revision,
             'review_url' => route('app.incoming-invoices.show', $row->id),
             'pdf_url' => route('app.incoming-invoices.pdf', $row->id),
+            'vehicle_vat_url' => $type === 'vehicle-invoice' ? route('app.incoming-invoices.vehicle-vat', $row->id) : null,
             'draft' => json_decode($row->draft ?? '', true) ?: [],
         ];
     }

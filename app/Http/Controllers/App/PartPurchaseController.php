@@ -110,7 +110,7 @@ final class PartPurchaseController extends Controller
                 : 'Parts purchase invoice posted successfully.');
 
         return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $purchase->financial_document_id,
-            automatic: $purchase->type === PartPurchaseType::CreditNote);
+            automatic: $purchase->type === PartPurchaseType::CreditNote || $request->filled('incoming_invoice_id'));
     }
 
     public function previewCsv(Request $request, PreviewPartPurchaseCsv $preview): JsonResponse

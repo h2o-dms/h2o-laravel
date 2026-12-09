@@ -55,7 +55,7 @@ function update(action: string) {
         <section v-if="invoice.status === 'review' && !invoice.manual_review && (invoice.type === 'parts-credit' || invoice.type === 'vehicle-credit')" class="mt-4 space-y-4 rounded-lg border bg-white p-4">
             <h2 class="font-semibold">Find the original {{ invoice.type === 'parts-credit' ? 'parts purchase' : 'vehicle' }}</h2>
             <form class="flex flex-wrap gap-2" @submit.prevent="router.get(url, { original: lookup }, { preserveScroll: true, onSuccess: () => { original = ''; } })">
-                <input v-model="lookup" class="h2o-field" :aria-label="invoice.type === 'parts-credit' ? 'Original reference or number' : 'Registration'" :placeholder="invoice.type === 'parts-credit' ? 'Original reference or number' : 'Registration'" maxlength="100">
+                <input v-model="lookup" class="h2o-field" :aria-label="invoice.type === 'parts-credit' ? 'Original reference or number' : 'Registration or VIN'" :placeholder="invoice.type === 'parts-credit' ? 'Original reference or number' : 'Registration or VIN'" maxlength="100">
                 <button class="h2o-button-secondary">Search</button>
             </form>
             <p v-if="!originals.length" class="text-sm text-slate-500">No eligible records in the current selection.</p>

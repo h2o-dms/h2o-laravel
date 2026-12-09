@@ -78,6 +78,96 @@ class XeroTransactionalSyncTest extends TestCase
         }
     }
 
+    public function test_parts_export_uses_the_connected_organisations_account_and_vat_mappings(): void
+    {
+        (require database_path('migrations/2026_12_09_090000_create_xero_account_lists.php'))->up();
+        [$dealer, $user, $contact] = $this->context();
+        $tenant = app(DealerIntegrationSettings::class)->xeroConnection($dealer->id)['tenant_id'];
+        $this->fake();
+        $vatId = DB::table('vat_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Parts VAT', 'rate' => 23, 'parts' => true]);
+        $this->actingAs($user)->putJson(route('app.xero.mappings.update'), [
+            'tenant' => $tenant, 'scope' => 'parts', 'codes' => ['300'], 'defaults' => ['intXeroPartPurchaseCode' => '300'],
+        ])->assertOk();
+        $this->putJson(route('app.xero.mappings.update'), [
+            'tenant' => $tenant, 'scope' => 'parts-vat', 'vat' => [$vatId => 'OUTPUT23'],
+        ])->assertUnprocessable()->assertJsonValidationErrors('vat');
+        $this->putJson(route('app.xero.mappings.update'), [
+            'tenant' => $tenant, 'scope' => 'parts-vat', 'vat' => [$vatId => 'INPUT23'],
+        ])->assertOk();
+        $this->getJson(route('app.xero.mappings.data'))->assertOk()->assertJsonPath('vat.0.selected', 'INPUT23');
+
+        $document = $this->document($dealer, $contact, 'payable');
+        $document->update(['source_type' => 'part_purchase']);
+        $source = DB::table('parts_purchases_lines')->insertGetId([
+            'purchase_id' => $document->source_id, 'part_id' => 1, 'vat_type_id' => $vatId,
+            'part_code_snapshot' => 'P1', 'description_snapshot' => 'Filter', 'qty' => 2,
+            'unit_cost_net' => 45, 'vat_rate' => 23, 'net_amount' => 90, 'vat_amount' => 20.70, 'gross_amount' => 110.70,
+        ]);
+        $line = $document->lines()->sole();
+        $line->update(['source_line_id' => $source, 'catalogue_item_type' => 'part', 'xero_code_snapshot' => '200']);
+        $this->getJson(route('app.xero.catalogue', ['document' => $document->id]))->assertOk()
+            ->assertJsonPath("mappings.{$line->id}.account", '300');
+        $this->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['account' => '200']]])
+            ->assertUnprocessable()->assertJsonValidationErrors("lines.{$line->id}.account");
+        $this->postJson($this->sendUrl('document', $document->id), ['lines' => [$line->id => ['tax_type' => 'OUTPUT23']]])
+            ->assertUnprocessable()->assertJsonValidationErrors("lines.{$line->id}.tax_type");
+        $this->postJson($this->sendUrl('document', $document->id))->assertOk()->assertJsonPath('status', 'synced');
+        $export = XeroSync::query()->where('entity_type', 'document')->sole()->payload['Invoices'][0]['LineItems'][0];
+        self::assertSame('300', $export['AccountCode']);
+        self::assertSame('INPUT23', $export['TaxType']);
+    }
+
+    public function test_margin_profit_is_exported_separately_and_preserves_invoice_totals(): void
+    {
+        (require database_path('migrations/2026_12_09_090000_create_xero_account_lists.php'))->up();
+        [$dealer, $user, $contact] = $this->context();
+        $tenant = app(DealerIntegrationSettings::class)->xeroConnection($dealer->id)['tenant_id'];
+        $this->fake();
+        $category = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used', 'name' => 'Used cars']);
+        $vehicle = DB::table('vehicles')->insertGetId(['dealer_id' => $dealer->id, 'registration' => '261D5', 'make_name' => 'Kia', 'model_name' => 'Sportage', 'type_id' => $category]);
+        $sale = DB::table('sales')->insertGetId(['dealer_id' => $dealer->id, 'vehicle_id' => $vehicle]);
+        DB::table('sale_financials')->insert(['sale_id' => $sale, 'dealer_id' => $dealer->id, 'vat_scheme' => 'margin', 'taxable_margin' => 49.20, 'margin_vat' => 9.20]);
+        $this->actingAs($user)->putJson(route('app.xero.mappings.update'), [
+            'tenant' => $tenant, 'scope' => 'vehicle-'.$category,
+            'codes' => ['200', '400'], 'defaults' => ['salesMargin' => '200', 'profit' => '400'],
+        ])->assertOk();
+        $document = $this->document($dealer, $contact);
+        $document->update(['source_type' => 'vehicle_sale', 'source_id' => $sale, 'vat_total' => '9.20', 'gross_total' => '99.20']);
+        $document->lines()->update(['catalogue_item_type' => 'vehicle', 'catalogue_item_id' => $vehicle, 'vat_amount' => '9.20', 'gross_amount' => '99.20']);
+
+        $this->postJson($this->sendUrl('document', $document->id))->assertOk()->assertJsonPath('status', 'synced');
+        $lines = XeroSync::query()->where('entity_type', 'document')->sole()->payload['Invoices'][0]['LineItems'];
+        self::assertSame(['400', '200'], array_column($lines, 'AccountCode'));
+        self::assertEquals([40, 50], array_column($lines, 'UnitAmount'));
+        self::assertEquals([9.20, 0], array_column($lines, 'TaxAmount'));
+        self::assertSame('99.20', $document->refresh()->gross_total);
+    }
+
+    public function test_inbox_suggests_only_a_vehicle_vat_rate_confirmed_by_xero(): void
+    {
+        (require database_path('migrations/2026_12_02_100000_create_supplier_invoice_inbox.php'))->up();
+        (require database_path('migrations/2026_12_09_090000_create_xero_account_lists.php'))->up();
+        [$dealer, $user] = $this->context();
+        $tenant = app(DealerIntegrationSettings::class)->xeroConnection($dealer->id)['tenant_id'];
+        $this->fake();
+        $category = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used', 'name' => 'Used cars']);
+        $vat = DB::table('vat_types')->insertGetId(['dealer_id' => $dealer->id, 'name' => 'Vehicle VAT', 'rate' => 23, 'applies_to_vehicles' => true]);
+        $invoice = DB::table('incoming_invoices')->insertGetId([
+            'dealer_id' => $dealer->id, 'filename' => 'vehicle.pdf', 'fingerprint' => str_repeat('c', 64),
+            'source_pdf' => '%PDF-fixture', 'type' => 'vehicle-invoice', 'status' => 'review',
+            'draft' => json_encode(['lines' => [['vatRate' => 23]]], JSON_THROW_ON_ERROR),
+        ]);
+        $this->actingAs($user)->putJson(route('app.xero.mappings.update'), [
+            'tenant' => $tenant, 'scope' => 'vehicle-'.$category,
+            'codes' => ['300'], 'defaults' => ['purchaseQualifying' => '300'],
+        ])->assertOk();
+        $url = route('app.incoming-invoices.vehicle-vat', ['invoice' => $invoice, 'vehicle_type' => $category]);
+        $this->getJson($url)->assertOk()->assertJsonPath('vat_type_id', $vat);
+        DB::table('incoming_invoices')->where('id', $invoice)
+            ->update(['draft' => json_encode(['lines' => [['vatRate' => 23], ['vatRate' => 0]]], JSON_THROW_ON_ERROR)]);
+        $this->getJson($url)->assertOk()->assertJsonPath('vat_type_id', null);
+    }
+
     public function test_supplier_pdf_retry_does_not_create_another_xero_invoice(): void
     {
         (require database_path('migrations/2026_12_02_100000_create_supplier_invoice_inbox.php'))->up();
@@ -417,10 +507,14 @@ class XeroTransactionalSyncTest extends TestCase
                 return Http::response(['access_token' => 'access-token', 'refresh_token' => 'rotated-token', 'expires_in' => 1800]);
             }
             if (str_contains($request->url(), '/Accounts')) {
-                return Http::response(['Accounts' => [['Code' => '200', 'Name' => 'Sales', 'AccountID' => self::REMOTE, 'Status' => 'ACTIVE']]]);
+                return Http::response(['Accounts' => [
+                    ['Code' => '200', 'Name' => 'Sales', 'AccountID' => self::REMOTE, 'Status' => 'ACTIVE', 'Type' => 'SALES', 'TaxType' => 'OUTPUT23'],
+                    ['Code' => '300', 'Name' => 'Parts purchases', 'AccountID' => self::REMOTE, 'Status' => 'ACTIVE', 'Type' => 'EXPENSE', 'TaxType' => 'INPUT23'],
+                    ['Code' => '400', 'Name' => 'Margin profit', 'AccountID' => self::REMOTE, 'Status' => 'ACTIVE', 'Type' => 'REVENUE'],
+                ]]);
             }
             if (str_contains($request->url(), '/TaxRates')) {
-                return Http::response(['TaxRates' => [['TaxType' => 'OUTPUT23', 'Name' => 'VAT 23%', 'Status' => 'ACTIVE', 'EffectiveRate' => 23], ['TaxType' => 'NONE', 'Name' => 'Exempt', 'Status' => 'ACTIVE', 'EffectiveRate' => 0]]]);
+                return Http::response(['TaxRates' => [['TaxType' => 'OUTPUT23', 'Name' => 'VAT 23%', 'Status' => 'ACTIVE', 'EffectiveRate' => 23], ['TaxType' => 'NONE', 'Name' => 'Exempt', 'Status' => 'ACTIVE', 'EffectiveRate' => 0], ['TaxType' => 'INPUT23', 'Name' => 'Purchase VAT', 'Status' => 'ACTIVE', 'EffectiveRate' => 23, 'CanApplyToExpenses' => true]]]);
             }
             if ($request->method() === 'GET' && str_contains($request->url(), '/Contacts')) {
                 return Http::response(['Contacts' => [['ContactID' => $xeroContactId, 'Name' => 'Customer', 'ContactStatus' => 'ACTIVE']]]);

@@ -31,6 +31,7 @@ export interface IncomingInvoicePrefill {
     filename: string;
     review_url: string;
     pdf_url: string;
+    vehicle_vat_url?: string | null;
     draft: ExtractedInvoice;
     part_matches?: Record<string, { id: number; code: string; name: string } | null>;
     can_create_parts?: boolean;

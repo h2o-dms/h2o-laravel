@@ -3,13 +3,20 @@
 namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\XeroAccountCodes;
+use App\Integrations\XeroAccountMappings;
+use App\Integrations\XeroAccountingClient;
 use App\Invoices\IncomingInvoices;
 use App\Models\FinancialDocument;
 use App\Models\Integration;
 use App\Models\PartPurchase;
+use App\Models\VatType;
 use App\Models\Vehicle;
+use App\Models\VehicleType;
 use App\Models\XeroSync;
 use App\Parts\Purchases\PartPurchaseType;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -73,10 +80,21 @@ final class IncomingInvoiceController extends Controller
                         'url' => route('app.part-purchases.credit-note', [$purchase, 'incoming_invoice' => $invoice]),
                     ])->values();
             } elseif ($row->type === 'vehicle-credit') {
-                $registration = preg_replace('/[^A-Z0-9]/', '', strtoupper($lookup ?: (string) ($draft['registration'] ?? '')));
-                if ($registration !== '') {
+                $registration = $this->vehicleIdentifier($lookup ?: ($draft['registration'] ?? ''));
+                $vin = $this->vehicleIdentifier($lookup ?: ($draft['vin'] ?? ''));
+                if ($lookup === '' && strlen($vin) >= 8 && $registration === substr($vin, -8)) {
+                    $registration = '';
+                }
+                if ($registration !== '' || $vin !== '') {
                     $originals = Vehicle::query()->forDealer($user->dealer_id)->where('archive', false)
-                        ->whereRaw("UPPER(REPLACE(REPLACE(registration, ' ', ''), '-', '')) = ?", [$registration])
+                        ->where(function ($query) use ($registration, $vin): void {
+                            if ($registration !== '') {
+                                $query->whereRaw("UPPER(REPLACE(REPLACE(registration, ' ', ''), '-', '')) = ?", [$registration]);
+                            }
+                            if ($vin !== '') {
+                                $query->orWhereRaw("UPPER(REPLACE(REPLACE(chassis, ' ', ''), '-', '')) = ?", [$vin]);
+                            }
+                        })
                         ->with('extra')->orderByDesc('id')->limit(15)->get()
                         ->filter(fn (Vehicle $vehicle) => $user->can('createSupplierCreditNote', $vehicle))->map(fn (Vehicle $vehicle) => [
                             'label' => $vehicle->registration.' · Stock #'.$vehicle->stock_number.' · '.$vehicle->supplier_name,
@@ -170,6 +188,50 @@ final class IncomingInvoiceController extends Controller
         $uploaded = $this->invoices->rows($row->dealer_id)->where('id', $row->id)->whereNotNull('xero_attachment_at')->exists();
 
         return back()->with($uploaded ? 'status' : 'error', $uploaded ? 'Supplier PDF attached in Xero.' : 'The invoice is posted. Check the original Xero organisation and attachment permission before retrying.');
+    }
+
+    public function vehicleVat(Request $request, int $invoice, XeroAccountingClient $xero, XeroAccountMappings $mappings, DealerIntegrationSettings $settings): JsonResponse
+    {
+        $row = $this->invoice($request, $invoice);
+        abort_unless($row->type === 'vehicle-invoice' && $row->status === 'review' && ! $row->manual_review && $row->has_pdf
+            && $this->invoices->canPost($request->user(), 'vehicle-invoice'), 404);
+        $data = $request->validate(['vehicle_type' => ['required', 'integer', 'min:1']]);
+        $type = VehicleType::query()->forDealer($row->dealer_id)->where('status', 'active')->findOrFail($data['vehicle_type']);
+        $draft = json_decode($row->draft ?? '', true) ?: [];
+        $rates = collect($draft['lines'] ?? [])->pluck('vatRate')->filter(fn ($rate) => is_numeric($rate))
+            ->map(fn ($rate) => (float) $rate)->unique()->values();
+        if ($rates->count() !== 1) {
+            return response()->json(['vat_type_id' => null]);
+        }
+
+        $catalogue = $xero->catalogue($row->dealer_id);
+        $configuration = $mappings->configuration($row->dealer_id, $catalogue['tenant']);
+        $scope = 'vehicle-'.$type->id;
+        $allowed = $configuration[$scope] ?? [];
+        $key = in_array(strtolower(trim($type->type)), ['new', 'new vehicle'], true) ? 'new_vehicle_purchases' : 'used_vehicle_purchases';
+        $fallback = $settings->xeroAccountCode($row->dealer_id, $key);
+        $choices = array_column(XeroAccountCodes::choices($catalogue['accounts'])[$key], 'code');
+        $accounts = collect($catalogue['accounts'])->keyBy('Code');
+        $taxes = collect($catalogue['rates'])->keyBy('TaxType');
+        $rate = $rates->sole();
+        $candidates = VatType::query()->forDealer($row->dealer_id)->where('status', 'active')
+            ->where('type', 'purchases')->where('applies_to_vehicles', true)->where('parts', false)->where('rate', $rate)->get()->filter(
+                function (VatType $vat) use ($configuration, $scope, $allowed, $type, $fallback, $choices, $accounts, $taxes, $rate): bool {
+                    $account = ($configuration['defaults-'.$scope]['purchase'.ucfirst((string) $vat->scheme)] ?? '')
+                        ?: $type->xeroCode('purchase', $vat->scheme, $fallback);
+                    $tax = $taxes[$accounts[$account]['TaxType'] ?? ''] ?? [];
+                    return in_array($account, $choices, true) && (! $allowed || in_array($account, $allowed, true))
+                        && XeroAccountMappings::purchaseTax($tax)
+                        && abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001;
+                },
+            );
+
+        return response()->json(['vat_type_id' => $candidates->count() === 1 ? $candidates->sole()->id : null]);
+    }
+
+    private function vehicleIdentifier(string $value): string
+    {
+        return preg_replace('/[^A-Z0-9]/', '', strtoupper($value));
     }
 
     private function invoice(Request $request, int $id): object

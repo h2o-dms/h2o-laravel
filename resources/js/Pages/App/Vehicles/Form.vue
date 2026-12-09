@@ -153,11 +153,13 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const draft = props.incoming_invoice?.draft;
+const invoiceVin = draft?.vin?.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? '';
+const temporaryRegistration = invoiceVin.length >= 8 ? invoiceVin.slice(-8) : '';
 const form = useForm<VehicleFormData>({
     incoming_invoice_id: props.incoming_invoice?.id ?? null,
     incoming_invoice_revision: props.incoming_invoice?.revision ?? null,
     purchase_costs: [],
-    registration: draft?.registration || props.vehicle.registration,
+    registration: draft?.registration || temporaryRegistration || props.vehicle.registration,
     chassis: draft?.vin || props.vehicle.chassis,
     model_id: props.vehicle.model_id,
     make_name: draft?.make || props.vehicle.make_name,
@@ -230,6 +232,21 @@ const bodyTypes = computed(() => Array.from(new Set([
     ...props.options.body_types,
     form.body,
 ].filter(Boolean))).sort((a, b) => a.localeCompare(b)));
+
+watch(() => form.vehicle_type_id, async (type) => {
+    const url = props.incoming_invoice?.vehicle_vat_url;
+    if (!url || !type || form.vat_type_id || !page.props.xero_connected) return;
+    try {
+        const response = await fetch(url + '?vehicle_type=' + type, { headers: { Accept: 'application/json' } });
+        if (!response.ok) return;
+        const result = await response.json() as { vat_type_id: number | null };
+        if (form.vehicle_type_id === type && !form.vat_type_id && props.options.vat_types.some((vat) => vat.id === result.vat_type_id)) {
+            form.vat_type_id = result.vat_type_id;
+        }
+    } catch {
+        return;
+    }
+});
 
 const selectedVat = computed(() => props.options.vat_types.find((vat) => vat.id === Number(form.vat_type_id)));
 const purchasePriceExVat = computed(() => {

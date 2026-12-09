@@ -93,7 +93,8 @@ final class OverheadController extends Controller
                 ? 'Overhead supplier credit note posted successfully.'
                 : 'Overhead invoice posted successfully.');
 
-        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $transaction->financial_document_id);
+        return app(WorkflowXeroExport::class)->afterPosting($response, $request->user(), 'document', $transaction->financial_document_id,
+            automatic: $request->filled('incoming_invoice_id'));
     }
 
     public function show(int $overhead): Response
