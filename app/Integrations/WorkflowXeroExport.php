@@ -40,7 +40,9 @@ final class WorkflowXeroExport
                     $this->send($actor, 'vehicle', $demoPurchase, $connection['tenant_id']);
                 }
 
-                return $response->with('status', $response->getSession()->get('status').' Sent to Xero.');
+                return $response->with('status', $response->getSession()->get('status').($demoPurchase !== null
+                    ? ' Both documents were sent to Xero. Review the sale and purchase there to reconcile the demo.'
+                    : ' Sent to Xero.'));
             } catch (ValidationException $exception) {
                 $response->with('error', $exception->getMessage());
             } catch (Throwable $exception) {
