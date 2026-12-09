@@ -70,7 +70,7 @@ final class WorkshopHealthCheckSettingsController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'section' => ['nullable', 'string', 'max:100'],
             'display_order' => ['required', 'integer', 'between:0,10000'],
-            'status' => ['required', 'in:active,inactive'],
+            'status' => ['required', Rule::in($item === null ? ['active', 'inactive'] : ['active', 'inactive', 'deleted'])],
         ]);
         $data['section'] ??= '';
         $query = DB::table('health_items')->where('dealer_id', $dealer);
@@ -81,7 +81,7 @@ final class WorkshopHealthCheckSettingsController extends Controller
             $query->where('id', $item)->update($data);
         }
 
-        return back()->with('status', 'Health check item saved.');
+        return back()->with('status', $data['status'] === 'deleted' ? 'Health check item archived.' : 'Health check item saved.');
     }
 
     private function settings(int $dealer, bool $global): Response

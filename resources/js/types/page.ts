@@ -54,6 +54,7 @@ export interface AuthProps {
         manage_vat_rates: boolean;
         manage_payment_partners: boolean;
         manage_job_card_pipelines: boolean;
+        manage_health_checks: boolean;
         manage_keyboards: boolean;
         manage_stock_lists: boolean;
         manage_vehicle_categories: boolean;

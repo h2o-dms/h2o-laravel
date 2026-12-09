@@ -176,6 +176,8 @@ class HandleInertiaRequests extends Middleware
                     'manage_payment_partners' => $area === 'app'
                         && $user
                         && $user->can('viewAny', PaymentPartner::class),
+                    'manage_health_checks' => $area === 'app' && $dealer?->health_check_enabled
+                        && $user?->hasOperationalPermission(['service advisor', 'service manager']),
                     'manage_job_card_pipelines' => $area === 'app'
                         && $user
                         && $user->can('viewAny', JobCardPipeline::class),

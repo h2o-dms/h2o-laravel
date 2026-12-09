@@ -264,6 +264,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_payment_partners,
     },
     {
+        label: 'Health Checks',
+        href: '/app/manage/health-checks',
+        icon: ClipboardList,
+        visible: auth.value.can.manage_health_checks,
+    },
+    {
         label: 'System Pipelines',
         href: '/app/manage/job-card-pipelines',
         icon: Columns3,

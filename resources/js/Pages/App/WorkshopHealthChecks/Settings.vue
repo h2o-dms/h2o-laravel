@@ -10,7 +10,7 @@ interface Check { id: number; name: string; status: Status; items: number[] }
 const props = defineProps<{ items: Item[]; checks: Check[]; global: boolean; item_url: string; check_url: string | null }>();
 const itemId = ref<number | null>(null);
 const checkId = ref<number | null>(null);
-const item = useForm({ title: '', section: '', display_order: 0, status: 'active' as Status });
+const item = useForm({ title: '', section: '', display_order: 0, status: 'active' as Status | 'deleted' });
 const check = useForm({ name: '', status: 'active' as Status, items: [] as number[] });
 const activeItems = computed(() => props.items.filter(row => row.status === 'active'));
 
@@ -85,7 +85,7 @@ function storeCheck() {
                     <label class="block text-sm">Section<input v-model="item.section" class="h2o-field mt-1 w-full" maxlength="100"></label>
                     <div class="grid grid-cols-2 gap-3">
                         <label class="block text-sm">Order<input v-model.number="item.display_order" type="number" min="0" max="10000" class="h2o-field mt-1 w-full" required></label>
-                        <label class="block text-sm">Status<select v-model="item.status" class="h2o-field mt-1 w-full"><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+                        <label class="block text-sm">Status<select v-model="item.status" class="h2o-field mt-1 w-full"><option value="active">Active</option><option value="inactive">Inactive</option><option v-if="itemId" value="deleted">Archive</option></select></label>
                     </div>
                     <p v-for="error in item.errors" :key="error" class="h2o-error" role="alert">{{ error }}</p>
                     <div class="flex gap-2"><button class="h2o-button-primary" :disabled="item.processing">Save item</button><button v-if="itemId" type="button" class="h2o-button-secondary" @click="editItem()">Cancel</button></div>
