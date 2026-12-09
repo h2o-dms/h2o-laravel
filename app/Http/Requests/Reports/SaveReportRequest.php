@@ -26,10 +26,15 @@ final class SaveReportRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        $fields = array_filter((array) $this->input('fields', []));
+        if ($fields === array_filter($fields, 'is_string')) {
+            $fields = array_unique($fields);
+        }
+
         $this->merge([
             'title' => trim((string) $this->input('title')),
             'description' => trim((string) $this->input('description')),
-            'fields' => array_values(array_filter((array) $this->input('fields', []))),
+            'fields' => array_values($fields),
             'rules' => array_values((array) $this->input('rules', [])),
             'share' => array_values(array_filter(array_map('intval', (array) $this->input('share', [])))),
         ]);
@@ -82,7 +87,10 @@ final class SaveReportRequest extends FormRequest
                 )->filter();
             }
             foreach ((array) $this->input('fields', []) as $index => $field) {
-                $definition = $catalog->resolve($section, (int) $this->user()->dealer_id, (string) $field);
+                if (! is_string($field)) {
+                    continue;
+                }
+                $definition = $catalog->resolve($section, (int) $this->user()->dealer_id, $field);
                 if (! $definition || (! ($definition['selectable'] ?? true) && ! $existingFields->contains($definition['key']))) {
                     $validator->errors()->add("fields.{$index}", 'This field is not available for the selected section.');
                 }

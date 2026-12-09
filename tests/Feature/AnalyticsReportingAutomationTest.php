@@ -73,7 +73,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             'description' => 'Customer contact details.',
             'section' => 'contacts',
             'status' => 'active',
-            'fields' => ['first_name', 'last_name', 'email'],
+            'fields' => ['first_name', 'last_name', 'email', 'first_name'],
             'rules' => [],
             'share' => [],
         ])->assertSessionHasNoErrors();

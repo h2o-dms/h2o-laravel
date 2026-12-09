@@ -223,7 +223,7 @@ final class ReportController extends Controller
     ): Response {
         $fields = $ruleCatalog->decorate($section, $dealerId, $catalog->fields($section, $dealerId));
         $selected = $report
-            ? collect((array) ($report->fields ?? []))->map(fn (mixed $field): ?string => $catalog->resolve($section, $dealerId, (string) $field)['key'] ?? null)->filter()->values()
+            ? collect((array) ($report->fields ?? []))->map(fn (mixed $field): ?string => $catalog->resolve($section, $dealerId, (string) $field)['key'] ?? null)->filter()->unique()->values()
             : collect();
 
         [$unmappedFields, $unmappedRules] = $report
