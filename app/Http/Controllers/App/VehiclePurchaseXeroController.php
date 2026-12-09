@@ -8,6 +8,7 @@ use App\Integrations\PrepareVehiclePurchaseBill;
 use App\Integrations\SyncXeroRecord;
 use App\Integrations\VerifyVehicleSupplierInvoice;
 use App\Integrations\XeroAccountingClient;
+use App\Integrations\XeroAccountMappings;
 use App\Integrations\XeroSyncData;
 use App\Models\Vehicle;
 use App\Models\VehiclePurchaseBill;
@@ -54,9 +55,11 @@ final class VehiclePurchaseXeroController extends Controller
     public function catalogue(Request $request, int $vehicle, XeroAccountingClient $client)
     {
         $this->vehicle($vehicle);
+        $document = VehiclePurchaseBill::query()->forCurrentDealer()->where('vehicle_id', $vehicle)->first()?->financialDocument;
         $catalogue = $client->catalogue($request->user()->dealer_id);
+        $mappings = $document ? app(XeroAccountMappings::class)->forDocument($document, $catalogue['tenant']) : [];
 
-        return response()->json(['accounts' => collect($catalogue['accounts'])->map(fn ($row) => ['code' => $row['Code'] ?? '', 'name' => $row['Name'] ?? ''])->values(),
+        return response()->json(['mappings' => (object) $mappings, 'accounts' => collect($catalogue['accounts'])->map(fn ($row) => ['code' => $row['Code'] ?? '', 'name' => $row['Name'] ?? ''])->values(),
             'rates' => collect($catalogue['rates'])->map(fn ($row) => ['code' => $row['TaxType'], 'name' => $row['Name'], 'rate' => (string) ($row['EffectiveRate'] ?? $row['DisplayTaxRate'] ?? 0)])->values()]);
     }
 

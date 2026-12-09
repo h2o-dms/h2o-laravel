@@ -9,6 +9,7 @@ use App\Integrations\SyncXeroContact;
 use App\Integrations\SyncXeroRecord;
 use App\Integrations\WorkflowXeroExport;
 use App\Integrations\XeroAccountingClient;
+use App\Integrations\XeroAccountMappings;
 use App\Integrations\XeroDocumentPayload;
 use App\Integrations\XeroSyncData;
 use App\Models\Contact;
@@ -64,10 +65,16 @@ final class XeroSyncController extends Controller
     public function catalogue(Request $request, XeroAccountingClient $client)
     {
         Gate::authorize('updateAny', Integration::class);
+        $document = $request->filled('document')
+            ? FinancialDocument::query()->forCurrentDealer()->findOrFail($request->integer('document')) : null;
+        if ($document) {
+            Gate::authorize('view', $document);
+        }
         $catalogue = $client->catalogue($request->user()->dealer_id);
+        $mappings = $document ? app(XeroAccountMappings::class)->forDocument($document, $catalogue['tenant']) : [];
 
-        return response()->json(['accounts' => collect($catalogue['accounts'])->map(fn ($row) => ['code' => $row['Code'] ?? '', 'name' => $row['Name'] ?? '', 'id' => $row['AccountID'], 'type' => $row['Type'] ?? ''])->values(),
-            'rates' => collect($catalogue['rates'])->map(fn ($row) => ['code' => $row['TaxType'], 'name' => $row['Name'], 'rate' => (string) ($row['EffectiveRate'] ?? $row['DisplayTaxRate'] ?? 0)])->values()]);
+        return response()->json(['mappings' => (object) $mappings, 'accounts' => collect($catalogue['accounts'])->map(fn ($row) => ['code' => $row['Code'] ?? '', 'name' => $row['Name'] ?? '', 'id' => $row['AccountID'], 'type' => $row['Type'] ?? ''])->values(),
+            'rates' => collect($catalogue['rates'])->map(fn ($row) => ['code' => $row['TaxType'], 'name' => $row['Name'], 'rate' => (string) ($row['EffectiveRate'] ?? $row['DisplayTaxRate'] ?? 0), 'purchase' => XeroAccountMappings::purchaseTax($row)])->values()]);
     }
 
     public function tracking(Request $request, XeroAccountingClient $client)

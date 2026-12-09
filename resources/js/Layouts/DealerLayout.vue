@@ -342,6 +342,18 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.manage_integrations,
     },
     {
+        label: 'Xero Catalogue',
+        href: '/app/manage/xero/catalogue/view',
+        icon: ListOrdered,
+        visible: auth.value.can.manage_integrations && page.props.xero_connected,
+    },
+    {
+        label: 'Xero Mappings',
+        href: '/app/manage/xero/mappings',
+        icon: SlidersHorizontal,
+        visible: auth.value.can.manage_integrations && page.props.xero_connected,
+    },
+    {
         label: 'Integrations',
         href: '/app/manage/integrations',
         icon: PlugZap,

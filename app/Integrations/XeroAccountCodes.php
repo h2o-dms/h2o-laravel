@@ -56,6 +56,9 @@ final class XeroAccountCodes
             'legacy_name' => 'intXeroPartSaleCounterCode',
             'label' => 'Counter Parts Sales',
         ],
+        'job_card_costs' => ['legacy_name' => 'intXeroJobCardCostCode', 'label' => 'Job Card Labour and Costs', 'optional' => true],
+        'overhead_purchases' => ['legacy_name' => 'intXeroOverheadPurchaseCode', 'label' => 'Overhead Purchases', 'optional' => true],
+        'overhead_sales' => ['legacy_name' => 'intXeroOverheadSalesCode', 'label' => 'Overhead Sales', 'optional' => true],
         'contact_deposits' => [
             'legacy_name' => 'intXeroContactDepositsCode',
             'label' => 'Contact Deposits',
@@ -71,7 +74,8 @@ final class XeroAccountCodes
         $choices = [];
         foreach (array_keys(self::DEFINITIONS) as $key) {
             $types = match ($key) {
-                'used_vehicle_purchases', 'new_vehicle_purchases', 'vrt', 'parts_purchases' => $purchases,
+                'used_vehicle_purchases', 'new_vehicle_purchases', 'parts_purchases', 'overhead_purchases' => $purchases,
+                'vrt' => [...$purchases, 'CURRLIAB'],
                 'trade_ins' => [...$purchases, ...$sales],
                 'taxes_and_charges', 'warranty' => $liabilities,
                 default => $sales,

@@ -56,6 +56,7 @@ class DealerIntegrationSettings
             ->map(fn (array $definition, string $key): array => [
                 'key' => $key,
                 'label' => $definition['label'],
+                'optional' => $definition['optional'] ?? false,
                 'value' => (string) ($values->get($definition['legacy_name']) ?? ''),
             ])
             ->values();
@@ -272,6 +273,9 @@ class DealerIntegrationSettings
     {
         DB::transaction(function () use ($accountCodes, $dealerId): void {
             foreach (XeroAccountCodes::DEFINITIONS as $key => $definition) {
+                if (! array_key_exists($key, $accountCodes)) {
+                    continue;
+                }
                 $this->set(
                     $dealerId,
                     $definition['legacy_name'],

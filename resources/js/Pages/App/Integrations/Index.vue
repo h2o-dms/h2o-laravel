@@ -36,6 +36,7 @@ interface XeroAccountCode {
     key: string;
     label: string;
     value: string;
+    optional: boolean;
 }
 
 interface XeroIntegration {
@@ -465,6 +466,10 @@ const disconnectXero = (): void => {
                     <div>
                         <h3 class="font-bold text-slate-950">Account mapping</h3>
                         <p class="mt-1 text-sm text-slate-500">Create any missing accounts in Xero, then refresh the list.</p>
+                        <div v-if="integrations.xero.connected" class="mt-3 flex flex-wrap gap-2">
+                            <Link href="/app/manage/xero/catalogue/view" class="h2o-button-secondary">Xero Catalogue</Link>
+                            <Link href="/app/manage/xero/mappings" class="h2o-button-secondary">Xero Mappings</Link>
+                        </div>
                         <button type="button" class="h2o-button-secondary mt-3" :disabled="!integrations.xero.connected || loadingAccounts || xeroForm.processing" @click="loadAccounts">
                             {{ loadingAccounts ? 'Loading accounts…' : 'Refresh accounts' }}
                         </button>
@@ -474,8 +479,8 @@ const disconnectXero = (): void => {
                     <div class="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                         <label v-for="accountCode in integrations.xero.account_codes" :key="accountCode.key" class="grid gap-1.5 text-sm font-semibold text-slate-800">
                             {{ accountCode.label }}
-                            <select v-if="accountChoices" v-model="xeroForm.account_codes[accountCode.key]" class="h2o-field" required>
-                                <option value="" disabled>Select a Xero account</option>
+                            <select v-if="accountChoices" v-model="xeroForm.account_codes[accountCode.key]" class="h2o-field" :required="!accountCode.optional">
+                                <option value="" :disabled="!accountCode.optional">{{ accountCode.optional ? 'No default account' : 'Select a Xero account' }}</option>
                                 <option v-if="xeroForm.account_codes[accountCode.key] && !accountChoices[accountCode.key]?.some((option) => option.code === xeroForm.account_codes[accountCode.key])"
                                     :value="xeroForm.account_codes[accountCode.key]" disabled>{{ xeroForm.account_codes[accountCode.key] }} · unavailable</option>
                                 <option v-for="option in accountChoices[accountCode.key]" :key="option.code" :value="option.code">{{ option.code }} · {{ option.name }}</option>
@@ -486,7 +491,7 @@ const disconnectXero = (): void => {
                     </div>
 
                     <div class="mt-6 border-t border-slate-200 pt-5">
-                        <button type="submit" class="h2o-button-primary" :disabled="xeroForm.processing || !accountChoices || Object.entries(xeroForm.account_codes).some(([key, code]) => !accountChoices?.[key]?.some((option) => option.code === code))">
+                        <button type="submit" class="h2o-button-primary" :disabled="xeroForm.processing || !accountChoices || integrations.xero.account_codes.some(({ key, optional }) => (!optional || xeroForm.account_codes[key]) && !accountChoices?.[key]?.some((option) => option.code === xeroForm.account_codes[key]))">
                             <Save :size="17" />
                             {{ xeroForm.processing ? 'Saving...' : 'Save Xero account codes' }}
                         </button>

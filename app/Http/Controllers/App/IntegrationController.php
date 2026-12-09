@@ -139,6 +139,9 @@ class IntegrationController extends Controller
         $choices = XeroAccountCodes::choices($accounting->accounts($id, $tenant));
         $codes = $request->validated('account_codes');
         foreach ($choices as $key => $options) {
+            if (($codes[$key] ?? null) === null && (XeroAccountCodes::DEFINITIONS[$key]['optional'] ?? false)) {
+                continue;
+            }
             if (! in_array($codes[$key], array_column($options, 'code'), true)) {
                 throw ValidationException::withMessages(["account_codes.{$key}" => 'Choose an active Xero account of the correct type.']);
             }

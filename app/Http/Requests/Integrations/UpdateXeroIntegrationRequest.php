@@ -23,8 +23,8 @@ class UpdateXeroIntegrationRequest extends FormRequest
             'account_codes' => ['required', 'array'],
         ];
 
-        foreach (array_keys(XeroAccountCodes::DEFINITIONS) as $key) {
-            $rules["account_codes.{$key}"] = ['required', 'string', 'max:100'];
+        foreach (XeroAccountCodes::DEFINITIONS as $key => $definition) {
+            $rules["account_codes.{$key}"] = [($definition['optional'] ?? false) ? 'nullable' : 'required', 'string', 'max:50'];
         }
 
         return $rules;

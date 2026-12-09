@@ -11,15 +11,21 @@ const error = ref('');
 const remoteId = ref('');
 const accounts = ref<Array<{ code: string; name: string }>>([]);
 const catalogueLoaded = ref(false);
+const mappings = ref<Record<number, { account: string; allowed: string[]; tax_type: string; purchase_tax: boolean }>>({});
+const accountsFor = (id: number) => {
+    const allowed = mappings.value[id]?.allowed;
+    return allowed?.length ? accounts.value.filter((account) => allowed.includes(account.code)) : accounts.value;
+};
 const tracking = ref<Array<{ id: string; name: string; options: Array<{ id: string; name: string }> }>>([]);
-const taxes = ref<Array<{ code: string; name: string; rate: string }>>([]);
-const selections = ref<Record<number, { account: string; tax_type: string; tracking: Record<string, string> }>>(Object.fromEntries((props.lines ?? []).map((line) => [line.id, { account: line.xero_code ?? '', tax_type: '', tracking: {} }])));
+const taxes = ref<Array<{ code: string; name: string; rate: string; purchase?: boolean }>>([]);
+const selections = ref<Record<number, { account: string; tax_type: string; tracking: Record<string, string> }>>(Object.fromEntries((props.lines ?? []).map((line) => [line.id, { account: '', tax_type: '', tracking: {} }])));
 const synced = computed(() => state.value ? state.value.status === 'synced' && !state.value.stale : ['synced', 'sent'].includes(props.status));
 const canEditLines = computed(() => !synced.value && (!state.value || state.value.status === 'failed') && Boolean(props.lines?.length));
 const requiresLineReview = computed(() => props.type === 'document' && state.value?.status === 'failed' && !props.lines?.length);
 const matchingTaxes = computed(() => Object.fromEntries((props.lines ?? []).map((line) => [
     line.id,
-    taxes.value.filter((rate) => Math.abs(Number(rate.rate) - Number(line.vat_rate)) < 0.001),
+    taxes.value.filter((rate) => Math.abs(Number(rate.rate) - Number(line.vat_rate)) < 0.001
+        && (!mappings.value[line.id]?.purchase_tax || rate.purchase)),
 ])));
 const missingTaxRate = computed(() => catalogueLoaded.value && canEditLines.value
     && Object.values(matchingTaxes.value).some((rates) => rates.length === 0));
@@ -34,9 +40,17 @@ const failed = (caught: unknown): void => {
 const catalogue = async (): Promise<void> => {
     busy.value = true; error.value = '';
     try {
-        const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value }>(props.endpoints?.catalogue ?? '/app/manage/xero/catalogue');
+        const url = props.endpoints?.catalogue ?? ('/app/manage/xero/catalogue' + (props.type === 'document' ? '?document=' + props.entityId : ''));
+        const result = await http<{ accounts: typeof accounts.value; rates: typeof taxes.value; mappings: typeof mappings.value }>(url);
         accounts.value = result.accounts;
         taxes.value = result.rates;
+        mappings.value = result.mappings;
+        for (const [id, selection] of Object.entries(selections.value)) {
+            const mapping = result.mappings[Number(id)];
+            if (!mapping) continue;
+            selection.account ||= mapping.account;
+            selection.tax_type ||= mapping.tax_type;
+        }
         catalogueLoaded.value = true;
         const categories = await http<{ categories: typeof tracking.value }>(props.endpoints?.tracking ?? '/app/manage/xero/tracking');
         tracking.value = categories.categories;
@@ -75,12 +89,12 @@ const inspect = async (): Promise<void> => {
                     Account code
                     <select v-if="catalogueLoaded" v-model="selections[line.id]!.account" class="h2o-field w-full">
                         <option value="">Select an active account</option>
-                        <option v-if="selections[line.id]!.account && !accounts.some((account) => account.code === selections[line.id]!.account)" :value="selections[line.id]!.account" disabled>
+                        <option v-if="selections[line.id]!.account && !accountsFor(line.id).some((account) => account.code === selections[line.id]!.account)" :value="selections[line.id]!.account" disabled>
                             {{ selections[line.id]!.account }} (unavailable)
                         </option>
-                        <option v-for="account in accounts" :key="account.code" :value="account.code">{{ account.code }} · {{ account.name }}</option>
+                        <option v-for="account in accountsFor(line.id)" :key="account.code" :value="account.code">{{ account.code }} · {{ account.name }}</option>
                     </select>
-                    <input v-else v-model="selections[line.id]!.account" class="h2o-field w-full" maxlength="50">
+                    <input v-else v-model="selections[line.id]!.account" :placeholder="line.xero_code ?? ''" class="h2o-field w-full" maxlength="50">
                 </label>
                 <label>
                     Xero tax code

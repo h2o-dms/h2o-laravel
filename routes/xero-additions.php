@@ -3,7 +3,13 @@
 use App\Http\Controllers\App\VehiclePurchaseXeroController;
 use App\Http\Controllers\App\XeroContactSyncController;
 use App\Http\Controllers\App\XeroSyncController;
+use App\Http\Controllers\App\XeroMappingsController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/manage/xero/catalogue/view', [XeroMappingsController::class, 'catalogue'])->name('xero.catalogue.view');
+Route::get('/manage/xero/mappings', [XeroMappingsController::class, 'index'])->name('xero.mappings');
+Route::get('/manage/xero/mappings/data', [XeroMappingsController::class, 'data'])->name('xero.mappings.data');
+Route::put('/manage/xero/mappings', [XeroMappingsController::class, 'update'])->name('xero.mappings.update');
 
 Route::post('/manage/xero/workflow/{type}/{id}', [XeroSyncController::class, 'sendFromWorkflow'])
     ->whereIn('type', ['vehicle', 'document', 'deposit'])->whereNumber('id')->middleware('signed:relative')->name('xero.workflow.send');

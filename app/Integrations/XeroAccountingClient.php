@@ -210,7 +210,7 @@ final class XeroAccountingClient
             throw ValidationException::withMessages(['xero' => 'Xero accounts and VAT rates could not be loaded. Reconnect or retry.']);
         }
 
-        return ['accounts' => array_values(array_filter($accounts, fn ($row) => ($row['Status'] ?? '') === 'ACTIVE')),
+        return ['tenant' => $tenant, 'accounts' => array_values(array_filter($accounts, fn ($row) => ($row['Status'] ?? '') === 'ACTIVE')),
             'rates' => array_values(array_filter($rates, fn ($row) => ($row['Status'] ?? '') === 'ACTIVE'))];
     }
 }

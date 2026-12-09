@@ -62,11 +62,15 @@ final class XeroDocumentPayload
         $trackingCatalogue = $savedTracking || collect($selections)->contains(fn ($selection) => ! empty($selection['tracking']))
             ? $this->client->tracking($document->dealer_id) : [];
         $trackingDefaults = $this->trackingDefaults($savedTracking, $trackingCatalogue);
-        $fallbackCode = $this->fallbackCode($document);
+        $mappings = app(XeroAccountMappings::class)->forDocument($document, $catalogue['tenant']);
         $net = $vat = 0;
         foreach ($document->lines as $line) {
             $selection = $selections[$line->id] ?? [];
-            $account = trim((string) ($selection['account'] ?? $line->xero_code_snapshot)) ?: $fallbackCode;
+            $mapping = $mappings[$line->id];
+            $account = trim((string) ($selection['account'] ?? '')) ?: $mapping['account'];
+            if ($mapping['allowed'] && ! in_array($account, $mapping['allowed'], true)) {
+                throw ValidationException::withMessages(["lines.{$line->id}.account" => "Select an allowed Xero account for \"{$line->description_snapshot}\" in Manage → Xero Mappings."]);
+            }
             if ($account === '' || ! $accounts->has($account)) {
                 $message = $account === ''
                     ? "No Xero account is mapped to \"{$line->description_snapshot}\". Select an active account."
@@ -75,7 +79,8 @@ final class XeroDocumentPayload
                 throw ValidationException::withMessages(["lines.{$line->id}.account" => $message]);
             }
             $rate = (float) $line->vat_rate;
-            $matchingTaxes = $taxes->filter(fn ($tax) => abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001);
+            $matchingTaxes = $taxes->filter(fn ($tax) => abs((float) ($tax['EffectiveRate'] ?? $tax['DisplayTaxRate'] ?? -1) - $rate) < 0.001
+                && (! $mapping['purchase_tax'] || XeroAccountMappings::purchaseTax($tax)));
             if ($matchingTaxes->isEmpty()) {
                 throw ValidationException::withMessages([
                     "lines.{$line->id}.tax_type" => "The connected Xero organisation has no active VAT rate of {$line->vat_rate}% for \"{$line->description_snapshot}\". Check the connected organisation or its tax rates.",
@@ -86,6 +91,7 @@ final class XeroDocumentPayload
             $taxType = trim((string) ($selection['tax_type'] ?? ''));
             if ($taxType === '') {
                 $taxType = match (true) {
+                    $mapping['tax_type'] !== '' => $mapping['tax_type'],
                     $matchingTaxes->has($defaultTax) => $defaultTax,
                     $rate === 0.0 && $matchingTaxes->has('NONE') => 'NONE',
                     $matchingTaxes->count() === 1 => (string) $matchingTaxes->keys()->first(),
@@ -97,12 +103,30 @@ final class XeroDocumentPayload
                     "lines.{$line->id}.tax_type" => "Select a Xero VAT rate of {$line->vat_rate}% for \"{$line->description_snapshot}\".",
                 ]);
             }
-            $net += DecimalMoney::cents($line->net_amount);
+            $lineNet = DecimalMoney::cents($line->net_amount);
+            $net += $lineNet;
             $vat += DecimalMoney::cents($line->vat_amount);
             $tracking = $this->tracking($selection['tracking'] ?? $trackingDefaults, $trackingCatalogue);
-            $items[] = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
+            $item = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
                 'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount,
                 ...($tracking ? ['Tracking' => $tracking] : [])];
+            $profit = $mapping['profit_net_cents'];
+            if ($profit > 0 && $line->vat_amount > 0) {
+                $profitAccount = $mapping['profit_account'];
+                $zeroRate = $taxes->get('NONE');
+                $profitChoices = array_column(XeroAccountCodes::choices([$accounts[$profitAccount] ?? []])['profit'], 'code');
+                if ($profit > $lineNet || ! in_array($profitAccount, $profitChoices, true) || ! $zeroRate
+                    || (float) ($zeroRate['EffectiveRate'] ?? $zeroRate['DisplayTaxRate'] ?? -1) !== 0.0) {
+                    throw ValidationException::withMessages(["lines.{$line->id}.account" => 'The margin split needs an active Xero profit account and a zero-percent NONE tax code.']);
+                }
+                $items[] = array_replace($item, ['Description' => $line->description_snapshot.' (Margin profit)',
+                    'UnitAmount' => $profit / 100, 'AccountCode' => $profitAccount]);
+                if ($profit === $lineNet) {
+                    continue;
+                }
+                $item = array_replace($item, ['UnitAmount' => ($lineNet - $profit) / 100, 'TaxType' => 'NONE', 'TaxAmount' => 0]);
+            }
+            $items[] = $item;
         }
         if (! $items || $net !== DecimalMoney::cents($document->net_total) || $vat !== DecimalMoney::cents($document->vat_total)
             || $net + $vat !== DecimalMoney::cents($document->gross_total)) {
@@ -188,18 +212,6 @@ final class XeroDocumentPayload
         }
 
         return $defaults;
-    }
-
-    private function fallbackCode(FinancialDocument $document): string
-    {
-        $name = match ($document->source_type) {
-            'part_sale' => 'intXeroPartSaleCounterCode',
-            'part_purchase' => 'intXeroPartPurchaseCode',
-            'overhead' => 'intXeroOverheadTransactionCode',
-            default => null,
-        };
-
-        return $name === null ? '' : trim((string) Integration::query()->forDealer($document->dealer_id)->where('name', $name)->value('value'));
     }
 
     private function tracking(array $selections, array $catalogue): array

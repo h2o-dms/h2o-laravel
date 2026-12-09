@@ -33,6 +33,7 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_push_subscriptions',
         'sys_dealer_push_queue',
         'sys_dealer_lifts',
+        'sys_dealer_xero_account_lists',
     ];
 
     private array $tableNameOverrides = [
@@ -344,6 +345,15 @@ class ImportLegacyDatabase extends Command
                         SELECT liftDealer, liftStart, liftCount, liftCreated FROM {$sourceLifts}
                         INNER JOIN {$dealers} ON id = liftDealer");
                     $this->info("Imported {$liftCount} historical workshop lift counts.");
+                }
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_xero_account_lists')) {
+                    $sourceMappings = $this->qualified($source['database'], 'sys_dealer_xero_account_lists');
+                    $targetMappings = $this->qualified($target['database'], 'xero_account_lists');
+                    $dealers = $this->qualified($target['database'], 'dealers');
+                    $mappingCount = $pdo->exec("INSERT INTO {$targetMappings} (dealer_id, tenant_id, scope, codes)
+                        SELECT mappingDealer, mappingTenant, mappingScope, mappingCodes FROM {$sourceMappings}
+                        INNER JOIN {$dealers} ON id = mappingDealer WHERE JSON_VALID(mappingCodes)");
+                    $this->info("Imported {$mappingCount} Xero account mappings.");
                 }
                 if ($this->tableExists($pdo, $source['database'], 'sys_dealer_job_cards_lines')) {
                     app(LegacyJobCardLineTypes::class)->preserve($source['database']);
