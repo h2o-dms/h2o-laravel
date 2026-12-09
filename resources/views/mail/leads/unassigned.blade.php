@@ -1,6 +1,6 @@
-<h1>New unassigned lead</h1>
+<h1>{{ $heading }}</h1>
 
-<p>A new lead was imported for {{ $dealer->name }} and needs a salesperson.</p>
+<p>{{ $messageBody }}</p>
 
 <table>
     <tr><th align="left">Name</th><td>{{ $details->displayName() }}</td></tr>

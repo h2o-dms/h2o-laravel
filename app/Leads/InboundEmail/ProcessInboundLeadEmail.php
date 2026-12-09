@@ -167,6 +167,7 @@ final class ProcessInboundLeadEmail
                 'new' => $new,
                 'lead' => $lead,
                 'assigned_user' => $assignedUser,
+                'email_id' => $email->id,
             ];
         });
 
@@ -175,13 +176,9 @@ final class ProcessInboundLeadEmail
         }
 
         $lead = $result['lead'];
-        $assignedUser = $result['assigned_user'];
-
-        if ($assignedUser instanceof User) {
-            $this->alertUser($assignedUser, $lead, 'A lead for one of your vehicles was assigned to you.');
-        } elseif ($result['new']) {
-            $this->alertManagers($lead, $parsed);
-        }
+        $assignedUser = $result['assigned_user'] ?? User::query()->where('dealer_id', $dealerId)
+            ->where('status', 'active')->find($lead->salesperson_id);
+        $this->alertRecipients($lead, $parsed, $assignedUser, $result['new'], $result['email_id']);
 
         return true;
     }
@@ -255,36 +252,47 @@ final class ProcessInboundLeadEmail
             ->first();
     }
 
-    private function alertManagers(Lead $lead, ParsedInboundLead $details): void
+    private function alertRecipients(Lead $lead, ParsedInboundLead $details, ?User $owner, bool $new, int $emailId): void
     {
         $dealer = Dealer::query()->findOrFail($lead->dealer_id);
-        $managers = User::query()
-            ->where('dealer_id', $lead->dealer_id)
-            ->where('status', 'active')
-            ->get()
-            ->filter(fn (User $user): bool => $user->accessLevel() === 'sales manager');
+        $recipients = $owner ? collect([$owner]) : User::query()
+            ->where('dealer_id', $lead->dealer_id)->where('status', 'active')->get()
+            ->filter(fn (User $user): bool => in_array($user->accessLevel(), ['sales manager', 'sales executive'], true));
+        $heading = match (true) {
+            ! $new => 'New enquiry on lead',
+            $owner !== null => 'New lead assigned',
+            default => 'New unassigned lead',
+        };
+        $body = match (true) {
+            ! $new => 'An existing lead has sent another enquiry.',
+            $owner !== null => 'A lead for one of your vehicles was assigned to you.',
+            default => 'A new imported lead needs a salesperson.',
+        };
 
-        foreach ($managers as $manager) {
-            $this->alertUser($manager, $lead, 'A new imported lead needs a salesperson.');
+        foreach ($recipients as $recipient) {
+            $this->alertUser($recipient, $lead, $heading, $body, $new, $emailId);
         }
 
-        $addresses = $managers->pluck('email')->filter()->unique()->values()->all();
+        $addresses = $recipients->pluck('email')->filter()->unique()->values()->all();
+        if ($addresses === [] && filled($dealer->email)) {
+            $addresses = [$dealer->email];
+        }
         if ($addresses !== []) {
-            Mail::to($addresses)->queue(new UnassignedInboundLeadMail($dealer, $lead, $details));
+            Mail::to($addresses)->queue(new UnassignedInboundLeadMail($dealer, $lead, $details, $heading, $body));
         }
     }
 
-    private function alertUser(User $user, Lead $lead, string $body): void
+    private function alertUser(User $user, Lead $lead, string $heading, string $body, bool $new, int $emailId): void
     {
         $link = route('app.leads.show', $lead);
         $this->notifications->publish(
             $user,
-            'lead.imported',
-            'New lead: '.trim($lead->first_name.' '.$lead->last_name),
+            $new ? 'lead.imported' : 'lead.enquiry',
+            $heading.': '.trim($lead->first_name.' '.$lead->last_name),
             $body,
             $link,
             ['lead_id' => $lead->getKey()],
-            'lead-imported:'.$lead->getKey().':'.$user->getKey(),
+            'lead-email:'.$emailId.':'.$user->getKey(),
         );
         $this->conversations->sendSystem($user, $body."\n".$link, 'text');
     }

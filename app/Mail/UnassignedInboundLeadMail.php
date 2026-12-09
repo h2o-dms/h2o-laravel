@@ -21,6 +21,8 @@ class UnassignedInboundLeadMail extends Mailable implements ShouldQueue
         public readonly Dealer $dealer,
         public readonly Lead $lead,
         public readonly ParsedInboundLead $details,
+        public readonly string $heading = 'New unassigned lead',
+        public readonly string $messageBody = 'A new imported lead needs a salesperson.',
     ) {}
 
     public function envelope(): Envelope
@@ -31,7 +33,7 @@ class UnassignedInboundLeadMail extends Mailable implements ShouldQueue
                 (string) ($this->dealer->reply_to_email ?: $this->dealer->email),
                 (string) ($this->dealer->reply_to_name ?: $this->dealer->name),
             )],
-            subject: 'New unassigned lead: '.$this->details->displayName(),
+            subject: $this->heading.': '.$this->details->displayName(),
         );
     }
 

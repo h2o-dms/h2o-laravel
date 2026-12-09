@@ -38,8 +38,8 @@ class UserNotificationPublisher
             ]);
 
         if ($notification->wasRecentlyCreated) {
-            if (in_array($type, ['lead.imported', 'lead.assigned'], true)) {
-                SendBrowserPush::notify($user, 'leads', 'New lead assigned', $link ?? '/app/leads');
+            if (in_array($type, ['lead.imported', 'lead.assigned', 'lead.enquiry'], true)) {
+                SendBrowserPush::notify($user, 'leads', $title, $link ?? '/app/leads');
             } elseif ($type === 'reminder.due') {
                 SendBrowserPush::notify($user, 'reminders', 'Reminder due', $link ?? '/app/reminders');
             }

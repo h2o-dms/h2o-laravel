@@ -15,6 +15,7 @@ use App\Models\User;
 use Closure;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
 use Tests\TestCase;
@@ -96,6 +97,34 @@ class InboundLeadEmailImportTest extends TestCase
         $this->assertDatabaseHas('user_notifications', ['user_id' => $manager->id, 'type' => 'lead.imported']);
         self::assertSame('system', Conversation::query()->sole()->type);
         Mail::assertQueued(UnassignedInboundLeadMail::class);
+    }
+
+    public function test_a_second_enquiry_alerts_the_existing_owner_once(): void
+    {
+        Mail::fake();
+        $dealer = Dealer::factory()->create();
+        $owner = User::factory()->forDealer($dealer)->create(['type' => 'sales executive', 'permissions' => 'sales executive']);
+        $this->imapSettings($dealer);
+        $messages = fn ($id) => new InboundEmailMessage(
+            messageId: $id,
+            from: 'leads@donedeal.ie',
+            replyTo: 'customer@example.ie',
+            subject: 'DoneDeal customer enquired on a vehicle',
+            textBody: "Full Name: Aoife Murphy\nPhone: 0871112222\ninterested in: Is this available?",
+            htmlBody: '',
+        );
+        $this->app->instance(LeadMailboxClient::class, new FakeLeadMailboxClient([$messages('first')]));
+        $this->artisan('leads:import-emails', ['--dealer' => $dealer->id])->assertSuccessful();
+        Lead::query()->sole()->update(['salesperson_id' => $owner->id]);
+        $second = $messages('second');
+        $this->app->instance(LeadMailboxClient::class, new FakeLeadMailboxClient([$second, $second]));
+        $this->artisan('leads:import-emails', ['--dealer' => $dealer->id])->assertSuccessful();
+
+        $this->assertDatabaseCount('leads', 1);
+        $this->assertDatabaseCount('lead_emails', 2);
+        $this->assertDatabaseHas('user_notifications', ['user_id' => $owner->id, 'type' => 'lead.enquiry']);
+        self::assertSame(1, DB::table('user_notifications')->where('type', 'lead.enquiry')->count());
+        Mail::assertQueued(UnassignedInboundLeadMail::class, fn ($mail) => $mail->hasTo($owner->email) && $mail->heading === 'New enquiry on lead');
     }
 
     public function test_command_records_old_and_unrelated_messages_without_creating_leads(): void
