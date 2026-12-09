@@ -70,6 +70,15 @@ final class DealerDefaults
             'created_by_user_id' => $actor->id, 'updated_by_user_id' => $actor->id,
         ]);
 
+        foreach (['Finance Company (Sample)' => false, 'Warranty Company (Sample)' => true] as $name => $warranty) {
+            PaymentPartner::query()->create([
+                'dealer_id' => $dealer->id, 'name' => $name, 'status' => 'archived',
+                'supports_sales_finance' => ! $warranty, 'supports_warranty_claims' => $warranty,
+                'created_by_user_id' => $actor->id, 'updated_by_user_id' => $actor->id,
+                'archived_by_user_id' => $actor->id, 'archived_at' => now('UTC'),
+            ]);
+        }
+
         $part = Part::query()->create(['dealer_id' => $dealer->id, 'status' => 'active', 'name' => 'Part Sample', 'code' => '0', 'stock' => 0]);
         $serviceVat = $vatRates->get('VAT Rate Parts - Services 13.5%');
         PartExtra::query()->create([

@@ -80,10 +80,12 @@ final class DealerOnboardingTest extends TestCase
             $this->assertSame(['no'], array_values(array_unique($contact->comms)));
         }
         foreach (['vat_types' => 11, 'costs' => 17, 'custom_categories' => 1, 'categories' => 1, 'vehicle_types' => 3,
-            'payment_partners' => 1, 'parts' => 1, 'job_cards_templates' => 1, 'email_templates' => 2, 'reports' => 6, 'job_card_pipelines' => 7] as $table => $count) {
+            'payment_partners' => 3, 'parts' => 1, 'job_cards_templates' => 1, 'email_templates' => 2, 'reports' => 6, 'job_card_pipelines' => 7] as $table => $count) {
             $this->assertSame($count, DB::table($table)->where('dealer_id', $dealer->id)->count(), $table);
             $this->assertSame(0, DB::table($table)->where('dealer_id', $existingDealer->id)->count(), $table.' from another dealer');
         }
+        $this->assertSame(['Finance Company (Sample)', 'Warranty Company (Sample)'],
+            DB::table('payment_partners')->where('dealer_id', $dealer->id)->where('status', 'archived')->orderBy('name')->pluck('name')->all());
         $this->assertSame(['No Deal Yet', 'Converted', 'Unassigned'], DB::table('job_card_pipelines')->where('dealer_id', $dealer->id)
             ->where('entity', 'lead')->where('is_default', true)->orderBy('board')->pluck('name')->all());
         $keys = app(ListViewRegistry::class)->keys();
