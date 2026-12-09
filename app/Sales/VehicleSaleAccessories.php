@@ -22,7 +22,7 @@ final class VehicleSaleAccessories
             ->map(fn ($row) => [
                 'lineId' => (int) $row->id, 'partId' => (int) $row->item_id, 'name' => ($row->description ?? '') ?: 'Accessory',
                 'qty' => (string) $row->qty, 'amount' => number_format((float) $row->price, 2, '.', ''),
-                'vatRate' => number_format((float) $row->retail_vat, 2, '.', ''), 'job' => $row->job_number,
+                'vatRate' => number_format((float) ($row->retail_vat ?? 23), 2, '.', ''), 'job' => $row->job_number,
             ])->all();
     }
 

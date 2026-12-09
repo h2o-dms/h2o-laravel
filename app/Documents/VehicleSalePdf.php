@@ -136,7 +136,7 @@ final class VehicleSalePdf
                 $this->text($pdf, 153, 17, $sale->xero_id ?: $vehicle->stock_number, 30, 12);
                 foreach ([
                     [30, 38.5, $sale->dealer?->name],
-                    [30, 43, $this->address($sale->dealer?->address)],
+                    [30, 43, $this->address($sale->dealer?->address, includePostcode: false)],
                     [30, 52.5, $sale->dealer?->contact_number],
                     [30, 62, $sale->dealer?->email],
                     [122, 38.5, $this->contactName($sale)],
@@ -284,17 +284,17 @@ final class VehicleSalePdf
         return trim((string) ($contact?->name ?: trim("{$contact?->first_name} {$contact?->last_name}") ?: $sale->customer_name));
     }
 
-    private function address(Contact|array|null $source): string
+    private function address(Contact|array|null $source, bool $includePostcode = true): string
     {
         $address = $source instanceof Contact ? $source->address : $source;
         $address = is_array($address) ? $address : [];
 
-        return implode(', ', array_filter([
+        return implode(', ', array_filter(array_map(fn ($value) => trim((string) $value), [
             $address['address line 1'] ?? $address['line_1'] ?? null,
             $address['address line 2'] ?? $address['line_2'] ?? null,
             $address['town'] ?? null,
             $address['county'] ?? null,
-            $address['postcode'] ?? null,
-        ]));
+            $includePostcode ? ($address['postcode'] ?? null) : null,
+        ])));
     }
 }
