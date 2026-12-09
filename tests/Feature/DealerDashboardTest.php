@@ -219,6 +219,12 @@ class DealerDashboardTest extends TestCase
         $this->assertEquals(500, $data['closed_pipeline']['totals']['parts']);
         $this->assertEquals(2, $data['closed_pipeline']['totals']['jobs']);
         $this->assertEquals(100, $data['closed_pipeline']['totals']['hours_percent']);
+        $retailPipeline = collect($data['closed_pipeline']['rows'])->firstWhere('name', 'Retail closed');
+        $this->assertEquals(4.8, $retailPipeline['available']);
+        $this->assertEquals(62.5, $retailPipeline['efficiency']);
+        $this->assertEquals(41.67, $retailPipeline['utilisation']);
+        $this->assertEquals(150, $retailPipeline['productivity']);
+        $this->assertEquals(71.43, $retailPipeline['capacity_utilisation']);
         $parts = $data['parts'];
         $this->assertEquals(625, $parts['job_card_sales']);
         $this->assertEquals(325, $parts['retail_job_card_sales']);

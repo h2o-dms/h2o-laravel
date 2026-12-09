@@ -33,7 +33,7 @@ final class DealerDashboardMetrics
             ->filter(fn ($row) => strtolower((string) ($row->description ?: $row->type)) === 'holiday')->sum(fn ($row) => $this->duration($row));
         $logs = DB::table('schedule_time_logs as l')->join('job_cards as j', 'j.id', '=', 'l.job_card_id')
             ->where('j.dealer_id', $dealerId)->whereIn('j.id', $positive->pluck('id'))
-            ->whereNotNull('l.end')->get(['l.user_id', 'l.start', 'l.end']);
+            ->whereNotNull('l.end')->get(['l.job_card_id', 'l.user_id', 'l.start', 'l.end']);
         $clocked = (float) $logs->sum(fn ($row) => $this->duration($row));
         $service = [
             'reconditioning_internal' => (float) $positive->filter(fn ($job) => ! $job->contact_id)->sum('reconditioning'),
@@ -56,7 +56,7 @@ final class DealerDashboardMetrics
             'current_stock' => $this->currentStock($dealerId, $types, $range),
             'sold_stock' => $sold,
             'job_cards' => $this->rounded($service),
-            'closed_pipeline' => $this->pipelines($dealerId, $positive, $hours),
+            'closed_pipeline' => $this->pipelines($dealerId, $positive, $hours, $capacity, $logs),
             'parts' => $this->parts($dealerId, $range, $jobs),
             'technicians' => $technicians,
             'salespeople' => $this->salespeople($dealerId, $sales, $sold),
@@ -211,25 +211,46 @@ final class DealerDashboardMetrics
         return ['rows' => $rows->all(), 'totals' => $this->rounded($totals)];
     }
 
-    private function pipelines(int $dealerId, Collection $jobs, float $totalHours): array
+    private function pipelines(int $dealerId, Collection $jobs, float $totalHours, Collection $capacity, Collection $logs): array
     {
         $dealerUsers = DB::table('users')->where('dealer_id', $dealerId)->whereIn('id', $jobs->pluck('technician_id'))->whereRaw("LOWER(TRIM(COALESCE(NULLIF(type, ''), permissions, ''))) = 'technician'")->pluck('id')->push(0);
-        $rows = $jobs->groupBy('category')->map(function ($group, $name) use ($dealerUsers, $totalHours): array {
-            $assigned = $group->filter(fn ($job) => $job->technician_id !== null && $dealerUsers->contains((int) $job->technician_id));
+        $soldByTechnician = $jobs->groupBy('technician_id')->map->sum('hours');
+        $capacityByTechnician = $capacity->groupBy('user_id')->map(fn ($entries) => $entries
+            ->groupBy(fn ($entry) => strtolower((string) ($entry->description ?: $entry->type)))
+            ->map(fn ($group) => $group->sum(fn ($entry) => $this->duration($entry))));
+        $clockedByJob = $logs->groupBy('job_card_id')->map(fn ($group) => $group->sum(fn ($entry) => $this->duration($entry)));
+        $rows = $jobs->groupBy('category')->map(function ($group, $name) use ($dealerUsers, $totalHours, $soldByTechnician, $capacityByTechnician, $clockedByJob): array {
+            $assigned = $group->whereIn('technician_id', $dealerUsers);
+            $sold = (float) $assigned->sum('hours');
+            $available = $holiday = 0.0;
+            foreach ($assigned->groupBy('technician_id') as $technicianId => $technicianJobs) {
+                $total = $soldByTechnician[$technicianId];
+                $share = $total > 0 ? $technicianJobs->sum('hours') / $total : 0;
+                $available += $share * ($capacityByTechnician[$technicianId]['available'] ?? 0);
+                $holiday += $share * ($capacityByTechnician[$technicianId]['holiday'] ?? 0);
+            }
 
-            return $this->rounded([
-                'name' => $name, 'jobs' => $group->count(), 'hours' => (float) $assigned->sum('hours'),
-                'hours_percent' => $this->ratio((float) $assigned->sum('hours'), $totalHours, 100),
+            return [
+                'name' => $name, 'jobs' => $group->count(), 'hours' => $sold,
+                'hours_percent' => $this->ratio($sold, $totalHours, 100),
                 'labour' => (float) $assigned->sum('labour'), 'parts' => (float) $group->sum('linked_parts'),
                 'reconditioning' => (float) $group->sum('pipeline_reconditioning'),
-            ]);
+                'available' => $available, 'holiday' => $holiday,
+                'clocked' => (float) $group->sum(fn ($job) => $clockedByJob[$job->id] ?? 0),
+            ];
         })->values();
         $totals = [];
-        foreach (['jobs', 'hours', 'hours_percent', 'labour', 'parts', 'reconditioning'] as $field) {
+        foreach (['jobs', 'hours', 'hours_percent', 'labour', 'parts', 'reconditioning', 'available', 'holiday', 'clocked'] as $field) {
             $totals[$field] = $rows->sum($field);
         }
+        $withRates = fn (array $row): array => $this->rounded($row + [
+            'efficiency' => $this->ratio($row['hours'], $row['available'], 100),
+            'utilisation' => $this->ratio($row['clocked'], $row['available'], 100),
+            'productivity' => $this->ratio($row['hours'], $row['clocked'], 100),
+            'capacity_utilisation' => $this->ratio($row['hours'], $row['available'] - $row['holiday'], 100),
+        ]);
 
-        return ['rows' => $rows->all(), 'totals' => $this->rounded($totals)];
+        return ['rows' => $rows->map($withRates)->all(), 'totals' => $withRates($totals)];
     }
 
     private function parts(int $dealerId, DateRange $range, Collection $jobs): array

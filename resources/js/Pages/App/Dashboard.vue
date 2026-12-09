@@ -73,6 +73,8 @@ const pipelineColumns: DashboardColumn[] = [
     { key: 'name', label: 'Closed pipeline' }, { key: 'jobs', label: 'JC', format: 'number' }, { key: 'hours', label: 'Hours', format: 'number' },
     { key: 'hours_percent', label: '%', format: 'percent' }, { key: 'labour', label: 'Labour', format: 'money' },
     { key: 'parts', label: 'Parts', format: 'money' }, { key: 'reconditioning', label: 'Recon', format: 'money' },
+    { key: 'efficiency', label: 'Efficiency', format: 'percent' }, { key: 'utilisation', label: 'Utilisation', format: 'percent' },
+    { key: 'productivity', label: 'Productivity', format: 'percent' }, { key: 'capacity_utilisation', label: 'Capacity', format: 'percent' },
 ];
 const technicianColumns: DashboardColumn[] = [
     { key: 'name', label: 'Technician' }, { key: 'workshop_hours', label: 'Workshop hours', format: 'number' },
@@ -123,7 +125,7 @@ const salespersonColumns: DashboardColumn[] = [
         <div class="mt-6 grid gap-5 xl:grid-cols-2">
             <DashboardSection title="Closing Stock" :detail="'Stock at ' + page.props.range.to" :currency="currency" :metrics="metrics(dashboard.current_stock, stockMetrics)" :columns="stockColumns" :rows="dashboard.current_stock.categories" />
             <DashboardSection title="Sold Stock" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.sold_stock, soldMetrics)" :columns="soldColumns" :rows="dashboard.sold_stock.categories" />
-            <DashboardSection title="Job Cards" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.job_cards, jobMetrics)" :columns="pipelineColumns" :rows="dashboard.closed_pipeline.rows" :totals="dashboard.closed_pipeline.totals" table-title="Closed pipeline" />
+            <DashboardSection title="Job Cards" :detail="page.props.range.label" :currency="currency" :metrics="metrics(dashboard.job_cards, jobMetrics)" />
             <DashboardSection title="Parts" :detail="`${page.props.range.label} · Stock values show the current position`" :currency="currency" :metrics="metrics(dashboard.parts, partMetrics)">
                 <dl class="mt-4 flex justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm">
                     <dt>Parts sold over counter</dt><dd class="font-semibold tabular-nums">{{ money(dashboard.parts.counter_sales ?? 0) }}</dd>
@@ -131,6 +133,7 @@ const salespersonColumns: DashboardColumn[] = [
             </DashboardSection>
         </div>
         <div class="mt-5 space-y-5">
+            <DashboardSection title="Closed pipelines" :detail="page.props.range.label" :currency="currency" :columns="pipelineColumns" :rows="dashboard.closed_pipeline.rows" :totals="dashboard.closed_pipeline.totals" />
             <DashboardSection title="Technicians" :detail="page.props.range.label" :currency="currency" :columns="technicianColumns" :rows="dashboard.technicians.rows" :totals="dashboard.technicians.totals" />
             <DashboardSection title="Salespeople" :detail="page.props.range.label" :currency="currency" :columns="salespersonColumns" :rows="dashboard.salespeople.rows" :totals="dashboard.salespeople.totals" />
         </div>
