@@ -55,7 +55,10 @@ class QuoteManagementTest extends TestCase
         $payload = $this->validQuote($seed);
         unset($payload['lead_id']);
         $payload['contact_id'] = $contact->id;
-        $this->actingAs($user)->post(route('app.quotes.store'), $payload)->assertSessionHasNoErrors()->assertRedirect();
+        $this->actingAs($user)->get(route('app.quotes.create', ['contact_id' => $contact->id]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('initial_contact.id', $contact->id));
+        self::assertFalse(Lead::query()->where('customer_id', $contact->id)->exists());
+        $this->post(route('app.quotes.store'), $payload)->assertSessionHasNoErrors()->assertRedirect();
         $lead = Lead::query()->where('customer_id', $contact->id)->sole();
         self::assertSame($lead->id, Quote::query()->sole()->lead_id);
         $this->post(route('app.quotes.store'), $payload)->assertSessionHasNoErrors();
@@ -68,6 +71,7 @@ class QuoteManagementTest extends TestCase
         self::assertFalse(Lead::query()->where('customer_id', $other->id)->exists());
         $foreign = Contact::factory()->forDealer(Dealer::factory()->create())->create(['type' => 'customer', 'status' => 'active']);
         $payload['contact_id'] = $foreign->id;
+        $this->get(route('app.quotes.create', ['contact_id' => $foreign->id]))->assertNotFound();
         $this->post(route('app.quotes.store'), $payload)->assertNotFound();
     }
 

@@ -161,6 +161,7 @@ const consentGranted = (channel: string): boolean => ['yes', '1', 'true', 'on'].
                     <Plus :size="17" />
                     New lead
                 </Link>
+                <Link v-if="page.props.auth.can.create_quotes && ['customer', 'both'].includes(contact.type) && ['active', 'contact'].includes(contact.status)" :href="`/app/quotes/create?contact_id=${contact.id}`" class="h2o-button-secondary">Build quote</Link>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-secondary">
                     <Pencil :size="17" />
                     Edit

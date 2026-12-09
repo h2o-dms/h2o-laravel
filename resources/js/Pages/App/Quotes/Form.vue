@@ -29,7 +29,7 @@ interface AprOption { id: number; name: string; periods: Record<string, number |
 interface QuoteTemplate { id: number; title: string; lines: StoredLine[]; delete_url: string }
 
 const props = defineProps<{
-    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_lines: StoredLine[]; health_check: { job_id: number; contact_id: number; contact_name: string } | null; action: string;
+    mode: 'create' | 'edit'; quote: QuoteFormData | null; initial_lead: LeadMatch | null; initial_contact: Pick<LeadMatch, 'id' | 'name'> | null; initial_lines: StoredLine[]; health_check: { job_id: number; contact_id: number; contact_name: string } | null; action: string;
     lead_matches_url: string; customer_matches_url: string; item_matches_url: string;
     line_types: { value: LineType; label: string }[]; default_vat_rate: string; document_date: string;
     aprs: AprOption[]; templates: QuoteTemplate[]; template_store_url: string;
@@ -55,7 +55,7 @@ const form = useForm({
     health_check_job_id: props.health_check?.job_id ?? null,
     trade_in: props.quote?.trade_in ? { ...props.quote.trade_in } : null as QuoteTradeIn | null,
     lead_id: props.quote?.lead_id || props.initial_lead?.id || null as number | null,
-    contact_id: props.health_check?.contact_id ?? null as number | null,
+    contact_id: props.health_check?.contact_id ?? props.initial_contact?.id ?? null as number | null,
     document_date: props.quote?.document_date || props.document_date,
     reference: props.quote?.reference || '',
     note: props.quote?.note || '',
@@ -78,8 +78,8 @@ const changeQuoteType = (): void => {
     form.lines = form.lines.filter((line) => allowedLineTypes.value.some((type) => type.value === line.item_type));
     if (!form.lines.length) form.lines = [makeLine({ item_type: form.type === 'service' ? 'cost' : 'stock' })];
 };
-const recipientType = ref<'lead' | 'customer'>(props.health_check ? 'customer' : 'lead');
-const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || props.health_check?.contact_name || '');
+const recipientType = ref<'lead' | 'customer'>(props.health_check || props.initial_contact ? 'customer' : 'lead');
+const leadQuery = ref(props.quote?.lead_name || props.initial_lead?.name || props.health_check?.contact_name || props.initial_contact?.name || '');
 const leadMatches = ref<LeadMatch[]>([]);
 const leadOpen = ref(false);
 const itemResults = reactive<Record<string, ItemMatch[]>>({});

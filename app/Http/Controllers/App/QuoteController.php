@@ -10,6 +10,7 @@ use App\Integrations\DealerIntegrationSettings;
 use App\JobCards\WorkshopHealthChecks;
 use App\ListViews\ListViewManager;
 use App\Models\Apr;
+use App\Models\Contact;
 use App\Models\Cost;
 use App\Models\JobCard;
 use App\Models\Lead;
@@ -98,7 +99,12 @@ final class QuoteController extends Controller
                 ->findOrFail($request->integer('vehicle_id'))
             : null;
 
-        return $this->formResponse(initialLead: $lead, initialVehicle: $vehicle);
+        $contact = ! $lead && $request->integer('contact_id') > 0
+            ? Contact::query()->forCurrentDealer()->whereIn('status', ['active', 'contact'])
+                ->whereIn('type', ['customer', 'both'])->findOrFail($request->integer('contact_id'))
+            : null;
+
+        return $this->formResponse(initialLead: $lead, initialVehicle: $vehicle, initialContact: $contact);
     }
 
     public function store(StoreQuoteRequest $request, SaveQuote $save): RedirectResponse
@@ -273,6 +279,7 @@ final class QuoteController extends Controller
         ?Vehicle $initialVehicle = null,
         ?JobCard $healthCheck = null,
         array $inspectionItems = [],
+        ?Contact $initialContact = null,
     ): Response {
         $vatRate = VatType::query()
             ->forCurrentDealer()
@@ -285,6 +292,10 @@ final class QuoteController extends Controller
             'mode' => $quote ? 'edit' : 'create',
             'quote' => $quote ? QuoteData::forForm($quote) : null,
             'initial_lead' => $initialLead ? $this->leadPayload($initialLead) : null,
+            'initial_contact' => $initialContact ? [
+                'id' => $initialContact->id,
+                'name' => trim($initialContact->name ?: "{$initialContact->first_name} {$initialContact->last_name}"),
+            ] : null,
             'health_check' => $healthCheck ? ['job_id' => $healthCheck->id, 'contact_id' => $healthCheck->contact_id, 'contact_name' => $healthCheck->contact_name] : null,
             'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)] : array_map(
                 fn (array $item): array => [
