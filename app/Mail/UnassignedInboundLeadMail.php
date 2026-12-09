@@ -17,13 +17,20 @@ class UnassignedInboundLeadMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
+    public string $heading = 'New unassigned lead';
+
+    public string $messageBody = 'A new imported lead needs a salesperson.';
+
     public function __construct(
         public readonly Dealer $dealer,
         public readonly Lead $lead,
         public readonly ParsedInboundLead $details,
-        public readonly string $heading = 'New unassigned lead',
-        public readonly string $messageBody = 'A new imported lead needs a salesperson.',
-    ) {}
+        ?string $heading = null,
+        ?string $messageBody = null,
+    ) {
+        $this->heading = $heading ?? $this->heading;
+        $this->messageBody = $messageBody ?? $this->messageBody;
+    }
 
     public function envelope(): Envelope
     {
