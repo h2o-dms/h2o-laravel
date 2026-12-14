@@ -11,6 +11,7 @@ interface Catalogue {
 
 const catalogue = ref<Catalogue>();
 const search = ref('');
+const tab = ref<'accounts' | 'vat'>('accounts');
 const busy = ref(false);
 const error = ref('');
 const matches = (...fields: string[]) => fields.join(' ').toLowerCase().includes(search.value.trim().toLowerCase());
@@ -43,11 +44,15 @@ onMounted(load);
             </div>
         </div>
         <p v-if="error" class="h2o-error mt-3" role="alert">{{ error }}</p>
-        <label class="mt-4 block max-w-md text-sm font-semibold">Search accounts and VAT rates
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="h2o-button-secondary" :aria-pressed="tab === 'accounts'" @click="tab = 'accounts'; search = ''">Chart of accounts</button>
+            <button type="button" class="h2o-button-secondary" :aria-pressed="tab === 'vat'" @click="tab = 'vat'; search = ''">VAT rates</button>
+        </div>
+        <label class="mt-4 block max-w-md text-sm font-semibold">{{ tab === 'accounts' ? 'Search accounts' : 'Search VAT rates' }}
             <input v-model="search" type="search" class="h2o-field mt-1 w-full">
         </label>
-        <div v-if="catalogue" class="mt-4 grid items-start gap-4 xl:grid-cols-2">
-            <section class="overflow-x-auto rounded-lg border bg-white p-4">
+        <div v-if="catalogue" class="mt-4">
+            <section v-if="tab === 'accounts'" class="overflow-x-auto rounded-lg border bg-white p-4">
                 <h2 class="mb-3 font-semibold">Chart of accounts</h2>
                 <table class="w-full text-left text-sm">
                     <thead><tr><th class="p-2">Code</th><th class="p-2">Account</th><th class="p-2">Type</th></tr></thead>
@@ -55,7 +60,7 @@ onMounted(load);
                 </table>
                 <p v-if="!accounts.length" class="p-2 text-sm text-slate-500">No matching accounts.</p>
             </section>
-            <section class="overflow-x-auto rounded-lg border bg-white p-4">
+            <section v-else class="overflow-x-auto rounded-lg border bg-white p-4">
                 <h2 class="mb-3 font-semibold">VAT rates</h2>
                 <table class="w-full text-left text-sm">
                     <thead><tr><th class="p-2">Code</th><th class="p-2">Rate name</th><th class="p-2 text-right">VAT</th></tr></thead>

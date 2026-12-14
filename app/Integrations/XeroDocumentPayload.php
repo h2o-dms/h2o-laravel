@@ -63,6 +63,8 @@ final class XeroDocumentPayload
             ? $this->client->tracking($document->dealer_id) : [];
         $trackingDefaults = $this->trackingDefaults($savedTracking, $trackingCatalogue);
         $mappings = app(XeroAccountMappings::class)->forDocument($document, $catalogue['tenant']);
+        $vehicleLine = $document->lines->firstWhere('catalogue_item_type', 'vehicle');
+        $vehicleDescription = $vehicleLine ? $this->vehicleDescription($document, $vehicleLine->catalogue_item_id) : null;
         $net = $vat = 0;
         foreach ($document->lines as $line) {
             $selection = $selections[$line->id] ?? [];
@@ -107,7 +109,9 @@ final class XeroDocumentPayload
             $net += $lineNet;
             $vat += DecimalMoney::cents($line->vat_amount);
             $tracking = $this->tracking($selection['tracking'] ?? $trackingDefaults, $trackingCatalogue);
-            $item = ['Description' => $line->description_snapshot.' (Qty '.$line->quantity.')', 'Quantity' => 1,
+            $description = $vehicleDescription && $line->id === $vehicleLine?->id
+                ? $vehicleDescription : $line->description_snapshot.' (Qty '.$line->quantity.')';
+            $item = ['Description' => $description, 'Quantity' => 1,
                 'UnitAmount' => (float) $line->net_amount, 'AccountCode' => $account, 'TaxType' => $taxType, 'TaxAmount' => (float) $line->vat_amount,
                 ...($tracking ? ['Tracking' => $tracking] : [])];
             $profit = $mapping['profit_net_cents'];
@@ -177,6 +181,39 @@ final class XeroDocumentPayload
         }
 
         return $id;
+    }
+
+    private function vehicleDescription(FinancialDocument $document, ?int $vehicleId): ?string
+    {
+        $vehicle = Vehicle::query()->forDealer($document->dealer_id)->with(['extra', 'vatType'])->find($vehicleId);
+        if (! $vehicle) {
+            return null;
+        }
+
+        $payable = $document->direction === FinancialDocumentDirection::Payable;
+        $saleId = match ($document->source_type) {
+            'vehicle_sale' => $document->source_id,
+            'vehicle_sale_credit_note' => $document->creditedDocument?->source_id,
+            default => null,
+        };
+        $sale = $saleId ? Sale::query()->forDealer($document->dealer_id)->with(['extra', 'financial'])->find($saleId) : null;
+        $extra = $vehicle->extra;
+        $original = $extra?->import_data['original registration'] ?? $extra?->import_data['original_registration'] ?? null;
+        $registration = trim(implode(' ', array_unique(array_filter([$vehicle->registration, $original]))));
+        $mileage = $sale?->extra?->odometer ?? $extra?->odometer;
+        $unit = $sale?->extra?->odometer_type ?: $extra?->odometer_type;
+        $scheme = $payable ? $vehicle->vatType?->scheme : $sale?->financial?->vat_scheme;
+
+        return implode("\n", array_filter([
+            ucwords(trim($vehicle->make_name.' '.$vehicle->model_name)),
+            $registration ? 'Reg: '.$registration : null,
+            $vehicle->chassis ? 'Chassis Number: '.$vehicle->chassis : null,
+            $vehicle->reg_book ? 'Reg Book: '.$vehicle->reg_book : null,
+            $mileage !== null ? 'Mileage: '.trim($mileage.' '.$unit) : null,
+            $extra?->colour ? 'Colour: '.$extra->colour : null,
+            $payable && $vehicle->stock_number ? 'Stock No: '.$vehicle->stock_number : null,
+            $scheme ? ucfirst($scheme) : null,
+        ])) ?: null;
     }
 
     private function documentTracking(FinancialDocument $document): array

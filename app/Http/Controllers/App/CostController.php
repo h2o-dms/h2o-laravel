@@ -10,6 +10,8 @@ use App\Http\Requests\Costs\CostIndexRequest;
 use App\Http\Requests\Costs\StoreCostRequest;
 use App\Http\Requests\Costs\UpdateCostRequest;
 use App\ListViews\ListingCounts;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\XeroAccountMappings;
 use App\Models\Cost;
 use App\Models\VatType;
 use App\Tenancy\DealerContext;
@@ -25,7 +27,12 @@ final class CostController extends Controller
     {
         $filters = $request->validated();
         $costs = $query->get($filters);
-        $costs->through(fn (Cost $cost): array => CostData::forIndex($cost));
+        $dealer = $request->user()->dealer_id;
+        $tenant = app(DealerIntegrationSettings::class)->xeroConnection($dealer)['tenant_id'] ?? null;
+        $mappings = $tenant ? app(XeroAccountMappings::class)->configuration($dealer, $tenant) : [];
+        $costs->through(fn (Cost $cost): array => array_replace(CostData::forIndex($cost), [
+            'xero_code' => $mappings['cost-'.$cost->id][0] ?? $cost->xero_code,
+        ]));
 
         $categoryCounts = ListingCounts::group($query->query([...$filters, 'category' => '']), 'category_key');
 
