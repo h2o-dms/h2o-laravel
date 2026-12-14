@@ -27,7 +27,6 @@ final class TargetDimensionCatalog
                 'splits' => $metric->hasScope('category') ? VehicleType::query()
                     ->where('dealer_id', $dealerId)
                     ->where('status', 'active')
-                    ->when($metric->type() === 'stock', fn ($query) => $query->where('include_current_stock_calc', true))
                     ->orderBy('name')
                     ->orderBy('type')
                     ->get()

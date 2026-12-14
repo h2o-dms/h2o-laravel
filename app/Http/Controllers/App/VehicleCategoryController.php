@@ -4,13 +4,19 @@ namespace App\Http\Controllers\App;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\VehicleCategories\SaveVehicleCategoryRequest;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\XeroAccountMappings;
+use App\Models\Dealer;
 use App\Models\Vehicle;
 use App\Models\VehicleType;
 use App\Models\VehicleTypeLog;
 use App\Tenancy\DealerContext;
 use App\Vehicles\VehicleStatus;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,10 +41,45 @@ final class VehicleCategoryController extends Controller
             ->orderBy('type')
             ->get();
 
+        $tenant = app(DealerIntegrationSettings::class)->xeroConnection($dealerContext->id())['tenant_id'] ?? null;
+        $mappings = $tenant ? app(XeroAccountMappings::class)->configuration($dealerContext->id(), $tenant) : [];
+
         return Inertia::render('App/VehicleCategories/Index', [
+            'show_xero' => $tenant !== null,
+            'xero_codes' => (object) $categories->mapWithKeys(fn (VehicleType $category) => [
+                $category->id => array_values(array_unique(array_filter([
+                    ...($mappings['vehicle-'.$category->id] ?? []), ...array_values($mappings['defaults-vehicle-'.$category->id] ?? []),
+                    $category->xero_p_code, $category->xero_s_code,
+                    $category->xero_purchase_margin_code, $category->xero_sales_margin_code,
+                    $category->xero_purchase_qualifying_code, $category->xero_sales_qualifying_code,
+                ]))),
+            ])->all(),
             'vehicle_categories' => $categories->map(fn (VehicleType $category): array => $this->data($category)),
             'create_url' => route('app.vehicle-categories.create'),
+            'type_settings' => $dealerContext->dealer()->dashboard_settings['vehicleTypes'] ?? new \stdClass,
+            'parent_types' => SaveVehicleCategoryRequest::TYPES,
+            'edit_types' => request()->user()->isSuperAdmin(),
         ]);
+    }
+
+    public function updateTypeSettings(Request $request, DealerContext $context): RedirectResponse
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+        $data = $request->validate([
+            'type' => ['required', Rule::in(SaveVehicleCategoryRequest::TYPES)],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'include_retail_average' => ['required', 'boolean'],
+        ]);
+        DB::transaction(function () use ($context, $data): void {
+            $dealer = Dealer::query()->lockForUpdate()->findOrFail($context->id());
+            $settings = $dealer->dashboard_settings ?? [];
+            $settings['vehicleTypes'][$data['type']] = [
+                'description' => $data['description'] ?? '', 'include_retail_average' => $data['include_retail_average'],
+            ];
+            $dealer->update(['dashboard_settings' => $settings]);
+        });
+
+        return back()->with('status', 'Vehicle type saved.');
     }
 
     public function create(): Response

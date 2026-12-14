@@ -84,7 +84,7 @@ class DealerDashboardTest extends TestCase
         $this->actingAs($user)->get('/app?from=2026-10-31&to=2026-10-01')->assertSessionHasErrors('to');
     }
 
-    public function test_stock_flags_sold_categories_and_financial_snapshots_are_respected(): void
+    public function test_retired_category_flags_do_not_exclude_stock_or_sales(): void
     {
         $dealer = Dealer::factory()->create();
         $other = Dealer::factory()->create();
@@ -118,17 +118,17 @@ class DealerDashboardTest extends TestCase
         $this->assertSame(3, $data['current_stock']['units']);
         $this->assertSame(1, $data['current_stock']['awaiting_invoice']);
         $this->assertSame(5, $data['current_stock']['average_days']);
-        $this->assertEquals(1140, $data['current_stock']['value_net']);
+        $this->assertEquals(10140, $data['current_stock']['value_net']);
         $this->assertSame(1, $data['current_stock']['advertised']);
         $categories = collect($data['current_stock']['categories'])->keyBy('name');
         $this->assertSame(2, $categories['Used']['units']);
         $this->assertSame(0, $categories['Empty']['units']);
-        $this->assertSame(0, $categories['Excluded']['units']);
-        $this->assertSame(1, $data['sold_stock']['units']);
+        $this->assertSame(1, $categories['Excluded']['units']);
+        $this->assertSame(2, $data['sold_stock']['units']);
         $this->assertEquals(250, $data['sold_stock']['actual_net_profit']);
-        $this->assertEquals(350, $data['sold_stock']['retail_average_profit']);
-        $this->assertEquals(20, $data['sold_stock']['average_days']);
-        $this->assertEquals(100, $data['sold_stock']['finance_penetration']);
+        $this->assertEquals(200, $data['sold_stock']['retail_average_profit']);
+        $this->assertEquals(110, $data['sold_stock']['average_days']);
+        $this->assertEquals(50, $data['sold_stock']['finance_penetration']);
         $this->assertEquals(150, $data['sold_stock']['finance_subsidy']);
         $this->assertDatabaseHas('sales', ['id' => $sale, 'net_profit' => 999]);
         $this->assertDatabaseHas('sale_financials', ['sale_id' => $sale, 'actual_net_profit' => 200]);
@@ -272,7 +272,7 @@ class DealerDashboardTest extends TestCase
         }
         $data = $this->metrics($dealer);
         $this->assertEquals(50, $data['salespeople']['rows'][0]['finance_penetration']);
-        $this->assertEquals(100, $data['sold_stock']['finance_penetration']);
+        $this->assertEquals(50, $data['sold_stock']['finance_penetration']);
     }
 
     public function test_parts_margins_use_the_actual_line_revenue_and_subtract_credit_note_quantities(): void

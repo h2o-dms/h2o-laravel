@@ -22,6 +22,10 @@ const department = ref<ProfitLossDepartment>(page.props.department);
 const columns = computed<Array<{ key: 'total' | 'sales' | 'service'; label: string }>>(() => department.value === 'compare'
     ? [{ key: 'total', label: 'Total' }, { key: 'sales', label: 'Sales Department' }, { key: 'service', label: 'Service Department' }]
     : [{ key: department.value === 'all' ? 'total' : department.value, label: department.value === 'all' ? 'Total' : `${department.value === 'sales' ? 'Sales' : 'Service'} Department` }]);
+const sectionCalculations: Record<string, string> = {
+    gross_profit: 'Income less cost of sales, excluding VAT.',
+    net_profit: 'Gross profit less operating expenses, excluding VAT.',
+};
 const margin = (section: Section, column: 'total' | 'sales' | 'service'): string => {
     const income = page.props.statement.sections.find(item => item.key === 'income')?.totals[column] ?? 0;
     return ['gross_profit', 'net_profit'].includes(section.key) && income > 0 ? ` (${(section.totals[column] / income * 100).toFixed(1)}%)` : '';
@@ -52,7 +56,7 @@ const money = (value: number): string => new Intl.NumberFormat('en-IE', { style:
                     <thead class="bg-slate-50 text-left text-xs uppercase text-slate-500"><tr><th class="px-5 py-3">Account</th><th v-for="column in columns" :key="column.key" class="px-5 py-3 text-right">{{ column.label }}</th></tr></thead>
                     <tbody>
                         <template v-for="section in page.props.statement.sections" :key="section.key">
-                            <tr class="border-t border-slate-300" :class="section.key === 'net_profit' ? 'bg-h2o-50' : 'bg-slate-50/70'"><th :colspan="columns.length + 1" class="px-5 py-3 text-left text-sm font-bold text-slate-950">{{ section.label }}</th></tr>
+                            <tr class="border-t border-slate-300" :class="section.key === 'net_profit' ? 'bg-h2o-50' : 'bg-slate-50/70'"><th :colspan="columns.length + 1" class="px-5 py-3 text-left text-sm font-bold text-slate-950" :title="sectionCalculations[section.key]">{{ section.label }}</th></tr>
                             <ProfitLossRows :rows="section.rows" :currency="currency" :department="department" />
                             <tr class="border-y border-slate-200 font-bold" :class="section.key === 'net_profit' ? 'bg-h2o-100 text-h2o-950' : 'bg-white text-slate-950'"><th scope="row" class="px-5 py-3 text-left">Total {{ section.label }}</th><td v-for="column in columns" :key="column.key" class="px-5 py-3 text-right tabular-nums">{{ money(section.totals[column.key]) }}<span class="ml-1 text-xs font-semibold">{{ margin(section, column.key) }}</span></td></tr>
                         </template>

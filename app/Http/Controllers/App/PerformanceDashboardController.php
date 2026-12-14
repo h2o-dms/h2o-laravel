@@ -5,6 +5,7 @@ namespace App\Http\Controllers\App;
 use App\Analytics\DashboardOptions;
 use App\Analytics\DateRange;
 use App\Analytics\DealerPerformanceMetrics;
+use App\Analytics\RetailSalesSettings;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Analytics\AnalyticsFilterRequest;
 use App\Models\Cost;
@@ -52,11 +53,11 @@ final class PerformanceDashboardController extends Controller
     public function settings(Request $request, DealerContext $context): Response
     {
         Gate::authorize('viewProfitAndLoss', Report::class);
-        $types = VehicleType::query()->forDealer($context->id())->where('status', '!=', 'deleted')->orderBy('name')->get(['id', 'name', 'type', 'status', 'include_retail_average_calc']);
+        $types = VehicleType::query()->forDealer($context->id())->where('status', '!=', 'deleted')->orderBy('name')->get(['id', 'name', 'type', 'status']);
         $settings = Dealer::query()->findOrFail($context->id())->dashboard_settings ?? [];
         $retail = array_map('intval', $settings['retailCategories'] ?? []);
         if (! $retail) {
-            $retail = $types->where('status', 'active')->where('include_retail_average_calc', true)->pluck('id')->all();
+            $retail = (new RetailSalesSettings($context->id()))->categoryIds;
         }
 
         return Inertia::render('App/Dashboards/Settings', [
@@ -81,7 +82,7 @@ final class PerformanceDashboardController extends Controller
         ]);
         $retail = array_map('intval', $data['retailCategories']);
         if (! $retail) {
-            $retail = VehicleType::query()->forDealer($context->id())->where('status', 'active')->where('include_retail_average_calc', true)->pluck('id')->all();
+            $retail = (new RetailSalesSettings($context->id(), useSelectedCategories: false))->categoryIds;
         }
         if (array_diff($data['reconditioningCategories'], $retail)) {
             throw ValidationException::withMessages(['reconditioningCategories' => 'Select reconditioning categories from the retail categories.']);

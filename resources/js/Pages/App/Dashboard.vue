@@ -45,7 +45,17 @@ const applyPreset = (event: Event): void => {
     applyRange();
 };
 type MetricDefinition = [string, string, ('money' | 'percent' | 'number')?];
-const metrics = (values: Record<string, number>, definitions: MetricDefinition[]) => definitions.map(([key, label, format]) => ({ label, value: format === 'money' ? money(values[key]) : format === 'percent' ? percent(values[key]) : number(values[key]) }));
+const calculations: Record<string, string> = {
+    value_net: 'Purchase value excluding VAT plus qualifying vehicle costs and closed job parts.',
+    average_days: 'Average days in stock for the vehicles included in this period.',
+    recovery_rate: 'Labour sales excluding VAT divided by hours sold.',
+    hours_per_job: 'Hours sold divided by closed job cards.',
+    efficiency: 'Hours sold divided by technician hours available.',
+    productivity: 'Hours sold divided by hours clocked.',
+    utilisation: 'Hours clocked divided by technician hours available.',
+    capacity_utilisation: 'Hours sold divided by available hours after holidays.',
+};
+const metrics = (values: Record<string, number>, definitions: MetricDefinition[]) => definitions.map(([key, label, format]) => ({ label, calculation: calculations[key], value: format === 'money' ? money(values[key]) : format === 'percent' ? percent(values[key]) : number(values[key]) }));
 const stockMetrics: MetricDefinition[] = [
     ['average_days', 'Average days in stock'], ['units', 'Vehicles in stock'], ['awaiting_invoice', 'Awaiting invoice'],
     ['value_net', 'Stock value (net)', 'money'], ['advertised', 'Advertised'],
@@ -67,8 +77,8 @@ const partMetrics: MetricDefinition[] = [
     ['job_card_margin', 'Parts margin (job card)', 'percent'], ['counter_margin', 'Parts margin (counter)', 'percent'],
     ['stock_value', 'Total parts stock value', 'money'], ['depreciated_value', 'Depreciated parts value', 'money'], ['accumulated_depreciation', 'Accumulated depreciation value', 'money'],
 ];
-const stockColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'units', label: 'Vehicles', format: 'number' }];
-const soldColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'average_profit', label: 'Average actual net profit', format: 'money' }, { key: 'units', label: 'Vehicles sold', format: 'number' }];
+const stockColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'units', label: 'Vehicles', format: 'number' }, { key: 'average_days', label: 'Avg days in stock', format: 'number' }];
+const soldColumns: DashboardColumn[] = [{ key: 'name', label: 'Vehicle category' }, { key: 'average_profit', label: 'Average actual net profit', format: 'money' }, { key: 'units', label: 'Vehicles sold', format: 'number' }, { key: 'average_days', label: 'Avg days in stock', format: 'number' }];
 const pipelineColumns: DashboardColumn[] = [
     { key: 'name', label: 'Closed pipeline' }, { key: 'jobs', label: 'JC', format: 'number' }, { key: 'hours', label: 'Hours', format: 'number' },
     { key: 'hours_percent', label: '%', format: 'percent' }, { key: 'labour', label: 'Labour', format: 'money' },

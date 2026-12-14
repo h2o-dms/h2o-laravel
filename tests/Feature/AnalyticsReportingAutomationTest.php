@@ -200,7 +200,7 @@ class AnalyticsReportingAutomationTest extends TestCase
             ->assertInertia(fn (Assert $page): Assert => $page->where('actions.edit_url', fn ($url): bool => is_string($url) && $url !== ''));
     }
 
-    public function test_stock_report_cards_use_all_filtered_rows_and_category_flags_independently_of_columns(): void
+    public function test_stock_report_cards_use_all_filtered_rows_independently_of_columns_or_old_flags(): void
     {
         $dealer = Dealer::factory()->create();
         $other = Dealer::factory()->create();
@@ -215,17 +215,17 @@ class AnalyticsReportingAutomationTest extends TestCase
         $second = $runner->run($report, page: 2, perPage: 1);
         $cards = collect($first['summary'])->keyBy('key');
         self::assertSame(3, $first['rows']->total());
-        self::assertSame(2.0, $cards['vehicles_in_stock']['value']);
-        self::assertSame(3000.0, $cards['stock_value']['value']);
+        self::assertSame(3.0, $cards['vehicles_in_stock']['value']);
+        self::assertSame(12000.0, $cards['stock_value']['value']);
         self::assertSame($first['summary'], $second['summary']);
         self::assertSame($first['summary'], $runner->export($report)['summary']);
         $report->rules = [['field' => 'vehicle_type_id', 'operator' => '=', 'value' => [(string) $ignored], 'boolean' => 'and']];
         $filtered = $runner->run($report);
         self::assertSame(1, $filtered['rows']->total());
-        self::assertSame(0.0, collect($filtered['summary'])->firstWhere('key', 'stock_value')['value']);
+        self::assertSame(9000.0, collect($filtered['summary'])->firstWhere('key', 'stock_value')['value']);
     }
 
-    public function test_sold_vehicle_report_cards_include_categories_profit_and_finance_with_legacy_flags(): void
+    public function test_sold_vehicle_report_cards_include_categories_profit_and_finance_regardless_of_old_flags(): void
     {
         $dealer = Dealer::factory()->create();
         $type = DB::table('vehicle_types')->insertGetId(['dealer_id' => $dealer->id, 'type' => 'used vehicle', 'name' => 'Retail']);
@@ -237,13 +237,13 @@ class AnalyticsReportingAutomationTest extends TestCase
         $report = new Report(['dealer_id' => $dealer->id, 'title' => 'Sale cards', 'section' => 'sold vehicles', 'status' => 'active', 'fields' => ['registration'], 'rules' => [], 'share' => []]);
         $result = app(ReportRunner::class)->run($report, perPage: 1, from: '2026-08-01', to: '2026-08-31');
         $cards = collect($result['summary'])->keyBy('key');
-        self::assertSame(2.0, $cards['vehicles_sold']['value']);
+        self::assertSame(3.0, $cards['vehicles_sold']['value']);
         self::assertSame(2.0, collect($result['summary'])->firstWhere('label', 'Retail')['value']);
         self::assertSame(600.0, $cards['actual_net_profit']['value']);
         self::assertSame(2.0, $cards['actual_net_profit']['percentage']);
         self::assertSame(300.0, $cards['average_net_profit']['value']);
-        self::assertSame(225.0, $cards['retail_average_net_profit']['value']);
-        self::assertSame(50.0, $cards['finance_penetration']['value']);
+        self::assertSame(216.67, $cards['retail_average_net_profit']['value']);
+        self::assertSame(33.33, $cards['finance_penetration']['value']);
         self::assertSame($result['summary'], app(ReportRunner::class)->export($report, '2026-08-01', '2026-08-31')['summary']);
 
         $trade = Vehicle::query()->forDealer($dealer)->where('type_id', $excluded)->sole();
@@ -978,10 +978,10 @@ class AnalyticsReportingAutomationTest extends TestCase
             DB::table('targets')->insert(['dealer_id' => $dealer->id, 'field_id' => 16, 'year' => 2026, 'month' => $month, 'user_id' => null, 'split_id' => 0, 'value' => $value]);
         }
         $metrics = app(DealerPerformanceMetrics::class)->build($dealer->id, DateRange::make('2026-07-01', '2026-08-31'));
-        self::assertSame(165.0, $metrics['stock']['total_cost_net']);
-        self::assertSame(191.45, $metrics['stock']['total_cost_gross']);
+        self::assertSame(1165.0, $metrics['stock']['total_cost_net']);
+        self::assertSame(1191.45, $metrics['stock']['total_cost_gross']);
         self::assertSame(200.0, $metrics['targets']['stock_value']['target']);
-        self::assertSame(165.0, $metrics['targets']['stock_value']['actual']);
+        self::assertSame(1165.0, $metrics['targets']['stock_value']['actual']);
     }
 
     public function test_profit_and_loss_applies_job_card_credits_to_the_original_line_type(): void

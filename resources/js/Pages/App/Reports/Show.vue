@@ -24,6 +24,13 @@ const value = (row: Record<string, unknown>, column: Column): string => {
 };
 const run = (): void => router.get(window.location.pathname, filters, { preserveState: true, replace: true });
 const sortColumn = (column: Column): void => { filters.sort = `${column.key}:${filters.sort === `${column.key}:asc` ? 'desc' : 'asc'}`; run(); };
+const calculations: Record<string, string> = {
+    days_in_stock: 'Average days in stock across the vehicles returned by the report.',
+    stock_value: 'Vehicle purchase cost plus included stock preparation costs, excluding VAT.',
+    average_net_profit: 'Actual net profit divided by the number of new and used vehicles sold.',
+    parts_per_jobcard: 'Parts sales excluding VAT divided by closed job cards.',
+    parts_per_hour: 'Parts sales excluding VAT divided by hours sold.',
+};
 const summaryValue = (item: SummaryItem): string => value({ metric: item.value }, { key: 'metric', label: item.label, type: item.type, group: 'Summary' });
 const csvExport = ref<CsvExport | null>(page.props.csv_export);
 const requestingCsv = ref(false);
@@ -102,7 +109,7 @@ onBeforeUnmount(() => { mounted = false; stopPolling(); requestAbort?.abort(); d
             <div class="border-b border-slate-200 bg-h2o-50 px-5 py-3"><h2 id="report-summary-title" class="font-bold text-slate-950">{{ page.props.report.section_label }} summary</h2><p class="mt-1 text-xs text-slate-600">Totals for all matching records, across every page.</p></div>
             <dl class="grid sm:grid-cols-2 xl:grid-cols-4">
                 <div v-for="item in page.props.result.summary" :key="item.key" class="min-w-0 border-b border-slate-100 px-5 py-4">
-                    <dt class="text-xs font-bold uppercase text-slate-500">{{ item.label }}</dt>
+                    <dt class="text-xs font-bold uppercase text-slate-500" :title="calculations[item.key]">{{ item.label }}</dt>
                     <dd class="mt-1 break-words text-xl font-bold tabular-nums text-slate-950">{{ summaryValue(item) }}<span v-if="item.percentage !== undefined" class="ml-1 text-sm font-semibold text-slate-500">({{ item.percentage.toLocaleString('en-IE', { maximumFractionDigits: 2 }) }}%)</span></dd>
                 </div>
             </dl>

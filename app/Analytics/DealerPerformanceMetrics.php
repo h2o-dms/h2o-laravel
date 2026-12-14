@@ -137,8 +137,11 @@ final class DealerPerformanceMetrics
             ? collect()
             : DB::table('applied_costs as ac')
                 ->join('sales as applied_sale', 'applied_sale.vehicle_id', '=', 'ac.vehicle_id')
+                ->leftJoin('costs as cost', fn ($join) => $join->on('cost.id', '=', 'ac.cost_id')->where('cost.dealer_id', $dealerId))
                 ->where('ac.dealer_id', $dealerId)
                 ->where('ac.status', 'active')
+                ->whereRaw('COALESCE(ac.is_internal_warranty_snapshot, 0) = 0')
+                ->whereRaw('COALESCE(cost.is_internal_warranty, 0) = 0')
                 ->whereIn('applied_sale.id', $rows->pluck('id'))
                 ->whereColumn('ac.date_applied', '<=', 'applied_sale.date')
                 ->whereIn('ac.cost_category_key_snapshot', ['reconditioning', 'service_aftersales'])
@@ -229,8 +232,9 @@ final class DealerPerformanceMetrics
             ->leftJoinSub($lineTotals, 'lt', 'lt.job_card_id', '=', 'j.id')
             ->leftJoin('job_cards_extras as je', 'je.id', '=', 'j.id')
             ->leftJoin('users as u', 'u.id', '=', 'je.technician_id')
-            ->leftJoin('job_card_work_categories as wc', 'wc.id', '=', 'j.job_card_work_category_id')
-            ->leftJoin('job_card_work_categories as cwc', fn ($join) => $join->on('cwc.id', '=', 'j.closed_work_category_id')->where('cwc.dealer_id', $dealerId))
+            ->leftJoin('job_card_work_categories as wc', fn ($join) => $join->on('wc.id', '=', 'j.job_card_work_category_id')
+                ->where(fn ($query) => $query->whereIn('wc.dealer_id', [0, $dealerId])->orWhereNull('wc.dealer_id')))
+            ->leftJoin('job_card_work_categories as cwc', fn ($join) => $join->on('cwc.id', '=', 'j.closed_work_category_id')->where(fn ($query) => $query->whereIn('cwc.dealer_id', [0, $dealerId])->orWhereNull('cwc.dealer_id')))
             ->leftJoin('job_card_pipelines as p', 'p.id', '=', 'j.job_card_pipeline_id')
             ->where('j.dealer_id', $dealerId)
             ->where('j.status', 'closed')->where('j.archived', false)
@@ -238,6 +242,7 @@ final class DealerPerformanceMetrics
             ->when($filters['technician_id'] ?? null, fn ($query, $value) => $query->where('je.technician_id', $value))
             ->when($filters['work_category_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_work_category_id', $value))
             ->when($filters['pipeline_id'] ?? null, fn ($query, $value) => $query->where('j.job_card_pipeline_id', $value))
+            ->when($filters['closed_pipeline_id'] ?? null, fn ($query, $value) => $query->where('cwc.id', $value))
             ->select([
                 'j.id', 'j.number', 'j.date', 'j.vehicle_id', 'j.registration',
                 'j.job_card_work_category_id', 'wc.name as work_category', 'wc.status as work_category_status', 'p.name as pipeline',
@@ -420,7 +425,6 @@ final class DealerPerformanceMetrics
             ->groupBy('vehicle_id');
         $rows = DB::table('vehicles as v')->leftJoin('vehicle_extras as ve', 've.id', '=', 'v.id')
             ->leftJoinSub($costs, 'ac', 'ac.vehicle_id', '=', 'v.id')
-            ->leftJoin('vehicle_types as vt', 'vt.id', '=', 'v.type_id')
             ->where('v.dealer_id', $dealerId)->whereIn('v.status', VehicleStatus::activeValues())
             ->where('v.archive', false)
             ->when($filters['vehicle_type_id'] ?? null, fn ($query, $id) => $query->where('v.type_id', $id))
@@ -428,15 +432,14 @@ final class DealerPerformanceMetrics
             ->select([
                 'v.id', 'v.status', 'v.registration', 'v.make_name', 'v.model_name', 'v.date_bought',
                 'v.purchase_price', 'v.vat', 've.advertise', 've.price_check', 've.last_check',
-                've.stocking_balance', 'vt.include_current_stock_calc', DB::raw('COALESCE(ac.amount, 0) applied_costs'),
+                've.stocking_balance', DB::raw('COALESCE(ac.amount, 0) applied_costs'),
                 DB::raw('COALESCE(ac.gross, 0) applied_gross'), DB::raw('COALESCE(ac.equity_cost, 0) equity_cost'),
             ])->get();
         $now = now(config('h2o.display_timezone'))->startOfDay();
         $cost = fn (object $row): float => max(0, (float) $row->purchase_price - (float) $row->vat) + (float) $row->applied_costs;
         $parts = app(VehicleWorkshopCosts::class)->totals($dealerId, $rows->pluck('id')->map(fn ($id) => (int) $id)->all());
-        $included = $rows->filter(fn ($row) => $row->include_current_stock_calc === null || (bool) $row->include_current_stock_calc);
-        $totalCost = (float) $included->sum(fn ($row) => $cost($row) + (float) ($parts[$row->id]->net ?? 0));
-        $totalGross = (float) $included->sum(fn ($row) => (float) $row->purchase_price + (float) $row->applied_gross + (float) ($parts[$row->id]->gross ?? 0));
+        $totalCost = (float) $rows->sum(fn ($row) => $cost($row) + (float) ($parts[$row->id]->net ?? 0));
+        $totalGross = (float) $rows->sum(fn ($row) => (float) $row->purchase_price + (float) $row->applied_gross + (float) ($parts[$row->id]->gross ?? 0));
         $equityCost = (float) $rows->where('status', 'stock')->sum(fn ($row) => (float) $row->purchase_price + (float) $row->equity_cost);
         $stockingBalance = (float) $rows->where('status', 'stock')->sum(fn (object $row): float => (float) ($row->stocking_balance ?? 0));
         $flagged = $rows->filter(fn (object $row): bool => in_array($row->price_check, ['red', 'orange'], true))
@@ -462,7 +465,10 @@ final class DealerPerformanceMetrics
             'stocking_balance' => round($stockingBalance, 2),
             'equity' => round($equity, 2),
             'equity_percent' => round($equityCost > 0 ? ($equity / $equityCost) * 100 : 0, 1),
-            'average_days' => round((float) $rows->average(fn (object $row): float => $row->date_bought ? Carbon::parse($row->date_bought)->diffInDays($now) : 0), 1),
+            'average_days' => round((float) $rows->average(function (object $row) use ($now): ?float {
+                $bought = $row->date_bought ? Carbon::parse($row->date_bought, 'UTC')->setTimezone($now->timezone)->startOfDay() : null;
+                return $bought && $bought->lte($now) ? $bought->diffInDays($now) : null;
+            }), 1),
             'price_check_red' => $rows->where('price_check', 'red')->count(),
             'price_check_orange' => $rows->where('price_check', 'orange')->count(),
             'needs_pricing' => $rows->filter(fn (object $row): bool => (float) $row->purchase_price <= 0)->count(),

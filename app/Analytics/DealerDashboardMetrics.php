@@ -99,27 +99,32 @@ final class DealerDashboardMetrics
             ->selectRaw('j.vehicle_id, SUM(COALESCE(l.net_amount_snapshot, l.total, 0)) amount')
             ->groupBy('j.vehicle_id')->pluck('amount', 'vehicle_id');
         $today = $cutoff->setTimezone($range->timezone)->startOfDay();
-        $dated = $rows->filter(fn ($row) => ($types->get($row->type_id)?->include_days_in_stock_calc ?? false) && $row->date_bought);
-        $value = $rows->filter(fn ($row) => $types->get($row->type_id)?->include_current_stock_calc ?? false)
-            ->sum(fn ($row) => (float) $row->purchase_price - (float) $row->vat + (float) ($costs[$row->id] ?? 0) + (float) ($parts[$row->id] ?? 0));
+        $dated = $rows->filter(fn ($row) => $row->date_bought && CarbonImmutable::parse($row->date_bought, 'UTC')->lte($cutoff));
+        $days = fn ($row) => CarbonImmutable::parse($row->date_bought, 'UTC')->setTimezone($range->timezone)->startOfDay()->diffInDays($today, true);
+        $stockByType = $rows->groupBy('type_id');
+        $datedByType = $dated->groupBy('type_id');
+        $value = $rows->sum(fn ($row) => (float) $row->purchase_price - (float) $row->vat + (float) ($costs[$row->id] ?? 0) + (float) ($parts[$row->id] ?? 0));
 
         return [
-            'average_days' => (int) round((float) $dated->avg(fn ($row) => CarbonImmutable::parse($row->date_bought, 'UTC')->setTimezone($range->timezone)->startOfDay()->diffInDays($today, true))),
+            'average_days' => (int) round((float) $dated->avg($days)),
             'units' => $rows->count(),
             'awaiting_invoice' => $rows->where('status', 'awaiting invoice')->count(),
             'value_net' => round($value, 2),
             'advertised' => $rows->filter(fn ($row) => strtolower((string) $row->advertise) === 'yes')->count(),
             'categories' => $types->map(fn ($type) => [
                 'id' => (int) $type->id, 'name' => $type->name,
-                'units' => $type->include_vehicle_stock_calc ? $rows->where('type_id', $type->id)->count() : 0,
+                'units' => ($stockByType[$type->id] ?? collect())->count(),
+                'average_days' => round((float) ($datedByType[$type->id] ?? collect())->avg($days), 1),
             ])->values()->all(),
         ];
     }
 
     private function soldStock(Collection $sales, Collection $types, RetailSalesSettings $settings): array
     {
-        $counted = $sales->filter(fn ($sale) => $sale->vehicle_status === 'sold' && ($types->get($sale->type_id)?->include_vehicle_stock_calc ?? false));
-        $dated = $sales->filter(fn ($sale) => $sale->vehicle_status === 'sold' && $sale->days && ($types->get($sale->type_id)?->include_sold_days_in_stock_calc ?? false));
+        $counted = $sales->where('vehicle_status', 'sold');
+        $dated = $counted->filter(fn ($sale) => (float) $sale->days > 0);
+        $soldByType = $counted->groupBy('type_id');
+        $datedByType = $dated->groupBy('type_id');
         $retail = $sales->whereIn('type_id', $settings->categoryIds);
         $excludedCosts = $settings->excludedCosts()->whereIn('vehicle_id', $retail->pluck('vehicle_id'))->pluck('amount', 'vehicle_id');
 
@@ -134,8 +139,9 @@ final class DealerDashboardMetrics
                 + ($settings->includeSubsidy ? (float) $sale->finance_subsidy : 0) + (float) ($excludedCosts[$sale->vehicle_id] ?? 0)), 2),
             'categories' => $types->map(fn ($type) => [
                 'id' => (int) $type->id, 'name' => $type->name,
-                'average_profit' => $type->include_vehicle_stock_calc ? round((float) $sales->where('type_id', $type->id)->avg('actual_profit'), 2) : 0,
-                'units' => $counted->where('type_id', $type->id)->count(),
+                'average_profit' => round((float) ($soldByType[$type->id] ?? collect())->avg('actual_profit'), 2),
+                'units' => ($soldByType[$type->id] ?? collect())->count(),
+                'average_days' => round((float) ($datedByType[$type->id] ?? collect())->avg('days'), 1),
             ])->values()->all(),
         ];
     }

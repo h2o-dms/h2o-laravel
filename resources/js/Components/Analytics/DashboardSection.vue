@@ -7,7 +7,7 @@ export type DashboardRow = Record<string, string | number>;
 const props = defineProps<{
     title: string;
     detail?: string;
-    metrics?: Array<{ label: string; value: string | number }>;
+    metrics?: Array<{ label: string; value: string | number; calculation?: string }>;
     columns?: DashboardColumn[];
     rows?: DashboardRow[];
     totals?: DashboardRow;
@@ -28,7 +28,7 @@ const format = (value: string | number | undefined, column: DashboardColumn): st
         <h2 class="text-lg font-bold text-slate-950">{{ title }}</h2>
         <p v-if="detail" class="mt-1 text-xs text-slate-500">{{ detail }}</p>
         <div v-if="metrics?.length" class="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-            <MetricCard v-for="metric in metrics" :key="metric.label" :label="metric.label" :value="metric.value" />
+            <MetricCard v-for="metric in metrics" :key="metric.label" :label="metric.label" :value="metric.value" :calculation="metric.calculation" />
         </div>
         <slot />
         <div v-if="columns?.length" class="mt-4 overflow-x-auto rounded-md border border-slate-200 bg-white">

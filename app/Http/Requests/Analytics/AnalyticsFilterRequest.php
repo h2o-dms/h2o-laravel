@@ -22,6 +22,7 @@ final class AnalyticsFilterRequest extends FormRequest
             'technician_id' => ['nullable', 'integer', 'min:1'],
             'vehicle_type_id' => ['nullable', 'integer', 'min:1'],
             'work_category_id' => ['nullable', 'integer', 'min:1'],
+            'closed_pipeline_id' => ['nullable', 'integer', 'min:1'],
             'pipeline_id' => ['nullable', 'integer', 'min:1'],
             'fuel' => ['nullable', 'string', 'max:80'],
         ];

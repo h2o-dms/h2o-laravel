@@ -16,7 +16,7 @@ final class ReportSummary
     public function build(ReportSection $section, int $dealerId, Builder|Enumerable $rows, DateRange $range, ReportRules $rules): array
     {
         return match ($section) {
-            ReportSection::Stock => $this->stock($dealerId, $rows),
+            ReportSection::Stock => $this->stock($rows),
             ReportSection::SoldVehicles => $this->sales($dealerId, $rows),
             ReportSection::StockNumber => $this->stockNumbers($rows, $range),
             ReportSection::JobCards => $this->jobs($dealerId, $rows, $range, $rules),
@@ -28,20 +28,14 @@ final class ReportSummary
         };
     }
 
-    private function stock(int $dealerId, Enumerable $rows): array
+    private function stock(Enumerable $rows): array
     {
-        $types = DB::table('vehicle_types')->where('dealer_id', $dealerId)->get()->keyBy('id');
         $count = $days = $value = 0;
         foreach ($rows as $row) {
-            $type = $types->get($row['_vehicle_type_id']);
-            $count += (int) ($type?->include_vehicle_stock_calc ?? false);
-            if ($type?->include_days_in_stock_calc) {
-                $days += (float) $row['days_in_stock'];
-            }
-            if (! $type || $type->include_current_stock_calc) {
-                foreach (['purchase_net', 'warranty_cost_net', 'administration_cost_net', 'aftersales_cost_net', 'reconditioning_cost_net', 'parts_cost_net'] as $key) {
-                    $value += (float) $row[$key];
-                }
+            $count++;
+            $days += (float) $row['days_in_stock'];
+            foreach (['purchase_net', 'warranty_cost_net', 'administration_cost_net', 'aftersales_cost_net', 'reconditioning_cost_net', 'parts_cost_net'] as $key) {
+                $value += (float) $row[$key];
             }
         }
 
@@ -78,11 +72,9 @@ final class ReportSummary
             $typeName = strtolower((string) ($type?->type ?? ''));
             $profit += (float) $group->profit;
             $invoice += (float) $group->invoice_net;
-            if ($type?->include_vehicle_stock_calc) {
-                $count += (int) $group->units;
-                $name = $group->vehicle_type ?: 'Unknown';
-                $categories[$name] = ($categories[$name] ?? 0) + (int) $group->units;
-            }
+            $count += (int) $group->units;
+            $name = $group->vehicle_type ?: 'Unknown';
+            $categories[$name] = ($categories[$name] ?? 0) + (int) $group->units;
             if (in_array((int) $group->vehicle_type_id, $settings->categoryIds, true)) {
                 $retailCount += (int) $group->units;
                 $financed += (int) $group->financed;

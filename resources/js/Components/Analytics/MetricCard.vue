@@ -5,6 +5,7 @@ defineProps<{
     label: string;
     value: string | number;
     detail?: string;
+    calculation?: string;
     icon?: Component;
     tone?: 'default' | 'positive' | 'warning' | 'negative';
 }>();
@@ -14,7 +15,7 @@ defineProps<{
     <article class="rounded-lg border border-slate-200 bg-white p-4 shadow-sm">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-                <p class="text-xs font-bold uppercase text-slate-500">{{ label }}</p>
+                <p class="text-xs font-bold uppercase text-slate-500" :title="calculation">{{ label }}</p>
                 <p class="mt-2 text-2xl font-bold tabular-nums" :class="{
                     'text-slate-950': !tone || tone === 'default',
                     'text-emerald-700': tone === 'positive',

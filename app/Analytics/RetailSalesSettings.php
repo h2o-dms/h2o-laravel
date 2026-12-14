@@ -17,11 +17,12 @@ final class RetailSalesSettings
 
     private readonly array $costIds;
 
-    public function __construct(private readonly int $dealerId)
+    public function __construct(private readonly int $dealerId, bool $useSelectedCategories = true)
     {
         $settings = Dealer::query()->find($dealerId)?->dashboard_settings ?? [];
-        $this->categoryIds = array_map('intval', $settings['retailCategories'] ?? []) ?: VehicleType::query()->forDealer($dealerId)
-            ->where(fn ($query) => $query->where('include_retail_average_calc', true)->orWhereNull('include_retail_average_calc'))
+        $this->categoryIds = ($useSelectedCategories ? array_map('intval', $settings['retailCategories'] ?? []) : []) ?: VehicleType::query()->forDealer($dealerId)
+            ->where('status', '!=', 'deleted')->get(['id', 'type'])
+            ->filter(fn (VehicleType $category) => (bool) ($settings['vehicleTypes'][strtolower(trim((string) $category->type))]['include_retail_average'] ?? true))
             ->pluck('id')->map(fn ($id) => (int) $id)->all();
         $this->includeSubsidy = ! array_key_exists('retailFinanceSubsidy', $settings) || (bool) $settings['retailFinanceSubsidy'];
         $this->reconditioningCategoryIds = array_map('intval', $settings['reconditioningCategories'] ?? []);

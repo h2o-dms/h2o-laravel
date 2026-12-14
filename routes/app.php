@@ -657,6 +657,7 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
     Route::patch('/manage/stock-lists/{stockList}/archive', [StockListController::class, 'archive'])->whereNumber('stockList')->name('stock-lists.archive');
     Route::patch('/manage/stock-lists/{stockList}/restore', [StockListController::class, 'restore'])->whereNumber('stockList')->name('stock-lists.restore');
 
+    Route::put('/manage/vehicle-categories/type-settings', [VehicleCategoryController::class, 'updateTypeSettings'])->name('vehicle-categories.type-settings.update');
     Route::get('/manage/vehicle-categories', [VehicleCategoryController::class, 'index'])->name('vehicle-categories.index');
     Route::get('/manage/vehicle-categories/create', [VehicleCategoryController::class, 'create'])->name('vehicle-categories.create');
     Route::post('/manage/vehicle-categories', [VehicleCategoryController::class, 'store'])->name('vehicle-categories.store');

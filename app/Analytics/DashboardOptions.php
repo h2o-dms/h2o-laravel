@@ -30,6 +30,8 @@ final class DashboardOptions
                     'id' => (int) $category->getKey(),
                     'label' => $category->name,
                 ]),
+            'closed_pipelines' => JobCardWorkCategory::query()->closedPipelines()->orderBy('name')
+                ->get(['id', 'name'])->map(fn ($category) => ['id' => (int) $category->id, 'label' => $category->name]),
             'pipelines' => JobCardPipeline::query()->where('dealer_id', $dealerId)->where('status', 'active')
                 ->orderByDesc('is_default')->orderBy('id')->orderBy('name')->get()->map(fn (JobCardPipeline $pipeline): array => [
                     'id' => (int) $pipeline->getKey(),

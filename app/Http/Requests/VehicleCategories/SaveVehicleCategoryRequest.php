@@ -13,6 +13,7 @@ final class SaveVehicleCategoryRequest extends FormRequest
         'used vehicle',
         'balance sheet vehicle',
         'other vehicle',
+        'vehicles for hire',
     ];
 
     public function authorize(): bool
