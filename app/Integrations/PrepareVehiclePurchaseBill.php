@@ -90,8 +90,9 @@ final class PrepareVehiclePurchaseBill
                 'number' => app(DealerDocumentNumber::class)->next($actor->dealer_id, FinancialDocumentFamily::SupplierInvoice->value),
                 'date' => $vehicle->date_bought->toDateString(), 'contact' => $supplier, 'name' => $contact['display_name'],
                 'address' => $contact['address'], 'email' => $supplier->email, 'phone' => $supplier->phone_number ?: $supplier->mobile,
-                'reference' => ($vehicle->extra?->demo_source_id ? '' : trim((string) $vehicle->supplier_reference))
-                    ?: trim($vehicle->stock_number.' '.$vehicle->registration), 'currency' => $currency,
+                'reference' => $vehicle->extra?->demo_source_id
+                    ? trim('Self Invoice '.$vehicle->stock_number.' '.$vehicle->registration)
+                    : (trim((string) $vehicle->supplier_reference) ?: trim($vehicle->stock_number.' '.$vehicle->registration)), 'currency' => $currency,
                 'net' => DecimalMoney::decimal($net), 'vat' => DecimalMoney::decimal($vat), 'gross' => DecimalMoney::decimal($gross),
                 'lines' => $lines,
             ], $actor);

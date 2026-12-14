@@ -5,6 +5,7 @@ namespace App\Vehicles;
 use App\Integrations\PrepareVehiclePurchaseBill;
 use App\Models\Contact;
 use App\Models\Dealer;
+use App\Models\PaymentPartner;
 use App\Models\Sale;
 use App\Models\SaleExtra;
 use App\Models\User;
@@ -44,9 +45,10 @@ final class ConvertVehicleToDemo
                 $date->setTime(12, 0);
                 $type = VehicleType::query()->forDealer($actor->dealer_id)->where('status', 'active')->findOrFail($data['vehicle_type_id']);
                 $purchaseVat = VatType::query()->forDealer($actor->dealer_id)->where('status', 'active')->where('type', 'purchases')->where('parts', 0)->findOrFail($data['vat_type_id']);
-                $salesVat = VatType::query()->forDealer($actor->dealer_id)->where('status', 'active')->where('type', 'sales')->where('applies_to_vehicles', true)->where('scheme', $purchaseVat->scheme)->orderBy('id')->first();
+                $scheme = $source->vatType()->forDealer($dealer->id)->value('scheme') ?? $purchaseVat->scheme;
+                $salesVat = VatType::query()->forDealer($actor->dealer_id)->where('status', 'active')->where('type', 'sales')->where('applies_to_vehicles', true)->where('scheme', $scheme)->orderBy('id')->first();
                 if (! $salesVat) {
-                    throw ValidationException::withMessages(['vat_type_id' => 'Create an active vehicle sales VAT rate with the same scheme first.']);
+                    throw ValidationException::withMessages(['vat_type_id' => 'Create an active sales VAT rate matching the purchase scheme of the original vehicle.']);
                 }
                 $gross = DecimalMoney::cents((string) $data['sale_price']);
                 if ($gross <= 0) {
@@ -60,11 +62,17 @@ final class ConvertVehicleToDemo
                 })->orderBy('id')->first();
                 $contact ??= new Contact(['dealer_id' => $dealer->id, 'name' => $dealer->name, 'first_name' => $dealer->name, 'last_name' => '', 'email' => (string) $dealer->email, 'phone_number' => (string) $dealer->contact_number, 'address' => $dealer->address, 'status' => 'active', 'created_date' => now('UTC')]);
                 $contact->fill(['type' => 'both'])->save();
+                $salespeople = User::query()->forDealer($dealer->id)->where('status', 'active')->orderBy('id')->get()
+                    ->filter(fn (User $user) => in_array($user->operationalRole(), ['sales manager', 'sales executive', 'salesperson'], true));
+                $salesperson = $salespeople->firstWhere('id', $actor->id)
+                    ?? $salespeople->first(fn (User $user) => $user->operationalRole() === 'sales manager') ?? $salespeople->first() ?? $actor;
+                $cash = PaymentPartner::query()->forDealer($dealer->id)->salesFinance()->whereRaw('LOWER(name) LIKE ?', ['%cash%'])
+                    ->orderByRaw("CASE WHEN LOWER(TRIM(name)) = 'cash' THEN 0 ELSE 1 END")->orderBy('id')->first();
                 $sale = Sale::query()->create(['dealer_id' => $dealer->id, 'vehicle_id' => $source->id, 'customer_id' => $contact->id, 'customer_name' => $contact->name ?: trim($contact->first_name.' '.$contact->last_name),
                     'vat' => 0, 'costs' => 0, 'net_profit' => 0, 'gross_profit' => 0, 'costs_vat' => 0, 'parts' => 0, 'parts_vat' => 0, 'net_invoice' => 0, 'gross_net_profit' => 0,
                     'status' => 'sold', 'demo' => true, 'date' => $date->copy()->utc(), 'retail_price' => DecimalMoney::decimal($gross), 'discount' => '0.00', 'finance_subsidy' => '0.00',
-                    'salesperson_id' => $actor->id, 'salesperson_name' => $actor->name, 'days' => max(0, (int) ($source->date_bought?->diffInDays($date) ?? 0))]);
-                SaleExtra::query()->create(['id' => $sale->id, 'recorded_by' => $actor->name, 'date_recorded' => now('UTC'), 'vat_type_id' => $salesVat->id, 'vat_scheme' => $salesVat->scheme, 'trade_in' => 'no', 'odometer' => $source->extra?->odometer ?? 0, 'odometer_type' => $source->extra?->odometer_type ?: 'km']);
+                    'payment_partner_id' => $cash?->id, 'salesperson_id' => $salesperson->id, 'salesperson_name' => $salesperson->name, 'days' => max(0, (int) ($source->date_bought?->diffInDays($date) ?? 0))]);
+                SaleExtra::query()->create(['id' => $sale->id, 'recorded_by' => $actor->name, 'date_recorded' => now('UTC'), 'vat_type_id' => $salesVat->id, 'vat_scheme' => $salesVat->scheme, 'warranty_expiry' => $date->copy()->utc(), 'payment_method' => $cash?->name ?? '', 'trade_in' => 'no', 'odometer' => $source->extra?->odometer ?? 0, 'odometer_type' => $source->extra?->odometer_type ?: 'km']);
                 app(PersistSaleFinancialCalculation::class)->handle($sale, app(BuildVehicleSaleFinancialInput::class)->handle($sale, $source, $salesVat));
                 app(PostVehicleSaleInvoice::class)->handle($sale, $actor);
                 $sale->financial()->update(['invoice_locked_at' => now('UTC')]);

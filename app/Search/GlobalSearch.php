@@ -44,6 +44,7 @@ final class GlobalSearch
 
         if (Gate::forUser($user)->allows('viewAny', Vehicle::class)) {
             $groups[] = $this->vehicles($term);
+            $groups[] = $this->vehicles($term, credited: true);
         }
 
         if (Gate::forUser($user)->allows('viewAny', Contact::class)) {
@@ -89,11 +90,17 @@ final class GlobalSearch
         return $this->response($term, $groups);
     }
 
-    private function vehicles(string $term): array
+    private function vehicles(string $term, bool $credited = false): array
     {
         $items = Vehicle::query()
             ->forCurrentDealer()
             ->where('status', '!=', 'deleted')
+            ->when($credited,
+                fn (Builder $query) => $query->where(fn (Builder $credit) => $credit->where('status', 'credited')
+                    ->orWhereHas('supplierCreditNote', fn (Builder $note) => $note->forCurrentDealer())),
+                fn (Builder $query) => $query->where('status', '!=', 'credited')
+                    ->whereDoesntHave('supplierCreditNote', fn (Builder $note) => $note->forCurrentDealer()))
+            ->with('extra:id,demo_source_id')
             ->where(function (Builder $query) use ($term): void {
                 $this->match($query, ['registration', 'chassis', 'make_name', 'model_name', 'trim'], $term);
 
@@ -109,11 +116,11 @@ final class GlobalSearch
                 $vehicle->id,
                 filled($vehicle->registration) ? $vehicle->registration : "Vehicle #{$vehicle->id}",
                 $this->join([$vehicle->make_name, $vehicle->model_name, $vehicle->trim, $vehicle->stock_number ? "Stock #{$vehicle->stock_number}" : null]),
-                $vehicle->status,
+                $credited ? 'credited' : ($vehicle->extra?->demo_source_id ? 'demo' : $vehicle->status),
                 route('app.vehicles.show', $vehicle, false),
             ))->all();
 
-        return $this->group('vehicles', 'Vehicles', $items);
+        return $this->group($credited ? 'credited-vehicles' : 'vehicles', $credited ? 'Credited vehicles' : 'Vehicles', $items);
     }
 
     private function contacts(string $term): array

@@ -644,8 +644,11 @@ const confirmPriceCheck = (): void => {
                     <FileMinus2 :size="17" />
                     Return to supplier
                 </button>
-                <Link v-if="vehicle.demo_source_url" :href="vehicle.demo_source_url" class="h2o-button-secondary">Original demo sale</Link>
-                <Link v-for="demo in vehicle.demo_vehicles" :key="demo.id" :href="demo.url" class="h2o-button-secondary">Demo stock #{{ demo.stock_number }}</Link>
+                <div v-if="vehicle.demo_source_url || vehicle.demo_vehicles.length" class="flex flex-wrap items-center gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                    <strong>Demo</strong>
+                    <Link v-if="vehicle.demo_source_url" :href="vehicle.demo_source_url" class="underline">Original demo sale</Link>
+                    <Link v-for="demo in vehicle.demo_vehicles" :key="demo.id" :href="demo.url" class="underline">Repurchased as stock #{{ demo.stock_number }}</Link>
+                </div>
                 <Link v-if="demo_url" :href="demo_url" class="h2o-button-secondary">Make demo</Link>
                 <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
                     <Pencil :size="17" />

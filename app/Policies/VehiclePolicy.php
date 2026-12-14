@@ -138,6 +138,7 @@ class VehiclePolicy
             && (int) $vehicle->supplier_id > 0
             && (int) $vehicle->vat_type_id > 0
             && $vehicle->extra?->trade_in !== 'yes'
+            && ! $vehicle->extra?->demo_source_id
             && ! $vehicle->sales()->whereNotIn('status', ['cancelled', 'credited', 'deleted'])->exists()
             && ! $vehicle->supplierCreditNote()->exists();
     }
