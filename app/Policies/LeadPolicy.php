@@ -43,7 +43,7 @@ class LeadPolicy
     public function update(User $user, Lead $lead): bool
     {
         return $this->view($user, $lead)
-            && $lead->status === LeadStatus::Open->value;
+            && $lead->status === LeadStatus::Active->value;
     }
 
     public function close(User $user, Lead $lead): bool

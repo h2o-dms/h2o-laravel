@@ -92,7 +92,7 @@ class LeadController extends Controller
         $lead = Lead::query()->create([
             ...$request->leadAttributes(),
             'dealer_id' => $dealerContext->id(),
-            'status' => LeadStatus::Open->value,
+            'status' => LeadStatus::Active->value,
             'created_date' => now(),
         ]);
 
@@ -135,7 +135,7 @@ class LeadController extends Controller
                     ? route('app.leads.documents.store', $lead)
                     : null,
                 'vehicle_matches_url' => Gate::allows('update', $lead) ? route('app.leads.vehicle-matches') : null,
-                'create_quote_url' => Gate::allows('create', Quote::class) && $lead->status === LeadStatus::Open->value
+                'create_quote_url' => Gate::allows('create', Quote::class) && $lead->status === LeadStatus::Active->value
                     ? route('app.quotes.create', ['lead_id' => $lead->getKey()])
                     : null,
             ],
@@ -260,7 +260,7 @@ class LeadController extends Controller
             ]);
         $openLeads = Lead::query()
             ->forCurrentDealer()
-            ->where('status', LeadStatus::Open->value)
+            ->where('status', LeadStatus::Active->value)
             ->whereRaw('LOWER(TRIM(email)) = ?', [$email])
             ->when($leadId > 0, fn ($query) => $query->whereKeyNot($leadId))
             ->limit(5)

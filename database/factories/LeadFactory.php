@@ -20,7 +20,7 @@ class LeadFactory extends Factory
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
             'phone_number' => fake()->phoneNumber(),
-            'status' => 'open',
+            'status' => 'active',
             'source' => 'website',
             'address' => [],
             'created_date' => now(),

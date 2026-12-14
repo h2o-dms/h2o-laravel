@@ -17,7 +17,7 @@ class Lead extends LegacyModel
     {
         static::saving(function (Lead $lead): void {
             if ((! $lead->exists || $lead->isDirty('status')) && ! $lead->isDirty('pipeline_id')) {
-                $board = $lead->status ?? 'open';
+                $board = $lead->status ?? 'active';
                 $lead->pipeline_id = LeadPipeline::defaultFor((int) $lead->dealer_id, $board);
                 $lead->pipeline_order = 0;
             }

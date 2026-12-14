@@ -59,7 +59,7 @@ final class QuoteWorkflowController extends Controller
         $data = $request->validate(['contact_id' => ['nullable', 'integer', 'min:1']]);
         DB::transaction(function () use ($quote, $request, $data, $converter): void {
             $lead = Lead::query()->forDealer((int) $request->user()->dealer_id)->lockForUpdate()->findOrFail($quote->lead_id);
-            if ($lead->status !== 'open') {
+            if ($lead->status !== 'active') {
                 throw ValidationException::withMessages(['contact_id' => 'Only an open lead can be linked or converted to a contact.']);
             }
             if (empty($data['contact_id'])) {

@@ -19,13 +19,13 @@ class LeadIndexQuery
     {
         $query = Lead::query()
             ->forCurrentDealer()
-            ->whereIn('status', ['open', 'closed', 'converted'])
+            ->whereIn('status', ['active', 'closed'])
             ->with(['customer', 'salesperson'])
             ->withCount([
                 'leadVehicles as lead_vehicles_count' => fn (Builder $query) => $query->where('status', 'active'),
                 'notes' => fn (Builder $query) => $query->where('status', 'active'),
             ])
-            ->when($filters['status'] ?? 'open', function (Builder $query, string $status): void {
+            ->when($filters['status'] ?? 'active', function (Builder $query, string $status): void {
                 if ($status !== 'all') {
                     $query->where('status', $status);
                 }

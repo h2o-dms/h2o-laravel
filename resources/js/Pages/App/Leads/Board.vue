@@ -33,7 +33,7 @@ const loadMore = (board: Board, column: Column): void => {
     apply();
 };
 
-const stageForm = useForm({ board: 'open', name: '', colour: '', is_default: false });
+const stageForm = useForm({ board: 'active', name: '', colour: '', is_default: false });
 const editor = ref<{ id: number | null } | null>(null);
 const editStage = (board: Board, column?: Column): void => {
     editor.value = { id: column?.id ?? null };
@@ -169,7 +169,7 @@ const confirm = async (): Promise<void> => {
                                 <select v-if="board.columns.length > 1" aria-label="Move lead to pipeline" class="w-full rounded border border-slate-300 bg-white p-1" :value="column.id" :disabled="busy" @change="moveLead(card.id, Number(($event.target as HTMLSelectElement).value))">
                                     <option v-for="target in board.columns" :key="target.id ?? ''" :value="target.id">{{ target.name }}</option>
                                 </select>
-                                <template v-if="board.value === 'open'">
+                                <template v-if="board.value === 'active'">
                                     <button type="button" class="font-semibold text-h2o-800" @click="confirmation = { type: 'close', id: card.id, name: card.name }">Close</button>
                                     <button v-if="!card.has_contact" type="button" class="font-semibold text-h2o-800" @click="confirmation = { type: 'convert', id: card.id, name: card.name }">Convert</button>
                                 </template>

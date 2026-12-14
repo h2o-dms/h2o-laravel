@@ -68,11 +68,11 @@ class LeadManagementTest extends TestCase
         $other = Dealer::factory()->create();
         $actor = $this->dealerUser($dealer, 'sales executive');
         $columns = [];
-        foreach ([['Inbox', 'open', true], ['Enquiry', 'open', false], ['Lost', 'closed', true], ['Converted', 'converted', true]] as [$name, $board, $default]) {
+        foreach ([['Inbox', 'active', true], ['Enquiry', 'active', false], ['Lost', 'closed', true], ['Converted', 'closed', false]] as [$name, $board, $default]) {
             $columns[$board][] = LeadPipeline::query()->create(['dealer_id' => $dealer->id, 'name' => $name, 'board' => $board, 'is_default' => $default, 'status' => 'active']);
         }
-        [$inbox, $enquiry] = $columns['open'];
-        $foreignStage = LeadPipeline::query()->create(['dealer_id' => $other->id, 'name' => 'Other', 'board' => 'open']);
+        [$inbox, $enquiry] = $columns['active'];
+        $foreignStage = LeadPipeline::query()->create(['dealer_id' => $other->id, 'name' => 'Other', 'board' => 'active']);
         $lead = Lead::factory()->forDealer($dealer)->create(['salesperson_id' => $actor->id]);
         $second = Lead::factory()->forDealer($dealer)->create(['pipeline_id' => $enquiry->id]);
         $foreignLead = Lead::factory()->forDealer($other)->create();
@@ -88,7 +88,7 @@ class LeadManagementTest extends TestCase
         }
 
         $this->patch(route('app.leads.board.move', $lead), ['pipeline_id' => $enquiry->id, 'before_id' => $second->id])->assertSessionHasNoErrors();
-        $order = ['board' => 'open', 'ids' => [$enquiry->id, $inbox->id]];
+        $order = ['board' => 'active', 'ids' => [$enquiry->id, $inbox->id]];
         $this->patch(route('app.leads.board.pipelines.order'), $order)->assertForbidden();
         $this->actingAs($this->dealerUser($dealer, 'administrator'))
             ->patch(route('app.leads.board.pipelines.order'), $order)->assertSessionHasNoErrors();
@@ -105,10 +105,10 @@ class LeadManagementTest extends TestCase
 
         $this->delete(route('app.leads.board.pipelines.destroy', $inbox))->assertSessionHasNoErrors();
         self::assertNull($second->fresh()->pipeline_id);
-        $this->post(route('app.leads.board.pipelines.store'), ['board' => 'open', 'name' => 'Ready', 'colour' => '#63C5D7', 'is_default' => true])->assertSessionHasNoErrors();
+        $this->post(route('app.leads.board.pipelines.store'), ['board' => 'active', 'name' => 'Ready', 'colour' => '#63C5D7', 'is_default' => true])->assertSessionHasNoErrors();
         self::assertSame('Ready', LeadPipeline::query()->findOrFail($second->fresh()->pipeline_id)->name);
         $this->patchJson(route('app.leads.convert', $second))->assertNoContent();
-        self::assertSame($columns['converted'][0]->id, $second->fresh()->pipeline_id);
+        self::assertSame($columns['closed'][1]->id, $second->fresh()->pipeline_id);
     }
 
     public function test_authorized_user_can_create_an_open_lead_with_a_valid_source(): void
@@ -126,7 +126,7 @@ class LeadManagementTest extends TestCase
 
         $response->assertRedirectToRoute('app.leads.show', $lead);
         $this->assertSame($dealer->id, $lead->dealer_id);
-        $this->assertSame('open', $lead->status);
+        $this->assertSame('active', $lead->status);
         $this->assertSame('walk-in', $lead->source);
         $this->assertSame('aoife@example.ie', $lead->email);
     }
@@ -187,7 +187,7 @@ class LeadManagementTest extends TestCase
         $lead->refresh();
         $contact = Contact::query()->sole();
 
-        $this->assertSame('converted', $lead->status);
+        $this->assertSame('closed', $lead->status);
         $this->assertSame($contact->id, $lead->customer_id);
         $this->assertSame('customer', $contact->type);
         $this->assertSame($dealer->id, $contact->dealer_id);

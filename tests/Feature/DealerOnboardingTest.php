@@ -86,7 +86,7 @@ final class DealerOnboardingTest extends TestCase
         }
         $this->assertSame(['Finance Company (Sample)', 'Warranty Company (Sample)'],
             DB::table('payment_partners')->where('dealer_id', $dealer->id)->where('status', 'archived')->orderBy('name')->pluck('name')->all());
-        $this->assertSame(['No Deal Yet', 'Converted', 'Unassigned'], DB::table('job_card_pipelines')->where('dealer_id', $dealer->id)
+        $this->assertSame(['Unassigned', 'No Deal Yet'], DB::table('job_card_pipelines')->where('dealer_id', $dealer->id)
             ->where('entity', 'lead')->where('is_default', true)->orderBy('board')->pluck('name')->all());
         $keys = app(ListViewRegistry::class)->keys();
         $this->assertEqualsCanonicalizing($keys, SavedView::query()->where('dealer_id', $dealer->id)->pluck('listing_key')->all());

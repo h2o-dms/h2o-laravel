@@ -88,7 +88,7 @@ final class QuoteController extends Controller
         $lead = $request->integer('lead_id') > 0
             ? Lead::query()
                 ->forCurrentDealer()
-                ->where('status', 'open')
+                ->where('status', 'active')
                 ->findOrFail($request->integer('lead_id'))
             : null;
         $vehicle = $request->integer('vehicle_id') > 0
@@ -221,7 +221,7 @@ final class QuoteController extends Controller
 
         $leads = Lead::query()
             ->forCurrentDealer()
-            ->where('status', 'open')
+            ->where('status', 'active')
             ->where(function (Builder $query) use ($search): void {
                 $query->where('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
@@ -355,7 +355,7 @@ final class QuoteController extends Controller
             'conversion' => $target ? ['type' => $quote->converted_type, 'id' => (int) $target->getKey(),
                 'url' => Gate::allows('view', $target) ? route($route, $target) : null] : null,
             'convert_url' => ! $target ? route('app.quotes.convert', $quote) : null,
-            'contact_url' => Gate::allows('update', $quote) && $quote->lead?->status === 'open'
+            'contact_url' => Gate::allows('update', $quote) && $quote->lead?->status === 'active'
                 ? route('app.quotes.contact', $quote) : null,
             'contact_matches_url' => route('app.quotes.contact-matches', $quote),
             'contact' => $customer && (int) $customer->dealer_id === (int) $quote->dealer_id ? [

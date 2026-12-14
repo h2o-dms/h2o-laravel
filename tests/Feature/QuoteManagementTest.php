@@ -322,7 +322,7 @@ class QuoteManagementTest extends TestCase
             'email' => "niamh.{$dealer->id}@example.test",
             'mobile_number' => '0871234567',
             'phone_number' => '',
-            'status' => 'open',
+            'status' => 'active',
             'source' => 'walk_in',
             'address' => ['town' => 'Dublin', 'country' => 'Ireland'],
             'created_date' => now(),

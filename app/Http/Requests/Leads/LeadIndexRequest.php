@@ -16,6 +16,13 @@ class LeadIndexRequest extends FormRequest
         return $this->user()?->can('viewAny', Lead::class) ?? false;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (in_array($this->input('status'), ['open', 'converted'], true)) {
+            $this->merge(['status' => $this->input('status') === 'open' ? 'active' : 'closed']);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -36,7 +43,7 @@ class LeadIndexRequest extends FormRequest
     {
         return [
             'search' => trim((string) $this->validated('search', '')) ?: null,
-            'status' => $this->validated('status', 'open'),
+            'status' => $this->validated('status', 'active'),
             'source' => $this->validated('source'),
             'salesperson_id' => $this->filled('salesperson_id') ? $this->integer('salesperson_id') : null,
             'salesperson_ids' => array_map('intval', $this->validated('salesperson_ids', [])),

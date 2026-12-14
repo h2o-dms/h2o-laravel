@@ -5,6 +5,7 @@ namespace App\Leads;
 use App\Contacts\ActiveContactEmail;
 use App\Models\Contact;
 use App\Models\Lead;
+use App\Models\LeadPipeline;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,9 +16,9 @@ class ConvertLeadToContact
         return DB::transaction(function () use ($lead): Contact {
             $lead = Lead::query()->lockForUpdate()->findOrFail($lead->getKey());
 
-            if ($lead->status !== LeadStatus::Open->value) {
+            if ($lead->status !== LeadStatus::Active->value) {
                 throw ValidationException::withMessages([
-                    'status' => 'Only an open lead can be converted.',
+                    'status' => 'Only an active lead can be converted.',
                 ]);
             }
 
@@ -35,7 +36,11 @@ class ConvertLeadToContact
                 'mobile_number' => $contact->mobile ?? '',
                 'phone_number' => $contact->phone_number,
                 'address' => $contact->address ?? [],
-                'status' => LeadStatus::Converted->value,
+                'status' => LeadStatus::Closed->value,
+                'pipeline_id' => LeadPipeline::query()->forBoard($lead->dealer_id, 'closed')
+                    ->whereRaw('LOWER(name) = ?', ['converted'])->value('id') ?? LeadPipeline::defaultFor($lead->dealer_id, 'closed'),
+                'pipeline_order' => 0,
+                'closed_at' => now(),
                 'converted_at' => now(),
                 'updated_at' => now(),
             ]);

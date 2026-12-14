@@ -117,7 +117,7 @@ const vehicleResults = ref<VehicleMatch[]>([]);
 const searchingVehicles = ref(false);
 
 const address = computed(() => Object.values(props.lead.address).filter(Boolean).join(', '));
-const terminal = computed(() => props.lead.status !== 'open');
+const terminal = computed(() => props.lead.status !== 'active');
 const dialogTitle = computed(() => ({
     close: 'Close this lead?',
     convert: 'Convert this lead?',
@@ -126,7 +126,7 @@ const dialogTitle = computed(() => ({
 }[pendingAction.value?.type ?? 'close']));
 const dialogDescription = computed(() => ({
     close: 'Closed leads cannot be reopened. A future enquiry must be recorded as a new lead.',
-    convert: 'The lead will become a customer contact and cannot return to open status.',
+    convert: 'The lead will become a customer contact and cannot return to active status.',
     vehicle: 'This removes only this viewing entry from the lead history.',
     note: 'This note will no longer appear in the operational history.',
 }[pendingAction.value?.type ?? 'close']));
@@ -146,7 +146,7 @@ const formatDate = (value: string | null, withTime = false): string => value
     : '-';
 
 const statusClasses = computed(() => ({
-    open: 'border-sky-200 bg-sky-50 text-sky-800',
+    active: 'border-sky-200 bg-sky-50 text-sky-800',
     closed: 'border-slate-200 bg-slate-100 text-slate-700',
     converted: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 }[props.lead.status] ?? 'border-slate-200 bg-white text-slate-700'));
@@ -256,7 +256,7 @@ const addVehicle = (): void => {
             {{ actionError }}
         </div>
 
-        <div v-if="terminal" class="mt-5 rounded-lg border p-4 text-sm" :class="lead.status === 'converted' ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-100 text-slate-700'">
+        <div v-if="terminal" class="mt-5 rounded-lg border p-4 text-sm" :class="lead.converted_at ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-100 text-slate-700'">
             <div class="font-bold">This lead is {{ lead.status }} and its history is read-only.</div>
             <p v-if="lead.status === 'closed'" class="mt-1">A later enquiry from this person should be created as a new lead.</p>
             <p v-else class="mt-1">Current identity details now follow the linked contact record.</p>

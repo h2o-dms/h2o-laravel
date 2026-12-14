@@ -45,7 +45,7 @@ class DashboardController extends Controller
                 'awaiting_invoice' => $performance['current_stock']['awaiting_invoice'],
                 'active_job_cards' => JobCard::query()->forDealer($dealerId)
                     ->whereIn('status', ['active', 'awaiting approval'])->count(),
-                'open_leads' => Lead::query()->forDealer($dealerId)->where('status', 'open')->count(),
+                'open_leads' => Lead::query()->forDealer($dealerId)->where('status', 'active')->count(),
                 'units_sold' => $performance['sold_stock']['units'],
                 'sales_revenue' => $performance['sold_stock']['revenue_net'],
                 'service_revenue' => $performance['job_cards']['labour_sales'] + $performance['parts']['retail_job_card_sales'] + $performance['parts']['counter_sales'],

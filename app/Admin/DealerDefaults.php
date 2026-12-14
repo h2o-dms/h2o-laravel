@@ -50,13 +50,13 @@ final class DealerDefaults
 
         $this->contacts($dealer);
         foreach ([
-            ['Unassigned', 'open', 1, '#63C5D7'],
-            ['Walk In', 'open', 2, '#20A8C1'],
-            ['Online Enquiry', 'open', 3, '#1A7F91'],
-            ['Existing Business', 'open', 4, '#086575'],
+            ['Unassigned', 'active', 1, '#63C5D7'],
+            ['Walk In', 'active', 2, '#20A8C1'],
+            ['Online Enquiry', 'active', 3, '#1A7F91'],
+            ['Existing Business', 'active', 4, '#086575'],
             ['No Deal Yet', 'closed', 1, '#086575'],
             ['Lost', 'closed', 2, '#05404A'],
-            ['Converted', 'converted', 1, '#63C5D7'],
+            ['Converted', 'closed', 3, '#63C5D7'],
         ] as [$name, $board, $position, $colour]) {
             LeadPipeline::query()->create([
                 'dealer_id' => $dealer->id, 'name' => $name, 'board' => $board, 'display_order' => $position,

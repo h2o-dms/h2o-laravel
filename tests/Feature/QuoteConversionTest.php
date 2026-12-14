@@ -49,7 +49,7 @@ class QuoteConversionTest extends TestCase
         $this->customer = Contact::query()->create(['dealer_id' => $this->dealer->id, 'kind' => 'person', 'type' => 'customer',
             'first_name' => 'Jane', 'last_name' => 'Buyer', 'email' => 'buyer@example.test', 'phone_number' => '1', 'status' => 'active']);
         $this->lead = Lead::query()->create(['dealer_id' => $this->dealer->id, 'customer_id' => $this->customer->id,
-            'first_name' => 'Jane', 'last_name' => 'Buyer', 'email' => 'buyer@example.test', 'status' => 'open',
+            'first_name' => 'Jane', 'last_name' => 'Buyer', 'email' => 'buyer@example.test', 'status' => 'active',
             'salesperson_id' => $this->actor->id, 'created_date' => now('UTC')]);
         $this->actingAs($this->actor);
     }
@@ -198,13 +198,13 @@ class QuoteConversionTest extends TestCase
         $quote = $this->quote('service', [$this->line('freetype', null)]);
         $this->patch(route('app.quotes.contact', $quote), ['contact_id' => $this->customer->id])->assertSessionHasNoErrors();
         self::assertSame($this->customer->id, (int) $this->lead->refresh()->customer_id);
-        self::assertSame('open', $this->lead->status);
+        self::assertSame('active', $this->lead->status);
         $this->patch(route('app.quotes.contact', $quote), ['contact_id' => null])->assertSessionHasNoErrors();
-        self::assertSame('converted', $this->lead->refresh()->status);
+        self::assertSame('closed', $this->lead->refresh()->status);
         self::assertSame('Jane Buyer', $quote->refresh()->lead_name);
         $other = Contact::query()->create(['dealer_id' => Dealer::factory()->create()->id, 'type' => 'customer', 'status' => 'active',
             'kind' => 'person', 'first_name' => 'Other', 'last_name' => 'Buyer', 'email' => 'other@example.test', 'phone_number' => '1']);
-        $this->lead->update(['status' => 'open']);
+        $this->lead->update(['status' => 'active']);
         $this->patch(route('app.quotes.contact', $quote), ['contact_id' => $other->id])->assertNotFound();
     }
 

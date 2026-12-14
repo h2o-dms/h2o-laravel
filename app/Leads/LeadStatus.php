@@ -4,16 +4,14 @@ namespace App\Leads;
 
 enum LeadStatus: string
 {
-    case Open = 'open';
+    case Active = 'active';
     case Closed = 'closed';
-    case Converted = 'converted';
 
     public function label(): string
     {
         return match ($this) {
-            self::Open => 'Open',
+            self::Active => 'Active',
             self::Closed => 'Closed',
-            self::Converted => 'Converted',
         };
     }
 

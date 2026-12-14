@@ -91,7 +91,7 @@ final class ProcessInboundLeadEmail
                     'phone_number' => null,
                     'mobile_number' => $parsed->phone,
                     'salesperson_id' => null,
-                    'status' => 'open',
+                    'status' => 'active',
                     'source' => $parsed->source->value,
                     'address' => [],
                     'custom' => [],
@@ -218,7 +218,7 @@ final class ProcessInboundLeadEmail
         if ($parsed->email !== '') {
             $lead = Lead::query()
                 ->where('dealer_id', $dealerId)
-                ->where('status', 'open')
+                ->where('status', 'active')
                 ->whereRaw('LOWER(TRIM(email)) = ?', [strtolower($parsed->email)])
                 ->latest('id')
                 ->first();
@@ -230,7 +230,7 @@ final class ProcessInboundLeadEmail
         return $parsed->phone !== ''
             ? Lead::query()
                 ->where('dealer_id', $dealerId)
-                ->where('status', 'open')
+                ->where('status', 'active')
                 ->where('mobile_number', $parsed->phone)
                 ->latest('id')
                 ->first()

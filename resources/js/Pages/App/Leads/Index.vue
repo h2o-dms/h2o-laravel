@@ -98,7 +98,7 @@ const applyFilters = (): void => {
 
 const clearFilters = (): void => {
     form.search = null;
-    form.status = 'open';
+    form.status = 'active';
     form.source = null;
     form.salesperson_id = null;
     form.salesperson_ids = [];
@@ -120,7 +120,7 @@ const formatDate = (value: string | null): string => value
     : '-';
 
 const statusClasses = (status: string): string => ({
-    open: 'border-sky-200 bg-sky-50 text-sky-800',
+    active: 'border-sky-200 bg-sky-50 text-sky-800',
     closed: 'border-slate-200 bg-slate-100 text-slate-700',
     converted: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 }[status] ?? 'border-slate-200 bg-white text-slate-700');
