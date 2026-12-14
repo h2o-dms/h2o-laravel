@@ -50,6 +50,7 @@ final class SaveAutomationRequest extends FormRequest
             'actions' => ['array', 'max:20'],
             'actions.*.title' => ['required', 'string', 'max:100'],
             'actions.*.value' => ['required'],
+            'actions.*.sender' => ['nullable', 'string', 'max:15'],
             'actions.*.timing' => ['nullable', Rule::in(['', 'immediately', 'morning of', 'day before', '2 days before', '1 week before'])],
         ];
     }
@@ -104,9 +105,12 @@ final class SaveAutomationRequest extends FormRequest
                 $model = match ($action['title']) {
                     'Add Cost' => Cost::class,
                     'Add Job Card' => JobCardTemplate::class,
-                    'Send Email' => EmailTemplate::class,
+                    'Send Email', 'Send Text Message' => EmailTemplate::class,
                     default => null,
                 };
+                if (isset($definition['senders']) && ! in_array($action['sender'] ?? '', array_column($definition['senders'], 'value'), true)) {
+                    $validator->errors()->add("actions.{$index}.sender", 'Choose an active SMS sender for this dealer.');
+                }
                 if ($model && ! $model::query()->where('dealer_id', $this->user()->dealer_id)
                     ->where('status', 'active')->whereKey((int) $action['value'])->exists()) {
                     $validator->errors()->add("actions.{$index}.value", 'The selected item is not active for this dealer.');

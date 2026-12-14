@@ -5,8 +5,9 @@ namespace App\Http\Controllers\App;
 use App\Automations\AutomationRunner;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Scheduler\SaveScheduleEntryRequest;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\Sendmode;
 use App\JobCards\JobCardActivityLogger;
-use App\Models\Automation;
 use App\Models\JobCard;
 use App\Models\ScheduleEntry;
 use App\Models\User;
@@ -60,7 +61,10 @@ final class SchedulerController extends Controller
         $prompt = $promptId ? ScheduleEntry::query()->forDealer($dealerId)->where('status', 'active')->find($promptId) : null;
 
         return Inertia::render('App/Scheduler/Index', [
-            'booking_email_prompt' => $prompt && Gate::allows('update', $prompt) ? ['url' => route('app.scheduler.booking-email', $prompt)] : null,
+            'booking_email_prompt' => $prompt && Gate::allows('update', $prompt) ? [
+                'url' => route('app.scheduler.booking-email', $prompt),
+                'channels' => $request->session()->pull('booking_message_channels', []),
+            ] : null,
             'date' => $date->toDateString(),
             'view' => $view,
             'range' => [
@@ -123,13 +127,14 @@ final class SchedulerController extends Controller
         SaveScheduleEntryRequest $request,
         SaveScheduleEntry $save,
         AutomationRunner $automations,
+        Sendmode $sms,
+        DealerIntegrationSettings $settings,
     ): RedirectResponse {
         Gate::authorize('create', ScheduleEntry::class);
         $entry = $save->handle($request->validated(), $request->user());
-        if ($entry->status === 'active' && $entry->firstBooking
-            && filter_var($entry->jobCard?->contact_email, FILTER_VALIDATE_EMAIL)
-            && Automation::query()->forDealer($entry->dealer_id)->where('section', 'workshop scheduler')->where('status', 'active')->exists()) {
+        if ($entry->status === 'active' && $entry->firstBooking && ($channels = $automations->bookingChannels($entry, $sms, $settings))) {
             $request->session()->flash('booking_email_schedule_id', $entry->id);
+            $request->session()->flash('booking_message_channels', $channels);
         }
 
         return back()->with('status', "Appointment #{$entry->getKey()} created.");
@@ -146,10 +151,11 @@ final class SchedulerController extends Controller
     {
         $entry = ScheduleEntry::query()->forCurrentDealer()->where('status', 'active')->findOrFail($scheduleEntry);
         Gate::authorize('update', $entry);
-        $results = $automations->scheduleSaved($entry, $request->user(), 'schedule.created');
+        $channel = $request->validate(['channel' => ['nullable', 'in:email,sms']])['channel'] ?? 'email';
+        $results = $automations->scheduleSaved($entry, $request->user(), 'schedule.created', channel: $channel);
         $failed = collect($results)->contains(fn ($result) => ($result['status'] ?? null) === 'failed');
 
-        return back()->with($failed ? 'error' : 'status', $failed ? 'Booking saved, but its email could not be scheduled. Check the automation history.' : 'Booking email request processed. Check the automation history for delivery.');
+        return back()->with($failed ? 'error' : 'status', $failed ? 'Booking saved, but its messages could not be scheduled. Check the automation history.' : 'Booking messages processed. Check the automation history for delivery.');
     }
 
     public function update(
@@ -161,7 +167,7 @@ final class SchedulerController extends Controller
         $entry = ScheduleEntry::query()->forCurrentDealer()->findOrFail($scheduleEntry);
         Gate::authorize('update', $entry);
         $entry = $save->handle($request->validated(), $request->user(), $entry);
-        $automations->scheduleSaved($entry, $request->user());
+        $automations->scheduleSaved($entry, $request->user(), scheduledOnly: true);
 
         return back()->with('status', 'Appointment updated.');
     }

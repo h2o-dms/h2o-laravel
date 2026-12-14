@@ -261,6 +261,16 @@ class DealerIntegrationSettings
         });
     }
 
+    public function sendmodeKey(int $dealerId): ?string
+    {
+        return $this->decryptSecret((string) Integration::query()->forDealer($dealerId)->where('name', 'intSendmodeAPIKey')->value('value'));
+    }
+
+    public function updateSendmodeKey(int $dealerId, string $key): void
+    {
+        $this->set($dealerId, 'intSendmodeAPIKey', $this->encryptSecret($key));
+    }
+
     public function updateXeroOrganisationName(int $dealerId, string $name): void
     {
         $this->set($dealerId, self::XERO_KEYS['organisation'], $name);

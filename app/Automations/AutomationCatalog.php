@@ -2,6 +2,7 @@
 
 namespace App\Automations;
 
+use App\Integrations\Sendmode;
 use App\Models\Cost;
 use App\Models\EmailTemplate;
 use App\Models\JobCardTemplate;
@@ -65,16 +66,20 @@ final class AutomationCatalog
                     ])->all()),
             ],
             'workshop scheduler' => [
-                $this->action('Send Email', EmailTemplate::query()->where('dealer_id', $dealerId)
-                    ->where('status', 'active')->where('name', 'Workshop Booking')
-                    ->orderBy('subject')->get()
-                    ->map(fn (EmailTemplate $template): array => [
-                        'value' => (string) $template->getKey(),
-                        'label' => $template->name.' - '.$template->subject,
-                    ])->all(), true),
+                $this->action('Send Email', $this->bookingTemplates($dealerId, 'email'), true),
+                $this->action('Send Text Message', $this->bookingTemplates($dealerId, 'sms'), true) + [
+                    'senders' => app(Sendmode::class)->senders($dealerId),
+                ],
             ],
             default => [],
         };
+    }
+
+    private function bookingTemplates(int $dealer, string $channel): array
+    {
+        return EmailTemplate::query()->forDealer($dealer)->where('status', 'active')->where('name', 'Workshop Booking')
+            ->where('channel', $channel)->orderBy('subject')->get()
+            ->map(fn (EmailTemplate $template) => ['value' => (string) $template->id, 'label' => $template->subject])->all();
     }
 
     private function rule(string $title, string $type, array $operators, array $values = []): array

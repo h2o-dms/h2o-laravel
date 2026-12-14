@@ -7,6 +7,7 @@ use App\Http\Requests\Integrations\UpdateImapIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateMotorcheckIntegrationRequest;
 use App\Http\Requests\Integrations\UpdateXeroIntegrationRequest;
 use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\Sendmode;
 use App\Integrations\XeroAccountCodes;
 use App\Integrations\XeroAccountingClient;
 use App\Integrations\XeroOAuthClient;
@@ -18,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -52,6 +54,50 @@ class IntegrationController extends Controller
         return Inertia::render('App/Integrations/Index', [
             'integrations' => $integrations,
         ]);
+    }
+
+    public function sms(Request $request, Sendmode $sms, DealerIntegrationSettings $settings): Response
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $dealer = $request->user()->dealer_id;
+
+        return Inertia::render('App/Integrations/Sms', [
+            'has_key' => filled($settings->sendmodeKey($dealer)), 'senders' => $sms->senders($dealer),
+        ]);
+    }
+
+    public function updateSms(Request $request, DealerIntegrationSettings $settings): RedirectResponse
+    {
+        Gate::authorize('updateAny', Integration::class);
+        $data = $request->validate([
+            'api_key' => ['nullable', 'string', 'max:500', 'regex:/^[^[:space:]]+$/D'],
+            'senders' => ['present', 'array', 'max:50'],
+            'senders.*' => ['array:label,value'],
+            'senders.*.label' => ['required', 'string', 'max:100'],
+            'senders.*.value' => ['required', 'string', 'max:15', 'distinct:ignore_case', 'regex:/^[A-Za-z0-9+ _-]+$/D'],
+        ]);
+        $dealer = $request->user()->dealer_id;
+        DB::transaction(function () use ($data, $dealer, $settings): void {
+            DB::table('dealers')->where('id', $dealer)->lockForUpdate()->first();
+            DB::table('sms_senders')->where('dealer_id', $dealer)->delete();
+            DB::table('sms_senders')->insert(array_map(fn ($row) => $row + ['dealer_id' => $dealer], $data['senders']));
+            if (filled($data['api_key'] ?? null)) {
+                $settings->updateSendmodeKey($dealer, $data['api_key']);
+            }
+        });
+
+        return back()->with('status', 'Sendmode settings saved.');
+    }
+
+    public function smsBalance(Request $request, Sendmode $sms): JsonResponse
+    {
+        Gate::authorize('updateAny', Integration::class);
+
+        try {
+            return response()->json(['balance' => $sms->balance($request->user()->dealer_id)]);
+        } catch (\RuntimeException $exception) {
+            throw ValidationException::withMessages(['sms' => $exception->getMessage()]);
+        }
     }
 
     public function updateMotorcheck(

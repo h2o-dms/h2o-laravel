@@ -3,6 +3,8 @@
 namespace App\Automations;
 
 use App\Costs\SaveAppliedVehicleCost;
+use App\Integrations\DealerIntegrationSettings;
+use App\Integrations\Sendmode;
 use App\Models\Automation;
 use App\Models\AutomationRun;
 use App\Models\AutomationScheduledAction;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Models\Vehicle;
 use App\Sales\Financials\RecalculateVehicleSaleFinancials;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -43,10 +46,41 @@ final class AutomationRunner
             ))->all();
     }
 
-    /** @return array<int,array<string,mixed>> */
-    public function scheduleSaved(ScheduleEntry $entry, User $actor, string $trigger = 'schedule.updated'): array
+    public function bookingChannels(ScheduleEntry $entry, Sendmode $sms, DealerIntegrationSettings $settings): array
     {
-        $entry->loadMissing(['jobCard', 'user']);
+        $entry->loadMissing('jobCard.contact');
+        $job = $entry->jobCard;
+        if (! $job) {
+            return [];
+        }
+
+        $hasEmail = filter_var($job->contact_email, FILTER_VALIDATE_EMAIL);
+        $senders = Sendmode::jobMobile($job) && $settings->sendmodeKey($entry->dealer_id)
+            ? array_column($sms->senders($entry->dealer_id), 'value')
+            : [];
+        $channels = [];
+        foreach ($this->scheduleAutomations($entry) as $automation) {
+            if (! $this->scheduleMatches($automation, $entry)[0]) {
+                continue;
+            }
+
+            foreach ($automation->actions ?? [] as $action) {
+                if ($hasEmail && ($action['title'] ?? null) === 'Send Email') {
+                    $channels['email'] = true;
+                }
+                if (($action['title'] ?? null) === 'Send Text Message' && in_array($action['sender'] ?? null, $senders, true)) {
+                    $channels['sms'] = true;
+                }
+            }
+        }
+
+        return array_keys($channels);
+    }
+
+    /** @return array<int,array<string,mixed>> */
+    public function scheduleSaved(ScheduleEntry $entry, User $actor, string $trigger = 'schedule.updated', ?string $channel = null, bool $scheduledOnly = false): array
+    {
+        $entry->loadMissing(['jobCard.contact', 'user']);
         if ($entry->status !== 'active') {
             $this->cancelPendingForSchedule($entry);
 
@@ -56,23 +90,35 @@ final class AutomationRunner
             $entry->start?->toIso8601String(), $entry->length, $entry->status, $entry->jobCard?->status,
         ]));
 
-        return Automation::query()->where('dealer_id', $entry->dealer_id)->where('section', 'workshop scheduler')
-            ->where('status', 'active')->orderBy('id')->get()
-            ->map(fn (Automation $automation): array => $this->run(
+        $scope = $scheduledOnly ? 'scheduled' : ($channel ?? 'all');
+
+        return $this->scheduleAutomations($entry)->map(fn (Automation $automation): array => $this->run(
                 $automation,
                 $trigger,
                 'schedule',
                 (int) $entry->getKey(),
-                "schedule:{$entry->getKey()}:{$fingerprint}",
-                fn (): array => $this->runScheduleAutomation($automation, $entry, $actor),
+                "schedule:{$entry->getKey()}:{$fingerprint}:{$scope}",
+                fn (): array => $this->runScheduleAutomation($automation, $entry, $actor, $channel, $scheduledOnly),
             ))->all();
     }
 
-    public function cancelPendingForSchedule(ScheduleEntry $entry, ?int $automationId = null): void
+    public function refreshScheduledMessages(Automation $automation, User $actor): void
+    {
+        ScheduleEntry::query()->forDealer($automation->dealer_id)->where('status', 'active')->where('start', '>=', now('UTC'))
+            ->whereHas('jobCard', fn ($query) => $query->where('dealer_id', $automation->dealer_id)->where('archived', false))
+            ->with('jobCard.contact')->chunkById(100, function ($entries) use ($automation, $actor): void {
+                foreach ($entries as $entry) {
+                    DB::transaction(fn () => $this->runScheduleAutomation($automation, $entry, $actor, null, true), 3);
+                }
+            });
+    }
+
+    public function cancelPendingForSchedule(ScheduleEntry $entry, ?int $automationId = null, bool $scheduledOnly = false): void
     {
         AutomationScheduledAction::query()->where('dealer_id', $entry->dealer_id)
             ->where('subject_type', 'schedule')->where('subject_id', $entry->getKey())
             ->when($automationId, fn ($query) => $query->where('automation_id', $automationId))
+            ->when($scheduledOnly, fn ($query) => $query->where('dedupe_key', 'not like', '%:immediate:template:%'))
             ->where('status', 'pending')->update([
                 'status' => 'cancelled',
                 'last_error' => 'The appointment changed or was archived before delivery.',
@@ -147,46 +193,73 @@ final class AutomationRunner
         return ['matched' => true, 'warnings' => $warnings, 'actions' => $actions];
     }
 
-    private function runScheduleAutomation(Automation $automation, ScheduleEntry $entry, User $actor): array
+    private function scheduleAutomations(ScheduleEntry $entry): Collection
     {
-        $this->cancelPendingForSchedule($entry, (int) $automation->id);
-        [$matched, $warnings] = $this->matches($automation, function (array $rule) use ($entry): ?bool {
+        return Automation::query()->forDealer($entry->dealer_id)->where('section', 'workshop scheduler')
+            ->where('status', 'active')->orderBy('id')->get();
+    }
+
+    private function scheduleMatches(Automation $automation, ScheduleEntry $entry): array
+    {
+        return $this->matches($automation, function (array $rule) use ($entry): ?bool {
             return strtolower(trim((string) ($rule['title'] ?? ''))) === 'job status'
                 ? $this->compare(strtolower((string) $entry->jobCard?->status), strtolower((string) ($rule['value'] ?? '')), (string) ($rule['option'] ?? '='))
                 : null;
         });
+    }
+
+    private function runScheduleAutomation(Automation $automation, ScheduleEntry $entry, User $actor, ?string $selectedChannel, bool $scheduledOnly): array
+    {
+        if ($selectedChannel === null) {
+            $this->cancelPendingForSchedule($entry, (int) $automation->id, $scheduledOnly);
+        }
+
+        [$matched, $warnings] = $this->scheduleMatches($automation, $entry);
         if (! $matched) {
             return ['matched' => false, 'warnings' => $warnings, 'actions' => []];
         }
-        if (! $entry->jobCard || ! filter_var($entry->jobCard->contact_email, FILTER_VALIDATE_EMAIL)) {
-            throw new \RuntimeException('The scheduled job card does not have a valid customer email address.');
+        if (! $entry->jobCard) {
+            throw new \RuntimeException('The scheduled appointment has no job card.');
         }
 
         $actions = [];
         foreach ((array) ($automation->actions ?? []) as $index => $action) {
-            if (! is_array($action) || ($action['title'] ?? '') !== 'Send Email') {
-                throw new \RuntimeException('Unsupported workshop scheduler action at position '.($index + 1).'.');
+            $channel = match ($action['title'] ?? '') {
+                'Send Email' => 'email',
+                'Send Text Message' => 'sms',
+                default => throw new \RuntimeException('Unsupported workshop scheduler action at position '.($index + 1).'.'),
+            };
+            $timing = (string) ($action['timing'] ?? '');
+            if (($selectedChannel !== null && $channel !== $selectedChannel) || ($scheduledOnly && $timing === 'immediately')) {
+                continue;
             }
-            $template = EmailTemplate::query()->where('dealer_id', $entry->dealer_id)->where('status', 'active')
+
+            $sms = $channel === 'sms';
+            $sender = $sms ? trim((string) ($action['sender'] ?? '')) : null;
+            if ($sms ? ! Sendmode::jobMobile($entry->jobCard) : ! filter_var($entry->jobCard->contact_email, FILTER_VALIDATE_EMAIL)) {
+                $warnings[] = $sms ? 'The customer has no valid mobile for SMS.' : 'The customer has no valid email address.';
+                continue;
+            }
+            $template = EmailTemplate::query()->forDealer($entry->dealer_id)->where('status', 'active')->where('channel', $channel)
                 ->find((int) ($action['value'] ?? 0));
             if (! $template) {
-                throw new \RuntimeException('Email template #'.(int) ($action['value'] ?? 0).' is unavailable.');
+                throw new \RuntimeException('Message template #'.(int) ($action['value'] ?? 0).' is unavailable.');
             }
-            $timing = (string) ($action['timing'] ?? '');
             $dueAt = $this->emailDueAt($entry, $timing);
             if ($timing !== 'immediately' && $dueAt->lt(now('UTC'))) {
                 continue;
             }
             $startFingerprint = $timing === 'immediately' ? 'immediate' : ($entry->start?->utc()->format('YmdHis') ?? 'unscheduled');
+            $actionType = $sms ? 'send_sms' : 'send_email';
             $dedupe = "automation:{$automation->getKey()}:schedule:{$entry->getKey()}:{$startFingerprint}:template:{$template->getKey()}";
             $existing = AutomationScheduledAction::query()->where('dedupe_key', $dedupe)->first();
             if ($timing === 'immediately') {
                 $existing = AutomationScheduledAction::query()->where('dealer_id', $entry->dealer_id)->where('automation_id', $automation->id)
-                    ->where('subject_type', 'schedule')->where('subject_id', $entry->id)->where('payload->email_template_id', $template->id)
+                    ->where('subject_type', 'schedule')->where('subject_id', $entry->id)->where('action', $actionType)->where('payload->email_template_id', $template->id)
                     ->whereIn('status', ['sent', 'processing'])->first() ?? $existing;
             }
             if ($existing && in_array($existing->status, ['sent', 'processing'], true)) {
-                $actions[] = ['action' => 'send_email', 'scheduled_action_id' => (int) $existing->getKey(), 'status' => $existing->status];
+                $actions[] = ['action' => $actionType, 'scheduled_action_id' => (int) $existing->getKey(), 'status' => $existing->status];
 
                 continue;
             }
@@ -195,13 +268,14 @@ final class AutomationRunner
                 [
                     'dealer_id' => $entry->dealer_id,
                     'automation_id' => $automation->getKey(),
-                    'action' => 'send_email',
+                    'action' => $actionType,
                     'subject_type' => 'schedule',
                     'subject_id' => $entry->getKey(),
                     'payload' => [
                         'schedule_entry_id' => (int) $entry->getKey(),
                         'job_card_id' => (int) $entry->job_id,
                         'email_template_id' => (int) $template->getKey(),
+                        'sms_sender' => $sender,
                         'queued_by_user_id' => (int) $actor->getKey(),
                     ],
                     'due_at' => $dueAt,
@@ -211,7 +285,7 @@ final class AutomationRunner
                     'last_error' => null,
                 ],
             );
-            $actions[] = ['action' => 'send_email', 'scheduled_action_id' => (int) $scheduled->getKey(), 'status' => 'pending'];
+            $actions[] = ['action' => $actionType, 'scheduled_action_id' => (int) $scheduled->getKey(), 'status' => 'pending'];
         }
 
         return ['matched' => true, 'warnings' => $warnings, 'actions' => $actions];

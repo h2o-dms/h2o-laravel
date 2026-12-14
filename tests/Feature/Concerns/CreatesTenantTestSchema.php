@@ -275,6 +275,7 @@ trait CreatesTenantTestSchema
         });
 
         Schema::create('email_templates', function (Blueprint $table): void {
+            $table->string('channel', 10)->default('email');
             $table->id();
             $table->string('name');
             $table->foreignId('dealer_id');

@@ -30,6 +30,7 @@ use App\Tenancy\DealerContext;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -850,6 +851,49 @@ class AnalyticsReportingAutomationTest extends TestCase
         self::assertSame('failed', $result[0]['status']);
         self::assertDatabaseCount('job_cards', 0);
         self::assertDatabaseHas('automation_runs', ['status' => 'failed']);
+    }
+
+    public function test_workshop_sms_uses_a_dealer_sender_and_sends_a_booking_only_once(): void
+    {
+        (require database_path('migrations/2026_12_14_100000_add_workshop_sms_settings.php'))->up();
+        Http::preventStrayRequests();
+        Http::fake([
+            'https://rest.sendmode.com/v2/credits*' => Http::response(['statusCode' => 0, 'balance' => 10]),
+            'https://rest.sendmode.com/v2/send' => Http::response(['statusCode' => 0]),
+        ]);
+        $dealer = Dealer::factory()->create();
+        $administrator = $this->dealerUser($dealer, 'administrator');
+        $technician = $this->dealerUser($dealer, 'technician');
+        $this->actingAs($administrator)->put(route('app.integrations.sms.update'), [
+            'api_key' => 'fake-test-key', 'senders' => [['label' => 'Workshop', 'value' => 'TESTSHOP']],
+        ])->assertSessionHasNoErrors();
+        $this->assertStringStartsWith('encrypted:', DB::table('integrations')->where('dealer_id', $dealer->id)->where('name', 'intSendmodeAPIKey')->value('value'));
+
+        $template = EmailTemplate::query()->create(['dealer_id' => $dealer->id, 'name' => 'Workshop Booking',
+            'channel' => 'sms', 'subject' => 'Booking text', 'content' => 'Reminder for [REGISTRATION].', 'status' => 'active']);
+        $job = JobCard::query()->create(['dealer_id' => $dealer->id, 'status' => 'active', 'number' => 81, 'registration' => '261D81',
+            'date' => now(), 'contact_name' => 'Test Customer', 'contact_phone' => '+353 87 111 2222']);
+        $email = EmailTemplate::query()->create(['dealer_id' => $dealer->id, 'name' => 'Workshop Booking',
+            'subject' => 'Booking email', 'content' => 'Your booking is confirmed.', 'status' => 'active']);
+        $job->update(['contact_email' => 'customer@example.test']);
+        Automation::query()->create(['dealer_id' => $dealer->id, 'title' => 'Confirm the booking', 'section' => 'workshop scheduler',
+            'status' => 'active', 'rules' => [], 'actions' => [
+                ['title' => 'Send Email', 'value' => $email->id, 'timing' => 'immediately'],
+                ['title' => 'Send Text Message', 'value' => $template->id, 'sender' => 'TESTSHOP', 'timing' => 'immediately'],
+            ]]);
+        $this->post(route('app.scheduler.store'), ['job_card_id' => $job->id, 'technician_id' => $technician->id,
+            'start' => now(config('h2o.display_timezone'))->addDay()->setHour(10)->setMinute(0)->format('Y-m-d\TH:i'),
+            'length' => 60, 'status' => 'active', 'details' => null])->assertSessionHasNoErrors()
+            ->assertSessionHas('booking_message_channels', ['email', 'sms']);
+        $entry = ScheduleEntry::query()->sole();
+        $this->post(route('app.scheduler.booking-email', $entry), ['channel' => 'sms'])->assertSessionHasNoErrors();
+        $this->post(route('app.scheduler.booking-email', $entry), ['channel' => 'sms'])->assertSessionHasNoErrors();
+        self::assertSame('send_sms', AutomationScheduledAction::query()->sole()->action);
+        $this->artisan('automations:process-due')->assertSuccessful();
+        $this->artisan('automations:process-due')->assertSuccessful();
+        self::assertSame('sent', AutomationScheduledAction::query()->sole()->status);
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && json_decode($request['message'], true)['recipients'] === ['0871112222']);
     }
 
     public function test_workshop_booking_automation_sends_only_workshop_templates_and_renders_booking_tokens(): void

@@ -503,6 +503,10 @@ const disconnectXero = (): void => {
         <div class="mt-6"><XeroContactSettings /></div>
         <div class="mt-6 grid gap-5 lg:grid-cols-2">
             <DocuSignPanel />
+            <section class="rounded-xl border border-slate-200 bg-white p-5">
+                <h2 class="text-lg font-bold">Sendmode SMS</h2>
+                <Link href="/app/manage/integrations/sms" class="mt-2 inline-block font-semibold text-h2o-800">Manage SMS settings</Link>
+            </section>
             <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-lg font-bold">Dealer API</h2><p class="my-2 text-sm text-slate-500">Read advertised stock and selected resources using a dealer key and allowed client IPs.</p><Link href="/app/manage/integrations/api" class="font-semibold text-h2o-800">Manage API access</Link></section>
             <section class="rounded-xl border border-slate-200 bg-white p-5"><h2 class="text-lg font-bold">Gowan exports</h2><p class="my-2 text-sm text-slate-500">Generate customer, parts, labour and technician CSV files and deliver them through SFTP.</p><Link href="/app/manage/integrations/gowan" class="font-semibold text-h2o-800">Manage Gowan exports</Link></section>
         </div>

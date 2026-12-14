@@ -42,7 +42,7 @@ final class CorrespondenceController extends Controller
             'can_send' => $canSend, 'attachment_url' => $invoice ? route('app.invoice-pdf.show', [$type, $id]) : null,
             'sender' => ['name' => $sender->name, 'address' => $sender->address],
             'contact_review_required' => $type !== 'user' && $activity->requiringReview($recipients, $dealer->id)->exists(),
-            'templates' => EmailTemplate::query()->forDealer($record->dealer_id)->where('status', 'active')->orderBy('name')->get()->map(fn ($template) => [
+            'templates' => EmailTemplate::query()->forDealer($record->dealer_id)->where('channel', 'email')->where('status', 'active')->orderBy('name')->get()->map(fn ($template) => [
                 'id' => $template->id, 'name' => $template->name, 'subject' => strtr($template->subject ?: '', $tokens),
                 'content' => EmailMessage::html(strtr($template->content ?: '', $tokens)), 'reply_to' => $template->reply_address,
             ]),

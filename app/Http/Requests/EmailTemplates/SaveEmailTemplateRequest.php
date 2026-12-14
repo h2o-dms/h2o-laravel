@@ -27,11 +27,12 @@ final class SaveEmailTemplateRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'channel' => ['sometimes', 'required', 'in:email,sms'],
             'name' => ['required', 'string', 'max:255'],
             'alias' => ['nullable', 'string', 'max:100'],
             'subject' => ['required', 'string', 'max:255'],
             'reply_address' => ['nullable', 'email:rfc', 'max:255'],
-            'content' => ['required', 'string', 'max:100000'],
+            'content' => ['required', 'string', $this->input('channel') === 'sms' ? 'max:459' : 'max:100000'],
         ];
     }
 

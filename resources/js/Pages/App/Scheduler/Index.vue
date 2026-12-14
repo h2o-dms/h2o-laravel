@@ -14,7 +14,7 @@ interface ScheduleEvent {
 }
 
 const props = defineProps<{
-    booking_email_prompt: { url: string } | null;
+    booking_email_prompt: { url: string; channels: ('email' | 'sms')[] } | null;
     date: string;
     view: 'day' | 'week' | 'month';
     range: { start: string; end: string; label: string };
@@ -25,7 +25,16 @@ const props = defineProps<{
 }>();
 
 watch(() => props.booking_email_prompt, (prompt) => {
-    if (prompt && window.confirm('Booking saved. Send the booking email to the customer?')) router.post(prompt.url, {}, { preserveScroll: true });
+    if (!prompt) return;
+
+    const channels = prompt.channels.filter((channel) => window.confirm(
+        `Booking saved. Send a booking ${channel === 'sms' ? 'text message' : 'email'} to the customer?`,
+    ));
+    const send = () => {
+        const channel = channels.shift();
+        if (channel) router.post(prompt.url, { channel }, { preserveScroll: true, onFinish: send });
+    };
+    send();
 }, { immediate: true, flush: 'post' });
 const modalOpen = ref(false);
 const editing = ref<ScheduleEvent | null>(null);
@@ -135,7 +144,7 @@ const archive = (event: ScheduleEvent): void => router.delete(event.delete_url, 
                 <div class="flex rounded-md border border-slate-200 p-1"><button v-for="option in (['day','week','month'] as const)" :key="option" type="button" class="rounded px-3 py-1.5 text-xs font-bold uppercase" :class="view === option ? 'bg-h2o-800 text-white' : 'text-slate-600 hover:bg-slate-100'" @click="changeView(option)">{{ option }}</button></div>
             </div>
 
-            <div v-if="!technicians.length" class="p-12 text-center text-slate-500"><CalendarClock class="mx-auto text-slate-300" :size="40" /><p class="mt-3 font-semibold">No active technicians configured.</p></div>
+            <div v-if="!technicians.length" class="p-12 text-center text-slate-500"><CalendarClock class="mx-auto text-slate-300" :size="40" /><p class="mt-3 font-semibold">No active technicians configured.</p><p class="mt-1 text-sm">In Manage → Users, add a user with Technician as their company role and access level.</p></div>
 
             <div v-else-if="view === 'day'" class="overflow-x-auto p-4"><div class="grid min-w-max gap-3" :style="{ gridTemplateColumns: `repeat(${technicians.length}, minmax(${compact ? '13rem' : '17rem'}, 1fr))` }"><section v-for="technician in technicians" :key="technician.id" @dragover.prevent @drop.prevent="dropAppointment($event, technician.id, date)" class="rounded-md border border-slate-200 bg-slate-50" :class="compact ? 'w-56' : 'w-72'"><div class="flex items-center justify-between border-b border-slate-200 bg-white p-3"><div><div class="flex items-center gap-2 font-bold"><span class="size-2.5 rounded-full" :style="{ backgroundColor: technician.colour }"></span>{{ technician.name }}</div><div class="mt-1 text-xs text-slate-500">{{ hours(minutesFor(technician.id, date)) }} booked</div></div><button v-if="can_manage" type="button" class="grid size-8 place-items-center rounded text-h2o-800 hover:bg-h2o-50" title="Add appointment" @click="openCreate(technician.id, date)"><Plus :size="17" /></button></div><div v-if="can_manage" class="grid grid-cols-3 gap-1 p-3"><div v-for="hour in [8,9,10,11,12,13,14,15,16,17,18]" :key="hour" class="rounded border border-dashed p-2 text-center text-xs text-slate-500 hover:bg-h2o-100" @dragover.prevent @drop.stop.prevent="dropAppointment($event, technician.id, date, `${String(hour).padStart(2, '0')}:00`)">{{ String(hour).padStart(2, '0') }}:00</div></div><div class="space-y-2 p-3"><article v-for="event in eventsFor(technician.id, date)" :key="event.id" :draggable="can_manage" @dragstart="startDrag($event, event)" @dragend="dragging = null" class="rounded-md border-l-4 bg-white p-3 shadow-sm" :class="{ 'opacity-65': event.status === 'complete', 'p-2': compact }" :style="{ borderLeftColor: technician.colour }"><div class="flex items-start justify-between gap-2"><div><div class="text-xs font-bold text-h2o-800">{{ event.start_time }} - {{ event.end_time }}</div><Link v-if="event.job.url" :href="event.job.url" class="mt-1 block font-bold text-slate-950">#{{ event.job.number }} · {{ event.job.registration }}</Link></div><button v-if="can_manage" type="button" class="text-slate-400 hover:text-h2o-800" title="Edit appointment" @click="openEdit(event)"><Pencil :size="16" /></button></div><div class="mt-1 text-sm text-slate-600">{{ event.job.contact || 'No customer' }}</div><div v-if="!compact" class="mt-1 text-xs text-slate-500">{{ event.job.vehicle }}</div><div class="mt-2 flex flex-wrap items-center gap-2"><JobCardStatusBadge :status="event.job.status" compact /><span v-if="event.status === 'complete'" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-700"><Check :size="13" /> Appointment complete</span></div></article><div v-if="!eventsFor(technician.id, date).length" class="py-8 text-center text-sm text-slate-400">No appointments</div></div></section></div></div>
 

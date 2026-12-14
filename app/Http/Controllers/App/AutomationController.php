@@ -5,9 +5,12 @@ namespace App\Http\Controllers\App;
 use App\Automations\AutomationCatalog;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Automations\SaveAutomationRequest;
+use App\Jobs\RefreshWorkshopMessages;
 use App\ListViews\ListingCounts;
 use App\Models\Automation;
 use App\Models\AutomationRun;
+use App\Models\AutomationScheduledAction;
+use App\Models\User;
 use App\Tenancy\DealerContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -61,6 +64,8 @@ final class AutomationController extends Controller
             'actions' => $request->validated('actions', []),
         ]);
 
+        $this->refreshWorkshopSchedule($automation, $request->user());
+
         return redirect()->route('app.automations.edit', $automation)->with('status', 'Automation created successfully.');
     }
 
@@ -84,6 +89,10 @@ final class AutomationController extends Controller
             'actions' => $this->preserveUnknown($automation, $request->validated('actions', []), 'actions', $catalog),
         ]);
 
+        if ($automation->wasChanged(['actions', 'rules', 'status'])) {
+            $this->refreshWorkshopSchedule($automation, $request->user());
+        }
+
         return back()->with('status', 'Automation updated successfully.');
     }
 
@@ -92,8 +101,25 @@ final class AutomationController extends Controller
         $automation = $this->find($automation);
         Gate::authorize('delete', $automation);
         $automation->update(['status' => 'deleted']);
+        $this->refreshWorkshopSchedule($automation, request()->user());
 
         return redirect()->route('app.automations.index')->with('status', 'Automation deleted.');
+    }
+
+    private function refreshWorkshopSchedule(Automation $automation, User $actor): void
+    {
+        if ($automation->section !== 'workshop scheduler') {
+            return;
+        }
+
+        if ($automation->status !== 'active') {
+            AutomationScheduledAction::query()->forDealer($automation->dealer_id)->where('automation_id', $automation->id)
+                ->where('status', 'pending')->update(['status' => 'cancelled', 'last_error' => 'The automation is no longer active.']);
+
+            return;
+        }
+
+        RefreshWorkshopMessages::dispatch($automation->dealer_id, $automation->id, $actor->id);
     }
 
     private function find(int $id): Automation

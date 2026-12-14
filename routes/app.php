@@ -717,6 +717,9 @@ Route::middleware(['auth', 'auth.session', 'app.access', 'dealer.context', 'tech
         ->name('views.destroy');
     Route::put('/view-preference', [ViewPreferenceController::class, 'update'])->name('views.preference');
 
+    Route::get('/manage/integrations/sms', [IntegrationController::class, 'sms'])->name('integrations.sms');
+    Route::put('/manage/integrations/sms', [IntegrationController::class, 'updateSms'])->name('integrations.sms.update');
+    Route::get('/manage/integrations/sms/balance', [IntegrationController::class, 'smsBalance'])->name('integrations.sms.balance');
     Route::get('/manage/integrations', [IntegrationController::class, 'index'])
         ->name('integrations.index');
     Route::put('/manage/integrations/motorcheck', [IntegrationController::class, 'updateMotorcheck'])

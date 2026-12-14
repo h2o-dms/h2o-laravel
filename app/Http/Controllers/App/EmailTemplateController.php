@@ -48,7 +48,7 @@ final class EmailTemplateController extends Controller
     public function store(SaveEmailTemplateRequest $request, DealerContext $dealerContext): RedirectResponse
     {
         $template = EmailTemplate::query()->create([
-            ...$request->safe()->only(['name', 'subject', 'content']),
+            ...$request->safe()->only(['name', 'subject', 'content', 'channel']),
             'reply_address' => $request->validated('reply_address') ?: null,
             'alias' => $request->validated('alias') ?: null,
             'dealer_id' => $dealerContext->id(),
@@ -71,7 +71,7 @@ final class EmailTemplateController extends Controller
         $template = $this->findTemplate($emailTemplate);
         Gate::authorize('update', $template);
         $template->update([
-            ...$request->safe()->only(['name', 'subject', 'content']),
+            ...$request->safe()->only(['name', 'subject', 'content', 'channel']),
             'reply_address' => $request->validated('reply_address') ?: null,
             'alias' => $request->validated('alias') ?: null,
         ]);
@@ -133,6 +133,7 @@ final class EmailTemplateController extends Controller
             'id' => (int) $template->getKey(),
             'name' => $template->name,
             'subject' => $template->subject,
+            'channel' => $template->channel ?? 'email',
             'content' => $template->content,
             'reply_address' => $template->reply_address,
             'alias' => $template->alias,
