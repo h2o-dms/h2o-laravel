@@ -12,6 +12,7 @@ use App\Models\Note;
 use App\Models\User;
 use App\Models\Vehicle;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Concerns\CreatesTenantTestSchema;
@@ -60,6 +61,33 @@ class LeadManagementTest extends TestCase
                 ->component('App/Leads/Index')
                 ->has('leads.data', 1)
                 ->where('leads.data.0.id', $visibleLead->id));
+    }
+
+    public function test_lead_migrations_retire_the_old_board_and_keep_valid_closed_assignments(): void
+    {
+        $dealer = Dealer::factory()->create();
+        $stage = ['dealer_id' => $dealer->id, 'name' => 'Converted', 'colour' => '#63C5D7', 'status' => 'active'];
+        $legacy = LeadPipeline::query()->create($stage + ['board' => 'converted', 'display_order' => 1, 'is_default' => true]);
+        $moved = LeadPipeline::query()->create($stage + ['board' => 'closed', 'display_order' => 1, 'is_default' => false]);
+        $valid = LeadPipeline::query()->create($stage + ['board' => 'closed', 'display_order' => 3, 'is_default' => false]);
+        $converted = Lead::factory()->forDealer($dealer)->create(['status' => 'converted', 'pipeline_id' => $legacy->id, 'pipeline_order' => 2]);
+        $previouslyMigrated = Lead::factory()->forDealer($dealer)->create(['status' => 'closed', 'pipeline_id' => $moved->id, 'converted_at' => now()]);
+        $manuallyAssigned = Lead::factory()->forDealer($dealer)->create(['status' => 'closed', 'pipeline_id' => $valid->id, 'pipeline_order' => 2, 'converted_at' => now()]);
+        $oldLead = Lead::factory()->forDealer($dealer)->create(['status' => 'open']);
+
+        (require database_path('migrations/2026_12_14_110000_use_active_and_closed_lead_boards.php'))->up();
+        (require database_path('migrations/2026_12_14_120000_retire_converted_lead_pipelines.php'))->up();
+
+        $this->assertDatabaseHas('job_card_pipelines', ['id' => $legacy->id, 'board' => 'converted', 'status' => 'deleted']);
+        $this->assertDatabaseHas('job_card_pipelines', ['id' => $moved->id, 'board' => 'converted', 'status' => 'deleted']);
+        $this->assertDatabaseHas('job_card_pipelines', ['id' => $valid->id, 'board' => 'closed', 'status' => 'active']);
+        $this->assertDatabaseHas('leads', ['id' => $converted->id, 'status' => 'closed', 'pipeline_id' => null, 'pipeline_order' => 0]);
+        $this->assertDatabaseHas('leads', ['id' => $previouslyMigrated->id, 'status' => 'closed', 'pipeline_id' => null]);
+        $this->assertDatabaseHas('leads', ['id' => $manuallyAssigned->id, 'pipeline_id' => $valid->id, 'pipeline_order' => 2]);
+        $this->assertNotNull($converted->fresh()->converted_at);
+        $this->assertSame('active', $oldLead->fresh()->status);
+        $id = DB::table('leads')->insertGetId(['dealer_id' => $dealer->id]);
+        $this->assertSame('active', DB::table('leads')->where('id', $id)->value('status'));
     }
 
     public function test_board_orders_moves_and_retires_pipelines_without_crossing_dealers_or_statuses(): void

@@ -10,11 +10,10 @@ return new class extends Migration
         DB::transaction(function (): void {
             DB::table('leads')->whereIn('status', ['open', ''])->update(['status' => 'active']);
             DB::table('leads')->where('status', 'converted')->update([
-                'status' => 'closed', 'converted_at' => DB::raw('COALESCE(converted_at, updated_at, created_date)'),
+                'status' => 'closed', 'pipeline_id' => null, 'pipeline_order' => 0,
+                'converted_at' => DB::raw('COALESCE(converted_at, updated_at, created_date)'),
             ]);
-            $pipelines = DB::table('job_card_pipelines')->where('entity', 'lead');
-            (clone $pipelines)->where('board', 'open')->update(['board' => 'active']);
-            $pipelines->where('board', 'converted')->update(['board' => 'closed', 'is_default' => false]);
+            DB::table('job_card_pipelines')->where('entity', 'lead')->where('board', 'open')->update(['board' => 'active']);
         });
     }
 
@@ -23,10 +22,7 @@ return new class extends Migration
         DB::transaction(function (): void {
             DB::table('leads')->where('status', 'closed')->whereNotNull('converted_at')->update(['status' => 'converted']);
             DB::table('leads')->where('status', 'active')->update(['status' => 'open']);
-            $pipelines = DB::table('job_card_pipelines')->where('entity', 'lead');
-            (clone $pipelines)->where('board', 'active')->update(['board' => 'open']);
-            $pipelines->where('board', 'closed')->whereRaw('LOWER(name) = ?', ['converted'])
-                ->update(['board' => 'converted', 'is_default' => true]);
+            DB::table('job_card_pipelines')->where('entity', 'lead')->where('board', 'active')->update(['board' => 'open']);
         });
     }
 };
