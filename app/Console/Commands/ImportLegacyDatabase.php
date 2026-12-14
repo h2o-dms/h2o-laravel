@@ -33,6 +33,8 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_push_subscriptions',
         'sys_dealer_push_queue',
         'sys_dealer_lifts',
+        'sys_dealer_sms_senders',
+        'sys_dealer_vehicle_type_settings',
         'sys_dealer_xero_account_lists',
     ];
 
@@ -74,8 +76,13 @@ class ImportLegacyDatabase extends Command
         'sys_dealer_invoice_mailbox_cursors.folder_key' => 'folder_key',
         'sys_dealer.dealerHealthCheck' => 'health_check_enabled',
         'sys_dealer_job_cards_templates.tempHealthCheck' => 'health_check_id',
+        'sys_dealer_email_templates.tempChannel' => 'channel',
         'sys_dealer_health_items.itemDealer' => 'dealer_id',
         'sys_dealer_health_items.itemOrder' => 'display_order',
+        'sys_dealer_health_items.itemQuoteInfo' => 'quote_info',
+        'sys_dealer_health_items.itemCostId' => 'cost_id',
+        'sys_dealer_health_items.itemCostQty' => 'cost_quantity',
+        'sys_dealer_quotes_lines.lineHealthSeverity' => 'health_severity',
         'sys_dealer_health_checks.checkDealer' => 'dealer_id',
         'sys_dealer_job_cards_health.healthDealer' => 'dealer_id',
         'sys_dealer_job_cards_health.healthJob' => 'job_card_id',
@@ -345,6 +352,18 @@ class ImportLegacyDatabase extends Command
                         SELECT liftDealer, liftStart, liftCount, liftCreated FROM {$sourceLifts}
                         INNER JOIN {$dealers} ON id = liftDealer");
                     $this->info("Imported {$liftCount} historical workshop lift counts.");
+                }
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_vehicle_type_settings')) {
+                    $this->importVehicleTypeSettings($pdo, $source['database'], $target['database']);
+                }
+                if ($this->tableExists($pdo, $source['database'], 'sys_dealer_sms_senders')) {
+                    $sourceSenders = $this->qualified($source['database'], 'sys_dealer_sms_senders');
+                    $targetSenders = $this->qualified($target['database'], 'sms_senders');
+                    $dealers = $this->qualified($target['database'], 'dealers');
+                    $pdo->exec("INSERT INTO {$targetSenders} (dealer_id, label, value, status)
+                        SELECT senderDealer, MAX(senderLabel), senderValue, 'active' FROM {$sourceSenders}
+                        INNER JOIN {$dealers} ON id = senderDealer WHERE senderStatus = 'active' AND senderValue <> ''
+                        GROUP BY senderDealer, senderValue");
                 }
                 if ($this->tableExists($pdo, $source['database'], 'sys_dealer_xero_account_lists')) {
                     $sourceMappings = $this->qualified($source['database'], 'sys_dealer_xero_account_lists');
@@ -1002,6 +1021,8 @@ class ImportLegacyDatabase extends Command
             $this->runMigrationPath($this->requiredMigrationPath('*_add_pipeline_fields_to_pipelines_and_leads.php'));
             $this->runMigrationPath($this->requiredMigrationPath('*_create_workshop_health_checks.php'));
             $this->runMigrationPath($this->requiredMigrationPath('*_create_supplier_invoice_inbox.php'));
+            $this->runMigrationPath($this->requiredMigrationPath('*_extend_health_check_quote_items.php'));
+            $this->runMigrationPath($this->requiredMigrationPath('*_add_workshop_sms_settings.php'));
         }
 
         $excludedPaths = [
@@ -1013,6 +1034,23 @@ class ImportLegacyDatabase extends Command
             if (! in_array($path, $excludedPaths, true)) {
                 $this->runMigrationPath($path);
             }
+        }
+    }
+
+    private function importVehicleTypeSettings(PDO $pdo, string $source, string $target): void
+    {
+        $types = $this->qualified($source, 'sys_dealer_vehicle_type_settings');
+        $dealers = $this->qualified($target, 'dealers');
+        $byDealer = [];
+        foreach ($pdo->query("SELECT typeDealer, typeCode, typeDescription, typeIncludeRetailAverageCalc FROM {$types} INNER JOIN {$dealers} ON id = typeDealer") as $row) {
+            $byDealer[$row['typeDealer']][strtolower(trim($row['typeCode']))] = [
+                'description' => (string) $row['typeDescription'],
+                'include_retail_average' => (bool) $row['typeIncludeRetailAverageCalc'],
+            ];
+        }
+        $update = $pdo->prepare("UPDATE {$dealers} SET dashboard_settings = JSON_SET(COALESCE(dashboard_settings, '{}'), '$.vehicleTypes', CAST(? AS JSON)) WHERE id = ?");
+        foreach ($byDealer as $id => $settings) {
+            $update->execute([json_encode($settings, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE), $id]);
         }
     }
 
@@ -1115,6 +1153,8 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_add_legacy_dealer_onboarding_flag.php');
         $paths[] = $this->requiredMigrationPath('*_create_workshop_health_checks.php');
         $paths[] = $this->requiredMigrationPath('*_create_supplier_invoice_inbox.php');
+        $paths[] = $this->requiredMigrationPath('*_extend_health_check_quote_items.php');
+        $paths[] = $this->requiredMigrationPath('*_add_workshop_sms_settings.php');
 
         return $paths;
     }
