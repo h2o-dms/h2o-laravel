@@ -83,7 +83,7 @@
             <tbody>
                 @foreach ($quote->quoteLines as $line)
                     <tr>
-                        <td class="description"><strong>{{ $line->item_description_snapshot }}</strong><span>{{ $line->additional_description_snapshot }}</span></td>
+                        <td class="description"><strong>{{ $line->item_description_snapshot }}@if($line->health_severity) ({{ ucfirst($line->health_severity) }})@endif</strong><span>{{ $line->additional_description_snapshot }}</span></td>
                         <td class="number">{{ rtrim(rtrim($line->quantity, '0'), '.') }}</td>
                         <td class="number">{{ $quote->currency_code }} {{ number_format((float) $line->unit_price_net, 2) }}</td>
                         <td class="number">{{ rtrim(rtrim($line->vat_rate, '0'), '.') }}%</td>

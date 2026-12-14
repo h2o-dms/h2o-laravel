@@ -42,13 +42,7 @@ final class WorkshopHealthChecks
             throw ValidationException::withMessages(['health_check_id' => 'Remove the existing draft before applying another health check.']);
         }
 
-        $ids = $this->itemIds($check->items);
-        $catalogue = $this->catalogue($job->dealer_id)->whereIn('id', $ids)->get()->keyBy('id');
-        $items = collect($ids)->map(fn (int $id) => $catalogue->get($id))->filter()->values()
-            ->map(fn (object $item): array => [
-                'itemId' => (int) $item->id, 'title' => $item->title, 'section' => $item->section,
-                'severity' => '', 'note' => '', 'media' => [],
-            ])->all();
+        $items = $this->templateItems($job->dealer_id, $check->items);
         if ($items === []) {
             throw ValidationException::withMessages(['health_check_id' => 'This health check has no active items.']);
         }
@@ -69,8 +63,28 @@ final class WorkshopHealthChecks
 
     public function items(object $assigned): array
     {
-        return array_values(array_filter(json_decode($assigned->items, true) ?: [],
+        $items = array_values(array_filter(json_decode($assigned->items, true) ?: [],
             fn ($item) => is_array($item) && isset($item['itemId'], $item['title'])));
+        if ($items || $assigned->completed_at || ! $assigned->health_check_id) {
+            return $items;
+        }
+
+        $template = $this->options($assigned->dealer_id)->where('id', $assigned->health_check_id)->value('items');
+
+        return $template ? $this->templateItems($assigned->dealer_id, $template) : [];
+    }
+
+    private function templateItems(int $dealerId, string $template): array
+    {
+        $ids = $this->itemIds($template);
+        $catalogue = $this->catalogue($dealerId)->whereIn('id', $ids)->get()->keyBy('id');
+
+        return collect($ids)->map(fn (int $id) => $catalogue->get($id))->filter()->values()
+            ->map(fn (object $item): array => [
+                'itemId' => (int) $item->id, 'title' => $item->title, 'section' => $item->section,
+                'quoteInfo' => $item->quote_info ?? '', 'costId' => (int) ($item->cost_id ?? 0),
+                'costQty' => $item->cost_quantity ?? '1.00', 'severity' => '', 'note' => '', 'media' => [],
+            ])->all();
     }
 
     public function quoteItems(object $assigned): array

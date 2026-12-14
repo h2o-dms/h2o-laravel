@@ -56,9 +56,9 @@ final class SaveQuote
                 $contact = Contact::query()->forDealer($dealerId)->whereIn('status', ['active', 'contact'])
                     ->whereIn('type', ['customer', 'both'])->lockForUpdate()->findOrFail($data['contact_id']);
                 $lead = Lead::query()->forDealer($dealerId)->where('customer_id', $contact->id)
-                    ->where('status', 'open')->orderByDesc('id')->first();
+                    ->where('status', 'active')->orderByDesc('id')->first();
                 $lead ??= Lead::query()->create([
-                    'dealer_id' => $dealerId, 'customer_id' => $contact->id, 'status' => 'open',
+                    'dealer_id' => $dealerId, 'customer_id' => $contact->id, 'status' => 'active',
                     'first_name' => $contact->first_name ?: $contact->name, 'last_name' => $contact->last_name,
                     'email' => $contact->email, 'mobile_number' => (string) $contact->mobile, 'phone_number' => $contact->phone_number,
                     'address' => $contact->address ?? [], 'salesperson_id' => $actor->id,
@@ -70,7 +70,7 @@ final class SaveQuote
                 ->forDealer($dealerId)
                 ->when(
                     $quote === null || (int) $quote->lead_id !== (int) $data['lead_id'],
-                    fn ($query) => $query->where('status', 'open'),
+                    fn ($query) => $query->where('status', 'active'),
                 )
                 ->findOrFail($data['lead_id']);
             $apr = filled($data['apr_id'] ?? null)
@@ -167,6 +167,7 @@ final class SaveQuote
                 $additionalDescription = trim((string) ($lineData['additional_description'] ?? ''));
 
                 $quote->quoteLines()->create([
+                    ...(! empty($lineData['health_severity']) ? ['health_severity' => $lineData['health_severity']] : []),
                     'item_id' => $item?->getKey(),
                     'item_type' => $type->value,
                     'description' => $description,

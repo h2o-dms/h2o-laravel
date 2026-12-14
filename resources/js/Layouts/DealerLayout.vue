@@ -180,6 +180,12 @@ const navigation = computed<NavigationItem[]>(() => [
         visible: auth.value.can.view_quotes,
     },
     {
+        label: 'Health Checks',
+        href: '/app/manage/health-checks',
+        icon: ClipboardList,
+        visible: auth.value.can.manage_health_checks,
+    },
+    {
         label: 'Parts',
         href: '/app/parts',
         icon: PackageSearch,
@@ -262,12 +268,6 @@ const navigation = computed<NavigationItem[]>(() => [
         href: '/app/manage/payment-partners',
         icon: CreditCard,
         visible: auth.value.can.manage_payment_partners,
-    },
-    {
-        label: 'Health Checks',
-        href: '/app/manage/health-checks',
-        icon: ClipboardList,
-        visible: auth.value.can.manage_health_checks,
     },
     {
         label: 'System Pipelines',

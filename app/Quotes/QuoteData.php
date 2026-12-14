@@ -103,6 +103,7 @@ final class QuoteData
             'item_id' => $line->item_id ? (int) $line->item_id : null,
             'item_code' => $line->item_code_snapshot ?: $line->code,
             'description' => $line->item_description_snapshot ?: $line->description,
+            'health_severity' => $line->health_severity,
             'additional_description' => $line->additional_description_snapshot
                 ?: ($line->additional_description ?? ''),
             'quantity' => $line->quantity ?: $line->qty,

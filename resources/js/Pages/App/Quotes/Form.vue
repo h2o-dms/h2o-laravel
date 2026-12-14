@@ -17,7 +17,7 @@ interface ItemMatch {
 interface QuoteLine {
     key: string; item_search: string; item_type: LineType; item_id: number | null; item_code: string;
     description: string; additional_description: string; quantity: string; unit_price_net: string;
-    discount_rate: string; vat_type_id: number | null; vat_rate: string;
+    discount_rate: string; vat_type_id: number | null; vat_rate: string; health_severity?: 'amber' | 'red' | null;
 }
 interface StoredLine extends Omit<QuoteLine, 'key' | 'item_search'> {}
 interface QuoteFormData {
@@ -49,6 +49,7 @@ const makeLine = (line?: Partial<StoredLine>): QuoteLine => ({
     discount_rate: line?.discount_rate || '0.00',
     vat_type_id: line?.vat_type_id || null,
     vat_rate: line?.vat_rate || props.default_vat_rate,
+    health_severity: line?.health_severity ?? null,
 });
 const form = useForm({
     type: props.quote?.type || (props.health_check ? 'service' : 'sales') as 'sales' | 'service',

@@ -66,13 +66,24 @@ final class WorkshopHealthCheckSettingsController extends Controller
 
     private function saveItem(Request $request, int $dealer, ?int $item): RedirectResponse
     {
+        $archiving = $item !== null && $request->input('status') === 'deleted';
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'section' => ['nullable', 'string', 'max:100'],
             'display_order' => ['required', 'integer', 'between:0,10000'],
+            'quote_info' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            'cost_id' => [Rule::excludeIf($archiving), 'nullable', $dealer ? 'integer' : 'prohibited', Rule::exists('costs', 'id')->where(
+                fn ($query) => $query->where('dealer_id', $dealer)->where('status', 'active')->where('category_key', 'service_aftersales')
+                    ->whereIn('sales_vat_type_id', fn ($rates) => $rates->select('id')->from('vat_types')->where('dealer_id', $dealer)
+                        ->where('type', 'sales')->where('status', 'active')),
+            )],
+            'cost_quantity' => [Rule::excludeIf($archiving), 'required_with:cost_id', 'nullable', 'decimal:0,2', 'between:0.01,999.99'],
             'status' => ['required', Rule::in($item === null ? ['active', 'inactive'] : ['active', 'inactive', 'deleted'])],
         ]);
         $data['section'] ??= '';
+        if (array_key_exists('cost_id', $data)) {
+            $data['cost_quantity'] = $data['cost_id'] ? $data['cost_quantity'] : 1;
+        }
         $query = DB::table('health_items')->where('dealer_id', $dealer);
         if ($item === null) {
             $query->insert($data + ['dealer_id' => $dealer]);
@@ -94,10 +105,16 @@ final class WorkshopHealthCheckSettingsController extends Controller
             ->orderBy('section')->orderBy('display_order')->orderBy('id')->get()->map(fn (object $row) => [
                 'id' => $row->id, 'title' => $row->title, 'section' => $row->section, 'display_order' => $row->display_order,
                 'status' => $row->status, 'editable' => (int) $row->dealer_id === $dealer,
+                'quote_info' => $row->quote_info ?? '', 'cost_id' => ($row->cost_id ?? 0) ?: null,
+                'cost_quantity' => $row->cost_quantity ?? '1.00',
             ]);
 
         return Inertia::render('App/WorkshopHealthChecks/Settings', [
             'items' => $items, 'checks' => $checks, 'global' => $global,
+            'service_costs' => $global ? [] : DB::table('costs')->where('dealer_id', $dealer)
+                ->where('status', 'active')->where('category_key', 'service_aftersales')
+                ->whereIn('sales_vat_type_id', fn ($rates) => $rates->select('id')->from('vat_types')->where('dealer_id', $dealer)
+                    ->where('type', 'sales')->where('status', 'active'))->orderBy('name')->get(['id', 'name']),
             'item_url' => route($global ? 'admin.health-check-items.store' : 'app.health-check-items.store'),
             'check_url' => $global ? null : route('app.health-checks.store'),
         ]);

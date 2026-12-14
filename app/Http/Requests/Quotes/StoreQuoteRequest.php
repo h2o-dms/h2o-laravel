@@ -67,6 +67,7 @@ class StoreQuoteRequest extends FormRequest
             'lines.*.unit_price_net' => ['required', 'decimal:0,2', 'between:-999999999999.99,999999999999.99'],
             'lines.*.discount_rate' => ['required', 'decimal:0,2', 'between:0,100'],
             'lines.*.vat_type_id' => ['nullable', 'integer', 'min:1'],
+            'lines.*.health_severity' => ['nullable', Rule::in(['amber', 'red'])],
             'lines.*.vat_rate' => ['required', 'decimal:0,2', 'between:0,100'],
         ];
     }

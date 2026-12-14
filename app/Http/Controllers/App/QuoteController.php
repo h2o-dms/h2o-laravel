@@ -297,13 +297,8 @@ final class QuoteController extends Controller
                 'name' => trim($initialContact->name ?: "{$initialContact->first_name} {$initialContact->last_name}"),
             ] : null,
             'health_check' => $healthCheck ? ['job_id' => $healthCheck->id, 'contact_id' => $healthCheck->contact_id, 'contact_name' => $healthCheck->contact_name] : null,
-            'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)] : array_map(
-                fn (array $item): array => [
-                    'item_type' => 'freetype', 'description' => mb_substr($item['title'], 0, 1000),
-                    'additional_description' => $item['note'] ?? '', 'vat_rate' => (string) $vatRate,
-                ],
-                $inspectionItems,
-            ),
+            'initial_lines' => $initialVehicle ? [$this->vehiclePayload($initialVehicle)]
+                : ($healthCheck ? $this->inspectionLines($inspectionItems, $healthCheck->dealer_id, (string) $vatRate) : []),
             'action' => $quote
                 ? route('app.quotes.update', $quote)
                 : route('app.quotes.store'),
@@ -468,6 +463,32 @@ final class QuoteController extends Controller
                 'meta' => 'Stock '.$part->stock,
             ])
             ->all();
+    }
+
+    private function inspectionLines(array $items, int $dealer, string $vatRate): array
+    {
+        $costs = Cost::query()->forDealer($dealer)->where('status', 'active')->where('category_key', 'service_aftersales')
+            ->whereIn('id', array_filter(array_column($items, 'costId')))->with('salesVatType')->get()->keyBy('id');
+        $lines = [];
+        foreach ($items as $item) {
+            $lines[] = [
+                'item_type' => 'freetype', 'description' => mb_substr(trim($item['quoteInfo'] ?? '') ?: $item['title'], 0, 1000),
+                'additional_description' => $item['note'] ?? '', 'vat_rate' => $vatRate, 'health_severity' => $item['severity'],
+            ];
+            $cost = $costs->get($item['costId'] ?? 0);
+            $vat = $cost?->salesVatType;
+            if ($vat && (int) $vat->dealer_id === $dealer && $vat->status === 'active' && $vat->type === 'sales') {
+                $lines[] = [
+                    'item_type' => 'cost', 'item_id' => $cost->id, 'item_code' => $cost->category,
+                    'description' => $cost->name, 'additional_description' => $cost->description,
+                    'quantity' => number_format(max(0.01, min(999.99, (float) ($item['costQty'] ?? 1))), 2, '.', ''),
+                    'unit_price_net' => $cost->default_amount, 'vat_type_id' => $vat->id, 'vat_rate' => $vat->rate,
+                    'health_severity' => $item['severity'],
+                ];
+            }
+        }
+
+        return array_slice($lines, 0, 100);
     }
 
     private function costMatches(string $search): array
