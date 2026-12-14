@@ -77,6 +77,8 @@ class ImportLegacyDatabase extends Command
         'sys_dealer.dealerHealthCheck' => 'health_check_enabled',
         'sys_dealer_job_cards_templates.tempHealthCheck' => 'health_check_id',
         'sys_dealer_email_templates.tempChannel' => 'channel',
+        'sys_dealer_emails.emailChannel' => 'channel',
+        'sys_dealer_emails.emailSender' => 'sender',
         'sys_dealer_health_items.itemDealer' => 'dealer_id',
         'sys_dealer_health_items.itemOrder' => 'display_order',
         'sys_dealer_health_items.itemQuoteInfo' => 'quote_info',
@@ -1023,6 +1025,7 @@ class ImportLegacyDatabase extends Command
             $this->runMigrationPath($this->requiredMigrationPath('*_create_supplier_invoice_inbox.php'));
             $this->runMigrationPath($this->requiredMigrationPath('*_extend_health_check_quote_items.php'));
             $this->runMigrationPath($this->requiredMigrationPath('*_add_workshop_sms_settings.php'));
+            $this->runMigrationPath($this->requiredMigrationPath('*_preserve_correspondence_channels.php'));
         }
 
         $excludedPaths = [
@@ -1155,6 +1158,7 @@ class ImportLegacyDatabase extends Command
         $paths[] = $this->requiredMigrationPath('*_create_supplier_invoice_inbox.php');
         $paths[] = $this->requiredMigrationPath('*_extend_health_check_quote_items.php');
         $paths[] = $this->requiredMigrationPath('*_add_workshop_sms_settings.php');
+        $paths[] = $this->requiredMigrationPath('*_preserve_correspondence_channels.php');
 
         return $paths;
     }

@@ -49,6 +49,7 @@ final class CorrespondenceController extends Controller
             'history' => OutboundEmail::query()->forDealer($record->dealer_id)->where('person_type', $type)->where('person', $id)->orderByDesc('id')->paginate(15)->through(fn ($mail) => [
                 'id' => $mail->id, 'to' => $mail->to, 'cc' => is_array($mail->c_c) ? implode(', ', $mail->c_c) : '', 'subject' => $mail->subject,
                 'content' => EmailMessage::html($mail->content), 'status' => $mail->status, 'date' => $mail->sent_at?->toIso8601String() ?? $mail->created_at?->toIso8601String(), 'attachment' => $mail->attachment,
+                'channel' => $mail->channel ?? 'email', 'sender' => $mail->sender,
                 'attachments' => array_column($mail->uploaded_attachments ?? [], 'name'),
             ]),
         ]);

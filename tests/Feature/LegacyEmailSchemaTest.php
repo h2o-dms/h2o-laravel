@@ -49,5 +49,16 @@ final class LegacyEmailSchemaTest extends TestCase
         $command = new ImportLegacyDatabase;
         $paths = (new ReflectionMethod($command, 'preImportMigrationPaths'))->invoke($command);
         self::assertContains(database_path('migrations/2026_10_14_130000_normalize_correspondence_email_columns.php'), $paths);
+        $channelMigration = database_path('migrations/2026_12_14_130000_preserve_correspondence_channels.php');
+        self::assertContains($channelMigration, $paths);
+
+        Schema::create('emails', fn (Blueprint $table) => $table->id());
+        $existing = DB::table('emails')->insertGetId([]);
+        $migration = require $channelMigration;
+        $migration->up();
+        self::assertSame('email', DB::table('emails')->find($existing)->channel);
+        $sms = DB::table('emails')->insertGetId(['channel' => 'sms', 'sender' => 'Workshop']);
+        $migration->up();
+        $this->assertDatabaseHas('emails', ['id' => $sms, 'channel' => 'sms', 'sender' => 'Workshop']);
     }
 }
