@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import type { AppPageProps } from '../types/page';
 import { AlertTriangle, CarFront, ChevronDown, LoaderCircle, Search, Trash2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import type { CustomFieldDefinition } from '../types/custom-fields';
 import type { TradeInVehicleFormData, VehicleFormOptions } from '../types/vehicle-form';
 import CustomFieldsEditor from './CustomFieldsEditor.vue';
+
+const page = usePage<AppPageProps>();
 
 interface MotorcheckVehicle {
     chassis: string;
@@ -184,7 +187,7 @@ const lookup = async (): Promise<void> => {
                     <label><span class="h2o-label">Purchase VAT type *</span><select v-model="vehicle.vat_type_id" class="h2o-field mt-1 w-full"><option :value="null">Select VAT type</option><option v-for="item in options.vat_types" :key="item.id" :value="item.id">{{ item.name }} ({{ item.rate }}%)</option></select><span v-if="fieldError('vat_type_id')" class="h2o-error">{{ fieldError('vat_type_id') }}</span></label>
                     <label><span class="h2o-label">Trade-in allowance *</span><input v-model.number="vehicle.purchase_price" type="number" min="0" :max="maxAllowance" step="0.01" class="h2o-field mt-1 w-full" :class="allowanceTooHigh ? 'border-red-400 ring-1 ring-red-300' : ''"><span v-if="fieldError('purchase_price')" class="h2o-error">{{ fieldError('purchase_price') }}</span><span v-else-if="allowanceTooHigh" class="h2o-error">The allowance cannot exceed the vehicle sales invoice.</span></label>
                     <label><span class="h2o-label">Intended retail price</span><input v-model.number="vehicle.sticker_price" type="number" min="0" step="0.01" class="h2o-field mt-1 w-full"></label>
-                    <label><span class="h2o-label">Stock list</span><select v-model="vehicle.category_id" class="h2o-field mt-1 w-full"><option :value="null">No stock list</option><option v-for="item in options.stock_lists" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
+                    <label><span class="flex items-center justify-between gap-2"><span class="h2o-label">Stock list</span><a v-if="page.props.auth.can.manage_stock_lists" href="/app/manage/stock-lists" target="_blank" rel="noopener" class="text-sm text-h2o-800 underline">Manage stock lists</a></span><select v-model="vehicle.category_id" class="h2o-field mt-1 w-full"><option :value="null">No stock list</option><option v-for="item in options.stock_lists" :key="item.id" :value="item.id">{{ item.name }}</option></select></label>
                     <label><span class="h2o-label">Odometer</span><input v-model.number="vehicle.odometer" type="number" min="0" class="h2o-field mt-1 w-full"></label>
                     <label><span class="h2o-label">Odometer unit</span><select v-model="vehicle.odometer_type" class="h2o-field mt-1 w-full"><option value="km">Kilometres</option><option value="m">Miles</option></select></label>
                     <label><span class="h2o-label">Ready for sale when received</span><select v-model="vehicle.ready_for_sale" class="h2o-field mt-1 w-full"><option :value="false">No</option><option :value="true">Yes</option></select></label>

@@ -146,9 +146,6 @@ const submitCancellation = (): void => {
                 <button v-if="actions.cancel_url" type="button" class="h2o-button-secondary border-red-300 text-red-700 hover:bg-red-50" @click="cancellationOpen = true">
                     <Ban :size="17" /> {{ cancelLabel }}
                 </button>
-                <Link v-if="actions.edit_url" :href="actions.edit_url" class="h2o-button-primary">
-                    <Pencil :size="17" /> {{ editLabel }}
-                </Link>
             </div>
         </div>
 
@@ -231,6 +228,10 @@ const submitCancellation = (): void => {
                     </template>
                 </dl>
             </section>
+        </div>
+
+        <div v-if="actions.edit_url" class="mt-4 flex justify-end">
+            <Link :href="actions.edit_url" class="h2o-button-primary"><Pencil :size="17" /> {{ editLabel }}</Link>
         </div>
 
         <VehicleStockDetails v-if="vehicle_details" :vehicle="vehicle_details" :sale-date="sale.date_sold" :sale-status="sale.status" :vehicle-url="sale.vehicle_url" />

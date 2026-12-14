@@ -26,6 +26,7 @@ interface PartFormData {
 const props = defineProps<{
     mode: 'create' | 'edit';
     part: PartFormData | null;
+    initial_code?: string;
     action: string;
     vat_rates: {
         retail: string[];
@@ -36,7 +37,7 @@ const props = defineProps<{
 
 const page = usePage<AppPageProps>();
 const form = useForm({
-    code: props.part?.code ?? '',
+    code: props.part?.code ?? props.initial_code ?? '',
     name: props.part?.name ?? '',
     replacement_code: props.part?.replacement_code ?? '',
     bin_number: props.part?.bin_number ?? '',

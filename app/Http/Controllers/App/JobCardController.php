@@ -811,6 +811,7 @@ final class JobCardController extends Controller
             'vehicle_matches_url' => route('app.job-cards.vehicle-matches'),
             'item_matches_url' => route('app.job-cards.item-matches'),
             'can_create_cost' => Gate::allows('create', Cost::class),
+            'can_create_part' => Gate::allows('create', \App\Models\Part::class),
             'templates' => JobCardTemplate::query()->forDealer($dealerId)->where('status', 'active')->orderBy('title')->get(['id', 'title']),
             'health_checks' => $dealer->health_check_enabled && request()->user()->hasOperationalPermission(['service advisor', 'service manager'])
                 ? app(WorkshopHealthChecks::class)->options($dealerId)->get(['id', 'name']) : [],

@@ -81,6 +81,7 @@ final class PartController extends Controller
         return Inertia::render('App/Parts/Form', [
             'mode' => 'create',
             'part' => null,
+            'initial_code' => mb_substr(request()->string('code')->trim()->value(), 0, 100),
             'action' => route('app.parts.store'),
             'vat_rates' => $this->vatRates($dealerContext->id()),
             'custom_fields' => app(DealerCustomFieldManager::class)->definitions($dealerContext->id(), 'parts'),

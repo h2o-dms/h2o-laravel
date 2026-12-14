@@ -682,7 +682,9 @@ useUnsavedChanges(form);
                         <span v-if="form.errors.vehicle_type_id" class="h2o-error">{{ form.errors.vehicle_type_id }}</span>
                     </label>
                     <label class="block">
-                        <span class="h2o-label">Stock list</span>
+                        <span class="flex items-center justify-between gap-2"><span class="h2o-label">Stock list</span>
+                            <a v-if="page.props.auth.can.manage_stock_lists" href="/app/manage/stock-lists" target="_blank" rel="noopener" class="text-sm text-h2o-800 underline">Manage stock lists</a>
+                        </span>
                         <select v-model="form.category_id" class="h2o-field mt-1 w-full">
                             <option :value="null">No stock list</option>
                             <option v-for="stockList in options.stock_lists" :key="stockList.id" :value="stockList.id">{{ stockList.name }}</option>

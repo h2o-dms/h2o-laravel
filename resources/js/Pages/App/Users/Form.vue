@@ -170,6 +170,11 @@ const resetPassword = (): void => {
             </span>
         </div>
 
+        <div v-if="!managed_user" class="mt-5 max-w-5xl rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-950">
+            <p>To assign a user to job cards, choose Technician for their company role and access level.</p>
+            <p class="mt-1">To assign vehicle sales, choose Sales Manager or Sales Executive for both fields.</p>
+        </div>
+
         <form class="mt-6 max-w-5xl" @submit.prevent="submit">
             <section class="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm">
                 <div class="flex items-center gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
